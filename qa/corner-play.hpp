@@ -22,11 +22,6 @@ inline bool cornerPlay(HWND wnd){
     app.gpu.minimal=false;
     app.paused=false;app.muted=true;
     p.reset(0);
-    app.gpu.render(w,p,0,false,false,true,true);
-    ShowWindow(wnd,SW_SHOWNOACTIVATE);
-    if(!IsWindowVisible(wnd))ShowWindow(wnd,SW_SHOWNOACTIVATE);
-    std::cout<<"Corner walk, visible "<<width<<"x"<<width*9/16<<", 600 s, auto quality, muted\n";
-    logbook.beginCase("Corner walk");
     vector<double> gaps;
     gaps.reserve(38000);
     int scene=-1,changes=0,turns=0,problems=0,reached=0;
@@ -53,6 +48,12 @@ inline bool cornerPlay(HWND wnd){
     p.yaw=-pi*.5f;
     bool waiting=false;
     int crossings=0;
+    p.pitch=.07f;app.gpu.silent=app.muted;
+    app.prepareView();
+    ShowWindow(wnd,SW_SHOWNOACTIVATE);
+    if(!IsWindowVisible(wnd))ShowWindow(wnd,SW_SHOWNOACTIVATE);
+    std::cout<<"Corner walk, visible "<<width<<"x"<<width*9/16<<", 600 s, auto quality, muted\n";
+    logbook.beginCase("Corner walk");
     Pacer cap;
     auto start=Clock::now(),last=start,sample=start;
     int frames=0;
@@ -118,6 +119,7 @@ inline bool cornerPlay(HWND wnd){
         last=now;
     }
     double total=std::chrono::duration<double>(last-start).count();
+    std::cout<<"First input frame "<<gaps.front()<<" ms"<<std::endl;
     std::sort(gaps.begin(),gaps.end());
     std::cout<<"Waypoints "<<reached<<", crossings "<<crossings<<", sharp turns "<<turns<<", weather changes "<<scene<<", light changes "<<scene/3<<"\n";
     std::cout<<gaps.size()<<" frames over "<<total<<" s, fps "<<gaps.size()/total
