@@ -1,5 +1,5 @@
 #include "../draw.hpp"
-#include "walk.hpp"
+#include "crowd.hpp"
 namespace village {
 namespace {
 const P up{0,1,0},right{1,0,0},front{0,0,1};
@@ -51,7 +51,7 @@ struct Tailor {
         int M=5;
         auto start=uint32_t(mesh.vert.size());
         for(int band=0;band<=M;band++){
-            float s=band/float(M),r=.602f*s;
+            float s=band/float(M),r=.572f*s;
             for(int j=0;j<n;j++){
                 float t=j*2*pi/n;
                 float fold=cosf(10*t);
@@ -68,7 +68,7 @@ struct Tailor {
         for(int i=0;i<10;i++){
             float t=i*(2*pi/10);P v{cosf(t),0,sinf(t)};
             pipe(root+up*.083f,root+v*.37f+up*.171f,.0047f,wire);
-            pipe(root+v*.37f+up*.171f,root+v*.615f-up*.005f,.0047f,wire);
+            pipe(root+v*.37f+up*.171f,root+v*.586f-up*.005f,.0047f,wire);
         }
         pipe(root+up*.294f,root+up*.36f,.011f,wire);
     }
@@ -96,7 +96,7 @@ struct Tailor {
                 {q-up*.078f,.07f,.177f},{q,.046f,.161f}},canvas,right,front,10,.073f);
         surface({{q-up*.023f,.055f,.173f},{q,.049f,.165f},{q+up*.001f,.001f,.001f}},leather,right,front,10);
     }
-    void person(int id,float cycle,float moving,int weather,float time){
+    void person(int id,float cycle,float moving,int weather,float time,float glance,float lookUp){
         bool coat=weather==2,umbrella=weather==1||(!weather&&id%12==9);
         bool slim=(id%5==0||id%5==3);
         bool formal=!coat&&(id%6==1||id%6==5),tee=!weather&&id%6==2;
@@ -210,7 +210,7 @@ struct Tailor {
             }
             if(read){
                 elbow=shoulder+P{.033f,-.259f,.073f};
-                wrist=chest+P{.128f,-.114f,.269f};
+                wrist=chest+P{.128f,-.114f-.16f*lookUp,.269f-.1f*lookUp};
             }
             if(rain){
                 elbow=shoulder+P{.054f,-.268f,.047f};
@@ -238,7 +238,8 @@ struct Tailor {
             oval(hand,.033f,rain||read?.056f:.074f,.042f,skin,8);
             if(close)oval(hand+P{-.024f*sign,.017f,.022f},.023f,.04f,.02f,skin,7);
             if(rain){
-                P top=hand+P{-.135f+.015f*idle,.425f+.009f*gait,-.133f};
+                // Keep the canopy over the walker, including during a pivot.
+                P top{.009f*idle,hand.y+.515f+.009f*gait,.012f};
                 pipe(hand-up*.122f,hand+up*.018f,.015f,black);
                 pipe(hand,top+up*.31f,.0075f,{0x8c9093,Steel});
                 cap(top,cover,id);
@@ -301,7 +302,8 @@ struct Tailor {
                 pipe(root,mid,.014f,hair,.87f);pipe(mid,tip,.012f,hair,.2f);
             }
         }
-        float yaw=.083f*idle+.024f*moving*cosf(phase),nod=phoneOn?.285f:.016f*sinf(phase)*moving;
+        float yaw=glance+.083f*idle+.024f*moving*cosf(phase);
+        float nod=(phoneOn?.285f:.016f*sinf(phase)*moving)*(1-lookUp)-.27f*lookUp;
         float c=cosf(yaw),s=sinf(yaw),cp=cosf(nod),sp=sinf(nod);
         auto look=[&](P v){
             float z=v.z*cp+v.y*sp;
@@ -317,7 +319,6 @@ struct Tailor {
         }
     }
 };
-float ease(float x){x=clamp(x,0.f,1.f);return x*x*(3-2*x);}
 }
 void Renderer::pedestrians(const World& w,const Player& pl,float time){
     steps.clear();
@@ -325,26 +326,18 @@ void Renderer::pedestrians(const World& w,const Player& pl,float time){
     std::fill_n(frame.feet,16,XMFLOAT4{});
     int shoe=0;
     if(!w.live)return;
-    for(auto& path:mobility::walks){
-        auto [p,dir,tick,period,distance,length]=mobility::sample(path,time);
-        float motion=ease(distance/.38f)*ease((length-distance)/.36f);
+    for(size_t i=0;i<w.crowd->count;i++){
+        auto& path=mobility::walks[i];
+        const auto& person=w.crowd->people[i];
+        V p=person.p,dir=person.dir;
         float d=(p-pl.p).len();
         if(d>(economy?61:94))continue;
-        V toPlayer=pl.p-p;
-        float gap=dot(toPlayer,dir.left());
-        if(d<2.63f&&fabsf(gap)<.78f){
-            float side=gap>0?-1.f:1.f;
-            V adjusted=p+dir.left()*(side*(.78f-fabsf(gap))*ease((2.63f-d)/1.74f));
-            if(w.clear(adjusted,.29f))p=adjusted;
-        }
-        float turn=path.crossing?pi*ease((tick-period+1.15f)/1.15f):pi*ease((tick-period+.81f)/.81f);
-        dir=dir*cosf(turn)+dir.left()*sinf(turn);
         V across=-dir.left();
         float size=.92f+((path.id*19+7)%14)*.009f;
-        float cycles=distance/(1.305f*size);
+        float cycles=person.distance/(1.305f*size);
         auto start=walkerMesh.vert.size();
         Tailor tailor{walkerMesh,d<13?14:d<38?9:6,d<14,{},w,p,across,dir,size};
-        tailor.person(path.id,cycles-floorf(cycles),motion,pl.weather,time);
+        tailor.person(path.id,cycles-floorf(cycles),person.motion,pl.weather,time,person.glance,person.lookUp);
         float base=w.foot(p)+.002f;
         if(d<26&&shoe<16)for(P foot:tailor.heels){
             V q=p+(across*foot.x+dir*foot.z)*size;

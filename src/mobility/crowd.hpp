@@ -1,0 +1,28 @@
+#pragma once
+#include "walk.hpp"
+#include "../places/doors.hpp"
+
+namespace village::mobility {
+struct Visit {
+    places::Door door;
+    vector<V> path;
+    vector<float> arc;
+    float wait=0;
+    V point(float metres)const;
+};
+struct Pedestrian {
+    V p,dir;
+    float distance=0,motion=0,glance=0,lookUp=0;
+};
+struct Crowd {
+    static constexpr size_t count=std::size(walks);
+    std::array<Visit,count> visits;
+    std::array<Pedestrian,count> people{};
+    std::array<V,count> offset{};
+    V observer;
+    float last=-1;
+    void plan(const World&,const vector<places::Door>&);
+    void advance(const World&,float now,V player);
+    Pedestrian sampleAt(size_t index,float time)const;
+};
+}

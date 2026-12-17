@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <random>
 #include <stdexcept>
 #include <string>
@@ -114,7 +115,11 @@ inline constexpr Spot spots[]={
     {{-80,-115},87,L"남광장"},{{-293,4},302,L"메타폴리스"},{{123,6},255,L"반석산 입구"}
 };
 namespace buildings {struct Podium;}
+namespace mobility {struct Crowd;}
 struct World {
+    World();
+    ~World();
+    std::unique_ptr<mobility::Crowd> crowd;
     vector<Feature> data;
     bool localBuildings=false;
     vector<Lamp> lights;

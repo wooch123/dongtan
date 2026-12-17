@@ -1,8 +1,11 @@
 #include "buildings.hpp"
 #include "places/places.hpp"
+#include "mobility/crowd.hpp"
 #include <filesystem>
 
 namespace village {
+World::World():crowd(std::make_unique<mobility::Crowd>()){}
+World::~World()=default;
 float World::ground(V p)const {
     float fx=clamp(320+p.x*.5f,0.f,639.999f),fz=clamp(320+p.z*.5f,0.f,639.999f);
     int x=int(fx),z=int(fz); fx-=x;fz-=z;
@@ -226,6 +229,7 @@ void World::build(){
     utilities();parkedVehicles();streetFurniture();entranceParking();entranceObjects();
     streetTrees();median();landscape();sidewalks();cameras();speedLimits();
     crowns();motorPool();terraces();parkland();
+    crowd->plan(*this,places::pilotDoors(*this));
     for(auto& [key,b]:batches)for(auto& v:b.vert){
         P p=v.p;b.lo={min(b.lo.x,p.x),min(b.lo.y,p.y),min(b.lo.z,p.z)};
         b.hi={max(b.hi.x,p.x),max(b.hi.y,p.y),max(b.hi.z,p.z)};

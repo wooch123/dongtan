@@ -139,6 +139,25 @@ struct App {
             player.move(world,dt,float(keys['W'])-keys['S'],float(keys['D'])-keys['A'],keys[VK_SHIFT]);
         }
     }
+    void prepareView(){
+        logbook.event("LOAD first view");
+        gpu.render(world,player,0,false,false,true,true);
+        // Present queues work asynchronously. Finish the initial uploads and
+        // shadow/probe passes before accepting input, never in the play loop.
+        D3D11_QUERY_DESC desc{D3D11_QUERY_EVENT,0};
+        ComPtr<ID3D11Query> ready;
+        if(FAILED(gpu.device->CreateQuery(&desc,&ready))){
+            logbook.event("LOAD first view query unavailable");
+            return;
+        }
+        gpu.ctx->End(ready.Get());
+        gpu.ctx->Flush();
+        const auto deadline=Clock::now()+std::chrono::milliseconds(250);
+        BOOL complete=FALSE;
+        while(gpu.ctx->GetData(ready.Get(),&complete,sizeof complete,0)==S_FALSE&&Clock::now()<deadline)
+            Sleep(1);
+        logbook.event(complete?"LOAD first view ready":"LOAD first view still pending");
+    }
     void tick(float dt){
         auto* t=logbook.begin({paused,map,full,show,world.live,!muted&&sound.device},player);
         update(dt);
@@ -439,10 +458,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
         else{
             RAWINPUTDEVICE rid{1,2,0,wnd};
             if(!RegisterRawInputDevices(&rid,1,sizeof rid))throw std::runtime_error("Raw mouse unavailable");
-            // Prepare the first shadow cascades and six environment faces
-            // before accepting input. Do not treat initialization as gameplay.
-            logbook.event("LOAD first view");
-            app.gpu.render(app.world,app.player,0,false,false,true,true);
+            app.prepareView();
             logbook.event(app.sound.start()?"LOAD audio ready":"LOAD audio unavailable");
             app.ready=true;ShowWindow(wnd,SW_SHOW);UpdateWindow(wnd);
             app.pause(GetForegroundWindow()!=wnd);

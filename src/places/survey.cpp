@@ -15,6 +15,28 @@ int number(const string& text){
     return result.ec==std::errc{}&&result.ptr==end?n:0;
 }
 
+bool exterior(Listing& shop,const vector<string>& r){
+    // Only a reviewed entry with an explicit first-floor artwork can own a
+    // bay. A known unit or a photograph on an index row is insufficient.
+    if(shop.floor!=1||r[7]!="checked"||r[5]=="-"||r[8].find("+V")==string::npos||
+       !r[6].starts_with("1F:"))return false;
+    int tile=number(r[6].substr(3));
+    if(r[6]!="1F:"+std::to_string(tile))return false;
+    // These are the full-size shop panels in signs.cpp. Road, transit and
+    // directory tiles must never be treated as a shop identity.
+    if(!((tile>=0&&tile<=11)||(tile>=18&&tile<=25)))return false;
+    if(tile==0&&(r[0]!="92-7"||r[4]!="SW"))return false;
+    if(tile==1&&(r[0]!="106-1"||r[4]!="NW"))return false;
+    static const std::map<string,V> normals={
+        {"N",{0,1}},{"NE",{1,1}},{"E",{1,0}},{"SE",{1,-1}},
+        {"S",{0,-1}},{"SW",{-1,-1}},{"W",{-1,0}},{"NW",{-1,1}}};
+    auto it=normals.find(r[4]);
+    if(it==normals.end())return false;
+    shop.art=tile;
+    shop.outward=it->second.unit();
+    return true;
+}
+
 template<class F>
 void table(Survey& out,const char* path,size_t columns,F accept){
     std::ifstream input(path);
@@ -63,10 +85,7 @@ Survey readSurvey(){
         if(through<floor||through==0||(b.levels&&through>b.levels))return false;
         Listing shop{floor,through,-1};
         if(r[13]=="entry"){
-            if(floor!=1||r[7]!="checked"||r[5]=="-"||r[8].find("+V")==string::npos)return false;
-            if(r[6]=="1F:1"&&r[4]=="NW"){shop.art=1;shop.outward=V{-1,1}.unit();}
-            else if(r[6]=="1F:0"&&r[4]=="SW"){shop.art=0;shop.outward=V{-1,-1}.unit();}
-            else return false;
+            if(!exterior(shop,r))return false;
         }else if(r[13]!="index")return false;
         string caption=r[2];
         if(through!=floor)caption+="~"+r[14];

@@ -1,5 +1,6 @@
 #include "../src/main.cpp"
 #include <iostream>
+#include "corner-play.hpp"
 using namespace village;
 int main(int argc,char** argv){
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -8,28 +9,46 @@ int main(int argc,char** argv){
     auto wnd=CreateWindow(wc.lpszClassName,L"Dongtan checks",WS_OVERLAPPEDWINDOW,20,20,1230,768,nullptr,nullptr,wc.hInstance,nullptr);
     if(!wnd)return 1;
     app.window=wnd;
-    app.world.build();app.gpu.init(wnd,app.world);
+    auto flag=[&](const char* name){
+        for(int i=1;i<argc;i++)if(std::string(argv[i])==name)return true;
+        return false;
+    };
+    bool play=flag("--corner-play"),estates=flag("--estates"),closeups=flag("--closeups");
+    if(play&&!logbook.open("corner-play"))return 1;
+    app.world.build();
+    app.gpu.init(wnd,app.world,[](Renderer& r){logbook.device(r);});
 
     app.gpu.resize(1920,1080);
     app.gpu.minimal=true;
     std::cout<<"Map "<<(app.world.localBuildings?"local":"preview")<<", compact_textures "<<app.gpu.compactTextures
              <<", MSAA "<<app.gpu.samples<<"x, adapter_used_start_MiB "
              <<(app.gpu.startupUsage<0?-1:app.gpu.startupUsage/1048576)<<"\n";
-    bool closeups=false;
-    for(int i=1;i<argc;i++)if(std::string(argv[i])=="--closeups")closeups=true;
+    if(play){
+        bool success=cornerPlay(wnd);
+        logbook.finish(!success);
+        if(IsWindow(wnd))DestroyWindow(wnd);
+        CoUninitialize();
+        return success?0:1;
+    }
     // Parking bays, side streets, bikes, crossing, bus, truck and shopfronts.
     constexpr V positions[]={{-20,-16},{-8,-38},{-34,16},{5,18},{62,-42},{-31,-16},{-29,-19},{-15,-58},{8,11}};
     constexpr float heading[]={322,180,328,225,21,335,52,245,76};
-    const int count=closeups?300:600;
+    constexpr V lots[]={{-252,0},{-260,-18},{-254,-42},{-281,-62},{-411,-13},{-181,-116},{-207,-120},{129,13},{145,20}};
+    constexpr float lotHeading[]={188,178,176,181,162,253,264,42,34};
+    const int count=(closeups||estates)?300:600;
     std::cout<<"1920x1080 hidden window, moving with minimap, 10 warmup frames per stop, "
-             <<count<<" frames measured per stop, "<<(closeups?"closeups":"standard")<<"\n";
+             <<count<<" frames measured per stop, "<<(estates?"estates":closeups?"closeups":"standard")<<"\n";
     std::cout<<"Stop  weather  light  distance_m  fps  p95_ms  p99_ms  max_ms  over_25ms\n";
     double total=0;
     vector<double> all;
     for(int k=0;k<9;k++){
         auto& p=app.player;
         p.reset(k);
-        if(closeups){p.p=positions[k];p.yaw=heading[k]*rad;p.pitch=-9.f*rad;}
+        if(closeups||estates){
+            p.p=estates?lots[k]:positions[k];
+            p.yaw=(estates?lotHeading[k]:heading[k])*rad;
+            p.pitch=-9.f*rad;
+        }
         p.weather=(k+1)%3;p.seasonLight=(2+k/3)%3;
         auto draw=[&](){
             app.clock+=1.f/60;

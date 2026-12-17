@@ -25,9 +25,10 @@ void cupEmblem(World& w,V p,V u,float y){
     }
 }
 
-void awning(World& w,V p,V u,float width,float y,bool market){
+void awning(World& w,V p,V u,float width,float y,bool market,bool teal=false){
     V v=-u.left(),front=p+v*1.55f,back=p+v*.23f;
-    Paint cloth(market?0x215248u:0x762c29u,Cloth),seam(market?0x2f6759u:0x923f35u,Cloth);
+    Paint cloth(teal?0x216661u:market?0x215248u:0x762c29u,Cloth);
+    Paint seam(teal?0x267772u:market?0x2f6759u:0x923f35u,Cloth);
     int panels=max(3,int(width/.68f));
     for(int i=0;i<panels;i++){
         V a=u*(width*(float(i)/panels-.5f)),b=a+u*(width/panels);
@@ -44,6 +45,96 @@ void awning(World& w,V p,V u,float width,float y,bool market){
         w.pole({back+edge,y+3.1f},{front+edge,y+2.66f},.022f,aluminium,6);
     }
 }
+}
+
+// Street-level detailing for the two surveyed blocks. The stone, awning and
+// timber treatments on anonymous windows do not encode unit numbers.
+void arcade(World& w,const Front& f,V q,V u,float floor,int art,unsigned variant,bool stone){
+    const V v=-u.left();
+    const float span=f.right-f.left,mid=(f.left+f.right)*.5f;
+    const bool cafe=art==1,market=art==0;
+    const Paint metal=cafe?bronze:market?aluminium:iron;
+    const Paint glow(market?0xc9fafau:0xffd698u,Illuminated);
+    const Paint timber(0x94623f,Wood);
+    auto at=[&](float x,float out){return q+u*x+v*out;};
+    auto bar=[&](float x,float out,float width,float depth,float y,float height,Paint m){
+        w.box(at(x,out),u,width,depth,floor+y,height,m);
+    };
+    w.select(q,1);
+    // Thin granite courses stay flush with the pier. Its sconce and the
+    // overhead rain cover leave the footway unobstructed.
+    float pier=f.left-.16f;
+    bar(pier,.207f,.302f,.155f,-.11f,3.23f,{stone?0xb07960u:0xbab5aau,Granite});
+    bar(pier,.23f,.31f,.124f,-.07f,.34f,iron);
+    bar(pier,.283f,.124f,.073f,2.03f,.42f,metal);
+    bar(pier,.323f,.092f,.019f,2.09f,.30f,glow);
+    for(int i=1;i<5;++i)
+        bar(pier,.286f,.30f,.009f,.62f*i,.012f,{0x635d58,Stone});
+
+    if(art<0&&span>3.6f){
+        // Translucent roller shade, divided timber transom or louvred vent.
+        if(variant%3==0){
+            bar(mid,.239f,span-.11f,.061f,2.72f,.302f,{0xb4a891,Cloth});
+            bar(mid,.247f,span-.10f,.07f,2.70f,.028f,aluminium);
+        }else if(variant%3==1){
+            float width=span*.64f;
+            bar(mid,.306f,width,.077f,3.54f,.47f,{0x232b30,Grate});
+            for(int j=0;j<4;++j)bar(mid,.373f,width,.089f,3.55f+j*.128f,.028f,aluminium);
+        }else{
+            int n=int(span/.38f);
+            for(int j=1;j<n;++j)bar(f.left+span*j/n,.244f,.043f,.081f,2.66f,.38f,timber);
+            bar(mid,.251f,span,.078f,2.64f,.06f,timber);
+        }
+        bar(mid,.304f,span,.065f,4.38f,.054f,metal);
+    }
+
+    if(art<0&&span>4.1f&&variant%3==2){
+        awning(w,at(mid,0),u,span-.12f,floor,false,!stone);
+    }else if(span>2.5f){
+        float depth=cafe?.51f:market?.46f:variant%3?.81f:1.26f;
+        float reach=.23f+depth;
+        bar(mid,.23f+depth*.5f,span-.07f,depth,2.982f,.129f,iron);
+        bar(mid,reach,span-.045f,.045f,2.99f,.102f,metal);
+        bar(mid,reach-.027f,span-.04f,.10f,3.093f,.037f,iron);
+        if(art<0)for(float side:{-1.f,1.f}){
+            float x=mid+side*(span*.5f-.27f);
+            w.pole({at(x,.31f),floor+4.16f},{at(x,reach-.09f),floor+3.10f},.015f,aluminium,5);
+            bar(x,.297f,.09f,.078f,4.08f,.14f,metal);
+        }
+        w.select(q,2);
+        if(cafe||(!market&&stone)){
+            for(int i=0;i<5;++i)
+                bar(mid,.28f+depth*(i+.5f)/6,span-.12f,depth*.124f,2.956f,.028f,timber);
+        }
+        int lamps=max(2,int(roundf(span/1.35f)));
+        for(int i=0;i<lamps;++i){
+            float x=f.left+span*(i+.5f)/lamps;
+            bar(x,reach-.154f,.165f,.155f,2.94f,.044f,iron);
+            bar(x,reach-.154f,.124f,.108f,2.933f,.009f,glow);
+        }
+    }
+    if(!f.width)return;
+    w.select(q,2);
+    for(float side:{-1.f,1.f}){
+        float x=f.jamb(side);
+        bar(x,.244f,.032f,.018f,.014f,f.head-.11f,metal);
+        // Bright edge to the reveal and a gasket on the inner door jamb.
+        bar(x-side*.054f,.073f,.021f,.074f,.095f,f.head-.193f,iron);
+        bar(x,.247f,.083f,.028f,.008f,.21f,metal);
+    }
+    // Flush drain in the mat and a metal nosing immediately outside the leaf.
+    bar(f.centre,.885f,f.width+.108f,.054f,.004f,.008f,metal);
+    bar(f.centre,.187f,f.width-.03f,.057f,.045f,.006f,metal);
+    if(art<0)return;
+    // Frosted sightline marks on fixed panes, clear of the sliding leaves.
+    auto marks=[&](float left,float right){
+        int n=int((right-left)/.175f);
+        for(int i=1;i<n;++i)
+            w.face(at(left+(right-left)*i/n,.175f),u,.074f,floor+1.13f,.041f,
+                   {market?0xb5e3e4u:0xcbb890u,Plain});
+    };
+    marks(f.left,f.jamb(-1));
+    marks(f.jamb(1),f.right);
 }
 
 void hangingSign(World& w,V anchor,V u,float y,unsigned sign,bool tall){
@@ -81,7 +172,7 @@ void storefront(World& w,const Front& f,V q,V u,float floor,int shop,unsigned ro
     w.select(q);
     if(f.width){
         glass(f.left,f.jamb(-1),.165f);
-        glass(f.jamb(-1),f.jamb(1),.038f);
+        glass(f.jamb(-1),f.jamb(1),leafOffset);
         glass(f.jamb(1),f.right,.165f);
     }else glass(f.left,f.right,.165f);
     // World::house already registered the full glass and pier collision line.
