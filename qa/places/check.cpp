@@ -1,4 +1,5 @@
 #include "../../src/places/elevations.hpp"
+#include "../../src/places/doors.hpp"
 #include "../../src/buildings.hpp"
 #include <set>
 #include "../../src/mobility/streets.hpp"
@@ -25,6 +26,56 @@ bool approach(V p,V forward,float distance,float halfWidth){
             }
         }
     return true;
+}
+void pilotEntrances(){
+    using namespace places;
+    check(signSlots(5,2,{7,3,9,6})==vector<int>{7,3,-1,9,6},"ordered signs beside lobby");
+    check(signSlots(2,-1,{1,0})==vector<int>{1,0},"two signs on one wall");
+    check(signSlots(2,1,{0,1})==vector<int>{-1,-1},"oversubscribed facade");
+    check(signSlots(1,0,{0})==vector<int>{-1},"lobby replaced by shop");
+    std::map<int,const Feature*> expected;
+    for(const auto& f:world.data)if(f.type=='B'){
+        if(f.name=="92-7")expected[0]=&f;
+        if(f.name=="106-1")expected[1]=&f;
+    }
+    if(!world.localBuildings)check(expected.size()==2,"preview pilot models");
+    const auto doors=pilotDoors(world);
+    check(doors.size()==expected.size(),"pilot door count");
+    static World other;
+    check(pilotDoors(other).empty(),"cross-world entrance leak");
+    std::set<int> seen;
+    for(const auto& d:doors){
+        check(seen.insert(d.art).second&&expected.count(d.art),"duplicate or unverified entrance");
+        if(!expected.count(d.art))continue;
+        auto& f=*expected.at(d.art);
+        V normal=V{-1,d.art==0?-1.f:1.f}.unit();
+        check(fabsf(d.outward.len()-1)<1e-5f&&dot(normal,d.outward)>.88f,"wrong door facing or artwork");
+        auto edge=frontage(world,f,normal);
+        if(edge>=f.pts.size()){check(false,"pilot edge missing");continue;}
+        V wall=nearest(d.centre,f.pts[edge],f.pts[(edge+1)%f.pts.size()]);
+        check((wall+d.outward*leafOffset-d.centre).len()<.001f,"wrong building or recess");
+        check(d.width>1&&d.depth>=1.56f,"door dimensions");
+        check(approach(d.centre+d.outward*.56f,d.outward,d.depth-.56f,d.width*.5f),"pilot approach");
+        check(!world.clear(d.centre,.29f),"walk through closed leaf");
+        int glass=0,sign=0;
+        for(const auto& [key,b]:world.batches)for(size_t j=0;j+3<b.vert.size();++j){
+            auto& a=b.vert[j];auto& z=b.vert[j+1];
+            if(a.color!=z.color||a.uv.z!=0||z.uv.z!=0||a.uv.x>=z.uv.x)continue;
+            V centre=(a.p.flat()+z.p.flat())*.5f,axis=z.p.flat()-a.p.flat();
+            if((a.color>>24)==Shop&&(centre-d.centre).len()<.001f&&
+               fabsf(axis.len()-d.width)<.001f&&dot(-axis.unit().left(),d.outward)>.999f)++glass;
+            if(a.color==Paint(d.art,Sign).code()&&axis.len()>2&&
+               fabsf(dot(centre-d.centre,d.outward)-(.417f-leafOffset))<.002f&&
+               fabsf(dot(centre-d.centre,axis.unit()))+d.width*.5f<axis.len()*.5f)++sign;
+        }
+        check(glass==1&&sign==1,"pilot door must match one rendered leaf and fascia");
+        std::cout<<"pilot art "<<d.art<<" width "<<d.width<<" depth "<<d.depth<<'\n';
+    }
+    const auto again=pilotDoors(world);
+    check(again.size()==doors.size(),"pilot repeat count");
+    for(size_t i=0;i<min(doors.size(),again.size());++i)
+        check((again[i].centre-doors[i].centre).len()==0&&again[i].art==doors[i].art,
+              "unstable pilot entrance");
 }
 void planting(){
     // Use a clear world to exercise both generators even where parking or an
@@ -167,6 +218,7 @@ int main(){
     planting();
     world.build();
     surveyedBuildings();
+    pilotEntrances();
     // Preserve the required widths, but measure at the current painted centres.
     constexpr float widths[]={5.10f,5.10f,4.50f,2.40f};
     for(size_t i=0;i<std::size(widths);i++){

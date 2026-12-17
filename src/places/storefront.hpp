@@ -2,6 +2,10 @@
 #include "../world.hpp"
 
 namespace village::places {
+inline constexpr float leafOffset=.038f;
+// Signs follow the surveyed wall direction, independent of unit numbers.
+// Reserve the directory bay before assigning any merchandise frontage.
+vector<int> signSlots(int count,int lobby,const vector<int>& ordered);
 // Metres along a single wall. Leave the shared masonry pier outside the glass.
 struct Front {
     float left,right,centre,width,head;
