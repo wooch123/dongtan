@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bin binary
+*.dat binary
+*.png binary
+*.jpg binary
+*.hdr binary
+*.map text eol=lf

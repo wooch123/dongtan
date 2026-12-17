@@ -1,0 +1,27 @@
+# Local data and personal measurements
+*.map
+!/assets/streets.map
+/logs/
+/captures/
+/previews/
+/performance.txt
+/motion.txt
+/test-results.txt
+/verification.txt
+/last-error.txt
+/local/
+*.zip
+.env
+.env.*
+# Native build output
+/build/
+/assets/pipeline.bin
+*.exe
+*.obj
+*.pdb
+*.ilk
+*.user
+.vs/
+.vscode/
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,52 @@
+#include "../draw.hpp"
+namespace village {
+void Canvas::signs(){
+    struct Panel{const wchar_t* name;int bg,fg;const wchar_t* sub;};
+    static const Panel art[]={
+        {L"GS25",0x19212e,0xe7f6ff,L"Life is Delightful"}, {L"STARBUCKS",0x10352e,0xe4e9da,L"COFFEE"},
+        {L"폰 할인마트",0x201e20,0xfff0be,L"모바일  전문매장"}, {L"롯데슈퍼",0xbd2630,0xffffff,L"fresh  &  deli"},
+        {L"스타  ★  GOLFZON",0x363e72,0xffffff,L"스크린 골프"}, {L"아이디헤어",0x6bdbbb,0x122e35,L"iD HAIR"},
+        {L"본도시락",0x353034,0xffeeeb,L"한식 도시락"}, {L"SHILLA STAY",0x363536,0xf5f3eb,L"D O N G T A N"},
+        {L"BLACKBAB",0xf1f0ec,0x15151a,L"KOREAN DINING"}, {L"거 래 처",0x23201c,0xefd99f,L"프리미엄 한우"},
+        {L"제우스  ROOM",0x211f26,0xf8e4c1,L"ZEUS"}, {L"미소 국어교습소",0xb34448,0xfce6ea,L"국어  ·  논술"},
+        {L"에코스쿨삼거리",0x194a99,0xf5f9ff,L"Eco School Junction"}, {L"메타폴리스로",0x13488c,0xf5faff,L"Metapolis-ro"},
+        {L"동탄반석로",0x1a549f,0xf5faff,L"Dongtanbanseok-ro"}, {L"노작로",0x16488c,0xf6f9ff,L"Nojak-ro"},
+        {L"과 속 금 지",0xffb628,0x46260c,L"SLOW"}, {L"P  시차제 주차구역",0x2055a1,0xe2f1ff,L"점심시간  주차 허용"},
+        {L"대게나라",0x6d2d29,0xf2dcc3,L"동탄점"}, {L"콩나물국밥",0x373231,0xfff5e9,L"전주 명가"},
+        {L"HANS",0x2b302e,0xf1e9df,L"PÂTISSERIE"}, {L"CU",0x633196,0xb8eb6a,L"Nice to CU"},
+        {L"COFFEESMITH",0x262629,0xfaeee0,L"ESPRESSO BAR"}, {L"동탄 약국",0xfaf8f0,0xbe3133,L"PHARMACY"},
+        {L"휴대폰 도매 아울렛",0x194997,0xfff7db,L"MOBILE SHOP"}, {L"유의태한의원",0x245065,0xf6f8f5,L"한방 진료"},
+        {L"306",0xd2d3cd,0x494e50,L"LOTTE CASTLE"}, {L"동탄복합문화센터",0x31373c,0xede6d8,L"DONGTAN CULTURAL CENTER"},
+        {L"화성미디어센터",0x2b5c73,0xf8f8f4,L"BUS   ·   정류장"}, {L"반석산",0x315844,0xe7eee2,L"근린공원   |   산책로  →"},
+        {L"동탄남광장",0x4a4b4c,0xebe2d1,L"DONGTAN SQUARE"}, {L"주차장   P  →",0x272e3c,0xf4f9fc,L"PARKING"},
+        {L"드림 치과",0xf2f1ec,0x176889,L"DENTAL CLINIC"},{L"봄   필라테스",0x584946,0xf7e3d6,L"P I L A T E S"},
+        {L"오늘안경",0x313237,0xf2f3fa,L"OPTICAL"},{L"수학 전문학원",0x23507e,0xffda74,L"MATH CLASS"},
+        {L"프라임 부동산",0xf6ce46,0x2a2926,L"공인중개사 사무소"},{L"이층 미용실",0x22252b,0xf9f2e2,L"HAIR SALON"},
+        {L"보리밥과 청국장",0x7c3227,0xffebd2,L"한정식"},{L"스마트 영어",0x203a75,0xf8f3e8,L"ENGLISH ACADEMY"},
+        {L"동 탄 내 과",0xf8f6eb,0x1a605d,L"건강검진   ·   예방접종"},{L"노래 연습장",0x3c284a,0xeeb7d6,L"MUSIC BOX"},
+        {L"오후의 빵집",0x5f4639,0xf4d599,L"BAKERY & CAFE"},{L"해물 칼국수",0x183848,0xfef4d2,L"바지락  ·  들깨"},
+        {L"우리 동물병원",0xf3ede3,0x1b716e,L"ANIMAL HOSPITAL"},{L"스터디 카페",0x444551,0xf1e8d2,L"STUDY   /   24H"},
+        {L"정통 중화요리",0x652b24,0xffce77,L"中華料理"},{L"한마음 공인중개사",0x285485,0xfff8ea,L"매매  ·  전세  ·  월세"},
+        {L"재활의학과",0x246773,0xf5f7ef,L"MEDICAL CENTER"},{L"한결 법률사무소",0x253345,0xe3d2ad,L"LAW OFFICE"},
+        {L"코어 헬스",0x29282a,0xffbf3f,L"FITNESS  ·  PT"},{L"바른 정형외과",0xf1f3f4,0x264891,L"진료  ·  물리치료"},
+        {L"서울 피부과",0x4a525f,0xf8e7d6,L"CLINIC"},{L"세무사 사무소",0x2c424c,0xf4efe5,L"TAX ACCOUNTANT"},
+        {L"라온 음악학원",0x50716c,0xffe9d5,L"PIANO STUDIO"},{L"동탄 탁구장",0x203a65,0xffffff,L"TABLE TENNIS"},
+        {L"메타폴리스",0x364450,0xe3ebeb,L"M E T A P O L I S"},{L"P   고객 전용",0x34435b,0xffffff,L"주차 안내"},
+        {L"동탄반석사거리",0x145499,0xf1f5ff,L"Dongtanbanseok Junction"},{L"화성반석아트홀",0x435561,0xeae6db,L"BANSEOK ART HALL"},
+        {L"SALE   20%",0x9e3e4c,0xfff3dc,L"여름 정기 행사"},{L"동탄중심상가1길",0x174e97,0xf0f4ff,L"Dongtanjungsimsangga 1-gil"},
+        {L"동탄역    73",0x141918,0xf0b755,L"DONGTAN   STATION"},{L"동탄",0x304952,0xf5f8fe,L"BUS  ·  정류장"}
+    };
+    static_assert(std::size(art)==64);
+    for(int i=0;i<64;i++){
+        int x=i%4*896,y=i/4*256;
+        auto& a=art[i];rect(x,y,896,256,a.bg);int n=lstrlenW(a.name);
+        int fs=min(155,(i==1||i==7?1330:820)/n);
+        if(!i){
+            rect(x+5,y+120,183,32,0x20c9cf);rect(x+708,y+120,182,32,0x20c9cf);
+            text(L"GS",x+339,y+12,157,0xf4f9ff,true,900);text(L"25",x+533,y+12,157,0x6cd9ed,true,900);
+        }else text(a.name,x+448,y+94-int(fs*.65f),fs,a.fg,true,i==7?450:800);
+        text(a.sub,x+448,y+177,44,i? a.fg:0xd4f1eb,true,500);
+        line(x+3,y+5,x+892,y+5,0x726e68,3);line(x+3,y+250,x+892,y+250,0x151716,4);
+    }
+}
+}

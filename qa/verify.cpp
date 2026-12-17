@@ -1,0 +1,321 @@
+#include "../src/main.cpp"
+#include <iostream>
+#include <queue>
+using namespace village;
+bool navigation(World& world){
+
+    constexpr int N=2001;
+    vector<int> depth(N*N,-1);
+    auto coord=[&](int n){return V{float(n%N-1000)*.5f,float(n/N-1000)*.5f};};
+    std::queue<int> q;
+    int s=1000*N+1000;q.push(s);depth[s]=0;
+    int farthest=0, reach=0;
+    while(!q.empty()){
+        int k=q.front();q.pop();reach++;
+        V a=coord(k);
+        for(int step:{-1,1,N,-N}){
+            int j=k+step;
+            if(j<0||j>=N*N||depth[j]!=-1)continue;
+            V p=coord(j);
+            if(p.len()>500||(a-p).len()>.51f){depth[j]=-2;continue;}
+            if(!world.clear(p,.32f)){depth[j]=-2;continue;}
+            if(!world.clear((a+p)*.5f,.32f))continue;
+            depth[j]=depth[k]+1;q.push(j);
+            if(coord(farthest).len()>500||p.len()>coord(farthest).len())farthest=j;
+        }
+    }
+    std::cout<<"Reachable sample points at 0.5 m spacing "<<reach<<"\nMaximum distance "<<coord(farthest).len()<<" m\n";
+    bool pass=true;
+    for(auto& spot:spots){
+        int id=(int(std::round(spot.p.z*2))+1000)*N+int(std::round(spot.p.x*2))+1000;
+        bool ok=depth[id]>=0;
+        pass&=ok;std::cout<<spot.p.x<<","<<spot.p.z<<"  connected "<<ok<<"   walk via grid "<<depth[id]*.5f<<" m\n";
+    }
+    return pass&&coord(farthest).len()>499.5f;
+}
+bool traffic(World& w){
+    bool ok=true;
+    std::cout<<"Groves "<<w.grove.size()<<" cars "<<w.fleet.size()<<"\n";
+    for(int i=0;i<w.lanes.size();i++){
+        auto& lane=w.lanes[i];float count=0;
+        bool prev=false;
+        for(float d=0;d<lane.arc.back();d+=.48f){
+            V a=lane.point(d);
+            if(a.len()>489)continue;
+            V dir=(lane.point(d+1.f)-lane.point(d-1.f)).unit();
+            bool bad=false;
+            for(float x:{-.81f,.81f})if(!w.clear(a+dir.left()*x,.15f)||w.pixel(a+dir.left()*x).asphalt<120)bad=true;
+            if(bad){
+                count++;
+                if(!prev)std::cout<<"route "<<i<<" conflict "<<a.x<<","<<a.z<<" road "<<int(w.pixel(a).asphalt)<<"\n";
+            }
+            prev=bad;
+        }
+        ok&=count==0;
+        std::cout<<i<<" affected metres "<<count*.48f<<"\n";
+    }
+    int overlaps=0,stuck=0;V obs={0,0};
+    for(int k=0;k<30*360;k++){
+        w.simulate(k/30.f,obs);
+        for(auto& a:w.fleet)for(auto& b:w.fleet)if(a.id>b.id){
+            if((a.center()-b.center()).len()>5.f)continue;
+            V ax=a.forward(),bx=b.forward();
+            bool hit=true;
+            for(auto u:{ax,bx,ax.left(),bx.left()}){
+                auto span=[&](V v){return fabsf(dot(v,u))*2.31f+fabsf(cross(v,u))*.92f;};
+                if(fabsf(dot(a.center()-b.center(),u))>span(ax)+span(bx))hit=false;
+            }
+            if(hit){
+                if(overlaps++<4)std::cout<<k/30.f<<" hit "<<a.id<<" "<<b.id<<" at "<<a.center().x<<" "<<a.center().z<<"\n";
+            }
+        }
+    }
+    for(auto& c:w.fleet)if(c.travel<1000){stuck++;std::cout<<"Stalled "<<c.id<<" "<<c.travel<<"\n";}
+    std::cout<<"overlaps "<<overlaps<<"  stalled "<<stuck<<"\n";
+    for(V player:vector<V>{{0,4.57f},{-10,9.7f},{-13,32},{-169,-24},{71,-4}}){
+        int hits=0;float gap=1e5f;
+        for(int j=0;j<3600;j++){
+            w.simulate(j/30.f,player);
+            if(w.touchesCar(player))hits++;
+            for(auto& c:w.fleet)gap=min(gap,(player-c.center()).len());
+        }
+        ok&=hits==0;
+        std::cout<<"Yield "<<player.x<<","<<player.z<<" hits "<<hits<<" gap "<<gap<<"\n";
+    }
+    w.lastTime=-1;w.nearCars.clear();
+    return ok&&!overlaps&&!stuck;
+}
+
+static vector<uint8_t> readFrame(Renderer& gpu){
+    D3D11_TEXTURE2D_DESC desc{};gpu.buffer->GetDesc(&desc);
+    desc.Usage=D3D11_USAGE_STAGING;desc.CPUAccessFlags=D3D11_CPU_ACCESS_READ;
+    desc.BindFlags=desc.MiscFlags=0;
+    ComPtr<ID3D11Texture2D> buffer;
+    if(FAILED(gpu.device->CreateTexture2D(&desc,nullptr,&buffer)))throw std::runtime_error("Test texture");
+    gpu.ctx->CopyResource(buffer.Get(),gpu.buffer.Get());
+    D3D11_MAPPED_SUBRESOURCE src{};
+    if(FAILED(gpu.ctx->Map(buffer.Get(),0,D3D11_MAP_READ,0,&src)))throw std::runtime_error("Test readback");
+    vector<uint8_t> output(desc.Width*desc.Height*4);
+    for(UINT row=0;row<desc.Height;row++)
+        memcpy(&output[4*row*desc.Width],(uint8_t*)src.pData+src.RowPitch*row,desc.Width*4);
+    gpu.ctx->Unmap(buffer.Get(),0);
+    return output;
+}
+static bool miniMap(int w,int h){
+    auto& gpu=app.gpu;
+    gpu.resize(w,h);app.player.reset(0);app.player.weather=0;app.player.seasonLight=0;
+    gpu.minimal=true;
+    auto capture=[&](bool show){
+        gpu.render(app.world,app.player,8.33f,false,false,false,show,nullptr,0,false);
+        return readFrame(gpu);
+    };
+    auto original=capture(false),overlay=capture(true);
+    gpu.minimal=false;
+    float scale=min(h/1080.f,w/1580.f);
+    double sums[5]={},counts[5]={};
+    for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+        float px=(x+.5f)/scale-8,py=(h-y-.5f)/scale-9;
+        float a=min(px,354-px),b=min(py,216-py);
+        int band=a<0||b<0?0:a<12&&b<12?1:min(a,b)<5?2:min(a,b)<26?3:4;
+        for(int j=0;j<3;j++){
+            size_t k=((size_t)y*w+x)*4+j;
+            sums[band]+=abs(int(original[k])-int(overlay[k]));counts[band]++;
+        }
+    }
+    std::cout<<"Minimap "<<w<<"x"<<h<<" mean RGB delta (outside, corners, outer 5, transition, centre) ";
+    for(int j=0;j<5;j++){sums[j]/=max(1.,counts[j]);std::cout<<sums[j]<<" ";}
+    std::cout<<std::endl;
+    return sums[0]<.001&&sums[1]<3&&sums[2]<3&&sums[3]<sums[4]&&sums[4]>9;
+}
+static bool snow(){
+    auto& gpu=app.gpu;auto& p=app.player;
+    p.reset(0);p.p={10,19.5f};p.yaw=90*rad;p.weather=2;
+    gpu.resize(1920,1080);app.world.live=false;app.world.nearCars.clear();gpu.steps.clear();
+    for(int i=0;i<404;i++){
+        p.move(app.world,1.f/60,1,0,false);gpu.imprints(app.world,p,i/60.f);
+    }
+    auto count=std::count_if(gpu.powder.begin(),gpu.powder.end(),[](auto x){return x>60;});
+    p.yaw=270*rad;p.pitch=-.52f;
+    gpu.render(app.world,p,6.74f,false,false,false,false,L"previews/qa/footsteps.png");
+    for(int j=0;j<80;j++)gpu.imprints(app.world,p,6.74f+.5f*j);
+    auto left=std::count_if(gpu.powder.begin(),gpu.powder.end(),[](auto x){return x>0;});
+    std::cout<<"Snow after walking "<<(p.p.x-10)<<" m, pressed texels "<<count<<", after refill "<<left<<"\n";
+    app.world.live=true;app.world.lastTime=-1;gpu.lastSnow=-1;
+    return count>130&&left==0;
+}
+static bool audio(){
+    Sound device;Player p;p.reset(0);
+    int peak=0;double stereo=0;
+    for(int i=0;i<720;i++){
+        p.weather=i/240;
+        app.world.simulate(i/60.f,p.p);
+        int16_t samples[1600];device.mix(app.world,p,true,samples,800);
+        for(int k=0;k<1600;k+=2){
+            peak=max(peak,max(abs(samples[k]),abs(samples[k+1])));
+            stereo+=abs(int(samples[k])-samples[k+1]);
+        }
+    }
+    std::cout<<"Stereo peak "<<peak<<" / 32767, mean channel difference "<<stereo/(800*720)<<"\n";
+    return stereo>0&&peak>100&&peak<30000;
+}
+static void gallery(){
+    if(app.gpu.economy)return;
+    // Native 4K stills. The interactive mode retains the user's display size.
+    app.gpu.resize(3840,2160);
+    struct View{V p;float yaw,pitch,t;int hour,weather;const wchar_t* file;};
+    const View shots[]={
+        {{0,0},348,4.93f,4.21f,2,1,L"previews/qa/rain-4k.png"},
+        {{-4,2},12,6,6.5f,0,0,L"previews/qa/day-4k.png"},
+        {{-14,16},108,4,4.2f,0,2,L"previews/qa/snow-4k.png"},
+        {{-9,7},267,6,18.f,1,0,L"previews/qa/dusk-4k.png"},
+        {{1,17},72,3,8.f,2,1,L"previews/qa/store-4k.png"}
+    };
+    app.gpu.minimal=true;
+    for(auto& shot:shots){
+        app.player={};app.player.p=shot.p;app.player.yaw=shot.yaw*rad;app.player.pitch=shot.pitch*rad;
+        app.player.seasonLight=shot.hour;app.player.weather=shot.weather;app.world.lastTime=-1;
+        app.gpu.render(app.world,app.player,shot.t,false,false,false,true,shot.file);
+    }
+    app.gpu.minimal=false;
+}
+static bool adaptive(){
+    auto& gpu=app.gpu;
+    Adaptive test;
+    gpu.supersample=false;gpu.quality(false);gpu.resize(1728,972);
+    bool ok=gpu.samples==gpu.fullSamples&&gpu.renderWidth==1728;
+    auto samples=[&](float fps,int repeats,double gpuMs=0){
+        for(int j=0;j<repeats;++j)test.sample(gpu,fps,gpuMs);
+    };
+    samples(12,1);samples(60,1);
+    ok&=!gpu.economy;
+    samples(16,2);
+    ok&=gpu.economy&&gpu.samples==1&&gpu.renderWidth==1728;
+    samples(18,2);
+    ok&=gpu.renderWidth==1036&&gpu.renderHeight==583&&gpu.width==1728&&gpu.height==972;
+    app.player.reset(0);app.player.weather=1;
+    gpu.render(app.world,app.player,14,false,false,true,true,L"previews/qa/scaled.png");
+    samples(42,3);
+    ok&=gpu.percent==50&&gpu.renderWidth==864;
+    samples(60,40,13.);
+    ok&=gpu.percent==50;
+    samples(60,50,7.);
+    ok&=gpu.percent==100&&gpu.renderHeight==972;
+    app.action(VK_F7);
+    ok&=!gpu.economy&&gpu.samples==gpu.fullSamples;
+    app.action(VK_F8);ok&=gpu.renderWidth==3456;
+    samples(25,2);ok&=!gpu.supersample&&!gpu.economy&&gpu.renderWidth==1728;
+    gpu.quality(gpu.lowMemoryStart);
+    gpu.resize(880,512);
+    std::cout<<"Adaptive MSAA, 3D scale, recovery and F7/F8 "<<ok<<"\n";
+    return ok;
+}
+static bool logging(){
+    namespace fs=std::filesystem;
+    const auto original=fs::current_path();
+    fs::current_path(original/"previews"/"qa");
+    bool opened=logbook.open("qa");
+    fs::current_path(original);
+    if(!opened)return false;
+    logbook.device(app.gpu);
+    app.player={};app.player.reset(0);
+    app.action('1');
+    auto frame=[](){
+        app.tick(1.f/60);
+        logbook.end(app.player);
+    };
+    frame();
+    // Intentional main-thread delay, in the QA program only.
+    Sleep(65);frame();
+    app.action(VK_F9);
+    app.action('M');frame();frame();
+    app.action(VK_ESCAPE);app.action(VK_ESCAPE);
+    frame();frame();
+    app.action(VK_RETURN);
+    app.action('G');app.action('H');
+    for(int i=0;i<16;++i)frame();
+    logbook.finish();
+    const auto suffix="-"+std::to_string(GetCurrentProcessId())+".log";
+    for(auto& file:fs::directory_iterator("previews/qa/logs")){
+        if(!file.path().filename().string().ends_with(suffix))continue;
+        std::ifstream in(file.path(),std::ios::binary);
+        std::string data{std::istreambuf_iterator<char>(in),std::istreambuf_iterator<char>()};
+        for(auto token:{"DEVICE selected=", "FRAME id=1-2", "SPIKE worst_id=", "MARK F9 #1 last_id=2",
+                        "next_id=3 map", "next_id=3 pause", "weather=rain", "hud=mini",
+                        "CPU avg_ms", "GPU n=", "END status=ok frames=18 markers=1"}){
+            if(data.find(token)==std::string::npos){std::cout<<"Log missing "<<token<<"\n";return false;}
+        }
+        return true;
+    }
+    return false;
+}
+int main(int argc,char** argv){
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
+    WNDCLASS wc{};wc.lpfnWndProc=DefWindowProcW;wc.hInstance=GetModuleHandleW(nullptr);wc.lpszClassName=L"DongtanRenderCheck";RegisterClass(&wc);
+    auto wnd=CreateWindow(wc.lpszClassName,L"Dongtan checks",WS_OVERLAPPEDWINDOW,20,20,1230,768,nullptr,nullptr,wc.hInstance,nullptr);
+    if(!wnd)return 1;
+    app.window=wnd;
+    app.world.build();app.gpu.init(wnd,app.world);
+    app.action('1');
+    std::filesystem::create_directories("previews/qa");
+    int buildings=0;
+    for(const auto& f:app.world.data)buildings+=f.type=='B';
+    std::cout<<"Map "<<(app.world.localBuildings?"local":"preview")<<" buildings "<<buildings
+             <<" compact textures "<<app.gpu.compactTextures<<"\n";
+    bool good=navigation(app.world);
+    good&=buildings>0&&!app.world.lanes.empty()&&!app.world.fleet.empty();
+    for(auto& spot:spots)good&=app.world.validSpawn(spot.p);
+    good&=traffic(app.world);
+    good&=audio();
+    good&=snow();
+    good&=miniMap(880,512);good&=miniMap(1280,720);good&=miniMap(1920,1080);
+    if(argc>1&&std::string(argv[1])=="--gallery")gallery();
+    app.gpu.resize(1230,768);
+    app.player={};app.player.reset(0);app.world.lastTime=-1;
+    for(int j=0;j<9;j++){
+        app.action('1'+j);
+        for(int hour=0;hour<3;hour++){
+            for(int sky=0;sky<3;sky++){
+                good &= app.player.weather==sky&&app.player.seasonLight==hour;
+                app.clock+=.05f;
+                app.gpu.render(app.world,app.player,app.clock,false,false,true,true,nullptr,0,false);
+                app.action('G');
+            }
+            app.action('T');
+        }
+    }
+    std::cout<<"9 x 3 x 3 combinations with keyboard actions "<<good<<"\n";
+    app.action('H');good&=app.gpu.minimal&&app.show;
+    app.action('H');good&=!app.gpu.minimal&&!app.show;
+    app.action('H');good&=app.show&&!app.gpu.minimal;
+    app.action('L');good&=!app.world.live;app.action('L');good&=app.world.live;
+    std::cout<<"3 HUD modes and traffic on/off "<<good<<"\n";
+    app.action('R');app.action('G');app.action('T');app.action('T');
+    app.gpu.resize(1280,720);
+    app.action(VK_F7);
+    app.gpu.render(app.world,app.player,12,false,false,false,false,L"previews/qa/low.png");
+    std::cout<<"economy "<<app.gpu.economy<<"\n";
+    app.action(VK_F7);app.action(VK_F8);
+    app.gpu.render(app.world,app.player,12.1f,false,false,false,false,L"previews/qa/ultra.png");
+    std::cout<<"supersample scale "<<app.gpu.scale<<"\n";
+    good&=app.gpu.scale==2;
+    app.gpu.resize(2060,1080);
+    good&=app.gpu.scale==1;
+    app.gpu.render(app.world,app.player,12.2f,false,false,true,true,nullptr,0,false);
+    app.action(VK_F8);app.action('M');good&=app.map;
+    app.gpu.resize(880,512);
+    app.gpu.render(app.world,app.player,12.3f,app.map,false,true,true,L"previews/qa/map.png");
+    app.action(VK_ESCAPE);good&=!app.map;
+    app.action(VK_ESCAPE);good&=app.paused;
+    app.gpu.render(app.world,app.player,12.3f,false,app.paused,true,true,L"previews/qa/pause.png");
+    good&=adaptive();
+    bool logged=logging();
+    std::cout<<"Performance log, spike, F9 and pause/map exclusion "<<logged<<"\n";
+    good&=logged;
+    app.pause(true);
+    app.action('Q');good&=app.quit;
+    std::cout<<"resize, mode switches, pause and exit "<<good<<"\n";
+    DestroyWindow(wnd);CoUninitialize();
+    std::cout<<(good?"PASS":"FAIL")<<std::endl;
+    return !good;
+}

@@ -1,0 +1,513 @@
+#include "draw.hpp"
+#include "sound.hpp"
+#include "diagnostics.hpp"
+#include <chrono>
+#include <filesystem>
+#include <cmath>
+
+namespace village {
+using Clock=std::chrono::steady_clock;
+static PerformanceLog logbook;
+struct Pacer {
+    HANDLE timer=CreateWaitableTimerExW(nullptr,nullptr,CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,TIMER_ALL_ACCESS);
+    Clock::time_point next=Clock::now();
+    ~Pacer(){if(timer)CloseHandle(timer);}
+    void wait(){
+        using namespace std::chrono;
+        next+=nanoseconds(16666667);
+        auto now=Clock::now();
+        if(next<now-milliseconds(17)){next=now;return;}
+        if(timer&&next-now>microseconds(530)){
+            LARGE_INTEGER due{};due.QuadPart=-duration_cast<nanoseconds>(next-now-microseconds(290)).count()/100;
+            if(SetWaitableTimer(timer,&due,0,nullptr,nullptr,FALSE))WaitForSingleObject(timer,22);
+        }else if(!timer&&next-now>milliseconds(2))Sleep(DWORD(duration_cast<milliseconds>(next-now).count()-1));
+        while(Clock::now()<next)YieldProcessor();
+    }
+};
+// Only sustained load should reduce detail. The first frame after loading,
+// a modal window operation, and a single compile hitch are poor predictors.
+struct Adaptive {
+    int slow=0,stable=0,hold=0;
+    void reset(){slow=stable=hold=0;}
+    const char* sample(Renderer& gpu,float fps,double gpuMs=0){
+        if(fps<54){
+            ++slow;stable=0;
+            if(slow<(fps<36?2:3))return nullptr;
+            slow=0;hold=25;
+            if(gpu.supersample){
+                gpu.supersample=false;gpu.resize(gpu.width,gpu.height);
+                return "AUTO sustained low FPS, supersample off";
+            }
+            if(!gpu.economy){
+                gpu.quality(true);
+                return "AUTO sustained low FPS, economy on, single sample";
+            }
+            if(gpu.percent<=50)return nullptr;
+            // Choose a conservative step, with a larger cut below 30 fps.
+            int target=gpu.percent>85?85:gpu.percent>70?70:gpu.percent>60?60:50;
+            if(fps<30)target=min(target,60);
+            gpu.quality(true,target);
+            return "AUTO sustained low FPS, reduced 3D resolution";
+        }
+        slow=0;
+        if(hold>0){--hold;return nullptr;}
+        if(gpu.percent>=100||fps<59||gpuMs<=0||gpuMs>10.5){stable=0;return nullptr;}
+        if(++stable<12)return nullptr;
+        stable=0;
+        gpu.quality(true,gpu.percent<60?60:gpu.percent<70?70:gpu.percent<85?85:100);
+        return "AUTO GPU headroom, raised 3D resolution";
+    }
+};
+struct App {
+    Adaptive adaptive;
+    HWND window=nullptr;
+    bool keys[256]{},paused=true,map=false,show=true,ready=false,quit=false,full=false;
+    RECT saved{};
+    World world;
+    Renderer gpu;
+    Sound sound;
+    bool muted=false;
+    Player player;
+    float clock=0;
+    void capture(bool on){
+        if(!ready)return;
+        if(!on){ClipCursor(nullptr);SetCursor(LoadCursor(nullptr,IDC_ARROW));return;}
+        RECT rc;GetClientRect(window,&rc);MapWindowPoints(window,nullptr,(POINT*)&rc,2);
+        ClipCursor(&rc);SetCursor(nullptr);
+    }
+    void pause(bool on){
+        paused=on;map=false;std::fill_n(keys,256,false);
+        capture(!on);
+    }
+    void fullscreen(){
+        if(!full){
+            GetWindowRect(window,&saved);
+            MONITORINFO m{sizeof(m)};GetMonitorInfo(MonitorFromWindow(window,MONITOR_DEFAULTTONEAREST),&m);
+            RECT r=m.rcMonitor;
+            SetWindowLongPtrW(window,GWL_STYLE,WS_POPUP|WS_VISIBLE);
+            SetWindowPos(window,HWND_TOP,r.left,r.top,r.right-r.left,r.bottom-r.top,SWP_FRAMECHANGED);
+        }else{
+            SetWindowLongPtrW(window,GWL_STYLE,WS_OVERLAPPEDWINDOW|WS_VISIBLE);
+            SetWindowPos(window,nullptr,saved.left,saved.top,saved.right-saved.left,saved.bottom-saved.top,SWP_FRAMECHANGED|SWP_NOZORDER);
+        }
+        full=!full;
+        if(!paused)capture(true);
+    }
+    void action(UINT key){
+        if(key==VK_F9){logbook.bookmark(player);return;}
+        if(key==VK_F10){if(ready)pause(true);logbook.showFolder(window);return;}
+        if(key=='G'){player.weather=(player.weather+1)%3;return;}
+        if(key==VK_F7){
+            adaptive.reset();gpu.supersample=false;gpu.quality(!gpu.economy);
+            logbook.event("EVENT manual quality toggle");return;
+        }
+        if(key=='L'){world.live=!world.live;world.lastTime=-1;world.nearCars.clear();return;}
+        if(key=='N'){muted=!muted;return;}
+        if(key=='T'){player.seasonLight=(player.seasonLight+1)%3;return;}
+        if(key==VK_F8){adaptive.reset();gpu.supersample=!gpu.supersample;gpu.resize(gpu.width,gpu.height);return;}
+        if(key==VK_F11){fullscreen();return;}
+        if(key==VK_ESCAPE){
+            if(map)map=false;else pause(!paused);return;
+        }
+        if(paused&&key=='Q'){quit=true;return;}
+        if(paused&&(key==VK_RETURN||key=='W'||key=='A'||key=='S'||key=='D'))pause(false);
+        if(key=='M'){if(paused)pause(false);map=!map;}
+        if(key=='R'||(key>='1'&&key<='9')){
+            player.reset(key=='R'?0:key-'1');pause(false);
+        }
+        if(key=='H'){
+            if(!show){show=true;gpu.minimal=false;}
+            else if(!gpu.minimal)gpu.minimal=true;
+            else {show=false;gpu.minimal=false;}
+        }
+        if(key==VK_F12){
+            logbook.event("EVENT screenshot");
+            CreateDirectoryW(L"captures",nullptr);
+            SYSTEMTIME t{};GetLocalTime(&t);wchar_t path[100];
+            swprintf_s(path,L"captures\\%04d%02d%02d-%02d%02d%02d-%03d.png",t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond,t.wMilliseconds);
+            bool cached=gpu.minimal;
+            gpu.minimal=true;
+            gpu.render(world,player,clock,false,false,false,keys[VK_SHIFT],path);
+            gpu.minimal=cached;
+        }
+    }
+    void update(float dt){
+        if(!paused&&!map){
+            clock+=dt;
+            player.yaw+=(int(keys[VK_RIGHT])-int(keys[VK_LEFT]))*dt*1.9f;
+            player.pitch=clamp(player.pitch+(int(keys[VK_UP])-int(keys[VK_DOWN]))*dt*1.34f,-1.45f,1.45f);
+            player.move(world,dt,float(keys['W'])-keys['S'],float(keys['D'])-keys['A'],keys[VK_SHIFT]);
+        }
+    }
+    void tick(float dt){
+        auto* t=logbook.begin({paused,map,full,show,world.live,!muted&&sound.device},player);
+        update(dt);
+        world.simulate(clock,player.p);
+        if(t)t->audio=Clock::now();
+        sound.stream(world,player,!paused&&!map&&!muted);
+        gpu.silent=muted||!sound.device;
+        gpu.render(world,player,clock,map,paused,true,show,nullptr,0,true,t?&t->render:nullptr);
+    }
+    void test(bool snapshots,bool profile);
+    void tour(bool audioOnly,bool storyboard);
+};
+static App app;
+// Same frame path and 60 Hz pacer as play. Compare a reproducible route
+// without mouse capture, automatic quality changes or a sound device.
+static void diagnose(){
+    app.paused=false;
+    const bool initial=app.gpu.economy;
+    struct Scene {int weather,width;bool light;const char* name;int percent=100;};
+    const Scene cases[]={
+        {0,1920,initial,"CASE 1 clear 1080p initial"},
+        {1,1920,initial,"CASE 2 rain 1080p initial"},
+        {1,1920,true,   "CASE 3 rain 1080p economy"},
+        {1,1280,true,   "CASE 4 rain 720p economy"},
+        {2,1920,initial,"CASE 5 snow 1080p initial"},
+        {0,1728,initial,"CASE 6 intersection 972p initial"},
+        {0,1728,true,   "CASE 7 intersection 972p economy"},
+        {0,1728,true,   "CASE 8 intersection 972p economy 60%",60}
+    };
+    for(const auto& c:cases){
+        logbook.beginCase(c.name);
+        app.gpu.economy=c.light;
+        app.gpu.percent=c.percent;
+        app.gpu.resize(c.width,c.width*9/16);
+        app.player.reset(0);app.player.p={44.f,3.55f};
+        app.player.weather=c.weather;app.player.seasonLight=0;
+        app.world.lastTime=-1;app.clock=0;
+        app.gpu.lastLight=-1;
+        bool fixed=c.width==1728;
+        if(fixed){
+            app.player.p={0,0};app.player.yaw=-58.10f*rad;app.player.pitch=-10.98f*rad;
+        }else app.player.yaw=270*rad;
+        // Settle first-use driver work before each timed section.
+        for(int i=0;i<6;++i)app.gpu.render(app.world,app.player,0,false,false,true,true);
+        logbook.event("CASE measurement begins");
+        Pacer pacer;
+        auto start=Clock::now(),last=start;
+        do{
+            auto now=Clock::now();
+            float dt=std::chrono::duration<float>(now-last).count();
+            last=now;
+            app.keys['W']=app.keys[VK_SHIFT]=!fixed;
+            if(!fixed)app.player.yaw=270*rad+.18f*sinf(app.clock*1.6f);
+            app.tick(min(dt,.08f));
+            pacer.wait();
+            logbook.end(app.player);
+        }while(Clock::now()-start<std::chrono::milliseconds(3400));
+    }
+}
+static LRESULT CALLBACK proc(HWND wnd,UINT m,WPARAM w,LPARAM l){
+    if(!app.ready)return DefWindowProc(wnd,m,w,l);
+    switch(m){
+    case WM_SETCURSOR:if(!app.paused&&LOWORD(l)==HTCLIENT){SetCursor(nullptr);return TRUE;}break;
+    case WM_INPUT:{
+        RAWINPUT ri{};UINT size=sizeof ri;
+        if(!app.paused&&!app.map&&GetRawInputData((HRAWINPUT)l,RID_INPUT,&ri,&size,sizeof(RAWINPUTHEADER))==sizeof(ri)&&ri.header.dwType==RIM_TYPEMOUSE&&!(ri.data.mouse.usFlags&MOUSE_MOVE_ABSOLUTE)){
+            app.player.yaw+=ri.data.mouse.lLastX*.00178f;
+            app.player.pitch=clamp(app.player.pitch-ri.data.mouse.lLastY*.00178f,-1.45f,1.45f);
+        }
+        break;
+    }
+    case WM_KEYDOWN:if(w<256){if(!(l&(1<<30)))app.action(UINT(w));app.keys[w]=true;}return 0;
+    case WM_KEYUP:if(w<256)app.keys[w]=false;return 0;
+    case WM_LBUTTONDOWN:if(app.paused)app.pause(false);return 0;
+    case WM_KILLFOCUS:app.pause(true);return 0;
+    case WM_ENTERSIZEMOVE:logbook.event("WINDOW move/resize begin");break;
+    case WM_EXITSIZEMOVE:logbook.event("WINDOW move/resize end");break;
+    case WM_ENTERMENULOOP:logbook.event("WINDOW menu begin");break;
+    case WM_EXITMENULOOP:logbook.event("WINDOW menu end");break;
+    case WM_SIZE:
+        if(w!=SIZE_MINIMIZED){app.gpu.resize(LOWORD(l),HIWORD(l));if(!app.paused)app.capture(true);}
+        else app.pause(true);return 0;
+    case WM_GETMINMAXINFO:((MINMAXINFO*)l)->ptMinTrackSize={864,542};return 0;
+    case WM_CLOSE:case WM_DESTROY:app.quit=true;return 0;
+    }
+    return DefWindowProc(wnd,m,w,l);
+}
+void App::tour(bool audioOnly,bool storyboard){
+    std::filesystem::create_directories(L"previews/frames");
+    std::ofstream trace("previews/frames/path.txt");
+    std::ofstream audio("previews/frames/sound.pcm",std::ios::binary);
+    struct Take{V p;float heading,from,to,pitch,tilt;int sky,hour;float run,walk;};
+    constexpr Take shots[]={
+        {{0,0},270,26,-32,7,2,0,0,0,4.18f},
+        {{.5f,18.22f},90,37,104,5,-3,1,2,0,4.55f},
+        {{-6.16f,52},180,168,199,1,5,2,0,2.6f,4.93f},
+        {{-5,6.92f},270,248,302,4,10,0,1,0,4.74f},
+        {{-19.9f,16.11f},90,101,139,7,3,2,2,0,2.81f},
+        {{-15,13.8f},270,305,351,5,-2,1,0,0,4.89f},
+        {{-95,-119},266,228,270,2,4,1,2,0,4.91f},
+        {{-12,9},0,324,387,5,4,1,2,0,3.24f}
+    };
+    constexpr int duration=330;
+    constexpr int frames=int(std::size(shots))*duration;
+    auto ease=[](float x){x=clamp(x,0.f,1.f);return x*x*(3-2*x);};
+    std::ofstream movie;
+    ComPtr<ID3D11Texture2D> staging;
+    if(!audioOnly){
+        gpu.minimal=true;gpu.supersample=!gpu.economy;gpu.resize(1920,1080);
+        if(!storyboard){
+            movie.open("previews/frames/walk.rgba",std::ios::binary);
+            D3D11_TEXTURE2D_DESC d{};gpu.buffer->GetDesc(&d);
+            d.BindFlags=0;d.MiscFlags=0;d.Usage=D3D11_USAGE_STAGING;d.CPUAccessFlags=D3D11_CPU_ACCESS_READ;
+            if(FAILED(gpu.device->CreateTexture2D(&d,nullptr,&staging)))throw std::runtime_error("Video readback failed");
+        }
+    }
+    for(int i=0;i<frames;++i){
+        int cut=i/duration,j=i%duration;
+        const auto& shot=shots[cut];
+        const float dt=1.f/60,t=i*dt,s=j*dt;
+        if(!j){
+            player={};player.p=shot.p;player.seasonLight=shot.hour;player.weather=shot.sky;
+            world.nearCars.clear();
+            gpu.lastLight=-1;
+        }
+        player.yaw=rad*shot.heading;
+        player.move(world,dt,s<shot.walk?1.f:0.f,0,s<shot.run);
+        float pan=ease((s-.12f)/5.21f);
+        player.yaw=rad*(shot.from+(shot.to-shot.from)*pan);
+        player.pitch=rad*(shot.pitch+(shot.tilt-shot.pitch)*ease((s-.36f)/4.7f));
+        int16_t samples[1600];world.simulate(t,player.p);
+        sound.mix(world,player,true,samples,800);
+        audio.write((char*)samples,sizeof(samples));
+        if(i%30==0)trace<<i<<"  "<<player.p.x<<"  "<<player.p.z<<"   "<<player.speed<<'\n';
+        if(audioOnly)continue;
+        if(storyboard){
+            if(j!=0&&j!=165&&j!=329)continue;
+            wchar_t path[128];swprintf_s(path,L"previews/frames/board-%02d.png",cut*3+(j==0?0:j==165?1:2));
+            gpu.render(world,player,t,false,false,false,true,path);continue;
+        }
+        gpu.render(world,player,t,false,false,false,true,nullptr,0,false);
+        gpu.ctx->CopyResource(staging.Get(),gpu.buffer.Get());
+        D3D11_MAPPED_SUBRESOURCE source{};
+        if(FAILED(gpu.ctx->Map(staging.Get(),0,D3D11_MAP_READ,0,&source)))throw std::runtime_error("Tour capture failed");
+        if(source.RowPitch==1920*4)movie.write((char*)source.pData,1920*1080*4);
+        else for(int y=0;y<1080;y++)movie.write((char*)source.pData+size_t(y)*source.RowPitch,1920*4);
+        gpu.ctx->Unmap(staging.Get(),0);
+        if(!movie||!audio)throw std::runtime_error("Insufficient space to export the tour");
+    }
+}
+void App::test(bool snapshots,bool profile){
+    if(profile||snapshots)gpu.resize(1920,1080);
+    std::ofstream log(profile?"performance.txt":"test-results.txt");
+    char card[512]{};WideCharToMultiByte(CP_UTF8,0,gpu.adapter.c_str(),-1,card,sizeof card,nullptr,nullptr);
+    log<<"Dongtan 8Q99632F+P4X, 37.2018625 N 127.072859375 E\n"<<card<<"  "<<gpu.width<<"x"<<gpu.height<<" MSAA "<<gpu.samples<<"x\n";
+    log<<"buildings "<<(world.localBuildings?"local":"preview")<<" compact_textures "<<gpu.compactTextures<<"\n";
+    log<<"triangles "<<gpu.triangles<<"  batches "<<world.batches.size()<<"  barriers "<<world.barriers.size()<<"  lights "<<world.lights.size()<<"\n";
+    for(char type:std::string("BRFS"))log<<type<<" "<<std::count_if(world.data.begin(),world.data.end(),[&](auto& f){return f.type==type;})<<"  ";
+    log<<std::endl;
+    bool ok=true;
+    for(int i=0;i<9;i++){
+        player.reset(i);
+        bool valid=world.validSpawn(player.p);
+        log<<"spawn "<<i+1<<"  "<<player.p.x<<" "<<player.p.z<<(valid?" ok":" blocked")<<"\n";
+        ok&=valid;
+    }
+    for(int i=0;i<2;i++){
+        player.reset(1);player.yaw=0;
+        for(int j=0;j<120;j++)player.move(world,1/60.f,1,0,i>0);
+        float d=(player.p-spots[1].p).len();
+        log<<(i?"run ":"walk ")<<d<<" m / 2 s\n";ok&=fabsf(d-(i?10.85f:3.33f))<.28f;
+    }
+    V a={-10,6};
+    for(int i=0;i<390;i++)a=world.step(a,{.07f,.1f});
+    log<<"wall collision "<<a.x<<" "<<a.z<<"\n";ok&=a.x<6;
+    World edge;V p=edge.step({499.97f,0},{.08f,0});ok&=p.len()<=500;
+    for(int k=0;k<3;k++){action('G');ok&=player.weather==(k+1)%3;}
+    log<<"movement, collision, weather cycle, radius "<<(ok?"PASS":"FAIL")<<std::endl;
+    if(snapshots){
+        std::filesystem::create_directories("previews");
+        for(int mode=0;mode<3;mode++)for(int j=0;j<9;j++){
+            wchar_t path[100];swprintf_s(path,L"previews/view-%d.png",mode*9+j+1);
+            player.reset(j);player.seasonLight=0;player.weather=mode;world.lastTime=-1;
+            gpu.render(world,player,j==1||j==4?9.6f:4.2f,false,false,false,false,path);
+        }
+        player.reset(0);player.seasonLight=2;player.weather=1;
+        gpu.render(world,player,4.21f,false,false,false,false,L"previews/night.png");
+        gpu.render(world,player,4.21f,false,false,true,true,L"previews/hud.png");
+        gpu.render(world,player,4.21f,true,false,true,true,L"previews/map.png");
+        gpu.minimal=true;
+        gpu.render(world,player,4.21f,false,false,false,true,L"previews/minimap.png");
+        gpu.minimal=false;
+    }
+    D3D11_QUERY_DESC eventDesc{D3D11_QUERY_EVENT,0};ComPtr<ID3D11Query> sync;
+    if(FAILED(gpu.device->CreateQuery(&eventDesc,&sync)))throw std::runtime_error("GPU sync query failed");
+    auto drain=[&](){
+        gpu.ctx->End(sync.Get());gpu.ctx->Flush();
+        HRESULT hr=S_FALSE;
+        while((hr=gpu.ctx->GetData(sync.Get(),nullptr,0,0))==S_FALSE)SwitchToThread();
+        if(FAILED(hr))throw std::runtime_error("Render failed");
+    };
+    for(int sky=0;sky<3;sky++){
+        player.reset(2);player.p={44,3.55f};player.weather=sky;player.seasonLight=0;
+        vector<double> ms;int n=profile?300:8;
+        for(int j=0;j<10;j++)gpu.render(world,player,float(j)/60,false,false,true,true,nullptr,0,false);
+        drain();
+        D3D11_QUERY_DESC qdesc{D3D11_QUERY_TIMESTAMP_DISJOINT,0};
+        ComPtr<ID3D11Query> period;
+        if(FAILED(gpu.device->CreateQuery(&qdesc,&period)))throw std::runtime_error("Missing GPU timer");
+        qdesc.Query=D3D11_QUERY_TIMESTAMP;
+        vector<ComPtr<ID3D11Query>> stamps(n*2);
+        for(auto& q:stamps)if(FAILED(gpu.device->CreateQuery(&qdesc,&q)))throw std::runtime_error("Missing GPU timestamps");
+        gpu.ctx->Begin(period.Get());
+        vector<double> cpu,intervals;Pacer cap;
+        auto start=Clock::now();
+        for(int i=0;i<n;i++){
+            auto a=Clock::now();
+            player.yaw=270*rad;player.move(world,1/60.f,1,0,true);player.yaw+=.47f*sinf(i*.024f);
+            gpu.ctx->End(stamps[i*2].Get());
+            gpu.render(world,player,(10+i)/60.f,false,false,true,true,nullptr,0,false);
+            gpu.ctx->End(stamps[i*2+1].Get());
+            if(profile&&FAILED(gpu.swap->Present(0,0)))throw std::runtime_error("Present failed");
+            cpu.push_back(std::chrono::duration<double,std::milli>(Clock::now()-a).count());
+            if(profile)cap.wait();
+            intervals.push_back(std::chrono::duration<double,std::milli>(Clock::now()-a).count());
+        }
+        gpu.ctx->End(period.Get());drain();
+        double elapsed=std::chrono::duration<double>(Clock::now()-start).count(),sum=0;
+        D3D11_QUERY_DATA_TIMESTAMP_DISJOINT periodInfo{};
+        if(gpu.ctx->GetData(period.Get(),&periodInfo,sizeof(periodInfo),0)!=S_OK||periodInfo.Disjoint)
+            throw std::runtime_error("Unstable GPU timestamp");
+        for(int i=0;i<n;++i){
+            UINT64 t1=0,t2=0;
+            if(gpu.ctx->GetData(stamps[2*i].Get(),&t1,sizeof t1,0)!=S_OK||
+               gpu.ctx->GetData(stamps[2*i+1].Get(),&t2,sizeof t2,0)!=S_OK)throw std::runtime_error("Could not read GPU time");
+            ms.push_back(1000.*(t2-t1)/periodInfo.Frequency);
+        }
+        for(double v:ms)sum+=v;
+        std::sort(ms.begin(),ms.end());std::sort(cpu.begin(),cpu.end());std::sort(intervals.begin(),intervals.end());
+        log<<(sky==0?"clear":sky==1?"rain":"snow")<<" n="<<n<<" GPU ms mean "<<sum/n<<" p95 "<<ms[n*95/100]<<" p99 "<<ms[n*99/100]<<" max "<<ms.back()<<" over 16.67ms "<<std::count_if(ms.begin(),ms.end(),[](double v){return v>16.66667;})<<" CPU submit p95 "<<cpu[n*95/100];
+        if(profile)log<<" frame interval p95 "<<intervals[n*95/100]<<" p99 "<<intervals[n*99/100]<<" max "<<intervals.back()<<"  paced fps "<<n/elapsed;
+        log<<std::endl;
+    }
+    if(!ok)throw std::runtime_error("Scene test failed. See test-results.txt");
+}
+}
+
+int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
+    using namespace village;
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
+    bool bake=wcsstr(args,L"--pack-shaders")!=nullptr;
+    bool tour=wcsstr(args,L"--tour")!=nullptr;
+    bool profile=wcsstr(args,L"--perf")!=nullptr;
+    bool study=wcsstr(args,L"--study")!=nullptr;
+    bool diagnostic=wcsstr(args,L"--diagnose")!=nullptr;
+    bool shots=wcsstr(args,L"--shots")!=nullptr,test=diagnostic||bake||study||tour||shots||profile||wcsstr(args,L"--test")!=nullptr;
+    wchar_t exe[32768]{};GetModuleFileNameW(nullptr,exe,32768);
+    int result=0;
+    try{
+        std::filesystem::current_path(std::filesystem::path(exe).parent_path());
+        if(bake){packShaders();CoUninitialize();return 0;}
+        if(diagnostic){if(!logbook.open("diagnose"))throw std::runtime_error("Cannot write diagnostics");}
+        else if(!test&&!wcsstr(args,L"--no-log"))logbook.open("play");
+        WNDCLASS wc{};wc.lpfnWndProc=proc;wc.hInstance=instance;wc.lpszClassName=L"DongtanPlus";
+        wc.hCursor=LoadCursor(nullptr,IDC_ARROW);wc.hIcon=LoadIcon(nullptr,IDI_APPLICATION);
+        RegisterClass(&wc);
+        int sx=GetSystemMetrics(SM_CXSCREEN),sy=GetSystemMetrics(SM_CYSCREEN);
+        int width=test?1920:min(1728,min(sx-110,(sy-145)*16/9));
+        RECT r{0,0,width,width*9/16};AdjustWindowRect(&r,WS_OVERLAPPEDWINDOW,FALSE);
+        auto wnd=CreateWindowW(wc.lpszClassName,L"동탄   ·   메타폴리스로     /     Dongtan Plus",WS_OVERLAPPEDWINDOW,
+            (sx-width)/2,(sy-width*9/16)/2-20,r.right-r.left,r.bottom-r.top,nullptr,nullptr,instance,nullptr);
+        if(!wnd)throw std::runtime_error("Could not create window");
+        app.window=wnd;
+        logbook.event("LOAD building world");
+        app.world.build();
+        logbook.event(app.world.localBuildings?"MAP local buildings":"MAP preview buildings");
+        logbook.event("LOAD creating graphics device and resources");
+        app.gpu.init(wnd,app.world,[](Renderer& gpu){logbook.device(gpu);});
+        logbook.event("LOAD graphics ready");
+        app.player.reset(0);
+        if(study){
+            std::filesystem::create_directories("previews");
+            std::ifstream input("study.txt");
+            int id,weather,tod; float x,z,yaw,pitch,h,time;
+            while(input>>id>>x>>z>>yaw>>pitch>>h>>weather>>tod>>time){
+                app.player.p={x,z};app.player.seasonLight=tod;app.player.weather=weather;
+                app.player.yaw=yaw*rad;app.player.pitch=pitch*rad;
+                wchar_t path[100];swprintf_s(path,L"previews/s-%d.png",id);
+                app.gpu.lastLight=-1;
+                app.gpu.minimal=id>=200;
+                app.gpu.render(app.world,app.player,time,false,false,id>=100,id>=100,path,h);
+            }
+        }
+        else if(tour)app.tour(wcsstr(args,L"--tour-audio")!=nullptr,wcsstr(args,L"--tour-board")!=nullptr);
+        else if(diagnostic)diagnose();
+        else if(test)app.test(shots,profile);
+        else{
+            RAWINPUTDEVICE rid{1,2,0,wnd};
+            if(!RegisterRawInputDevices(&rid,1,sizeof rid))throw std::runtime_error("Raw mouse unavailable");
+            // Prepare the first shadow cascades and six environment faces
+            // before accepting input. Do not treat initialization as gameplay.
+            logbook.event("LOAD first view");
+            app.gpu.render(app.world,app.player,0,false,false,true,true);
+            logbook.event(app.sound.start()?"LOAD audio ready":"LOAD audio unavailable");
+            app.ready=true;ShowWindow(wnd,SW_SHOW);UpdateWindow(wnd);
+            app.pause(GetForegroundWindow()!=wnd);
+            auto last=std::chrono::steady_clock::now();
+            Pacer cap;int frames=0;auto sample=last;bool first=true;
+            logbook.event(cap.timer?"PLAY cap=60 timer=high_resolution":"PLAY cap=60 timer=sleep");
+            while(!app.quit){
+                MSG msg{};
+                auto pump=Clock::now();
+                double longest=0;unsigned slowMessage=0,messages=0;
+                while(PeekMessage(&msg,nullptr,0,0,PM_REMOVE)){
+                    if(msg.message==WM_QUIT)app.quit=true;
+                    auto dispatch=Clock::now();
+                    TranslateMessage(&msg);DispatchMessage(&msg);
+                    auto after=Clock::now();
+                    double cost=std::chrono::duration<double,std::milli>(after-dispatch).count();
+                    if(cost>longest){longest=cost;slowMessage=msg.message;}
+                    // Bound input dispatch time without discarding any queued input.
+                    if(++messages>=256&&after-pump>std::chrono::milliseconds(3))break;
+                }
+                if(app.quit)break;
+                if(IsIconic(wnd)){logbook.minimized();WaitMessage();first=true;continue;}
+                auto now=Clock::now();
+                double pumpMs=std::chrono::duration<double,std::milli>(now-pump).count();
+                if(pumpMs>15){
+                    char event[160]{};
+                    sprintf_s(event,"PUMP ms=%.2f messages=%u longest_message=0x%04X dispatch_ms=%.2f",
+                              pumpMs,messages,slowMessage,longest);
+                    logbook.event(event);
+                }
+                float dt=std::chrono::duration<float>(now-last).count();last=now;
+                app.tick(min(.08f,dt));
+                if(app.paused){Sleep(36);sample=cap.next=Clock::now();frames=0;first=true;continue;}
+                cap.wait();logbook.end(app.player);
+                if(app.map||first||pumpMs>100){
+                    sample=Clock::now();frames=0;first=false;app.adaptive.reset();continue;
+                }
+                ++frames;
+                float duration=std::chrono::duration<float>(Clock::now()-sample).count();
+                if(duration>=.6f){
+                    app.player.fps=frames/duration;
+                    if(auto change=app.adaptive.sample(app.gpu,app.player.fps,logbook.recentGpuMs())){
+                        logbook.event(change);
+                        cap.next=Clock::now();
+                    }
+                    sample=Clock::now();frames=0;
+                }
+            }
+            app.sound.close();app.capture(false);
+        }
+        logbook.finish(false,diagnostic&&wcsstr(args,L"--open-logs")?wnd:nullptr);
+        app.ready=false;DestroyWindow(wnd);
+    }catch(const std::exception& e){
+        if(!test)ClipCursor(nullptr);
+        logbook.event("ERROR");
+        logbook.event(e.what());
+        if(app.gpu.device){
+            char reason[96]{};
+            sprintf_s(reason,"device_removed_reason=0x%08X",(unsigned)app.gpu.device->GetDeviceRemovedReason());
+            logbook.event(reason);
+        }
+        logbook.finish(true);
+        std::ofstream("last-error.txt")<<e.what();
+        if(!test)MessageBoxA(nullptr,e.what(),"Dongtan Plus",MB_ICONERROR);
+        result=1;
+    }
+    CoUninitialize();return result;
+}
