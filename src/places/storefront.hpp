@@ -1,0 +1,24 @@
+#pragma once
+#include "../world.hpp"
+
+namespace village::places {
+// Metres along a single wall. Leave the shared masonry pier outside the glass.
+struct Front {
+    float left,right,centre,width,head;
+    bool automatic;
+    float jamb(float side)const{return centre+side*width*.5f;}
+};
+inline Front layout(float bay,int shop,bool display,unsigned variant){
+    const bool automatic=shop==0||shop==21||shop==3||shop==2||shop==40||shop==44;
+    const float width=display?0.f:bay<3.8f?1.12f:automatic?2.08f:bay<5?1.76f:1.91f;
+    const float offset=bay<4.8f||shop==3?0.f:shop==2?.18f:variant%3==0?-.16f:.15f;
+    const float left=-bay*.5f+.29f,right=bay*.5f-.12f;
+    const float centre=clamp(offset*bay,left+.18f+width*.5f,right-.18f-width*.5f);
+    return {left,right,centre,width,automatic?2.46f:2.59f,automatic};
+}
+
+void storefront(World&,const Front&,V q,V u,float floor,int shop,unsigned room,uint32_t trim,
+                bool poster,unsigned advert,bool canopy,bool arch);
+void hangingSign(World&,V anchor,V u,float y,unsigned sign,bool tall);
+void roofPlant(World&,const Feature&,V centre,float top);
+}
