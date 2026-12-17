@@ -1,4 +1,5 @@
 #include "../draw.hpp"
+#include "survey.hpp"
 namespace village {
 void Canvas::signs(){
     struct Panel{const wchar_t* name;int bg,fg;const wchar_t* sub;};
@@ -41,12 +42,35 @@ void Canvas::signs(){
         int x=i%4*896,y=i/4*256;
         auto& a=art[i];rect(x,y,896,256,a.bg);int n=lstrlenW(a.name);
         int fs=min(155,(i==1||i==7?1330:820)/n);
+        if(i>=32&&i<=55){
+            // Preserve the numbered B artwork as a header. The legacy fictional
+            // shop faces are no longer sampled as full tiles by the scene.
+            text(a.name,x+280,y+4,44,a.fg,true,800);
+            text(a.sub,x+705,y+12,30,a.fg,true,500);
+            rect(x,y+69,896,187,0x19232a);
+            continue;
+        }
         if(!i){
             rect(x+5,y+120,183,32,0x20c9cf);rect(x+708,y+120,182,32,0x20c9cf);
             text(L"GS",x+339,y+12,157,0xf4f9ff,true,900);text(L"25",x+533,y+12,157,0x6cd9ed,true,900);
         }else text(a.name,x+448,y+94-int(fs*.65f),fs,a.fg,true,i==7?450:800);
         text(a.sub,x+448,y+177,44,i? a.fg:0xd4f1eb,true,500);
         line(x+3,y+5,x+892,y+5,0x726e68,3);line(x+3,y+250,x+892,y+250,0x151716,4);
+    }
+    const auto& labels=places::survey().labels;
+    for(int i=0;i<int(labels.size());++i){
+        auto r=places::labelRect(i);
+        int x=r.tile%4*896+r.x,y=r.tile/4*256+r.y;
+        wchar_t title[128]{};
+        int n=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,labels[i].c_str(),-1,title,128);
+        if(n<=1)continue;
+        // Budget one em per character and clip wide Hangul and unit numbers to
+        // one cell. Avoid spilling glyphs into the adjacent tenant at any mip.
+        int saved=SaveDC(dc);
+        IntersectClipRect(dc,x+7,y+3,x+217,y+33);
+        int size=clamp(212/(n-1),12,22);
+        text(title,x+112,y+(32-size)/2,size,0xffedce,true,650);
+        RestoreDC(dc,saved);
     }
 }
 }
