@@ -1,6 +1,7 @@
 #include "../src/main.cpp"
 #include <iostream>
 #include "corner-play.hpp"
+#include "parking-play.hpp"
 using namespace village;
 int main(int argc,char** argv){
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -14,7 +15,11 @@ int main(int argc,char** argv){
         return false;
     };
     bool play=flag("--corner-play"),estates=flag("--estates"),closeups=flag("--closeups");
-    if(play&&!logbook.open("corner-play"))return 1;
+    bool parking=flag("--parking-play");
+    int minutes=10;
+    for(int i=1;i<argc;i++)if(std::string(argv[i]).starts_with("--minutes="))minutes=atoi(argv[i]+10);
+    if(minutes<1||minutes>480)return 2;
+    if((play||parking)&&!logbook.open(parking?"parking-play":"corner-play"))return 1;
     app.world.build();
     app.gpu.init(wnd,app.world,[](Renderer& r){logbook.device(r);});
 
@@ -23,8 +28,8 @@ int main(int argc,char** argv){
     std::cout<<"Map "<<(app.world.localBuildings?"local":"preview")<<", compact_textures "<<app.gpu.compactTextures
              <<", MSAA "<<app.gpu.samples<<"x, adapter_used_start_MiB "
              <<(app.gpu.startupUsage<0?-1:app.gpu.startupUsage/1048576)<<"\n";
-    if(play){
-        bool success=cornerPlay(wnd);
+    if(play||parking){
+        bool success=parking?parkingPlay(wnd,minutes,flag("--hidden")):cornerPlay(wnd);
         logbook.finish(!success);
         if(IsWindow(wnd))DestroyWindow(wnd);
         CoUninitialize();
@@ -52,7 +57,7 @@ int main(int argc,char** argv){
         p.weather=(k+1)%3;p.seasonLight=(2+k/3)%3;
         auto draw=[&](){
             app.clock+=1.f/60;
-            app.gpu.render(app.world,p,app.clock,false,false,true,true);
+            app.gpu.render(app.world,p,float(app.clock),false,false,true,true);
         };
         for(int i=0;i<10;i++)draw();
         vector<double> gaps;gaps.reserve(count);
