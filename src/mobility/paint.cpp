@@ -1,3 +1,4 @@
+#include "estate.hpp"
 #include "streets.hpp"
 
 namespace village::mobility {
@@ -125,6 +126,7 @@ void alleys(World& w){
     // Paint only continuous curb-side asphalt. The outer probe stops a stripe
     // across a side street, loading entrance or an intersecting carriageway.
     for(auto& f:w.data)if(f.type=='R'&&f.width<=7.5f){
+        if(f.id==1496||std::find(std::begin(entries),std::end(entries),f.id)!=std::end(entries))continue;
         for(size_t j=1;j<f.pts.size();j++){
             V a=f.pts[j-1],b=f.pts[j],u=(b-a).unit();
             if(nearest({},a,b).len()>365)continue;

@@ -1,3 +1,4 @@
+#include "estate.hpp"
 #include "streets.hpp"
 namespace village {
 void World::marking(V a,V b,float width,uint32_t color,float gap){
@@ -14,7 +15,23 @@ void World::marking(V a,V b,float width,uint32_t color,float gap){
 }
 void World::roads(){
     constexpr uint32_t white=0xfffdf1,yellow=0xefae2e;
+    mobility::prepareEstates(*this);
     mobility::curbs(*this);
+    auto edgeLine=[&](V a,V b,float width){
+        V u=(b-a).unit();float d=0,length=(b-a).len();
+        vector<float> cuts;
+        for(int id:mobility::entries){
+            auto e=mobility::entrance(*this,id);
+            float t=dot(e.start-a,u);
+            if(t>0&&t<length&&e.contains(a+u*t))cuts.push_back(t);
+        }
+        std::sort(cuts.begin(),cuts.end());
+        for(float t:cuts){
+            if(t-d>4.7f)marking(a+u*d,a+u*(t-4.7f),width,yellow);
+            d=t+4.7f;
+        }
+        if(d<length)marking(a+u*d,b,width,yellow);
+    };
     auto avenue=[&](V a,V b,float half,float median,int count,bool driveway=false){
         V u=(b-a).unit(),v=u.left();
         for(float s:{-1.f,1.f}){
@@ -28,8 +45,10 @@ void World::roads(){
                     }
                     continue;
                 }
-                marking(a+offset,b+offset,j==count?.116f:.14f,j&&j<count?white:yellow,j&&j<count?6.4f:0);
-                if(j==count)marking(a+offset-v*(s*.21f),b+offset-v*(s*.21f),.077f,yellow);
+                if(j==count){
+                    edgeLine(a+offset,b+offset,.116f);
+                    edgeLine(a+offset-v*(s*.21f),b+offset-v*(s*.21f),.077f);
+                }else marking(a+offset,b+offset,.14f,j?white:yellow,j?6.4f:0);
             }
         }
     };

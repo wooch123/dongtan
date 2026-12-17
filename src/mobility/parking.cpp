@@ -1,25 +1,27 @@
+#include "autos.hpp"
+#include "estate.hpp"
 #include "streets.hpp"
 #include "trim.hpp"
 namespace village {
-static void park(World& w,V p,V u,int i){
-    static const float h[]={1.46f,1.45f,1.77f,1.51f,1.69f,1.76f};
-    w.vehicle(p,u,i,4.69f,1.92f,h[i]);
+void mobility::parkCar(World& w,V p,V u,int i){
+    auto a=cars[i];
+    w.vehicle(p,u,i,a.length,a.width,a.height);
 }
 
 void World::parkedVehicles(){
     V east{1,0},north{0,1};
     const int row[]={3,5,0,3,1,4};
-    for(int j=0;j<6;j++)park(*this,{12.5f+j*6.3f,13.83f-.05f*j},-east,row[j]);
-    park(*this,{-32.7f,.49f},east,0);
-    for(int j=0;j<5;j++)park(*this,{-38.f-j*6.8f,14.76f},-east,(3*j+4)%5);
-    park(*this,{-44.1f,1.19f},east,1);park(*this,{-56.6f,.61f},east,3);
-    park(*this,{-68.f,1.31f},east,4);park(*this,{-75.f,1.39f},east,3);
-    park(*this,{-2.92f,27.9f},north,1);park(*this,{-2.93f,33.81f},north,0);park(*this,{-2.88f,39.41f},north,3);
-    park(*this,{-16.82f,32},-north,1);park(*this,{-16.82f,45},-north,2);
+    for(int j=0;j<6;j++)mobility::parkCar(*this,{12.5f+j*6.3f,13.83f-.05f*j},-east,row[j]);
+    mobility::parkCar(*this,{-32.7f,.49f},east,0);
+    for(int j=0;j<5;j++)mobility::parkCar(*this,{-38.f-j*6.8f,14.76f},-east,(3*j+4)%5);
+    mobility::parkCar(*this,{-44.1f,1.19f},east,1);mobility::parkCar(*this,{-56.6f,.61f},east,3);
+    mobility::parkCar(*this,{-68.f,1.31f},east,4);mobility::parkCar(*this,{-75.f,1.39f},east,3);
+    mobility::parkCar(*this,{-2.92f,27.9f},north,1);mobility::parkCar(*this,{-2.93f,33.81f},north,0);mobility::parkCar(*this,{-2.88f,39.41f},north,3);
+    mobility::parkCar(*this,{-16.82f,32},-north,1);mobility::parkCar(*this,{-16.82f,45},-north,2);
 
     mobility::parkingLot(*this);
-    park(*this,{-17.46f,-10.75f},north,1);park(*this,{-25.49f,-27.16f},-north,4);
-    park(*this,{-36.1f,-27.16f},-north,3);
+    mobility::parkCar(*this,{-17.46f,-10.75f},north,1);mobility::parkCar(*this,{-25.49f,-27.16f},-north,4);
+    mobility::parkCar(*this,{-36.1f,-27.16f},-north,3);
     auto truck=[&](V p,V u,bool bus){
         V v=u.left();float y=ground(p);select(p,1);
         auto start=active->vert.size();
@@ -152,26 +154,24 @@ void World::parkedVehicles(){
     truck({-33.41f,-10.99f},north,false);truck(mobility::busBay::center,-north,true);
     truck({-72,14.43f},-east,false);
     for(int j=0;j<8;j++){
-        float z=-53.f-j*13.1f;park(*this,{68.95f+z*z*.00057f,z},-north,(j+1)%6);
-        park(*this,{-161.f+.14f*j,-16.f-j*6.4f},north,(j+2)%6);
+        float z=-53.f-j*13.1f;mobility::parkCar(*this,{68.95f+z*z*.00057f,z},-north,(j+1)%6);
+        mobility::parkCar(*this,{-161.f+.14f*j,-16.f-j*6.4f},north,(j+2)%6);
     }
     for(int j=0;j<5;j++){
-        park(*this,{-92.f-j*12.4f,1.48f},east,(j+2)%6);
-        park(*this,{-108.f-j*9.21f,14.68f},-east,(j+3)%6);
-        park(*this,{-208.f-j*25,1.87f+.158f*j},east,j);
-        park(*this,{-2.97f+j*1.16f,67.f+j*8.16f},north,j);
+        mobility::parkCar(*this,{-92.f-j*12.4f,1.48f},east,(j+2)%6);
+        mobility::parkCar(*this,{-108.f-j*9.21f,14.68f},-east,(j+3)%6);
+        mobility::parkCar(*this,{j==2?-268.f:-208.f-j*25,1.87f+.158f*j},east,j);
+        mobility::parkCar(*this,{-2.97f+j*1.16f,67.f+j*8.16f},north,j);
     }
     vehicle({59,-8},north,8,1.84f,.71f,1.28f);vehicle({4,21.6f},east,10,2,.81f,1.39f);
     for(int j=0;j<3;j++)vehicle({-36.1f-j*.8f,18.03f},north,6,1.77f,.62f,1.11f);
 }
 
 void World::entranceParking(){
-    V north{0,1};
-    for(int i=0;i<7;i++){
-        float x=114.6f+i*5.72f;
-        V p{x,24};
-        park(*this,p,north,(i+1)%6);
-        marking(p+V{-1.33f,-2.5f},p+V{-1.33f,2.5f},.09f);
-    }
+    mobility::estateGates(*this);
+    mobility::parkBays(*this);
+    mobility::parkingDetails(*this);
+    mobility::residentialParking(*this);
+    mobility::gardenEdges(*this);
 }
 }

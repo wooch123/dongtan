@@ -102,10 +102,28 @@ static void bush(World& w,V p,float height,int count){
     }
 }
 
+namespace {
+struct PlantingClearance {
+    const Feature *roads[3];
+    explicit PlantingClearance(const World& w):roads{&w.find(1274),&w.find(1269),&w.find(1476)}{}
+    bool reserved(V p,bool hedge=false)const{
+        if(!hedge&&p.x>=113&&p.x<=157&&p.z>=12&&p.z<=31)return true;
+        for(auto road:roads)if(road->type=='R'){
+            for(size_t i=1;i<road->pts.size();++i){
+                V a=road->pts[i-1],d=road->pts[i]-a,u=d.unit();
+                float along=dot(p-a,u);
+                if(along>=6.f&&along<=d.len()&&fabsf(cross(u,p-a))<=5.7f)return true;
+            }
+        }
+        return false;
+    }
+};
+}
 void World::landscaping(V a,V b,float spacing,float height,bool hedge){
+    const PlantingClearance clearance(*this);
     V u=(b-a).unit();
     for(float s=0;s<(b-a).len();s+=spacing){
-        V p=a+u*s;if(!clear(p,.57f))continue;
+        V p=a+u*s;if(clearance.reserved(p,hedge)||!clear(p,.57f))continue;
         if(hedge){select(p,1);bush(*this,p,height*rand(.84f,1.16f),27);roadMask(p,p,.43f,2,1.72f);}
         else{
             // Keep the whole tree pit clear of boarding passengers. Move a tree
@@ -121,7 +139,7 @@ void World::landscaping(V a,V b,float spacing,float height,bool hedge){
             if(nearStop(p)){
                 for(float side:{1.f,-1.f}){
                     V candidate=p+u*(side*min(3.8f,spacing*.44f));
-                    if(!nearStop(candidate)&&pixel(candidate).path&&!pixel(candidate).asphalt&&clear(candidate,1.f)){
+                    if(!clearance.reserved(candidate)&&!nearStop(candidate)&&pixel(candidate).path&&!pixel(candidate).asphalt&&clear(candidate,1.f)){
                         p=candidate;
                         break;
                     }
@@ -184,10 +202,11 @@ void World::landscape(){
     landscaping({120,-6},{116,-89},4.62f,14);
     landscaping({-194,24},{-303,25},.84f,2.5f,true);
     landscaping({-197,-5},{-324,-4},.79f,1.51f,true);
+    const PlantingClearance clearance(*this);
     for(int j=0;j<7900;j++){
         V p{rand(-584,629),rand(-581,590)};
         auto m=pixel(p);
-        if(m.path||m.asphalt||m.shade||!clear(p,1.6f)||p.len()>632)continue;
+        if(m.path||m.asphalt||m.shade||!clear(p,1.6f)||p.len()>632||clearance.reserved(p))continue;
         bool forest=p.x>98+max(-p.z,0.f)*.28f;
         if(!forest&&(rand()<.55f||p.len()<120))continue;
         float h=forest?rand(8,18.5f):rand(5,11.8f);

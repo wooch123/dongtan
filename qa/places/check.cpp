@@ -1,4 +1,6 @@
-#include "../../src/places/storefront.hpp"
+#include "../../src/places/elevations.hpp"
+#include "../../src/buildings.hpp"
+#include <set>
 #include "../../src/mobility/streets.hpp"
 #include "../../src/mobility/walk.hpp"
 #include <iostream>
@@ -24,6 +26,135 @@ bool approach(V p,V forward,float distance,float halfWidth){
         }
     return true;
 }
+void planting(){
+    // Use a clear world to exercise both generators even where parking or an
+    // unrelated obstacle would have suppressed the plant anyway.
+    static World probe;
+    probe.load();probe.mask.resize(maskN*maskN);
+    auto plant=[](V p,bool hedge,bool allowed){
+        probe.landscaping(p,p+V{.5f,0},1,8,hedge);
+        bool placed=!probe.batches.empty()||!probe.grove.empty();
+        check(placed==allowed,"planting clearance boundary");
+        probe.batches.clear();probe.grove.clear();probe.barriers.clear();
+        for(auto& cells:probe.grid)cells.clear();
+    };
+    for(int id:{1274,1269,1476}){
+        auto& road=probe.find(id);
+        check(road.type=='R'&&road.pts.size()==2,"driveway geometry changed");
+        V a=road.pts.front(),b=road.pts.back(),u=(b-a).unit();
+        for(bool hedge:{true,false}){
+            plant(a+u*5.9f,hedge,true);
+            plant(a+u*6.1f,hedge,false);
+            for(float side:{1.f,-1.f}){
+                plant(b-u+u.left()*(side*5.69f),hedge,false);
+                plant(b-u+u.left()*(side*5.71f),hedge,true);
+            }
+            plant(b+u*.2f,hedge,true);
+        }
+    }
+    plant({113,12},false,false);
+    plant({157,31},false,false);
+    plant({130,20},true,true);
+    plant({157.2f,31},false,true);
+}
+bool contains(const Feature& f,V p){
+    bool inside=false;
+    V a=f.pts.back();
+    for(V b:f.pts){
+        if((a.z>p.z)!=(b.z>p.z)&&p.x<(b.x-a.x)*(p.z-a.z)/(b.z-a.z)+a.x)inside=!inside;
+        a=b;
+    }
+    return inside;
+}
+
+bool overlaps(const Feature& f,const Feature& g){
+    if(contains(f,g.pts.front())||contains(g,f.pts.front()))return true;
+    V a=f.pts.back();
+    for(V b:f.pts){
+        V c=g.pts.back();
+        for(V d:g.pts){
+            if(cross(b-a,c-a)*cross(b-a,d-a)<0&&cross(d-c,a-c)*cross(d-c,b-c)<0)return true;
+            c=d;
+        }
+        a=b;
+    }
+    return false;
+}
+
+void surveyedBuildings(){
+    const auto& data=places::survey();
+    check(!data.rejected&&!data.blocks.empty(),"invalid or missing survey data");
+    check(data.labels.size()<=places::labelCount,"directory atlas overflow");
+    std::set<int> expected,seen;
+    std::map<int,vector<P>> directoryPanels;
+    int buildings=0,scope=0,linked=0;
+    vector<const Feature*> inDistrict;
+    for(auto& f:world.data)if(f.type=='B'){
+        ++buildings;
+        bool inRange=false;
+        V a=f.pts.back();
+        float y=0;
+        for(V p:f.pts){
+            inRange|=nearest({},a,p).len()<=radius;
+            a=p;
+            y+=world.ground(p);
+        }
+        if(inRange){
+            for(auto g:inDistrict)
+                if(buildings::role(f)!=buildings::Role::Apartment||buildings::role(*g)!=buildings::Role::Apartment)
+                    check(!overlaps(*g,f),"overlapping B footprint");
+            inDistrict.push_back(&f);
+        }
+        if(buildings::role(f)==buildings::Role::Apartment){
+            check(f.name.empty(),"survey bound to apartment");continue;
+        }
+        scope+=inRange;
+        auto b=places::record(f);
+        auto e=places::elevation(f,true);
+        if(buildings::role(f)==buildings::Role::Mixed)
+            std::cout<<"podium "<<f.id<<" floors "<<e.base<<" top "<<y/f.pts.size()+e.slab(e.base+1)<<'\n';
+        if(!b)continue;
+        ++linked;
+        check(!b->levels||f.levels==b->levels,"wrong surveyed height");
+        check(e.retail>=1&&e.retail<=e.base&&e.base<=f.levels,"podium range");
+        for(int n=1;n<=f.levels;++n)check(e.slab(n+1)>e.slab(n)+2.9f,"storey pitch");
+        for(auto& t:b->directory){
+            check(t.floor&&t.floor<=t.through&&t.through<=f.levels,"tenant outside building");
+            check(expected.insert(t.label).second,"duplicate listing");
+            if(t.art>=0)check(places::frontage(world,f,t.outward)<f.pts.size(),"missing corner");
+        }
+    }
+    for(auto& [key,b]:world.batches)for(auto& v:b.vert){
+        unsigned tile=v.color&0xffffff;
+        if((v.color>>24)!=Sign||tile<32||tile>55)continue;
+        int x=int(v.uv.x*896+.5f),y=int((1-v.uv.z)*256+.5f);
+        check(x>=4&&x<=892&&y>=74&&y<=250,"directory crop");
+        int label=(tile-32)*20+(y-72)/36*4+x/224;
+        seen.insert(label);
+        if(expected.count(label)){
+            // Row vertices must stay on the reserved masonry strip, away
+            // from the first-floor windows above and the address plate below.
+            auto& corners=directoryPanels[label];
+            corners.push_back(v.p);
+        }
+    }
+    for(int label:expected){
+        check(seen.count(label)==1,"missing directory row");
+        const auto& p=directoryPanels[label];
+        check(p.size()==4,"duplicate directory row");
+        if(p.size()!=4)continue;
+        check((p[0]-p[1]).len()<1.40f&&p[2].y>p[0].y,"row outside pier");
+        for(auto f:inDistrict)for(auto v:p)
+            check(!contains(*f,v.flat()),"directory crosses a wall");
+        for(auto& [other,q]:directoryPanels){
+            if(other<=label||q.size()!=4)continue;
+            bool sameColumn=(q[0].flat()-p[0].flat()).len()<.01f;
+            check(!sameColumn||q[2].y<p[0].y||p[2].y<q[0].y,"overlapping directory rows");
+        }
+    }
+    std::cout<<"buildings "<<buildings<<" B within 500m "<<scope<<" surveyed "<<linked
+             <<" listings "<<expected.size()<<" atlas "<<data.labels.size()<<'\n';
+}
 }
 
 int main(){
@@ -33,7 +164,9 @@ int main(){
             check(f.left+.17f<f.jamb(-1)&&f.jamb(1)<f.right-.17f,"door clips a pier");
             check(display?f.width==0:f.width>=1.f,"door width");
         }
+    planting();
     world.build();
+    surveyedBuildings();
     // Preserve the required widths, but measure at the current painted centres.
     constexpr float widths[]={5.10f,5.10f,4.50f,2.40f};
     for(size_t i=0;i<std::size(widths);i++){
@@ -64,7 +197,7 @@ int main(){
     path({-23.46f,-12.7f},{-23.46f,-4.67f},.75f);
     check(approach({111,6},{1,0},19,1.1f),"park centre path");
     check(!world.clear({120.6f,11.03f},.29f),"walk-through park railing");
-    int doors=0;
+    int doors=0,allDoors=0;
     vector<V> stops;
     // Inspect the built mesh so a forgotten shop or a displaced stop fails even
     // when the layout helper by itself still returns correct dimensions.
@@ -80,8 +213,9 @@ int main(){
             }
             // Only the door spans a cropped interval strictly inside the room UVs.
             if((a.color>>24)!=Shop||a.uv.x<=.001f||d.uv.x>=.999f)continue;
-            if(p.x< -31||p.x>55||p.z< -16||p.z>32)continue;
-            ++doors;
+            if(p.len()>radius)continue;
+            ++allDoors;
+            if(p.x>=-31&&p.x<=55&&p.z>=-16&&p.z<=32)++doors;
             check(approach(p+outward*.56f,outward,1.f,.61f),"shop approach");
         }
     }
@@ -91,6 +225,6 @@ int main(){
             check(std::any_of(stops.begin(),stops.end(),[&](V p){return (p-f.pts[0]).len()<4.21f;}),"unserved stop");
     }
     check(doors>0&&!stops.empty(),"missing storefronts or shelters");
-    std::cout<<doors<<" central doors, "<<stops.size()<<" shelters, "<<failures<<" failures\n";
+    std::cout<<allDoors<<" accessible doors tested, "<<doors<<" central doors, "<<stops.size()<<" shelters, "<<failures<<" failures\n";
     return failures?1:0;
 }

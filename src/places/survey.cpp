@@ -1,0 +1,141 @@
+#include "survey.hpp"
+#include "../buildings.hpp"
+#include <charconv>
+#include <set>
+#include <sstream>
+
+namespace village::places {
+namespace {
+using std::string;
+
+int number(const string& text){
+    int n=0;
+    auto end=text.data()+text.size();
+    auto result=std::from_chars(text.data(),end,n);
+    return result.ec==std::errc{}&&result.ptr==end?n:0;
+}
+
+template<class F>
+void table(Survey& out,const char* path,size_t columns,F accept){
+    std::ifstream input(path);
+    string line;
+    if(!std::getline(input,line)){++out.rejected;return;}
+    while(std::getline(input,line)){
+        std::istringstream row(line);
+        vector<string> fields;
+        for(string field;std::getline(row,field,'\t');)fields.push_back(field);
+        if(fields.size()!=columns||!accept(fields))++out.rejected;
+    }
+}
+
+Survey readSurvey(){
+    Survey data;
+    auto add=[&](const string& text){
+        if(data.labels.size()>=labelCount){++data.rejected;return -1;}
+        data.labels.push_back(text);
+        return int(data.labels.size()-1);
+    };
+    table(data,"assets/places/blocks.tsv",14,[&](const vector<string>& r){
+        if(r[6]=="hold")return true;
+        Block b;
+        if(r[6]=="mixed")b.form=Form::Mixed;
+        else if(r[6]=="office")b.form=Form::Office;
+        else if(r[6]=="hotel")b.form=Form::Hotel;
+        else if(r[6]=="facility")b.form=Form::Facility;
+        else if(r[6]=="mall")b.form=Form::Mall;
+        else if(r[6]!="plaza")return false;
+        b.levels=number(r[4]);b.retail=number(r[7]);b.base=number(r[8]);
+        if((b.form!=Form::Mall&&b.form!=Form::Facility&&(r[9]!="record"||b.levels<1||b.levels>80))||
+            b.retail<0||b.base<b.retail||b.base>b.levels||data.blocks.count(r[0]))return false;
+        b.title=add(r[2]=="-"||r[2].find("입점")!=string::npos?r[1]:r[2]);
+        b.address=add(r[1]);
+        data.blocks.emplace(r[0],std::move(b));
+        return true;
+    });
+    table(data,"assets/places/tenants.tsv",15,[&](const vector<string>& r){
+        if(r[13]=="-")return true;
+        auto it=data.blocks.find(r[0]);
+        if(it==data.blocks.end()||(r[7]!="checked"&&r[7]!="listed")||r[8]=="-")return false;
+        Block& b=it->second;
+        const int floor=r[2].starts_with('B')?-number(r[2].substr(1)):number(r[2]);
+        if(!floor||floor< -8||(b.levels&&floor>b.levels))return false;
+        const int through=r[14]=="-"?floor:number(r[14]);
+        if(through<floor||through==0||(b.levels&&through>b.levels))return false;
+        Listing shop{floor,through,-1};
+        if(r[13]=="entry"){
+            if(floor!=1||r[7]!="checked"||r[5]=="-"||r[8].find("+V")==string::npos)return false;
+            if(r[6]=="1F:1"&&r[4]=="NW"){shop.art=1;shop.outward=V{-1,1}.unit();}
+            else if(r[6]=="1F:0"&&r[4]=="SW"){shop.art=0;shop.outward=V{-1,-1}.unit();}
+            else return false;
+        }else if(r[13]!="index")return false;
+        string caption=r[2];
+        if(through!=floor)caption+="~"+r[14];
+        caption+="F   "+r[1];
+        if(r[3]!="-"&&r[3].find('/')==string::npos&&r[3].size()<=8)caption+="  "+r[3];
+        shop.label=add(caption);
+        b.directory.push_back(shop);
+        return true;
+    });
+    for(auto& [key,b]:data.blocks)
+        std::stable_sort(b.directory.begin(),b.directory.end(),
+            [](auto& a,auto& b){return a.floor>b.floor;});
+    return data;
+}
+
+struct Link {string key; int levels,use;};
+std::map<int,Link> privateLinks(){
+    // The local crosswalk must match the exact map it was reviewed against.
+    // FNV is a version check only. A stale or ambiguous crosswalk is ignored.
+    std::ifstream input("local/places-links.tsv");
+    uint32_t expected=0;
+    if(!(input>>expected))return {};
+    std::ifstream map("assets/dongtan.map",std::ios::binary);
+    uint32_t hash=2166136261u;
+    for(char ch;map.get(ch);)hash=(hash^uint8_t(ch))*16777619u;
+    if(!map.eof()||hash!=expected)return {};
+    std::map<int,Link> links;
+    std::set<string> seen;
+    int id;
+    Link link;
+    while(input>>id){
+        if(!(input>>link.key>>link.levels>>link.use)||!seen.insert(link.key).second||
+            !links.emplace(id,link).second)return {};
+    }
+    return links;
+}
+}
+
+const Survey& survey(){
+    static const Survey data=readSurvey();
+    return data;
+}
+const Block* record(const Feature& f){
+    const auto& data=survey().blocks;
+    auto it=data.find(f.name);
+    return it==data.end()?nullptr:&it->second;
+}
+void applySurvey(World& w){
+    auto links=w.localBuildings?privateLinks():std::map<int,Link>{};
+    for(auto& f:w.data){
+        if(f.type!='B'||buildings::role(f)==buildings::Role::Apartment)continue;
+        if(w.localBuildings){
+            auto it=links.find(f.id);
+            if(it==links.end()||it->second.levels!=f.levels||it->second.use!=f.use)continue;
+            f.name=it->second.key;
+        }
+        auto b=record(f);
+        if(!b||(buildings::role(f)==buildings::Role::Mixed)!=(b->form==Form::Mixed)){
+            f.name.clear();continue;
+        }
+        if(b->levels&&b->form!=Form::Mixed)f.levels=b->levels;
+    }
+}
+
+void plaque(World& w,V at,V u,float width,float base,float height,int label){
+    if(label<0||label>=labelCount)return;
+    const auto r=labelRect(label);
+    V a=at-u*(width*.5f),b=at+u*(width*.5f);
+    w.quad({a,base},{b,base},{b,base+height},{a,base+height},{uint32_t(r.tile),Sign},
+           (labelWidth-8)/896.f,(labelHeight-4)/256.f,(r.x+4)/896.f,1-(r.y+labelHeight-2)/256.f);
+}
+}

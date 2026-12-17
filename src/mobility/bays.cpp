@@ -1,3 +1,4 @@
+#include "estate.hpp"
 #include "streets.hpp"
 
 namespace village::mobility {
@@ -135,6 +136,173 @@ void parkingLot(World& w){
             V d=dir(j*pi*.1f);
             w.box(p+d*.356f,d,.24f,.021f,y+.053f,.012f,{0x6c6656,Steel});
         }
+    }
+}
+namespace {
+constexpr Paint charcoal(0x363f41,Steel),silver(0x929998,Steel),ivory(0xece8dc,CarPaint);
+void kiosk(World& w,V p,V u){
+    float y=w.ground(p);
+    V out=-u.left();
+    w.select(p,1);
+    w.box(p,u,.97f,.76f,y-.07f,.2f,{0x95928e,Granite});
+    w.box(p,u,.746f,.58f,y+.13f,1.86f,ivory);
+    w.box(p,u,.809f,.65f,y+1.94f,.149f,{0x1f5770,CarPaint});
+    w.box(p+out*.314f,u,.65f,.071f,y+.716f,1.127f,charcoal);
+    w.box(p+out*.355f,u,.49f,.023f,y+1.23f,.379f,{0x5e9299,Illuminated});
+    w.box(p+out*.37f,u,.59f,.237f,y+1.65f,.044f,charcoal);
+    w.box(p+out*.378f+u*.137f,u,.167f,.088f,y+.91f,.135f,silver);
+    w.box(p+out*.431f+u*.137f,u,.129f,.024f,y+.966f,.024f,{0x83d893,Illuminated});
+    w.box(p+out*.374f-u*.116f,u,.187f,.068f,y+.819f,.052f,silver);
+    w.solid(p,u,.97f,.76f);
+    w.select(p,2);
+    for(int j=0;j<4;j++)w.box(p+out*.369f-u*.105f,u,.201f,.014f,y+1.306f+j*.061f,.012f,ivory);
+    for(int j=0;j<3;j++)for(int k=0;k<4;k++)
+        w.box(p+out*.36f+u*(-.201f+j*.063f),u,.051f,.026f,y+.89f+k*.056f,.037f,silver);
+}
+void poleLight(World& w,V p,V head){
+    float y=w.ground(p);
+    w.select(p,1);
+    w.pole({p,y-.05f},{p,y+.55f},.173f,{0x8f8c83,Granite},8);
+    w.pole({p,y+.5f},{p,y+4.69f},.089f,charcoal,8,.67f);
+    w.pole({p,y+4.46f},{p+head*.74f,y+4.71f},.041f,silver);
+    w.box(p+head*.81f,head,.717f,.298f,y+4.67f,.109f,charcoal);
+    w.box(p+head*.86f,head,.559f,.269f,y+4.63f,.045f,{0xffedcb,Illuminated});
+    w.light({p+head*.86f,y+4.54f},12,7,{1,.85f,.69f});
+    w.block(p,p,.177f);
+}
+void stripeDrain(World& w,V from,V to){
+    V u=(to-from).unit();
+    for(float j=.5f;j<(to-from).len();j+=1){
+        V p=from+u*j;
+        w.select(p,2);
+        float y=w.ground(p);
+        w.box(p,u,.981f,.209f,y-.028f,.042f,{0x5e6261,Grate});
+        for(float side:{-.106f,.106f})w.box(p+u.left()*side,u,.995f,.014f,y,.02f,silver);
+    }
+}
+void parked(World& w,V p,V u,int id,int model){
+    if(model<0)return;
+    // Within the stall, wheel alignment and reversing vary by driver.
+    V axis=(u+u.left()*(.004f*((id*7)%5-2))).unit();
+    p=p+u.left()*(.013f*(id%5-2));
+    parkCar(w,p,id%3?-axis:axis,model);
+}
+void parkingSign(World& w,V p,V face){
+    float y=w.ground(p);
+    V u=face.left();
+    w.select(p,1);
+    w.pole({p,y-.06f},{p,y+2.76f},.066f,silver);
+    w.box(p,u,.87f,.1f,y+1.89f,.91f,ivory);
+    for(float s:{-1.f,1.f}){
+        V a=p+face*(s*.057f);
+        w.box(a,u,.805f,.021f,y+1.925f,.839f,{0x1e5482,CarPaint});
+        auto line=[&](float x,float h,float width,float height){
+            w.box(a+u*(x*s)+face*(.016f*s),u,width,.016f,y+1.925f+h,height,ivory);
+        };
+        line(-.151f,.113f,.105f,.619f);line(.025f,.631f,.329f,.101f);
+        line(.025f,.349f,.329f,.099f);line(.174f,.406f,.092f,.273f);
+    }
+    w.block(p,p,.071f);
+}
+}
+
+void parkBays(World& w){
+    // The original road fans out into a paved hillside pad. Leave a splayed
+    // entrance from the south-west and a full turning head at the far end.
+    constexpr int upper[]={4,-1,-1,0,2,-1,5,1,-1,3,5,-1,0,4};
+    constexpr int lower[]={-1,3,1,-1,5,2};
+    auto row=[&](V corner,V back,int count,const int* cars){
+        constexpr float pitch=2.66f;
+        w.marking(corner,corner+east*(pitch*count),.113f);
+        for(int i=0;i<=count;i++){
+            V a=corner+east*(pitch*i),b=a-back*5.26f;
+            w.marking(a,b,.098f);
+            w.marking(b-east*(i?.33f:0),b+east*(i<count?.33f:0),.123f);
+            if(i==count)break;
+            V centre=a+east*1.33f-back*2.63f;
+            if(back.z>0&&i==2){
+                for(int k=1;k<=7;k++){
+                    V q=a+V{1.21f,-.64f*k-.19f};
+                    w.marking(q,q+V{1.37f,.59f},.1f,0xe5b344);
+                }
+                continue;
+            }
+            if(back.z>0&&i==1)accessible(w,centre);
+            for(float x:{.58f,2.08f})wheelStop(w,a+east*x-back*.807f);
+            parked(w,centre,back,i+(back.z>0?0:15),cars[i]);
+        }
+    };
+    row({115.5f,29.95f},north,int(std::size(upper)),upper);
+    row({136.6f,10.57f},-north,int(std::size(lower)),lower);
+    stripeDrain(w,{115.5f,24.28f},{153.5f,24.28f});
+    stripeDrain(w,{136.6f,16.23f},{152.6f,16.23f});
+    kiosk(w,{114.1f,26.65f},east);
+    parkingSign(w,{123.5f,11.36f},-east);
+    poleLight(w,{128.5f,31.22f},-north);
+    poleLight(w,{153.31f,10.79f},north);
+    for(int i=0;i<9;i++){
+        V p{122.12f,16.48f+i*.869f};
+        w.marking(p-east*1.14f,p+east*1.14f,.365f);
+    }
+    for(int i=0;i<11;i++){
+        V p{156,10.94f+i*1.945f};
+        float y=w.ground(p);
+        w.select(p,1);
+        w.box(p,north,1.94f,.34f,y-.137f,1.08f,{0x959287,Granite});
+        w.box(p,north,1.948f,.411f,y+.934f,.098f,{0xbab8ae,Granite});
+        w.pole({p,y+1},{p,y+1.76f},.034f,charcoal);
+        for(float h:{1.32f,1.67f})w.box(p,north,1.95f,.044f,y+h,.046f,charcoal);
+        w.box(p-east*.189f,north,.224f,.045f,y+.48f,.119f,{0xebad38,CarPaint});
+    }
+    w.block({156,9.95f},{156,31.37f},.182f);
+    arrow(w,{129,15.9f},V{1,.5f}.unit(),0,true,.66f);
+    arrow(w,{140,18.7f},east,0,true,.7f);
+    arrow(w,{135,22.28f},-east,0,true,.7f);
+    for(float x:{113.86f,116.f,118.f,120.f,124.f,126.f,130.f}){
+        V p{x,30.61f};float y=w.ground(p);w.select(p,1);
+        w.pole({p,y},{p,y+.747f},.072f,charcoal);
+        w.pole({p,y+.546f},{p,y+.633f},.074f,ivory);
+        w.block(p,p,.074f);
+    }
+}
+
+void parkingDetails(World& w){
+    kiosk(w,{-38.14f,-14.85f},north);
+    parkingSign(w,{-15.5f,-13.84f},east);
+    stripeDrain(w,{-15.83f,-23.2f},{-15.83f,-14.2f});
+    // Keep the blue transfer aisle and the delivery vehicle clear.
+    parked(w,{-30.62f,-10.68f},north,2,3);
+    parked(w,{-20.11f,-10.68f},north,6,5);
+    parked(w,{-30.74f,-27.21f},-north,9,1);
+    parked(w,{-20.11f,-27.17f},-north,8,0);
+}
+
+void residentialParking(World& w){
+    auto link=entrance(w,1274);
+    V a=link.at(link.length)+V{2,-25};
+    V end=entrance(w,1269).at(entrance(w,1269).length)+V{0,-14};
+    V u=(end-a).unit(),back=u.left();
+    constexpr int cars[]={2,0,-1,4,-1,5,1,3,-1,4};
+    for(float offset:{19.f,97.f}){
+        V start=a+u*offset;
+        bool clear=true;
+        for(int i=0;i<28&&clear;i++)for(float k=3.7f;k<9.9f;k+=1.23f){
+            V p=start+u*float(i)+back*k;
+            if(!w.validSpawn(p)||!w.clear(p,.83f)){clear=false;break;}
+        }
+        if(!clear)continue;
+        w.roadMask(start+u*2.8f+back*5.7f,start+u*23.8f+back*5.7f,3.03f,0,.33f);
+        w.roadMask(start+back*9.46f,start+u*26.6f+back*9.46f,1.02f,3,.34f);
+        w.marking(start+back*8.49f,start+u*26.6f+back*8.49f,.112f);
+        for(int i=0;i<=10;i++){
+            V p=start+u*(2.66f*i);
+            w.marking(p+back*3.26f,p+back*8.49f,.101f);
+            if(i==10)break;
+            int id=i+(offset>50?3:0);
+            parked(w,p+u*1.33f+back*5.87f,back,id,cars[id%10]);
+            for(float dx:{.57f,2.09f})wheelStop(w,p+u*dx+back*7.69f);
+        }
+        poleLight(w,start+u*13+back*8.84f,-back);
     }
 }
 }

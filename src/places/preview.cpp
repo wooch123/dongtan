@@ -1,28 +1,30 @@
 #include "../world.hpp"
 #include "places.hpp"
+#include "survey.hpp"
 
 namespace village::places {
 // A fictional block plan for checkouts without the local building dataset.
-// Landmark IDs select the shop fronts and tower presets in houses.cpp.
+// Only the named intersection and hotel models in the public walking tour
+// demonstrate survey facades. No inference from preview ID or nearest address.
 static void addPreviewBuildings(World& w){
-    auto building=[&](int id,int floors,vector<V> corners){
+    auto building=[&](int id,int floors,vector<V> corners,const char* model=""){
         Feature f;
-        f.type='B';f.id=id;f.levels=floors;f.use=id==8?11101:floors>=16?2001:4999;
+        f.name=model;f.type='B';f.id=id;f.levels=floors;f.use=id==8?11101:floors>=16?2001:4999;
         f.pts=std::move(corners);
         w.data.push_back(std::move(f));
     };
-    auto rect=[&](int id,int floors,float x,float z,float width,float depth){
-        building(id,floors,{{x,z},{x+width,z},{x+width,z+depth},{x,z+depth}});
+    auto rect=[&](int id,int floors,float x,float z,float width,float depth,const char* model=""){
+        building(id,floors,{{x,z},{x+width,z},{x+width,z+depth},{x,z+depth}},model);
     };
     // Keep the corner entrances facing the four pedestrian crossings.
     building(1,38,{{6,-15},{6,-41},{18,-41},{18,-37},{42,-37},
-                   {42,-41},{54,-41},{54,-10},{12,-10},{9,-12}});
-    building(2,9,{{4,32},{12,24},{51,24},{55,28},{55,50},{4,50}});
-    rect(3,1,-38,-48,22,16);
-    building(4,19,{{-28,24},{-22,30},{-22,55},{-70,55},{-70,24}});
+                   {42,-41},{54,-41},{54,-10},{12,-10},{9,-12}},"106-1");
+    building(2,9,{{4,32},{12,24},{51,24},{55,28},{55,50},{4,50}},"92-7");
+    rect(3,1,-38,-48,22,16,"103-7");
+    building(4,19,{{-28,24},{-22,30},{-22,55},{-70,55},{-70,24}},"93-8");
     rect(5,8,-64,-27,22,19);
     rect(6,5,-64,-50,22,18);
-    rect(8,29,10,60,46,29);
+    rect(8,29,10,60,46,29,"92-6");
     rect(15,38,-149,26,66,47);
     rect(90,45,-286,33,28,31);
     rect(100,49,-337,40,31,34);
@@ -55,5 +57,6 @@ static void addPreviewBuildings(World& w){
 // consume the same footprints. Keep the local source files immutable.
 void prepareBuildings(World& w){
     if(!w.localBuildings)addPreviewBuildings(w);
+    applySurvey(w);
 }
 }

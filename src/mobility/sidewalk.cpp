@@ -1,4 +1,5 @@
 #include "streets.hpp"
+#include "estate.hpp"
 namespace village {
 void World::sidewalks(){
     const V E{1,0},N{0,1};
@@ -26,6 +27,13 @@ void World::sidewalks(){
             }
         }
         if(c.islandHi)tiles(c.at(c.islandLo+.88f),c.u.left(),int((c.islandHi-c.islandLo-1.76f)/.30f),1,true,false);
+    }
+    for(int id:mobility::entries){
+        auto e=mobility::entrance(*this,id);
+        for(float sign:{-1.f,1.f}){
+            tiles(e.at(10.46f,sign*4.19f),e.axis.left()*sign,2,6,false);
+            tiles(e.at(11.36f,sign*5.13f),e.axis,int((e.length-13)/.3f),1,true);
+        }
     }
     // Join the warning strips to the continuous longitudinal guides. A small
     // square of dots replaces the ridges where the direction changes.
