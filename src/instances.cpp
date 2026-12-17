@@ -1,4 +1,5 @@
 #include "draw.hpp"
+#include "mobility/crowd.hpp"
 #include <cstring>
 namespace village {
 void Renderer::companions(const World& w,V camera,int pass,const XMFLOAT4* planes){
@@ -22,8 +23,19 @@ void Renderer::companions(const World& w,V camera,int pass,const XMFLOAT4* plane
         bool distant=!full&&d>(economy?65.f:108.f);
         queue[plant.index+(full?0:1)+(distant?16:0)].push_back(pose);
     }
-    if(w.live&&(pass==5||(!shadowPass&&frame.pass.x!=1.f))){
-        for(auto& c:w.fleet){
+    if(pass==5||(!shadowPass&&frame.pass.x!=1.f)){
+        using mobility::Portal;
+        const auto& gate=*w.crowd->gate.portal;
+        for(const auto* arm:{&gate.in,&gate.out}){
+            if((arm->base-camera).len()>140)continue;
+            auto m=arm->pose(w.live);
+            if(inside(m.p+m.x*1.5f,1.7f))queue[Portal::model].push_back(m);
+            if(inside(arm->indicator.p,.4f)){
+                int symbol=!w.live||arm->angle>=.999f?Portal::go:Portal::stop;
+                queue[symbol].push_back(arm->indicator);
+            }
+        }
+        if(w.live)for(auto& c:w.fleet){
             if(c.hidden||(c.center()-camera).len()>(pass?106.f:economy?131.f:192.f))continue;
             bool distant=(c.center()-camera).len()>(economy?34.f:67.f);
             if(inside(c.pose.p+P{0,.81f,0},2.96f))queue[4+c.model+(distant?16:0)].push_back(c.pose);

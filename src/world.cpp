@@ -40,6 +40,8 @@ void World::solid(V p,V u,float w,float d){
 }
 bool World::validSpawn(V p)const {
     if(!clear(p,.29f)||p.len()>radius)return false;
+    V check=p;
+    if(live&&crowd->gate.portal->road.length>0&&crowd->gate.portal->push(check))return false;
     for(auto& f:interiors)if(fabsf(dot(p-f.p,f.u))<f.w&&fabsf(cross(p-f.p,f.u))<f.d)return false;
     for(auto& f:data)if(f.type=='B'){
         bool inside=false;V a=f.pts.back();
@@ -61,7 +63,7 @@ bool World::clear(V p,float r)const {
 V World::step(V p,V delta)const {
     V q=p+delta;
     for(int k=0;k<4;k++){
-        bool hit=false;
+        bool hit=live&&crowd->gate.portal->push(q);
         for(int i:grid[bin(q.z)*bins+bin(q.x)]){
             auto b=barriers[i];V v=q-nearest(q,b.a,b.b);
             float l=v.len(),limit=.29f+b.r;
@@ -82,6 +84,8 @@ V World::step(V p,V delta)const {
     }
 
     for(int id:nearCars)if(fleet[id].fromBody(q).len()<.29f)return p;
+    V check=q;
+    if(live&&crowd->gate.portal->push(check)&&(q-check).len()>.001f)return p;
     return clear(q,.288f)&&q.len()<=radius+.001f?q:p;
 }
 void World::load(){

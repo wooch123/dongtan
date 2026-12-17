@@ -1,4 +1,5 @@
 #include "../src/main.cpp"
+#include "../src/mobility/crowd.hpp"
 #include "../src/buildings.hpp"
 
 using village::buildings::role;
@@ -46,6 +47,34 @@ bool navigation(World& world){
         pass&=ok;std::cout<<spot.p.x<<","<<spot.p.z<<"  connected "<<ok<<"   walk via grid "<<depth[id]*.5f<<" m\n";
     }
     return pass&&coord(farthest).len()>499.5f;
+}
+bool barrierWalk(World& w){
+    const auto& portal=*w.crowd->gate.portal;
+    bool ok=w.validSpawn({-249.6f,-3.24f});
+    int total=0,failures=0;
+    for(auto* arm:{&portal.in,&portal.out})for(float sign:{-1.f,1.f})for(int hz:{24,30,60,75,120}){
+        V axis=arm->across.left()*sign,mid=arm->base+arm->across*1.7f;
+        Player p;
+        p.p=mid-axis*1.12f;
+        p.yaw=atan2f(axis.x,axis.z);
+        w.lastTime=-1;
+        w.simulate(0,p.p);
+        // Run into a lowered boom from either direction. When traffic
+        // is disabled the model stands upright and the lane must open.
+        for(int k=0;k<hz;k++)p.move(w,1.f/hz,1,0,true);
+        float stopped=dot(mid-p.p,axis);
+        bool blocked=stopped>.358f&&stopped<.362f&&!w.validSpawn(mid);
+        w.live=false;
+        for(int k=0;k<hz/4;k++)p.move(w,1.f/hz,1,0,true);
+        w.live=true;
+        w.lastTime=-1;
+        w.simulate(0,mid);
+        if(!blocked||dot(p.p-mid,axis)<.66f||arm->angle<1||!w.validSpawn(mid))failures++;
+        total++;
+    }
+    w.lastTime=-1;
+    std::cout<<"Barrier runs "<<total<<", failed "<<failures<<", gate start "<<ok<<"\n";
+    return ok&&failures==0;
 }
 bool traffic(World& w){
     bool ok=true;
@@ -285,6 +314,7 @@ int main(int argc,char** argv){
     bool good=navigation(app.world);
     good&=buildings>0&&!app.world.lanes.empty()&&!app.world.fleet.empty();
     for(auto& spot:spots)good&=app.world.validSpawn(spot.p);
+    good&=barrierWalk(app.world);
     good&=traffic(app.world);
     good&=audio();
     good&=snow();
@@ -298,7 +328,7 @@ int main(int argc,char** argv){
             for(int sky=0;sky<3;sky++){
                 good &= app.player.weather==sky&&app.player.seasonLight==hour;
                 app.clock+=.05f;
-                app.gpu.render(app.world,app.player,app.clock,false,false,true,true,nullptr,0,false);
+                app.gpu.render(app.world,app.player,float(app.clock),false,false,true,true,nullptr,0,false);
                 app.action('G');
             }
             app.action('T');

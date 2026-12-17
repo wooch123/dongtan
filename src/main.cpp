@@ -463,6 +463,9 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
             if(wcsstr(args,L"--lot2")){
                 app.player.p={-24.65f,-14.72f};
                 app.player.yaw=111*rad;app.player.pitch=-8*rad;
+            }else if(wcsstr(args,L"--estate-gate")){
+                app.player.p={-249.6f,-3.24f};
+                app.player.yaw=289*rad;app.player.pitch=-6*rad;
             }
             app.prepareView();
             logbook.event(app.sound.start()?"LOAD audio ready":"LOAD audio unavailable");
