@@ -2277,7 +2277,7 @@ key	tenant	floor	unit	facing	entry	signFloor:tile	floorStatus	source	asOf	note	r
 92-7	대게나라 동탄점	1	108~112 / 108~110	-	-	-	checked	S+2+D2+A	-	호 범위 상충	1	음식	index	-
 92-7	디엣테이블	3	-	-	-	-	listed	S	-	-	1	음식	-	-
 92-7	모박사부대찌개	2	205·206	-	-	-	checked	S+A	-	-	1	음식	index	-
-92-7	복마니네술집	1	107	-	-	-	checked	S+A	-	-	1	음식	index	-
+92-7	복마니네술집	1	107	-	-	-	checked	S+A+P04+P05	2026-12-11	2024-12 개업 / 목제 전면 사진, 도로면·인접 순서 미확인	1	음식	index	-
 92-7	부티크라보떼 남광장 2호점	1	102	-	-	-	checked	A	-	102 중복 신고 / 구획 미확인	0	-	index	-
 92-7	브로일	3	-	-	-	-	listed	S	-	-	1	음식	-	-
 92-7	빌드업댄스	3	-	-	-	-	listed	S	-	-	1	교육	-	-
@@ -2288,7 +2288,7 @@ key	tenant	floor	unit	facing	entry	signFloor:tile	floorStatus	source	asOf	note	r
 92-7	우아수헤어 동탄남광장점	2	202	-	-	-	checked	S+A+3	2026-11-28	-	1	수리·개인	index	-
 92-7	육회꽃필무렵1 동탄점	3	-	-	-	-	listed	S	-	-	1	음식	-	-
 92-7	이화화로	2	201	-	-	-	checked	S+A	-	-	1	음식	index	-
-92-7	전주명가콩나물국밥	1	105·106	-	-	-	checked	S+A	-	-	1	음식	index	-
+92-7	전주명가콩나물국밥	1	105·106	-	-	-	checked	S+A+P01+P02+P03	2026-12-11	두 호 공동 사용 / 사진의 문별 호·도로면·순서 미확인	1	음식	index	-
 92-7	제육의법칙 동탄점	-	-	-	-	-	unknown	S	-	-	1	음식	-	-
 92-7	지에스25 나눔동탄스타점	1	104-1 일부	SW	1F 코너(과거)	1F:0	checked	G+G2+V	-	휴게음식점 범위 / 담배소매 104·104-1 / 면은 2023 사진 기반	0	-	entry	-
 106-1	기대봄	3	-	-	-	-	listed	S	-	-	1	소매	-	-
@@ -2296,10 +2296,10 @@ key	tenant	floor	unit	facing	entry	signFloor:tile	floorStatus	source	asOf	note	r
 106-1	도나스데이	-	-	-	-	-	unknown	S	-	-	1	음식	-	-
 106-1	동탄고양이분양도레미캣	1	-	-	-	-	listed	S	-	-	1	소매	-	-
 106-1	리버풀펍	-	-	-	-	-	unknown	S	-	-	1	음식	-	-
-106-1	모결헤어팀 동탄점	1	109	-	-	-	checked	S+U61	-	-	1	수리·개인	index	-
+106-1	모결헤어팀 동탄점	1	109	-	-	-	checked	S+U61+P08	2026-09-30	스타벅스 인접 추정 배제 / 전면·순서 미확인	1	수리·개인	index	-
 106-1	뮤엠교육경기남부센터	3	-	-	-	-	listed	S	-	-	1	소매	-	-
-106-1	빽다방 동탄남광장점	1	117	-	-	-	checked	S+28	-	-	1	음식	index	-
-106-1	상무초밥 동탄점	1	101~103	-	-	-	checked	S+1	-	-	1	음식	index	-
+106-1	빽다방 동탄남광장점	1	117	-	-	-	checked	S+28+P09+P10	2026-12-12	공영주차장 인근 단서 / 문 방향·순서 미확인	1	음식	index	-
+106-1	상무초밥 동탄점	1	101~103	-	-	-	checked	S+1+P06+P07	2026-12-11	도로변 유리 출입문 사진 / 방위·문별 호·순서 미확인	1	음식	index	-
 106-1	스타벅스 동탄	1	110~113	NW	1F 코너(과거)	1F:1	checked	S+C+0+V	-	공식 층·인허가 호 / 면은 2023 사진 기반	1	음식	entry	-
 106-1	완벽해짐	3	308	-	-	-	checked	S+30	-	-	1	예술·스포츠	index	-
 106-1	하카전자담배 동탄점	1	-	-	-	-	listed	S	-	-	1	소매	-	-
