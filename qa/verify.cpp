@@ -1,4 +1,12 @@
 #include "../src/main.cpp"
+#include "../src/buildings.hpp"
+
+using village::buildings::role;
+using village::buildings::Role;
+static_assert(role(45,2001)==Role::Apartment);
+static_assert(role(4,2001)==Role::Mixed);
+static_assert(role(8,11101)==Role::Places && role(9,10202)==Role::Places);
+static_assert(role(22,10202)==Role::Places && role(40,10202)==Role::Places);
 #include <iostream>
 #include <queue>
 using namespace village;
@@ -264,8 +272,14 @@ int main(int argc,char** argv){
     app.world.build();app.gpu.init(wnd,app.world);
     app.action('1');
     std::filesystem::create_directories("previews/qa");
-    int buildings=0;
-    for(const auto& f:app.world.data)buildings+=f.type=='B';
+    int buildings=0,apartments=0,mixed=0;
+    for(const auto& f:app.world.data)if(f.type=='B'){
+        ++buildings;
+        apartments+=role(f)==Role::Apartment;
+        mixed+=role(f)==Role::Mixed;
+    }
+    std::cout<<"Building routing: apartments "<<apartments<<", mixed "<<mixed
+             <<", other "<<buildings-apartments-mixed<<"\n";
     std::cout<<"Map "<<(app.world.localBuildings?"local":"preview")<<" buildings "<<buildings
              <<" compact textures "<<app.gpu.compactTextures<<"\n";
     bool good=navigation(app.world);

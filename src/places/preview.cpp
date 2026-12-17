@@ -4,10 +4,10 @@
 namespace village::places {
 // A fictional block plan for checkouts without the local building dataset.
 // Landmark IDs select the shop fronts and tower presets in houses.cpp.
-void addPreviewBuildings(World& w){
+static void addPreviewBuildings(World& w){
     auto building=[&](int id,int floors,vector<V> corners){
         Feature f;
-        f.type='B';f.id=id;f.levels=floors;f.use=floors>=16?2001:4999;
+        f.type='B';f.id=id;f.levels=floors;f.use=id==8?11101:floors>=16?2001:4999;
         f.pts=std::move(corners);
         w.data.push_back(std::move(f));
     };
@@ -49,5 +49,11 @@ void addPreviewBuildings(World& w){
         int floors=5+(row*17+col*13+500)%22;
         rect(index++,floors,c.x-11,c.z-10,22,20);
     }
+}
+
+// Apply B's reviewed layout here, before collision, facades and the minimap
+// consume the same footprints. Keep the local source files immutable.
+void prepareBuildings(World& w){
+    if(!w.localBuildings)addPreviewBuildings(w);
 }
 }

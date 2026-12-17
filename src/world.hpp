@@ -113,6 +113,7 @@ inline constexpr Spot spots[]={
     {{77,6},183,L"에코스쿨삼거리"},{{-170,8},267,L"동탄반석로"},{{-6.1f,61},171,L"신라스테이"},
     {{-80,-115},87,L"남광장"},{{-293,4},302,L"메타폴리스"},{{123,6},255,L"반석산 입구"}
 };
+namespace buildings {struct Podium;}
 struct World {
     vector<Feature> data;
     bool localBuildings=false;
@@ -168,6 +169,11 @@ struct World {
     void land();
     void roads();
     void house(const Feature& f);
+    void apartment(const Feature& f);
+    void apartmentTowers(const Feature& f,const buildings::Podium& podium);
+    void wallSkin(int id,V p,V u,float w,float h,float base,int n,int kind,uint32_t col);
+    void wallPanel(V p,V u,float w,float base,float h,int sign);
+    void tower(int id,const buildings::Podium& podium,V at,V u,float width,float depth,int levels,int style);
     void facadeDetail(int id,V p,V u,float w,float y,float h,int rows,int style,uint32_t color);
     void marking(V a,V b,float width,uint32_t color=0xf2f0e1,float gap=0);
     void car(V p,V u,uint32_t color,bool van=false);
