@@ -8,7 +8,7 @@ float angle(V a,V b){return atan2f(cross(a,b),dot(a,b));}
 
 // Keep the centre of the entrance vacant. Approach the display beside the
 // door from the same side of the street, curving around the last planter.
-Visit connect(const World& w,const Walk& walk,const Threshold& door){
+Visit connect(const World& w,const Walk& walk,const places::Door& door){
     if(door.width<1||door.depth<1||fabsf(door.outward.len()-1)>.01f)return {};
     V u=(walk.b-walk.a).unit();
     V n=door.outward;
@@ -55,7 +55,7 @@ V Visit::point(float s)const{
     auto i=std::upper_bound(arc.begin(),arc.end(),s)-arc.begin();
     return path[i-1]+(path[i]-path[i-1])*((s-arc[i-1])/(arc[i]-arc[i-1]));
 }
-void Crowd::plan(const World& w,const vector<Threshold>& doors){
+void Crowd::plan(const World& w,const vector<places::Door>& doors){
     visits={};last=-1;
     for(const auto& door:doors){
         // Two existing east-side walkers visit the corner stores. Never

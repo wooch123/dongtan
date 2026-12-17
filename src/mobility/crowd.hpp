@@ -1,15 +1,10 @@
 #pragma once
 #include "walk.hpp"
+#include "../places/doors.hpp"
 
 namespace village::mobility {
-// Dimensions of an actual outdoor threshold, supplied after street fittings.
-struct Threshold {
-    V centre,outward;
-    float width,depth;
-    int art;
-};
 struct Visit {
-    Threshold door;
+    places::Door door;
     vector<V> path;
     vector<float> arc;
     float wait=0;
@@ -26,7 +21,7 @@ struct Crowd {
     std::array<V,count> offset{};
     V observer;
     float last=-1;
-    void plan(const World&,const vector<Threshold>&);
+    void plan(const World&,const vector<places::Door>&);
     void advance(const World&,float now,V player);
     Pedestrian sampleAt(size_t index,float time)const;
 };

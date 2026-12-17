@@ -1,5 +1,5 @@
 #include "autos.hpp"
-#include "walk.hpp"
+#include "crowd.hpp"
 
 namespace village {
 V Lane::point(float s)const{
@@ -122,8 +122,12 @@ void World::drive(float dt,float now,V observer){
     struct Walker {V p,velocity;};
     Walker crossing[std::size(mobility::walks)];
     int count=0;
-    for(const auto& route:mobility::walks)if(route.crossing){
+    for(size_t i=0;i<crowd->count;i++){
+        const auto& route=mobility::walks[i];
+        if(!route.crossing)continue;
         auto at=mobility::sample(route,now);
+        // Carry the last measured sidestep into the next short physics step.
+        if(crowd->last>=0&&now>=crowd->last&&now-crowd->last<=.18f)at.p=at.p+crowd->offset[i];
         if(at.distance>0&&at.distance<at.length)
             crossing[count++]={at.p,at.dir*route.speed};
     }
@@ -196,6 +200,7 @@ void World::simulate(float time,V observer){
     if(time==lastTime&&(observer-lastObserver).len()<.00001f)return;
     bool jump=lastTime<0||time<lastTime||time-lastTime>1.f;
     if(jump){
+        crowd->last=-1;
         lastTime=time>60?time-fmodf(time,40.f):0.f;
         for(auto& c:fleet){
             c.s=c.start;c.speed=c.preferred;c.brake=0;c.travel=0;c.hidden=false;
@@ -212,6 +217,7 @@ void World::simulate(float time,V observer){
         }
         if(!c.hidden&&(observer-c.center()).len()<12)nearCars.push_back(c.id);
     }
+    crowd->advance(*this,time,observer);
     lastTime=time;lastObserver=observer;
 }
 }

@@ -22,7 +22,6 @@ bool traverse(World& w,const mobility::Crossing& c,float sign,bool run,mobility:
     for(int frame=1;frame<=60*25;frame++){
         player.move(w,1.f/60,1,0,run);
         w.simulate(start+frame/60.f,player.p);
-        crowd.advance(w,start+frame/60.f,player.p);
         audit.inspect(w,crowd,player.p,frame>1);
         if(!w.clear(player.p,.288f)||w.touchesCar(player.p))return false;
         if(fabsf(dot(player.p-c.p,c.u))>c.width*.5f-.29f)return false;
@@ -58,13 +57,12 @@ int main(){
             }
         }
     }
-    mobility::Crowd crowd;
+    auto& crowd=*w.crowd;
     mobility::Audit audit;
     vector<float> prior(w.fleet.size());
     for(int k=0;k<=360*30;k++){
         float now=k/30.f,t=fmodf(now,40.f);
         w.simulate(now,{0,0});
-        crowd.advance(w,now,{});
         audit.inspect(w,crowd,{},false);
         for(const auto& c:w.fleet){
             auto& lane=w.lanes[c.route];
@@ -111,7 +109,9 @@ int main(){
     }
     std::cout<<"Player crossing trips "<<trips<<", failed "<<failed<<"\n";
     audit.pavement(w,crowd);
-    bool ok=audit.report()&&axleError<.02f&&failed==0&&lip<.01f&&!blocked&&!walkHits&&!red&&stops>0&&gap>=1.5f;
+    int expected=0;
+    for(const auto& door:places::pilotDoors(w))if(door.art==0||door.art==1)expected++;
+    bool ok=audit.report()&&audit.visits==expected&&axleError<.02f&&failed==0&&lip<.01f&&!blocked&&!walkHits&&!red&&stops>0&&gap>=1.5f;
     std::cout<<(ok?"PASS":"FAIL")<<"\n";
     return ok?0:1;
 }

@@ -39,11 +39,11 @@ struct Audit {
                 p.move(w,1.f/60,1,0,run);
                 float now=time+k/60.f;
                 w.simulate(now,p.p);
-                crowd.advance(w,now,p.p);
                 inspect(w,crowd,p.p,k>1);
                 if(!w.clear(p.p,.288f)||w.touchesCar(p.p))break;
                 if(dot(end-p.p,u)<=0)return;
             }
+            std::cout<<"Pavement trip failed "<<trips<<" remaining "<<dot(end-p.p,u)<<" m\n";
             ++errors;
         };
         for(int i=0;i<5;i++)for(bool run:{false,true}){
@@ -65,7 +65,13 @@ struct Audit {
                 V p=outside+side*(sign*.3f);
                 for(int k=0;k<90;k++)p=w.step(p,-n*.035f);
                 float d=dot(p-door.centre,n);
-                if(d<.29f||d>.55f||!w.validSpawn(p))++errors;
+                // The contact point uses World::step's movement tolerance.
+                // Check spawn clearance after actually backing off the glass.
+                V back=w.step(p,n*.035f);
+                if(d<.29f||d>.55f||!w.clear(p,.288f)||dot(back-p,n)<.034f||!w.validSpawn(back)){
+                    std::cout<<"Leaf "<<door.art<<" gap "<<d<<" retreat "<<dot(back-p,n)<<"\n";
+                    ++errors;
+                }
             }
         }
     }
