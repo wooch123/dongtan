@@ -1,6 +1,9 @@
 #include "draw.hpp"
 #include <wincodec.h>
 #include <dxgi1_6.h>
+#include <pdh.h>
+#include <pdhmsg.h>
+#pragma comment(lib,"pdh.lib")
 #include <unordered_map>
 
 namespace village {
@@ -176,6 +179,25 @@ static void distantMesh(Batch& b,bool tree,vector<Vertex>& vertices,vector<uint3
     }
     b.coarseCount=uint32_t(indices.size())-b.coarseFirst;
 }
+// DXGI reports the process budget, even if other games occupy most of the
+// card. Read the selected adapter's total dedicated usage once, before uploads.
+static int64_t adapterUsageAtStart(LUID id){
+    wchar_t path[160];
+    swprintf_s(path,LR"(\GPU Adapter Memory(luid_0x%08X_0x%08X_phys_0)\Dedicated Usage)",
+               unsigned(id.HighPart),unsigned(id.LowPart));
+    PDH_HQUERY query{};
+    if(PdhOpenQueryW(nullptr,0,&query)!=ERROR_SUCCESS)return -1;
+    PDH_HCOUNTER counter{};
+    PDH_FMT_COUNTERVALUE value{};
+    int64_t used=-1;
+    if(PdhAddEnglishCounterW(query,path,0,&counter)==ERROR_SUCCESS&&
+       PdhCollectQueryData(query)==ERROR_SUCCESS&&
+       PdhGetFormattedCounterValue(counter,PDH_FMT_LARGE|PDH_FMT_NOSCALE,nullptr,&value)==ERROR_SUCCESS&&
+       (value.CStatus==PDH_CSTATUS_VALID_DATA||value.CStatus==PDH_CSTATUS_NEW_DATA))
+        used=value.largeValue;
+    PdhCloseQuery(query);
+    return used;
+}
 void Renderer::init(HWND wnd,World& world,void (*onDevice)(Renderer&)){
     window=wnd;
     DXGI_SWAP_CHAIN_DESC sc{};
@@ -200,7 +222,10 @@ void Renderer::init(HWND wnd,World& world,void (*onDevice)(Renderer&)){
     supersample=false;
     lowMemoryStart=economy=desc.DedicatedVideoMemory<4ull*1024*1024*1024;
     // Texture sizes are independent of MSAA and the adaptive viewport.
-    compactTextures=lowMemoryStart||wcsstr(GetCommandLineW(),L"--compact-textures")!=nullptr;
+    const bool compact=wcsstr(GetCommandLineW(),L"--compact-textures")!=nullptr;
+    const bool full=wcsstr(GetCommandLineW(),L"--full-textures")!=nullptr;
+    if(!lowMemoryStart&&!compact&&!full)startupUsage=adapterUsageAtStart(desc.AdapterLuid);
+    compactTextures=lowMemoryStart||compact||(!full&&preferCompact(desc.DedicatedVideoMemory,startupUsage));
     if(economy)samples=1;
     ComPtr<IDXGIFactory> factory;check(card->GetParent(IID_PPV_ARGS(&factory)));
     factory->MakeWindowAssociation(window,DXGI_MWA_NO_ALT_ENTER);

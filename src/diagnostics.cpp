@@ -261,6 +261,8 @@ struct PerformanceLog::Impl {
         out<<"DEVICE selected=\""<<utf8(r.adapter.c_str())<<"\" selection="<<(r.preferredUsed?"high_performance":"default_fallback")
            <<" preferred_hr=0x"<<std::hex<<unsigned(r.preferredResult)<<" feature_level=0x"<<unsigned(r.device->GetFeatureLevel())
            <<std::dec<<" compact_textures="<<r.compactTextures<<" low_vram_start="<<r.lowMemoryStart<<" msaa="<<r.samples;
+        if(r.startupUsage>=0)out<<" adapter_used_start_MiB="<<r.startupUsage/MiB;
+        else out<<" adapter_used_start_MiB=NA";
         ComPtr<IDXGIDevice> dx;ComPtr<IDXGIAdapter> card;
         if(SUCCEEDED(r.device.As(&dx))&&SUCCEEDED(dx->GetAdapter(&card))){
             card.As(&adapter);

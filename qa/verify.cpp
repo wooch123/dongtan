@@ -2,6 +2,12 @@
 #include <iostream>
 #include <queue>
 using namespace village;
+constexpr uint64_t GiB=1ull<<30;
+static_assert(Renderer::preferCompact(16*GiB,11*GiB));
+static_assert(Renderer::preferCompact(8*GiB,9*GiB));
+static_assert(!Renderer::preferCompact(16*GiB,10*GiB));
+static_assert(!Renderer::preferCompact(8*GiB,3*GiB));
+static_assert(!Renderer::preferCompact(16*GiB,-1));
 bool navigation(World& world){
 
     constexpr int N=2001;

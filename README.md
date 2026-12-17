@@ -11,7 +11,7 @@ Set-Location dongtan
 .\compact.cmd
 ```
 
-- `compact.cmd`는 표면·실내 텍스처를 작게 읽습니다. 기본 텍스처로 보려면 빌드 후 `DongtanPlus.exe`를 직접 실행하세요. 프레임이 끊기면 [비교 측정 방법](PERFORMANCE.md)을 참고하세요.
+- `DongtanPlus.exe`는 시작할 때 선택한 GPU의 전용 메모리 사용량을 확인해 텍스처 크기를 정합니다. `compact.cmd`로 경량 텍스처를 지정하거나 전용 메모리가 4GiB 이상이면 `DongtanPlus.exe --full-textures`로 원래 해상도를 지정할 수 있습니다. [선택 기준과 비교 측정 방법](PERFORMANCE.md)을 참고하세요.
 - 공개판은 도로·보행로와 **개발용 대체 건물 배치**를 사용합니다. 원본 건물 데이터의 이용 범위에 따라 `assets/dongtan.map`은 Git에서 제외했습니다. 사용 가능한 국내 로컬 원본이 있으면 이 경로에 둘 때 건물만 자동으로 읽습니다. 도로·보행로·정류장은 양쪽 모두 `assets/streets.map`을 사용합니다. 아래 재현 범위와 기준 측정값은 원본 지도 기준입니다.
 - 두 PC의 [작업 영역과 통합 순서](docs/COLLABORATION.md)를 확인하세요. ChatGPT에 전달할 프롬프트는 [A · 거리와 이동수단](docs/PROMPT-MOBILITY.md), [B · 건물과 거리 오브젝트](docs/PROMPT-PLACES.md)에 있습니다.
 
