@@ -84,7 +84,7 @@ void storefront(World& w,const Front& f,V q,V u,float floor,int shop,unsigned ro
         glass(f.jamb(-1),f.jamb(1),.038f);
         glass(f.jamb(1),f.right,.165f);
     }else glass(f.left,f.right,.165f);
-    w.block(at(f.left,.126f),at(f.right,.126f),.093f);
+    // World::house already registered the full glass and pier collision line.
     bar(mid,.118f,span+.09f,.202f,3.04f,.09f,frame);
     bar(mid,.105f,span,.211f,f.head,.078f,frame);
     if(convenience){

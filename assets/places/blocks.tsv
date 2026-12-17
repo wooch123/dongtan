@@ -1,0 +1,98 @@
+key	road	name	use	above	below	profile	retailTop	baseTop	status	source	asOf	programme	programmeSource
+108	노작로 134	-	-	-	-	hold	0	0	hold	https://heyzip.kr/building/4159710300100640000	-	복수 동 / 개별 동 식별 보류	-
+106-5	노작로 143	유정프라자	제1종근린생활시설	9	3	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/106-5	2026-12-13	-	-
+106-3	노작로 147	돌모루프라자	제1종근린생활시설	10	4	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/106-3	2026-12-13	-	-
+106-2	노작로 149	화성동탄JO프라자	제2종근린생활시설	10	4	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/106-2	-	-	-
+U-28	노작로 158	-	-	-	-	hold	0	0	hold	https://heyzip.kr/building/4159710300100640000	-	복수 동 / 개별 동 식별 보류	-
+92-6	노작로 161	신라스테이 동탄	숙박시설	29	-	hotel	1	7	record	https://www.shillahotels.com/ko/shillastay/dongtan/introduction/about.do	-	1 로비 / 2~6 주차 / 7 공용 / 8~29 객실 / B1 볼링	https://www.shillahotels.com/ko/shillastay/dongtan/introduction/about.do
+92-5	노작로 165	-	-	-	-	hold	0	0	unknown	https://statnorth.kr/address/경기/화성시-동탄구/반송동/92-5	2026-12-13	-	-
+92-3	노작로 175	센트럴시티 오피스텔	업무시설	24	1	office	1	8	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/92-3	-	1 근생·주차 / 2~8 업무·주차 / 9부터 업무	https://heyzip.kr/building/4159710200100920003
+92-2	노작로 177	마젤란오피스텔	업무시설	30	5	office	1	1	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/92-2	-	1 근생 / 2부터 업무	https://heyzip.kr/building/4159710200100920002
+90-8	노작로 193	삼성프라자	숙박시설	10	2	plaza	0	0	record	https://heyzip.kr/building/4159710200100900008	-	-	-
+90-7	노작로 195	-	숙박시설	11	2	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/90-7	2026-12-13	-	-
+90-6	노작로 197	데이즈호텔동탄	숙박시설	13	2	plaza	0	0	record	https://heyzip.kr/building/4159710200100900006	-	지도 층수와 상충 / 대장 요약 적용	-
+90-3	노작로 199	동탄비즈니스호텔	숙박시설	15	3	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/90-3	2026-12-13	-	-
+U-70	노작로 206	-	-	-	-	hold	0	0	unknown	https://findby.co.kr/details/18459-415973210025-st-69820962a50871f495567e14	-	-	-
+U-92	노작로4길 18-38	-	-	-	-	hold	0	0	unknown	https://juso.app/search?page=4&q=%EB%85%B8%EC%9E%91%EB%A1%9C	-	18과 18-38 혼동 주의	-
+111-1	노작로4길 22-31	-	-	3	-	hold	0	0	record	https://zippoom.com/%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%ED%99%94%EC%84%B1%EC%8B%9C-%EB%B0%98%EC%86%A1%EB%8F%99-111-1/obtbg1	-	-	-
+U-90	노작로4길 33-2	-	-	-	-	hold	0	0	hold	https://zippoom.com/%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%ED%99%94%EC%84%B1%EC%8B%9C-%EB%B0%98%EC%86%A1%EB%8F%99-116-4/mq3zl4	-	건물대장 요약과 지도 층수 불일치	-
+116-5	노작로4길 33-6	-	-	3	-	hold	0	0	record	https://zippoom.com/%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%ED%99%94%EC%84%B1%EC%8B%9C-%EB%B0%98%EC%86%A1%EB%8F%99-116-5/0eh2j4	-	-	-
+116-3	노작로4길 35	-	-	3	-	hold	0	0	record	https://cdn.zippoom.com/%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%ED%99%94%EC%84%B1%EC%8B%9C-%EB%B0%98%EC%86%A1%EB%8F%99-116-3/kmwjmn	-	-	-
+116-2	노작로4길 37	-	-	3	-	hold	0	0	record	https://zippoom.com/%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%ED%99%94%EC%84%B1%EC%8B%9C-%EB%B0%98%EC%86%A1%EB%8F%99-116-2/4rgfi5	-	-	-
+116-1	노작로4길 39	-	-	3	-	hold	0	0	record	https://zippoom.com/%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%ED%99%94%EC%84%B1%EC%8B%9C-%EB%B0%98%EC%86%A1%EB%8F%99-116-1/6lga3p	-	-	-
+116-10	노작로4길 39-11	-	-	4	-	hold	0	0	record	https://zippoom.com/%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%ED%99%94%EC%84%B1%EC%8B%9C-%EB%B0%98%EC%86%A1%EB%8F%99-116-10/ztqe4k	-	-	-
+117-4	노작로4길 39-12	-	-	3	-	hold	0	0	record	https://zippoom.com/%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%ED%99%94%EC%84%B1%EC%8B%9C-%EB%B0%98%EC%86%A1%EB%8F%99-117-4/effhhq	-	-	-
+117-5	노작로4길 39-14	-	-	4	-	hold	0	0	record	https://cdn.zippoom.com/%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%ED%99%94%EC%84%B1%EC%8B%9C-%EB%B0%98%EC%86%A1%EB%8F%99-117-5/kmv1ko	-	-	-
+117-6	노작로4길 39-16	-	-	3	-	hold	0	0	record	https://tenant.zaritalk.com/real-residence-review/residence/building/190892	-	-	-
+117-2	노작로4길 39-2	-	-	3	-	hold	0	0	record	https://zippoom.com/%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%ED%99%94%EC%84%B1%EC%8B%9C-%EB%B0%98%EC%86%A1%EB%8F%99-117-2/yj8zfv	-	-	-
+116-12	노작로4길 39-5	-	-	4	-	hold	0	0	record	https://realty.daangn.com/buildings/6864827	-	-	-
+117-3	노작로4길 39-8	-	-	3	-	hold	0	0	record	https://tenant.zaritalk.com/real-residence-review/residence/building/1857024	-	-	-
+116-11	노작로4길 39-9	-	-	4	-	hold	0	0	record	https://tenant.zaritalk.com/real-residence-review/residence/building/473334	-	-	-
+117-1	노작로4길 41	-	-	3	-	hold	0	0	record	https://zippoom.com/%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%ED%99%94%EC%84%B1%EC%8B%9C-%EB%B0%98%EC%86%A1%EB%8F%99-117-1/xpi8ch	-	-	-
+102	동탄문화센터로 39-1	-	-	-	-	hold	0	0	hold	https://statnorth.kr/address/경기/화성시-동탄구/반송동/102	-	단지 전체와 상가동 구분 필요	-
+107-7	동탄문화센터로 61	아시아 프라자	제1종근린생활시설	13	3	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/107-7	-	-	-
+107-3	동탄문화센터로 65	-	-	-	-	hold	0	0	hold	https://statnorth.kr/address/경기/화성시-동탄구/반송동/107-3	-	복수 동 / 개별 동 식별 보류	-
+107-5	동탄문화센터로 71-11	동진프라자	-	8	3	plaza	0	0	record	https://tenant.zaritalk.com/real-residence-review/residence/building/1454526	-	-	-
+107-4	동탄문화센터로 71-17	연세프라자	제2종근린생활시설	10	4	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/107-4	-	-	-
+107-6	동탄문화센터로 71-3	거산프라자	제1종근린생활시설	10	3	plaza	0	0	record	https://dongnelog.com/b/3607880260515370	-	지도 층수와 상충 / 대장 요약 적용	-
+106-7	동탄문화센터로 75	서해더블루	공동주택	36	6	mixed	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/106-7	-	1~3 점포 신고 / 경계 미확인	-
+107-8	동탄반석로 120	제일프라자	제1종근린생활시설	9	2	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/107-8	-	-	-
+107-1	동탄반석로 124	쎈타프라자	제2종근린생활시설	10	2	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/107-1	2026-12-13	-	-
+104-13	동탄반석로 130	-	제1종근린생활시설	10	3	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/104-13	-	-	-
+104-1	동탄반석로 134	-	제1종근린생활시설	10	4	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/104-1	2026-12-13	-	-
+103-1	동탄반석로 144	동탄 스카이뷰 빌딩	제1종근린생활시설	11	4	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/103-1	-	-	-
+93-9	동탄반석로 156	동탄현대하이페리온	공동주택	38	6	mixed	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/93-9	2026-12-06	1 점포 신고 / 4~5 오피스텔 근거 / 6 주민공동 / 7 아파트 / 경계 미확인	https://heyzip.kr/building/4159710200100930009
+93-10	동탄반석로 160	동탄 지웰 에스테이트	업무시설	35	6	office	2	2	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/93-10	2026-11-29	B1~2 근생 / 3부터 업무	https://www.cherryauction.co.kr/items/B000250/20250130055920/1
+94	동탄반석로 171	스타즈호텔 프리미어 동탄	숙박시설	20	6	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/94	2026-11-29	-	-
+93-3	동탄반석로 172	동탄파라곤	공동주택	44	6	mixed	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/93-3	2026-12-06	1~2 점포 신고 / 3 오피스텔 거래 / 경계 미확인	https://heyzip.kr/building/4159710200100930003
+91-11	동탄반석로 188	-	-	2	0	hold	0	0	record	https://juso.zzxxccvv.com/a/%EA%B2%BD%EA%B8%B0/%ED%99%94%EC%84%B1%EC%8B%9C-%EB%8F%99%ED%83%84%EA%B5%AC/%EB%8F%99%ED%83%84%EB%B0%98%EC%84%9D%EB%A1%9C/188	-	-	-
+85	동탄반석로 193	-	-	-	-	hold	0	0	hold	https://statnorth.kr/address/경기/화성시-동탄구/반송동/85	-	단지 전체와 상가동 구분 필요	-
+U-94	동탄반석로 195	동탄1동 행정복지센터	공공	3	1	hold	0	0	record	https://www.hscity.go.kr/town/dept/BD_selectDeptCntnts.do?q_cntntsTy=guide&q_deptCode=57700100000	-	-	-
+88-13	동탄반석로 196	아이프라자	제2종근린생활시설	9	4	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/88-13	2026-12-13	-	-
+132	동탄반석로 94	-	-	-	-	hold	0	0	hold	https://statnorth.kr/address/경기/화성시-동탄구/반송동/132	-	단지 전체와 상가동 구분 필요	-
+140	동탄반석로 99	-	-	-	-	hold	0	0	hold	https://statnorth.kr/address/경기/화성시-동탄구/반송동/140	-	단지 전체와 상가동 구분 필요	-
+104-9	동탄중심상가1길 11	SM프라자	제1종근린생활시설	9	3	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/104-9	2026-12-13	-	-
+104-8	동탄중심상가1길 15	씨티21	제1종근린생활시설	9	2	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/104-8	2026-12-13	-	-
+106-6	동탄중심상가1길 18	동탄 동일하이빌 오피스텔	업무시설	26	6	office	2	2	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/106-6	2026-12-06	1~2 판매·근생 / 3부터 업무	https://simple3.jumpoline.com/wepop/theme/basic/view.php?doc_no=136913
+104-6	동탄중심상가1길 27	프라임빌딩	제2종근린생활시설	9	3	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/104-6	-	-	-
+103-7	동탄중심상가1길 28	미래마켓24 입점 건물	제1종근린생활시설	1	-	plaza	0	0	record	https://heyzip.kr/building/4159710200101030007	-	-	-
+103-8	동탄중심상가1길 30	타래프라자	숙박시설	9	2	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/103-8	2026-12-13	-	-
+104-5	동탄중심상가1길 31	광장타워	제1종근린생활시설	9	3	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/104-5	-	-	-
+104-3	동탄중심상가1길 33	동탄미래도프라자	제2종근린생활시설	9	3	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/104-3	-	-	-
+103-9	동탄중심상가1길 34	-	제2종근린생활시설	5	1	plaza	0	0	record	https://dongnelog.com/b/1976222243552265	-	-	-
+104-2	동탄중심상가1길 35	한솔프라자	제2종근린생활시설	10	2	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/104-2	-	-	-
+103-10	동탄중심상가1길 36	원영빌딩	교육연구시설	11	4	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/103-10	-	-	-
+103-11	동탄중심상가1길 40	엔터프라임빌딩	제1종근린생활시설	10	3	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/103-11	-	-	-
+104-12	동탄중심상가1길 5	동탄프라자	제1종근린생활시설	10	4	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/104-12	-	-	-
+107-2	동탄중심상가1길 8	워터밸리	제1종근린생활시설	9	2	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/107-2	2026-12-13	-	-
+104-11	동탄중심상가1길 9	월드프라자	제2종근린생활시설	10	4	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/104-11	-	-	-
+88-9	동탄중심상가2길 11	삼성파크뷰	제1종근린생활시설	9	3	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/88-9	2026-12-13	-	-
+91-5	동탄중심상가2길 12	씨엘호텔	숙박시설	10	4	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/91-5	2026-12-13	-	-
+88-8	동탄중심상가2길 15	수성프라자	제2종근린생활시설	10	3	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/88-8	-	-	-
+91-6	동탄중심상가2길 16	-	제2종근린생활시설	9	3	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/91-6	2026-12-13	-	-
+91-1	동탄중심상가2길 2	아인슈타인 타워	제2종근린생활시설	11	4	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/91-1	2026-12-13	-	-
+U-74	동탄중심상가2길 21	-	-	-	-	hold	0	0	unknown	https://www.g2b.go.kr/pn/pnz/pnza/UntyAtchFile/downloadFile.do?bfSpecRegNo=R26BD00315825&fileSeq=1&fileType=BFDTL#page=5	-	-	-
+88-6	동탄중심상가2길 29	세림프라자	제1종근린생활시설	9	3	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/88-6	-	-	-
+88-5	동탄중심상가2길 31	성진빌딩	제2종근린생활시설	10	3	plaza	0	0	record	https://house.zippoom.com/%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%ED%99%94%EC%84%B1%EC%8B%9C-%EB%B0%98%EC%86%A1%EB%8F%99-%EC%84%B1%EC%A7%84%EB%B9%8C%EB%94%A9/thkvai/%EB%8B%A8%EC%A7%80%EC%A0%95%EB%B3%B4	-	지도 층수와 상충 / 대장 요약 적용	-
+88-3	동탄중심상가2길 35	중앙프라자	제1종근린생활시설	10	3	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/88-3	-	-	-
+88-2	동탄중심상가2길 37	필프라자	제2종근린생활시설	10	3	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/88-2	-	-	-
+88-12	동탄중심상가2길 5	리더스프라자	제1종근린생활시설	9	3	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/88-12	-	-	-
+88-11	동탄중심상가2길 7	씨티플러스	제1종근린생활시설	9	3	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/88-11	-	-	-
+91-2	동탄중심상가2길 8	로하스애비뉴	제1종근린생활시설	7	2	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/91-2	-	-	-
+98	동탄중앙로 200	타임테라스 B	복합쇼핑몰	-	-	mall	0	0	hold	https://my.homeplus.co.kr/store/store_detail?storId=634	-	2022-03-17 개장 보도 B 지상6·지하4 / 지도·매장과 상충, 높이 보류	https://www.yna.co.kr/view/AKR20220317039800003
+96	동탄중앙로 220	타임테라스 A	복합쇼핑몰	-	-	mall	0	0	hold	https://terrace.timessquare.co.kr/static/doc/%ED%83%80%EC%9E%84%ED%85%8C%EB%9D%BC%EC%8A%A4_%EB%8C%80%EA%B4%80%EC%95%88%EB%82%B4%EC%84%9C.pdf#page=5	-	2022-03-17 개장 보도 A 지상5·지하5 / 지도·매장과 상충, 높이 보류	https://www.yna.co.kr/view/AKR20220317039800003
+93-2	동탄지성로 11	동탄SR GOLD PLAZA	제2종근린생활시설	13	5	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/93-2	2026-11-29	-	-
+91-7	동탄지성로 12	월드프라자	제1종근린생활시설	10	4	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/91-7	-	-	-
+91-8	동탄지성로 14	삼현빌딩	제1종근린생활시설	10	2	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/91-8	2026-12-13	-	-
+93-1	동탄지성로 17	동탄 위버폴리스	공동주택	41	7	mixed	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/93-1	2026-12-06	1·2·4·5 사업장 신고 / 경계 미확인	-
+91-9	동탄지성로 18	금정프라자	제2종근린생활시설	10	3	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/91-9	2026-12-13	-	-
+91-10	동탄지성로 20	케이엠타워	의료시설	7	2	facility	0	0	record	https://heyzip.kr/building/4159710200100910010	-	2~7 베스트아이들병원	https://www.hira.or.kr/ra/hosp/hospInfoAjax.do?ykiho=JDQ4MTYyMiM1MSMkMSMkMCMkOTkkMzgxOTYxIzExIyQxIyQ3IyQ5OSQ0NjE0ODEjNTEjJDEjJDYjJDgz
+92-1	동탄지성로 5	화성동탄정보관제센터	-	3	1	hold	0	0	record	https://cdn.zippoom.com/%EB%B6%80%EB%8F%99%EC%82%B0/%EA%B2%BD%EA%B8%B0-%ED%99%94%EC%84%B1%EC%8B%9C-%EB%B0%98%EC%86%A1%EB%8F%99-%ED%99%94%EC%84%B1%EB%8F%99%ED%83%84%EC%A0%95%EB%B3%B4%EA%B4%80%EC%A0%9C%EC%84%BC%ED%84%B0/tng3xy	-	-	-
+103-2	메타폴리스로 38	천년프라자	제1종근린생활시설	11	2	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/103-2	-	-	-
+103-3	메타폴리스로 42	디앤씨빌딩	제2종근린생활시설	10	3	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/103-3	-	-	-
+103-5	메타폴리스로 44	거성프라자	제1종근린생활시설	10	3	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/103-5	2026-12-13	-	-
+93-7	메타폴리스로 47-11	트라이엄프 동탄	업무시설	20	1	office	1	5	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/93-7	2026-12-13	B1·1 근생 포함 / 2~5 주차·업무 / 6~20 업무	https://heyzip.kr/building/4159710200100930007
+93-6	메타폴리스로 47-25	센트럴S타운	제2종근린생활시설	11	6	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/93-6	-	-	-
+93-8	메타폴리스로 47-7	서해더블루	공동주택	19	5	mixed	4	4	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/93-8	-	1~4 근생 포함 / 5 오피스텔 포함	https://heyzip.kr/building/4159710200100930008
+92-7	메타폴리스로 53	스타프라자	교육연구시설	12	3	plaza	0	0	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/92-7	-	1~6 근생·교육·운동·업무 혼합 / 7 업무 / 8 종교 / 9 도시형생활주택	https://heyzip.kr/building/4159710200100920007
+106-1	메타폴리스로 54	동탄파라곤II	공동주택	38	5	mixed	3	5	record	https://statnorth.kr/address/경기/화성시-동탄구/반송동/106-1	-	1~3 근생·로비 / 4~5 오피스텔 / 6 공동·기계 / 7~38 아파트	https://www.auctionlabs.co.kr/detail/573436/
