@@ -126,6 +126,8 @@ static void locate(const World& w,Driver& car,const Lane& route){
 void World::drive(float dt,float now,V observer){
     auto& aisle=crowd->aisle;
     aisle.advance(*this,dt,observer);
+    auto& gate=crowd->gate;
+    gate.advance(*this,dt,observer);
     const float t=fmodf(now,40.f);
     // A player can step onto the stripes at any point in the cycle. Reserve
     // the full crossing before the car reaches it, including the other lane.
@@ -154,7 +156,7 @@ void World::drive(float dt,float now,V observer){
             crossing[count++]={at.p,at.dir*route.speed};
     }
     for(auto& c:fleet){
-        if(aisle.controls(c.id))continue;
+        if(aisle.controls(c.id)||gate.controls(c.id))continue;
         auto& lane=lanes[c.route];
         float v=c.preferred,limit=1e5f;
         V u=c.forward(),p=c.center();
@@ -185,7 +187,7 @@ void World::drive(float dt,float now,V observer){
         }
         // Following distance and junction blocking. A driver which is already
         // crossing takes precedence over a newly released perpendicular lane.
-        for(auto& other:fleet)if(other.id!=c.id&&!other.hidden&&aisle.onRoad(other.id)){
+        for(auto& other:fleet)if(other.id!=c.id&&!other.hidden&&crowd->onRoad(other.id)){
             if(other.route==c.route){
                 float gap=other.s-c.s;
                 if(gap<0)gap+=lane.arc.back();
@@ -237,6 +239,7 @@ void World::drive(float dt,float now,V observer){
         if(forward>0&&forward<28&&side<1.91f&&!c.hidden)limit=min(limit,forward-3.39f);
         float entryLimit=1e5f;
         aisle.constrain(c,v,entryLimit);
+        gate.constrain(c,v,entryLimit);
         float wanted=min(v,sqrtf(2*2.94f*max(0.f,limit)));
         if(limit<.75f)wanted=min(wanted,max(.061f,limit*3.24f));
         float speed=clamp(wanted,c.speed-6.24f*dt,c.speed+2.48f*dt);
@@ -249,6 +252,7 @@ void World::drive(float dt,float now,V observer){
         if(c.s>lane.arc.back())c.s-=lane.arc.back();
         locate(*this,c,lane);
         if(c.id==aisle.owner)aisle.lamps(c);
+        if(c.id==gate.owner)gate.lamps(c);
     }
 }
 void World::simulate(float time,V observer){
@@ -258,8 +262,16 @@ void World::simulate(float time,V observer){
     if(jump){
         crowd->last=-1;
         crowd->aisle.reset(*this);
+        crowd->gate.reset(*this);
+        // Turning traffic back on, or loading a view directly beneath an
+        // arm, must not trap a pedestrian in the newly activated barrier.
+        auto& portal=*crowd->gate.portal;
+        for(auto* arm:{&portal.in,&portal.out}){
+            V check=observer;
+            if(arm->push(check))arm->angle=1;
+        }
         // Include the full first parking trip in deterministic camera seeks.
-        lastTime=time>100?time-fmodf(time,40.f):0.f;
+        lastTime=time>160?time-fmodf(time,40.f):0.f;
         for(auto& c:fleet){
             c.s=c.start;c.speed=c.preferred;c.brake=0;c.travel=0;c.hidden=false;
             locate(*this,c,lanes[c.route]);

@@ -16,7 +16,8 @@ struct Pedestrian {
 };
 struct Crowd {
     static constexpr size_t count=std::size(walks);
-    Aisle aisle;
+    Aisle aisle,gate{.portal=Portal{}};
+    bool onRoad(int id)const{return aisle.onRoad(id)&&gate.onRoad(id);}
     std::array<Visit,count> visits;
     std::array<Pedestrian,count> people{};
     std::array<V,count> offset{};
