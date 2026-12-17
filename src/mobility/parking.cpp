@@ -1,4 +1,5 @@
-#include "../world.hpp"
+#include "streets.hpp"
+#include "trim.hpp"
 namespace village {
 static void park(World& w,V p,V u,int i){
     static const float h[]={1.46f,1.45f,1.77f,1.51f,1.69f,1.76f};
@@ -16,14 +17,12 @@ void World::parkedVehicles(){
     park(*this,{-2.92f,27.9f},north,1);park(*this,{-2.93f,33.81f},north,0);park(*this,{-2.88f,39.41f},north,3);
     park(*this,{-16.82f,32},-north,1);park(*this,{-16.82f,45},-north,2);
 
-    for(float x=-37.4f;x<-15.5f;x+=2.66f)for(float z:{-8.1f,-29.9f}){
-        V a{x,z};marking(a,a+north*(z<-20?5.21f:-5.21f),.089f);
-        if(x<-17)marking(a,a+east*2.65f,.09f);
-    }
-    park(*this,{-17.46f,-10.75f},north,1);park(*this,{-25.62f,-27.16f},-north,4);
+    mobility::parkingLot(*this);
+    park(*this,{-17.46f,-10.75f},north,1);park(*this,{-25.49f,-27.16f},-north,4);
     park(*this,{-36.1f,-27.16f},-north,3);
     auto truck=[&](V p,V u,bool bus){
         V v=u.left();float y=ground(p);select(p,1);
+        auto start=active->vert.size();
         float length=bus?10.8f:5.22f;
         Paint body(bus?0xda8122:0xf4f3ee,CarPaint),ink(0x232729,Plain);
         box(p,u,length,2.24f,y+.36f,1.01f,body);
@@ -93,7 +92,7 @@ void World::parkedVehicles(){
                 for(int k=-4;k<=4;k++)
                     box(side+u*(k*1.158f),u,.033f,.028f,y+.52f,.478f,{0x874929});
                 face(side+outside*.024f-u*1.62f,u*(-s),1.886f,y+1.982f,.59f,{62,Sign});
-                if(s<0)for(float offset:{.44f,4.33f}){
+                if(s<0)for(float offset:mobility::busBay::doors){
                     V portal=side+u*offset+outside*.042f;
                     box(portal,u,1.21f,.039f,y+.292f,2.39f,gasket);
                     for(float j:{-.292f,.292f}){
@@ -114,7 +113,7 @@ void World::parkedVehicles(){
             // Front and rear fascia.
             V q=p+u*(length*.5f*s+.024f*s);
             box(q,u,.077f,2.228f,y+.34f,.184f,bus?gasket:alloy);
-            box(q+u*(.045f*s),u,.026f,.54f,y+.463f,.152f,{0xc6ae59,CarPaint});
+            mobility::plate(*this,q+u*(.053f*s),u*s,y+.536f,900+unsigned(fabsf(p.x)),true);
             for(float k:{-1.f,1.f}){
                 V corner=q+v*(k*.859f);
                 box(corner,u,.078f,.361f,y+.607f,.28f,gasket);
@@ -134,7 +133,8 @@ void World::parkedVehicles(){
                 box(q,u,.051f,2.24f,y+(bus?2.604f:2.194f),.103f,gasket);
                 if(bus)face(q+u*(s*.056f),v*s,1.831f,y+2.216f,.541f,{62,Sign});
             }else{
-                box(q,u,.087f,.04f,y+1.361f,1.44f,alloy);
+                q=q-u*.062f;
+                box(q,u,.051f,.04f,y+1.361f,1.44f,alloy);
                 for(float k:{-.71f,.71f}){
                     box(q+v*k,u,.08f,.055f,y+1.364f,1.411f,alloy);
                     for(float j:{1.48f,2.58f})box(q+v*k,u,.091f,.25f,y+j,.059f,alloy);
@@ -145,9 +145,11 @@ void World::parkedVehicles(){
             box(p,u,5.5f,1.677f,y+3.061f,.22f,{0xeee9da,Metal});
             box(p,u,4.84f,1.51f,y+3.28f,.073f,{0x757772,Grate});
         }
+        mobility::coachwork(*this,p,u,length,y,bus);
+        mobility::seatOnGround(*this,start,p,u,length*.329f,.96f);
         solid(p,u,length,2.25f);roadMask(p-u*(length*.39f),p+u*(length*.39f),1.1f,2,1.31f);
     };
-    truck({-33.49f,-11.61f},north,false);truck({66.97f,-32},-north,true);
+    truck({-33.41f,-10.99f},north,false);truck(mobility::busBay::center,-north,true);
     truck({-72,14.43f},-east,false);
     for(int j=0;j<8;j++){
         float z=-53.f-j*13.1f;park(*this,{68.95f+z*z*.00057f,z},-north,(j+1)%6);
@@ -160,7 +162,7 @@ void World::parkedVehicles(){
         park(*this,{-2.97f+j*1.16f,67.f+j*8.16f},north,j);
     }
     vehicle({59,-8},north,8,1.84f,.71f,1.28f);vehicle({4,21.6f},east,10,2,.81f,1.39f);
-    for(int j=0;j<3;j++)vehicle({-36.1f-j*.8f,18.8f},north,6,1.77f,.62f,1.11f);
+    for(int j=0;j<3;j++)vehicle({-36.1f-j*.8f,18.03f},north,6,1.77f,.62f,1.11f);
 }
 
 void World::entranceParking(){

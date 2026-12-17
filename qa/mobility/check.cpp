@@ -1,0 +1,100 @@
+#include "../../src/main.cpp"
+#include "../../src/mobility/streets.hpp"
+#include "../../src/mobility/walk.hpp"
+#include <iostream>
+
+using namespace village;
+namespace {
+// Replay the same order as App::tick: first move the player against the
+// previous poses, then advance the cars using the new player position.
+bool traverse(World& w,const mobility::Crossing& c,float sign,bool run){
+    const V dir=c.u.left()*sign;
+    Player player;
+    player.p=c.at(sign>0?c.lo-.58f:c.hi+.58f);
+    player.yaw=atan2f(dir.x,dir.z);
+    const V exit=c.at(sign>0?c.hi+.39f:c.lo-.39f);
+    const float green=c.u.x?21.f:0.f;
+    const float start=green+(run?9.f:.35f);
+    w.lastTime=-1;
+    w.simulate(start,player.p);
+    for(int frame=1;frame<=60*25;frame++){
+        player.move(w,1.f/60,1,0,run);
+        w.simulate(start+frame/60.f,player.p);
+        if(!w.clear(player.p,.288f)||w.touchesCar(player.p))return false;
+        if(fabsf(dot(player.p-c.p,c.u))>c.width*.5f-.29f)return false;
+        if(dot(exit-player.p,dir)<=0)return true;
+    }
+    return false;
+}
+}
+int main(){
+    auto& w=app.world;
+    w.build();
+    int blocked=0,walkHits=0,red=0,stops=0;
+    float gap=1000,lip=0;
+    for(auto& c:mobility::crossings){
+        // Require a 1.5 m corridor on the centre of the marked crossing.
+        for(float d=c.lo-.32f;d<c.hi+.32f;d+=.1f){
+            V p=c.at(d);
+            if(!w.clear(p,.75f)){
+                std::cout<<"Blocked crossing "<<p.x<<","<<p.z<<"\n";
+                ++blocked;break;
+            }
+        }
+        for(float x:{c.lo,c.hi,c.islandLo,c.islandHi})if(x)
+            for(float d=-.75f;d<=.75f;d+=.125f)lip=max(lip,mobility::curbHeight(c.at(x)+c.u*d));
+    }
+    for(const auto& path:mobility::walks){
+        float length=(path.b-path.a).len();
+        for(float d=0;d<length;d+=.1f){
+            V p=path.a+(path.b-path.a)*(d/length);
+            if(!w.clear(p,.29f)){
+                std::cout<<"Blocked walk "<<path.id<<" at "<<p.x<<","<<p.z<<"\n";
+                ++blocked;break;
+            }
+        }
+    }
+    vector<float> prior(w.fleet.size());
+    for(int k=0;k<=360*30;k++){
+        float now=k/30.f,t=fmodf(now,40.f);
+        w.simulate(now,{0,0});
+        for(const auto& c:w.fleet){
+            auto& lane=w.lanes[c.route];
+            for(size_t j=0;j<lane.stops.size();j++){
+                float bar=lane.stops[j]+.445f; // centre + 2.345 m to bumper
+                if(k&&prior[c.id]<=bar&&c.s>bar){
+                    bool ew=lane.horizontal&&!(c.route==1&&j==0);
+                    if(ew?t>=17:t<21||t>=36){
+                        if(++red<=4)std::cout<<"Red entry "<<c.id<<" at "<<now<<" route "<<c.route<<"\n";
+                    }
+                }
+                if(c.speed<.01f&&fabsf(c.s-lane.stops[j])<.01f)stops++;
+            }
+            prior[c.id]=c.s;
+            for(auto& b:w.fleet)if(c.id!=b.id&&c.route==b.route){
+                float d=b.s-c.s;
+                gap=min(gap,(d<0?d+lane.arc.back():d)-4.69f);
+            }
+        }
+        for(auto& path:mobility::walks)if(path.crossing){
+            V p=mobility::sample(path,now).p;
+            if(w.touchesCar(p)&&++walkHits<=4)
+                std::cout<<"Pedestrian conflict "<<path.id<<" at "<<now<<" "<<p.x<<","<<p.z<<"\n";
+        }
+    }
+    std::cout<<"Crossings "<<std::size(mobility::crossings)<<" curb "<<lip*1000<<" mm, paths "
+             <<std::size(mobility::walks)<<", blocked "<<blocked<<", pedestrian conflicts "<<walkHits
+             <<", stopped samples "<<stops<<", red entries "<<red<<", minimum bumper gap "<<gap<<" m\n";
+    int trips=0,failed=0;
+    for(auto& c:mobility::crossings)for(float sign:{1.f,-1.f})for(bool run:{false,true}){
+        ++trips;
+        if(!traverse(w,c,sign,run)){
+            ++failed;
+            std::cout<<"Failed traverse "<<c.p.x<<","<<c.p.z<<" dir "<<sign<<" run "<<run<<"\n";
+        }
+    }
+    std::cout<<"Player crossing trips "<<trips<<", failed "<<failed<<"\n";
+    bool ok=failed==0&&lip<.01f&&!blocked&&!walkHits&&!red&&stops>0&&gap>=1.5f;
+    std::cout<<(ok?"PASS":"FAIL")<<"\n";
+    return ok?0:1;
+}

@@ -1,34 +1,72 @@
-#include "../world.hpp"
+#include "streets.hpp"
 namespace village {
 void World::sidewalks(){
     const V E{1,0},N{0,1};
-    auto tiles=[&](V start,V direction,int count,int width,bool path){
+    auto tiles=[&](V start,V direction,int count,int width,bool path,bool check=true){
         V u=direction.unit(),v=u.left();
         for(int j=0;j<count;j+=4){
             V a=start+u*(j*.30f),b=start+u*(min(j+4,count)*.30f);
             V c=v*(.15f*width);
-            if(path&&(!clear((a+b)*.5f,.32f)||pixel((a+b)*.5f).asphalt))continue;
+            if(path&&check&&(!clear((a+b)*.5f,.32f)||pixel((a+b)*.5f).asphalt))continue;
             select(a,1);
-            auto at=[&](V p){return P{p,ground(p)+.012f};};
+            auto at=[&](V p){return P{p,ground(p)+(path?.012f:.018f)};};
             quad(at(a-c),at(b-c),at(b+c),at(a+c),{path?0xe4aa2eu:0xeeb431u,path?Guide:Tactile},(b-a).len(),width*.3f);
         }
     };
-    auto crossing=[&](V p,V u,int n){
-        tiles(p,u,2,n,false);
-        tiles(p+u*.6f,u,6,1,true);
+    for(const auto& c:mobility::crossings){
+        int width=int((c.width-.62f)/.30f);
+        for(float s:{-1.f,1.f}){
+            V direction=c.u.left()*s;
+            V start=c.at(s>0?c.hi:c.lo)+direction*.34f;
+            tiles(start,direction,2,width,false);
+            tiles(start+direction*.6f,direction,7,1,true);
+            if(c.islandHi){
+                V refuge=c.at(s>0?c.islandLo:c.islandHi)+direction*.28f;
+                tiles(refuge,direction,2,width,false);
+            }
+        }
+        if(c.islandHi)tiles(c.at(c.islandLo+.88f),c.u.left(),int((c.islandHi-c.islandLo-1.76f)/.30f),1,true,false);
+    }
+    // Join the warning strips to the continuous longitudinal guides. A small
+    // square of dots replaces the ridges where the direction changes.
+    vector<V> nodes;
+    auto connection=[&](V a,V b){
+        V u=(b-a).unit();
+        int count=int(roundf((b-a).len()/.3f));
+        if(count>0)tiles(a,u,count,1,true);
+        for(V p:{a,b}){
+            if(std::none_of(nodes.begin(),nodes.end(),[&](V q){return (q-p).len()<.29f;})){
+                tiles(p-E*.3f,E,2,2,false);
+                nodes.push_back(p);
+            }
+        }
     };
+    connection({-24.8f,-4.67f},{-23.46f,-4.67f});
+    connection({-23.46f,-4.67f},{-23.46f,-6.43f});
+    connection({3.7f,19.02f},{1.37f,19.02f});
+    connection({1.37f,19.02f},{1.37f,23});
+    connection({3.7f,-5.33f},{7,-5.33f});
+    connection({-24.8f,19.42f},{-21.37f,19.42f});
+    connection({-21.37f,19.42f},{-21.37f,23});
     for(float s:{-1.f,1.f}){
-        for(V p:vector<V>{{-24.8f,7.14f},{3,6.9f},{58.1f,6.17f},{-157,8},{-187,8}})
-            crossing(p+N*((p.x<-179?8.19f:9.03f)*s),N*s,p.x>50?14:17);
-        crossing({-10+s*8.57f,20},E*s,15);
-        crossing({-9+s*4.72f,-4.34f},E*s,8);
-        for(float z:{-10.9f,22.1f})crossing({77+s*12.89f,z},E*s,15);
-        for(float z:{-5.f,21.f})crossing({-171+s*10.74f,z},E*s,15);
-        tiles({7,6.83f+s*12.16f},{1,-.0128f},161,1,true);
-        tiles({-151,7.85f+s*12.34f},{1,-.006f},407,1,true);
+        V start={s>0?3.7f:7.f,6.88f+s*12.16f};
+        tiles(start,{1,-.0128f},int(roundf((58.1f-start.x)/.3f)),1,true);
+        connection({58.1f,s>0?18.35f:-5.98f},{s>0?61.4f:61.34f,s>0?18.35f:-5.98f});
+        if(s>0)connection({61.4f,18.35f},{61.4f,22.1f});
+        else connection({61.34f,-5.98f},{61.34f,-10.9f});
+        tiles({-157,7.9f+s*12.34f},{1,-.006f},441,1,true);
         tiles({-10+s*11.37f,23},N,103,1,true);
         tiles({-10+s*11.37f,54},{.145f,1},203,1,true);
         tiles({77+s*15.66f,-15},-N,212,1,true);
+    }
+    // Follow the southbound curb from the longitudinal guide to each door.
+    namespace bay=mobility::busBay;
+    for(float offset:bay::doors){
+        float z=bay::doorZ(offset);
+        V start{bay::guideX,z};
+        tiles(start-E*.30f,E,2,2,false);
+        tiles(start+E*.30f,E,9,1,true);
+        tiles(start+E*3.f,E,2,5,false);
     }
     auto drain=[&](V p,V u){
         float y=ground(p);V v=u.left();
@@ -45,6 +83,14 @@ void World::sidewalks(){
             drain({x,6.85f-x*(x>0?.012f:.006f)+s*8.53f},E);
         for(float z:{25.f,38.f,50.f,60.f,77.f,92.f})
             drain({-10+max(z-54,0.f)*.145f+s*8.03f,z},N);
+    }
+    for(float z:{-14.f,-25.f,-39.f,-52.f,-71.f,-84.f,-96.f,-116.f,-132.f}){
+        V axis=z>-55?V{-.019f,1}.unit():V{-.099f,1}.unit();
+        V p={z>-55?-9-(z+5)*.01852f:-8-(z+59)*.101f,z};
+        for(float s:{-1.f,1.f}){
+            V q=p+axis.left()*(s*4.08f);
+            if(pixel(q).asphalt&&pixel(q+axis.left()*(s*.91f)).path)drain(q,axis);
+        }
     }
     // Dried leaves accumulate on the windward side of kerbs, with bare gaps.
     for(auto& f:data)if(f.type=='C'){

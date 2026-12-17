@@ -1,7 +1,7 @@
 #include "../src/main.cpp"
 #include <iostream>
 using namespace village;
-int main(){
+int main(int argc,char** argv){
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
     WNDCLASS wc{};wc.lpfnWndProc=DefWindowProcW;wc.hInstance=GetModuleHandleW(nullptr);wc.lpszClassName=L"DongtanRenderCheck";RegisterClass(&wc);
@@ -12,14 +12,25 @@ int main(){
 
     app.gpu.resize(1920,1080);
     app.gpu.minimal=true;
-    constexpr int count=600;
-    std::cout<<"1920x1080 hidden window, moving with minimap, 10 warmup frames per stop, 600 frames measured per stop\n";
+    std::cout<<"Map "<<(app.world.localBuildings?"local":"preview")<<", compact_textures "<<app.gpu.compactTextures
+             <<", MSAA "<<app.gpu.samples<<"x, adapter_used_start_MiB "
+             <<(app.gpu.startupUsage<0?-1:app.gpu.startupUsage/1048576)<<"\n";
+    bool closeups=false;
+    for(int i=1;i<argc;i++)if(std::string(argv[i])=="--closeups")closeups=true;
+    // Parking bays, side streets, bikes, crossing, bus, truck and shopfronts.
+    constexpr V positions[]={{-20,-16},{-8,-38},{-34,16},{5,18},{62,-42},{-31,-16},{-29,-19},{-15,-58},{8,11}};
+    constexpr float heading[]={322,180,328,225,21,335,52,245,76};
+    const int count=closeups?300:600;
+    std::cout<<"1920x1080 hidden window, moving with minimap, 10 warmup frames per stop, "
+             <<count<<" frames measured per stop, "<<(closeups?"closeups":"standard")<<"\n";
     std::cout<<"Stop  weather  light  distance_m  fps  p95_ms  p99_ms  max_ms  over_25ms\n";
     double total=0;
     vector<double> all;
     for(int k=0;k<9;k++){
         auto& p=app.player;
-        p.reset(k);p.weather=(k+1)%3;p.seasonLight=(2+k/3)%3;
+        p.reset(k);
+        if(closeups){p.p=positions[k];p.yaw=heading[k]*rad;p.pitch=-9.f*rad;}
+        p.weather=(k+1)%3;p.seasonLight=(2+k/3)%3;
         auto draw=[&](){
             app.clock+=1.f/60;
             app.gpu.render(app.world,p,app.clock,false,false,true,true);

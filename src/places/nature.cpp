@@ -1,4 +1,5 @@
 #include "../world.hpp"
+#include "../mobility/streets.hpp"
 namespace village {
 // Each twig is anchored in the crown. Its orientation stays fixed while the viewer moves.
 static void spray(World& w,P a,P b,float width,Paint mat,float roll){
@@ -107,11 +108,46 @@ void World::landscaping(V a,V b,float spacing,float height,bool hedge){
         V p=a+u*s;if(!clear(p,.57f))continue;
         if(hedge){select(p,1);bush(*this,p,height*rand(.84f,1.16f),27);roadMask(p,p,.43f,2,1.72f);}
         else{
+            // Keep the whole tree pit clear of boarding passengers. Move a tree
+            // parallel to the street within its own spacing interval, if possible.
+            auto nearStop=[&](V q){
+                namespace bay=mobility::busBay;
+                if(q.x>bay::guideX-1&&q.x<bay::center.x)
+                    for(float d:bay::doors)
+                        if(fabsf(q.z-bay::doorZ(d))<bay::halfClearance+.91f)return true;
+                for(const auto& f:data)if(f.type=='S'&&(q-f.pts[0]).len()<3.6f)return true;
+                return false;
+            };
+            if(nearStop(p)){
+                for(float side:{1.f,-1.f}){
+                    V candidate=p+u*(side*min(3.8f,spacing*.44f));
+                    if(!nearStop(candidate)&&pixel(candidate).path&&!pixel(candidate).asphalt&&clear(candidate,1.f)){
+                        p=candidate;
+                        break;
+                    }
+                }
+                if(nearStop(p))continue;
+            }
             tree(p,height*rand(.85f,1.16f),false,p.len()>432);
             if(pixel(p).path>0){
                 select(p,1);float y=ground(p);
-                for(float side:{-1.f,1.f})box(p+u.left()*(side*.55f),u,1.62f,.13f,y,.17f,{0x998d7d,Granite});
-                box(p,u,1.54f,1,y,.052f,{0x5a5141,Grate});
+                // Flush tree pits keep the crossing side free. Stake pairs run
+                // along the kerb, entirely within the length of the grille.
+                for(float side:{-1.f,1.f}){
+                    V edge=p+u.left()*(side*.55f);
+                    box(edge,u,1.62f,.13f,ground(edge)-.052f,.093f,{0x998d7d,Granite});
+                }
+                box(p,u,1.54f,1,y-.034f,.072f,{0x514b41,Grate});
+                select(p,2);
+                for(float side:{-1.f,1.f}){
+                    V stake=p+u*(side*.64f);
+                    if(!clear(stake,.29f)||pixel(stake).asphalt)continue;
+                    float base=ground(stake);
+                    pole({stake,base},{stake,base+1.264f},.044f,{0x71533a,Wood},7);
+                    pole({stake,base+1.137f},{p,y+1.137f},.027f,{0x5e503c,Cloth},5);
+                    pole({stake,base+1.066f},{stake,base+1.186f},.049f,{0x353833,Steel},7);
+                    block(p,stake,.049f);
+                }
             }
         }
     }

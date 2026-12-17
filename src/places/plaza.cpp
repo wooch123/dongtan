@@ -71,7 +71,7 @@ void World::terraces(){
         if(!validSpawn(p)||!clear(p,.88f))return;
         float y=ground(p);
         select(p,1);
-        box(p,u,1.46f,.49f,y,.418f,{0x836145,Wood});
+        box(p,u,1.46f,.49f,y-.052f,.47f,{0x836145,Wood});
         box(p,u,1.51f,.546f,y+.416f,.072f,{0x72523f,Wood});
         box(p,u,1.39f,.445f,y+.49f,.021f,{0x4b3828,Stone});
         for(float s:{-1.f,1.f})box(p+u*(.565f*s),u,.048f,.498f,y+.028f,.39f,{0x302b2b,Steel});
@@ -100,7 +100,7 @@ void World::terraces(){
         for(V p:{a,b}){
             float y=ground(p);
             select(p,1);pole({p,y},{p,y+5.12f},.07f,steel,9,.63f);
-            cylinder(p,y,.148f,.25f,steel);block(p,p,.123f);
+            cylinder(p,y,.148f,.25f,steel);block(p,p,.148f);
         }
         P prev(a,ground(a)+5.01f);
         for(int k=1;k<=31;k++){
@@ -120,16 +120,17 @@ void World::terraces(){
         for(float s:{-1.f,1.f}){
             V q=p+V{1.64f*s,.68f*s};
             box(q,east,.246f,.246f,y+.46f,.591f,steel);
-            box(q,east,.205f,.205f,y+1.048f,.266f,{0xffe9bd,Bulb});
+            box(q,east,.205f,.205f,y+1.048f,.266f,{0xe2c69f,Illuminated});
+            for(float h:{1.115f,1.233f})box(q,east,.229f,.229f,y+h,.021f,steel);
             box(q,east,.274f,.274f,y+1.312f,.079f,steel);
             light({q,y+1.37f},6.86f,6.52f,{1,.672f,.396f});
         }
         if(j%2==0){
-            V q=p+V{0,5.95f};float z=ground(q);
+            V q=p+V{0,6.69f};float z=ground(q);
             if(!clear(q,.63f))continue;
             pole({q,z},{q,z+5.144f},.083f,steel,8,.61f);
             cylinder(q,z,.159f,.497f,steel);
-            block(q,q,.134f);
+            block(q,q,.159f);
             for(float s:{-1.f,1.f}){
                 V end=q+V{0,s*1.26f};
                 pole({q,z+4.48f},{end,z+5.04f},.041f,steel);
@@ -140,8 +141,9 @@ void World::terraces(){
         }
     }
     for(float x:{-34.f,-46.f,-55.f})planter({x,23.48f},east);
-    planter({-15.22f,-3.4f},north);planter({8.2f,-7.12f},east);
-    planter({21.6f,-7.1f},east);planter({33.7f,-7.13f},east);
+    // The south-side pedestrian stream runs between the shopfronts and trees.
+    planter({-17.31f,-3.63f},north);
+    for(float x:{8.2f,21.6f,33.7f})planter({x,-8.22f},east);
     for(float x:{10.f,18.f,25.f,32.f,45.f})planter({x,22.42f},east);
 }
 }

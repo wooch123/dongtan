@@ -1,0 +1,53 @@
+#include "streets.hpp"
+
+namespace village::mobility {
+void curbs(World& w){
+    // Split at slab joints, not every texture repeat. The upper bevel follows
+    // the ramp at both ends, including the four lips of the two refuges.
+    for(auto& f:w.data)if(f.type=='C')for(size_t i=1;i<f.pts.size();i++){
+        V a=f.pts[i-1],b=f.pts[i],u=(b-a).unit(),v=u.left();
+        float length=(b-a).len();
+        bool central=nearest({},a,b).len()<250;
+        int count=max(1,int(ceilf(length/(central?1.16f:2.05f))));
+        for(int j=0;j<count;j++){
+            V p=a+u*(length*j/count),q=a+u*(length*(j+1)/count);
+            V mid=(p+q)*.5f;
+            bool close=central&&mid.len()<250;
+            float hp=close?curbHeight(p):.122f,hq=close?curbHeight(q):.122f;
+            bool cut=min(hp,hq)<.121f;
+            float yp=w.ground(p)+hp,yq=w.ground(q)+hq;
+            Paint stone(0xbcb5a9+((j*7+f.id)%4)*0x030303,Granite);
+            w.select(mid,1);
+            float bevel=close?.016f:0.f;
+            V t=v*(.099f-bevel);
+            w.quad({p-t,yp},{q-t,yq},{q+t,yq},{p+t,yp},stone);
+            for(float s:{-1.f,1.f}){
+                V side=v*s;
+                P left{p+side*.099f,yp-bevel},right{q+side*.099f,yq-bevel};
+                w.quad(left,right,right-P{0,.21f,0},left-P{0,.21f,0},stone);
+                if(close)w.quad({p+t*s,yp},{q+t*s,yq},right,left,stone);
+            }
+            if(!close)continue;
+            w.select(mid,2);
+            if(j>0&&!cut){
+                P l{p-t,yp+.002f},r{p+t,yp+.002f};
+                P gap{u*.011f,0};
+                w.quad(l,l+gap,r+gap,r,{0x675f54});
+            }
+            if(cut||length<2)continue;
+            // The footprint mask is authoritative at openings into parking lots.
+            int side=int(w.pixel(mid+v*.48f).asphalt)-int(w.pixel(mid-v*.48f).asphalt);
+            if(!side)continue;
+            V normal=v*(side>0?1.f:-1.f);
+            auto edge=[&](V x,float d){
+                V m=x+normal*d;
+                return P{m,w.ground(m)+.009f};
+            };
+            w.quad(edge(p,.098f),edge(q,.098f),edge(q,.322f),edge(p,.322f),
+                   {j%3==1?0x89837bu:0x837f78u,Granite});
+            w.quad(edge(p,.322f),edge(q,.322f),edge(q,.345f),edge(p,.345f),{0x464342});
+            w.roadMask(p+normal*.26f,q+normal*.26f,-.095f,2,.76f);
+        }
+    }
+}
+}

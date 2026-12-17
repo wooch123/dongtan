@@ -2,14 +2,19 @@
 
 ## 다른 앱과 GPU를 함께 쓸 때
 
-첫 실행부터 끊긴다면 아래 두 조건을 순서대로 비교합니다. 각 명령은 숨김 창에서 실행되며 종료할 때까지 기다립니다. 실행 파일은 먼저 `build.cmd`로 빌드합니다.
+시작할 때 Windows의 GPU Adapter Memory 성능 카운터에서 선택된 그래픽 카드의 전용 메모리 사용량을 한 번 읽습니다. 사용량이 전체의 절반 이상이고 남은 전용 메모리가 6GiB 미만이면 경량 텍스처를 사용합니다. 이 기준은 게임 외에 그래픽 작업이 동시에 실행되는 환경을 고려한 추정치입니다. 게임 중에 텍스처 크기를 다시 바꾸지는 않습니다.
+
+카운터를 읽을 수 없으면 기존 기본값을 유지합니다. 전용 메모리 4GiB 미만의 장치에서는 기존과 같이 경량 텍스처와 절약 모드로 시작합니다. 그 외 장치에서 자동으로 경량 텍스처를 선택해도 화면 해상도와 MSAA 설정은 그대로입니다. `--compact-textures`와 `--full-textures`를 함께 지정하면 경량 설정이 우선합니다.
+
+첫 실행부터 끊긴다면 아래 세 조건을 순서대로 비교합니다. 각 명령은 숨김 창에서 실행되며 종료할 때까지 기다립니다. 실행 파일은 먼저 `build.cmd`로 빌드합니다.
 
 ```powershell
-Start-Process -FilePath .\DongtanPlus.exe -ArgumentList '--diagnose' -Wait
-Start-Process -FilePath .\DongtanPlus.exe -ArgumentList '--diagnose','--compact-textures' -Wait
+Start-Process -FilePath .\DongtanPlus.exe -ArgumentList '--diagnose' -WindowStyle Hidden -Wait
+Start-Process -FilePath .\DongtanPlus.exe -ArgumentList '--diagnose','--full-textures' -WindowStyle Hidden -Wait
+Start-Process -FilePath .\DongtanPlus.exe -ArgumentList '--diagnose','--compact-textures' -WindowStyle Hidden -Wait
 ```
 
-최근 로그 두 개의 `MAP`, `DEVICE compact_textures` 값과 `RESULT CASE`, `END`를 비교합니다. 큰 텍스처를 사용하는 앱이 동시에 실행되면 평균 fps 외에 `over25`, `over50`, `present_avg`, `frame_p95`도 확인하세요. 큰 `present` 값은 프레임을 넘기는 동안 기다렸다는 뜻입니다. 원인을 확인하려면 GPU 시간과 다른 앱의 사용량도 함께 봅니다. `local_used_budget`은 이 프로세스의 사용량과 예산이므로 시스템 전체의 여유 VRAM으로 해석할 수 없습니다.
+각 로그의 `MAP`, `DEVICE` 행의 `compact_textures` 값과 `RESULT CASE`, `END`를 비교합니다. `adapter_used_start_MiB`는 시작 시 선택된 GPU의 전체 전용 메모리 사용량입니다. 설정을 직접 지정했거나 카운터를 읽지 못하면 `NA`로 기록합니다. 큰 텍스처를 사용하는 앱이 동시에 실행되면 평균 fps 외에 `over25`, `over50`, `present_avg`, `frame_p95`도 확인하세요. 큰 `present` 값은 프레임을 넘기는 동안 기다렸다는 뜻입니다. 원인을 확인하려면 GPU 시간과 다른 앱의 사용량도 함께 봅니다. `local_used_budget`은 이 프로세스의 사용량과 예산이므로 시스템 전체의 여유 VRAM으로 해석할 수 없습니다.
 
 `--compact-textures`는 출력 해상도와 MSAA를 유지하면서 색상·노멀 맵 두 배열(각 24장)을 2048²에서 1024²로, 실내 11장을 3072×1536에서 1536×768로 줄입니다. 한 교차로 측정에서 게임의 로컬 GPU 메모리가 약 966MiB 줄었습니다. 가까이서 보는 표면과 창 안은 약간 흐려질 수 있습니다. F7과 자동 해상도 조정은 시작할 때 올린 이 배열을 다시 만들지 않습니다. 실제 플레이에는 `compact.cmd`를 사용합니다.
 

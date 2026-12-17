@@ -115,6 +115,14 @@ struct Renderer{
     std::wstring adapter;
     HRESULT preferredResult=E_NOINTERFACE;
     bool preferredUsed=false,lowMemoryStart=false,compactTextures=false;
+    int64_t startupUsage=-1;
+    static constexpr bool preferCompact(uint64_t capacity,int64_t used){
+        // Conservative margin for the full texture set, MSAA and other apps.
+        // Keep the previous default when the Windows counter is unavailable.
+        if(used<0||!capacity)return false;
+        const uint64_t occupied=uint64_t(used);
+        return occupied>=capacity/2 && (occupied>=capacity||capacity-occupied<6ull*1024*1024*1024);
+    }
     size_t triangles=0;
     void init(HWND,World&,void (*onDevice)(Renderer&)=nullptr);
     void loadMaterials();
