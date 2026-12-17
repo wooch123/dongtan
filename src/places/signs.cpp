@@ -1,5 +1,6 @@
 #include "../draw.hpp"
 #include "survey.hpp"
+#include "south.hpp"
 namespace village {
 void Canvas::signs(){
     struct Panel{const wchar_t* name;int bg,fg;const wchar_t* sub;};
@@ -57,6 +58,7 @@ void Canvas::signs(){
         text(a.sub,x+448,y+177,44,i? a.fg:0xd4f1eb,true,500);
         line(x+3,y+5,x+892,y+5,0x726e68,3);line(x+3,y+250,x+892,y+250,0x151716,4);
     }
+    places::southSigns(*this);
     const auto& labels=places::survey().labels;
     for(int i=0;i<int(labels.size());++i){
         auto r=places::labelRect(i);
@@ -67,9 +69,9 @@ void Canvas::signs(){
         // Budget one em per character and clip wide Hangul and unit numbers to
         // one cell. Avoid spilling glyphs into the adjacent tenant at any mip.
         int saved=SaveDC(dc);
-        IntersectClipRect(dc,x+7,y+3,x+217,y+33);
-        int size=clamp(212/(n-1),12,22);
-        text(title,x+112,y+(32-size)/2,size,0xffedce,true,650);
+        IntersectClipRect(dc,x+7,y+2,x+217,y+places::labelHeight-2);
+        int size=clamp(207/(n-1),10,21);
+        text(title,x+112,y+(places::labelHeight-2-size)/2,size,0xffedce,true,650);
         RestoreDC(dc,saved);
     }
 }

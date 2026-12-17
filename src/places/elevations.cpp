@@ -37,6 +37,9 @@ size_t frontage(const World& w,const Feature& f,V normal){
             if(match<.88f)continue;
             score=match;
         }else{
+            // V27 documents a continuous run of shops along the east wall.
+            // Keep the generic wayfinding panel off this frontage.
+            if(f.name=="104-6"&&v.x>.88f)continue;
             // Wayfinding boards need a usable walkway, even when the actual
             // position of a building's main entrance has not been published.
             score=min(width,26.f)*.24f;

@@ -1,5 +1,5 @@
 #pragma once
-#include "walk.hpp"
+#include "aisle.hpp"
 #include "../places/doors.hpp"
 
 namespace village::mobility {
@@ -16,6 +16,7 @@ struct Pedestrian {
 };
 struct Crowd {
     static constexpr size_t count=std::size(walks);
+    Aisle aisle;
     std::array<Visit,count> visits;
     std::array<Pedestrian,count> people{};
     std::array<V,count> offset{};

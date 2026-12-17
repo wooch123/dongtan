@@ -65,8 +65,8 @@ Input transformMesh(Input i,Basis b){
     i.c.rgb=saturate(i.c.rgb*b.x.w*float3(b.y.w,1,2-b.y.w));
     return i;
 }
-Out InstanceVS(Input i,Basis b){
-    if(b.origin.w<.5)return VS(transformMesh(i,b));
+// Wheel spin and steering share pivots in the colour and shadow passes.
+Input wheels(Input i,Basis b){
     uint model=round(i.c.a*255)-48;
     uint group=round(i.c.r*255);
     if(group<3){
@@ -78,13 +78,33 @@ Out InstanceVS(Input i,Basis b){
         float2x2 turn=float2x2(cs,-sn,sn,cs);
         i.p.yz=mul(turn,i.p.yz-pivot)+pivot;
         i.n.yz=mul(turn,i.n.yz);
+        float k=b.y.w-1;
+        if(group==2&&abs(k)>.0001){
+            // Ackermann steering. The inner and outer tyres follow
+            // different radii around the same instantaneous centre.
+            float track=model==0?.742:model==1?.745:model==2?.739:.751;
+            float2 hub=float2(sign(i.p.x)*track,axle.y);
+            float2 r=normalize(float2(1+k*hub.x,k*(axle.y-axle.x)));
+            float2x2 steer=float2x2(r.x,-r.y,r.y,r.x);
+            i.p.xz=mul(steer,i.p.xz-hub)+hub;
+            i.n.xz=mul(steer,i.n.xz);
+        }
         i.c.r=1;
     }
+    return i;
+}
+Out InstanceVS(Input i,Basis b){
+    if(b.origin.w<.5)return VS(transformMesh(i,b));
+    i=wheels(i,b);
+    b.y.w=1;
     Out o=VS(transformMesh(i,b));
     o.autoLocal=float4(i.p,b.origin.w);
     return o;
 }
-ShadowOut InstanceDepth(Input i,Basis b){return ShadowVS(transformMesh(i,b));}
+ShadowOut InstanceDepth(Input i,Basis b){
+    if(b.origin.w>.5)i=wheels(i,b);
+    return ShadowVS(transformMesh(i,b));
+}
 void DepthMask(ShadowOut i){
     if((i.m>=25&&i.m<=28)||i.m==36||i.m==37){
         clip(foliage.SampleLevel(linearClamp,float3(i.uv,i.m>=36?i.m-32:i.m-25),3.15).a-.29);
@@ -634,7 +654,9 @@ float4 shade(Out i,int family,bool light){
         reflectance=.058;
         if(kind==50&&i.c.r<.42)base*=float3(.42,.49,.54);
         if(kind==48)base*=.9;
-        if(i.autoLocal.w>.5){
+        uint lights=uint(i.autoLocal.w*.25);
+        if(i.autoLocal.w>.5&&!(lights&8)){
+            float brake=saturate(i.autoLocal.w-4*lights-1);
             float3 q=i.autoLocal.xyz;
             float x=abs(q.x);
             bool suv=kind==50||kind==53;
@@ -645,7 +667,17 @@ float4 shade(Out i,int family,bool light){
             if(q.z>1.92)emission+=float3(.77,.875,1.)*(strip*.61+bulb)*(sun.w>1.5?10:sun.w>.5||probeMix.y>.5?4.2:.49);
             float tail=(1-smoothstep(.041,.081,abs(q.y-(suv?.951:.818)-.068*(x-.51))))*
                        smoothstep(.311,.422,x)*(1-smoothstep(.69,.84,x));
-            if(q.z< -1.945)emission+=float3(1,.017,.003)*tail*((sun.w>.5?1.84:.31)+5*(i.autoLocal.w-1));
+            if(q.z< -1.945){
+                float reverse=(lights&1)?1-smoothstep(.054,.092,abs(x-.458)):0;
+                emission+=tail*lerp(float3(1,.017,.003)*((sun.w>.5?1.84:.31)+5*brake),
+                                    float3(4.4,4.62,4.78),reverse);
+            }
+            if((lights&(q.x>0?2:4))&&frac(eye.w*1.43)<.51&&abs(q.z)>1.935){
+                float h=q.z>0?high+.015:(suv?.951:.818)+.012;
+                float lens=(1-smoothstep(.048,.069,abs(q.y-h)))*
+                           smoothstep(.615,.674,x)*(1-smoothstep(.782,.825,x));
+                emission+=float3(6.4,1.52,.022)*lens;
+            }
         }
     }else if(family==PROP&&(kind==5)){
         float2 parallax=uv-.115*float2(dot(v.xz,float2(N.z,-N.x)),v.y)/max(.32,dot(N,v));
@@ -914,7 +946,8 @@ float4 shade(Out i,int family,bool light){
             float z=abs(dot(relative,float2(matrixRow.y,-matrixRow.x)));
             float2 edge=max(0,float2(abs(x)-1.62,z-.49));
             carAO*=1-.854*(1-smoothstep(.32,.94,length(edge)));
-            if(sun.w>.5){
+            uint lights=uint(src.w*.25);
+            if(sun.w>.5&&!(lights&8)){
                 float t=x-2.1;
                 if(t>.05&&t<19){
                     float width=1.+.205*t;
@@ -923,7 +956,9 @@ float4 shade(Out i,int family,bool light){
                 }
                 if(x< -1.8&&x> -6){
                     float range=pow(abs(x+2.75)*.6,2)+pow(abs(z-.52)*1.73,2);
-                    headlights+=exp2(-range)*float3(.166,.005,.003)*(.18+.86*wet)*src.w;
+                    float3 red=float3(.166,.005,.003)*(src.w-4*lights);
+                    float3 reverse=(lights&1)?float3(.135,.154,.175):0;
+                    headlights+=exp2(-range)*(red+reverse)*(.18+.86*wet);
                 }
             }
         }

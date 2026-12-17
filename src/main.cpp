@@ -68,7 +68,8 @@ struct App {
     Sound sound;
     bool muted=false;
     Player player;
-    float clock=0;
+    // Preserve elapsed time over multi-hour walks. Round only at the frame boundary.
+    double clock=0;
     void capture(bool on){
         if(!ready)return;
         if(!on){ClipCursor(nullptr);SetCursor(LoadCursor(nullptr,IDC_ARROW));return;}
@@ -127,7 +128,7 @@ struct App {
             swprintf_s(path,L"captures\\%04d%02d%02d-%02d%02d%02d-%03d.png",t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond,t.wMilliseconds);
             bool cached=gpu.minimal;
             gpu.minimal=true;
-            gpu.render(world,player,clock,false,false,false,keys[VK_SHIFT],path);
+            gpu.render(world,player,float(clock),false,false,false,keys[VK_SHIFT],path);
             gpu.minimal=cached;
         }
     }
@@ -161,11 +162,11 @@ struct App {
     void tick(float dt){
         auto* t=logbook.begin({paused,map,full,show,world.live,!muted&&sound.device},player);
         update(dt);
-        world.simulate(clock,player.p);
+        world.simulate(float(clock),player.p);
         if(t)t->audio=Clock::now();
         sound.stream(world,player,!paused&&!map&&!muted);
         gpu.silent=muted||!sound.device;
-        gpu.render(world,player,clock,map,paused,true,show,nullptr,0,true,t?&t->render:nullptr);
+        gpu.render(world,player,float(clock),map,paused,true,show,nullptr,0,true,t?&t->render:nullptr);
     }
     void test(bool snapshots,bool profile);
     void tour(bool audioOnly,bool storyboard);
@@ -210,7 +211,7 @@ static void diagnose(){
             float dt=std::chrono::duration<float>(now-last).count();
             last=now;
             app.keys['W']=app.keys[VK_SHIFT]=!fixed;
-            if(!fixed)app.player.yaw=270*rad+.18f*sinf(app.clock*1.6f);
+            if(!fixed)app.player.yaw=270*rad+.18f*sinf(float(app.clock)*1.6f);
             app.tick(min(dt,.08f));
             pacer.wait();
             logbook.end(app.player);
@@ -458,6 +459,11 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
         else{
             RAWINPUTDEVICE rid{1,2,0,wnd};
             if(!RegisterRawInputDevices(&rid,1,sizeof rid))throw std::runtime_error("Raw mouse unavailable");
+            // This optional start leaves the normal map and traffic clock intact.
+            if(wcsstr(args,L"--lot2")){
+                app.player.p={-24.65f,-14.72f};
+                app.player.yaw=111*rad;app.player.pitch=-8*rad;
+            }
             app.prepareView();
             logbook.event(app.sound.start()?"LOAD audio ready":"LOAD audio unavailable");
             app.ready=true;ShowWindow(wnd,SW_SHOW);UpdateWindow(wnd);

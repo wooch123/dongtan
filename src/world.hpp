@@ -97,6 +97,12 @@ struct Driver {
     bool hidden=false;
     V center()const{return pose.p.flat();}
     V forward()const{return pose.z.flat();}
+    bool reversing()const{return (int(pose.flags*.25f)&1)!=0;}
+    bool parked()const{return (int(pose.flags*.25f)&8)!=0;}
+    V fromBody(V p)const{
+        V u=forward(),d=p-center();
+        return d-u*clamp(dot(d,u),-2.345f,2.345f)-u.left()*clamp(cross(u,d),-.96f,.96f);
+    }
 };
 struct Feature {
     char type=' ';

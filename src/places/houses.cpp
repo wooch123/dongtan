@@ -1,4 +1,5 @@
 #include "elevations.hpp"
+#include "south.hpp"
 #include "doors.hpp"
 #include "places.hpp"
 #include "../buildings.hpp"
@@ -105,6 +106,8 @@ struct ShopBay {
     int label;
     bool lobby,lit;
     unsigned variant;
+    int index,count;
+    bool market;
 };
 
 // The collision shell exists before street fittings are placed. Choose the
@@ -117,11 +120,15 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
     const int id=f.id;
     const auto* b=places::record(f);
     const auto e=places::elevation(f,true);
-    const size_t entrance=b?places::frontage(w,f):pts.size();
     std::map<size_t,vector<int>> art;
+    bool market=false;
     // Stable first-floor survey rows are in photo order along each wall.
-    if(b)for(const auto& t:b->directory)if(t.floor==1&&t.art>=0)
+    if(b)for(const auto& t:b->directory)if(t.floor==1&&t.art>=0){
         art[places::frontage(w,f,t.outward)].push_back(t.art);
+        market|=t.art==53;
+    }
+    // The market has one shop entrance, not a separate office lobby.
+    const size_t entrance=b&&!market?places::frontage(w,f):pts.size();
     for(size_t k=0;k<pts.size();++k){
         auto labels=art.find(k);
         if(doorsOnly&&labels==art.end())continue;
@@ -138,10 +145,13 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
             if(doorsOnly&&label<0)continue;
             V q=a+u*((j+.5f)*bay);
             bool lobby=j==directory;
-            bool display=label<0&&!lobby&&((e.hotel&&j!=n/2)||bay<3.1f||
+            bool display=label<0&&!lobby&&(market||(e.hotel&&j!=n/2)||bay<3.1f||
                 (id==3&&v.z>.6f&&j!=n/2));
+            if(label>=0)display=std::any_of(b->directory.begin(),b->directory.end(),
+                [&](const auto& t){return t.art==label&&t.signOnly;});
             unsigned variant=uint32_t(id)*713u+j*127u+uint32_t(k)*31u;
-            auto front=places::layout(bay,label,display,variant);
+            auto front=places::layout(bay,market?3:label,display,variant);
+            if(label==54)front.centre=0;
             if(lobby){
                 front.left+=1.52f;
                 front.centre=(front.left+front.right)*.5f;
@@ -149,7 +159,7 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
                 front.automatic=true;
             }
             positionDoor(w,q,u,front,label>=0);
-            visit(ShopBay{q,u,bay,front,label,lobby,!display||j%2==0,variant});
+            visit(ShopBay{q,u,bay,front,label,lobby,!display||j%2==0,variant,j,n,market});
         }
     }
 }
@@ -173,7 +183,9 @@ static void glaze(World& w,const Feature& f){
     const auto e=places::elevation(f,true);
     const bool study=pilot(f);
     planFronts(w,f,false,[&](const ShopBay& s){
-        const auto& [q,u,bay,front,label,lobby,lit,variant]=s;
+        const auto& [q,u,bay,front,label,lobby,lit,variant,index,count,market]=s;
+        const bool south=b&&b->south;
+        const bool prime=south&&label>=0&&!market;
         V v=-u.left();
         float floor=w.ground(q)+.036f;
         float span=front.right-front.left;
@@ -185,13 +197,20 @@ static void glaze(World& w,const Feature& f){
         // Use the quieter seated interior for public lobbies. Different
         // unbranded display rooms keep neighbouring windows distinct.
         constexpr unsigned interiors[]={3,6,4,3,2,6,3,1};
-        const unsigned room=lobby||e.hotel?9u:label==1?1u:label==0?10u:
+        const unsigned room=lobby||e.hotel?9u:label==1||label==55?1u:
+            label==0||label==21||market?10u:label==54?2u:
             interiors[(variant^(variant>>5))%std::size(interiors)];
         unsigned params=room|(min(255u,unsigned(span*16))<<8)|((variant%255u)<<16);
         w.select(q);
+        if(market){
+            places::marketBay(w,*b,front,q,u,bay,floor,index,count,label==53,params);
+            return;
+        }
         V pier=q-u*(bay*.5f-.13f)+v*.055f;
         w.box(q+v*.142f,u,bay,.47f,floor+4.52f,.22f,{0x55595c,Steel});
-        if(label>=0){
+        if(prime){
+            places::primeFascia(w,centre,u,span,floor,label);
+        }else if(label>=0){
             // Do not stretch one tile over a double storefront. Continue
             // the fascia with solid returns either side of the lettering.
             const float signWidth=min(span,6.05f);
@@ -219,7 +238,7 @@ static void glaze(World& w,const Feature& f){
             w.box(q+v*.164f,u,bay-.3f,.22f,floor+3.114f,1.385f,{trim,Panels});
             w.select(q,1);
             w.box(q+v*.274f,u,bay-.31f,.10f,floor+3.134f,.072f,{0x333539,Steel});
-            if(!study&&!lobby&&bay>4.3f){
+            if(!study&&!south&&!lobby&&bay>4.3f){
                 // Alternate deep ventilation grilles with metal
                 // canopies and slatted lintels at pedestrian distances.
                 if(variant%3==1){
@@ -236,10 +255,11 @@ static void glaze(World& w,const Feature& f){
         if(bay>3.6f&&lit)
             w.light({q+v*1.16f,floor+3.0f},6.4f,lobby?6.6f:4.3f,
                   label==0?P{.22f,.76f,1}:P{1,.712f,.47f});
-        bool awning=!study&&label<0&&!lobby&&!e.hotel&&bay>4.6f&&variant%7==0;
+        bool awning=label==54||(!study&&!south&&label<0&&!lobby&&!e.hotel&&bay>4.6f&&variant%7==0);
         places::storefront(w,front,q,u,floor,label,params,trim,false,0,awning,false);
         if(lobby)places::lobby(w,q,u,floor,front,*b);
         else if(study)places::arcade(w,front,q,u,floor,label,variant,b->form==places::Form::Mixed);
+        else if(south&&!prime)places::southWindow(w,front,q,u,floor,variant);
     });
 }
 void places::finishFronts(World& w){

@@ -40,11 +40,11 @@ void Sound::mix(const World& world,const Player& pl,bool audible,int16_t* out,in
         V separation=car.center()-p;
         float d=separation.len();
         e.targetL=e.targetR=0;
-        if(d<45&&world.live&&!car.hidden){
+        if(d<45&&world.live&&!car.hidden&&!car.parked()){
             V u=separation.unit();
             float pan=clamp(dot(u,-pl.forward().left()),-.94f,.94f);
             float facing=dot(u,pl.forward());
-            float radial=dot(u,car.forward()*car.speed-pl.velocity);
+            float radial=dot(u,car.forward()*(car.reversing()?-car.speed:car.speed)-pl.velocity);
             float doppler=343.f/(343.f+radial);
             float gain=(.054f+.012f*float(car.model==2))*(1-d/45)/(1+d*.195f);
             gain*=.865f+.135f*facing;

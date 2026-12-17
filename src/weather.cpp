@@ -71,7 +71,7 @@ void Renderer::imprints(const World& w,const Player& pl,float time){
         for(auto& heel:steps)stamp(heel.p,heel.u,false,heel.weight);
         if(w.live)for(auto& car:w.fleet){
             if(car.hidden||(car.center()-p).len()>27)continue;
-            V u=car.forward();
+            V u=car.reversing()?-car.forward():car.forward();
             for(float side:{1.f,-1.f}){
                 V q=car.center()+u.left()*(side*.729f);
                 float amount=restart?min(8.f,car.travel):min(.93f,car.speed*max(0.f,time-lastSnow));

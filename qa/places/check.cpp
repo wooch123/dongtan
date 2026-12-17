@@ -108,6 +108,48 @@ void planting(){
     plant({130,20},true,true);
     plant({157.2f,31},false,true);
 }
+void southStreet(){
+    const V start{-14.11f,-10},axis=V{.9f,-40}.unit();
+    for(float station:{0.f,11.f,16.4f,22.f,33.f}){
+        int trees=0;
+        for(auto& tree:world.grove)
+            if((tree.pose.p.flat()-start-axis*station).len()<.01f)++trees;
+        check(trees==(station==11?0:1),"west parking exit tree station");
+    }
+    // Read the actual lower edges, not the list of intended assignments.
+    // UVs under the shop headers may also encode food panels and arrows.
+    for(const auto& f:world.data){
+        if(f.type!='B'||(f.name!="103-7"&&f.name!="104-6"))continue;
+        const bool market=f.name=="103-7";
+        V normal=market?V{0,1}:V{1,0};
+        auto k=places::frontage(world,f,normal);
+        if(k==f.pts.size()){check(false,"missing surveyed wall");continue;}
+        V start=f.pts[k],end=f.pts[(k+1)%f.pts.size()],u=(end-start).unit(),v=-u.left();
+        vector<std::pair<float,int>> signs;
+        vector<float> leaves;
+        for(const auto& [key,b]:world.batches)for(size_t i=0;i+3<b.vert.size();++i){
+            const auto& a=b.vert[i];const auto& d=b.vert[i+1];
+            if(a.color!=d.color||a.uv.z!=d.uv.z||a.uv.x>=d.uv.x)continue;
+            int material=a.color>>24;
+            if(material!=Shop&&material!=Sign)continue;
+            V p=(a.p.flat()+d.p.flat())*.5f;
+            if((nearest(p,start,end)-p).len()>.45f||dot(d.p.flat()-a.p.flat(),u)<.95f)continue;
+            if(material==Shop&&a.uv.z==0&&a.uv.x>.001f&&d.uv.x<.999f){
+                leaves.push_back(dot(p-start,u));
+                check(!world.clear(p,.29f),"south door missing collision");
+                check(approach(p+v*.56f,v,1.f,(d.p-a.p).len()*.5f),"south shop approach");
+            }
+            if(material==Sign&&a.uv.x<.015f&&d.uv.x>.985f)
+                signs.emplace_back(dot(p-start,u),int(a.color&0xffffff));
+        }
+        std::sort(signs.begin(),signs.end());
+        vector<int> order;
+        for(auto [x,art]:signs)order.push_back(art);
+        check(order==(market?vector<int>{53}:vector<int>{55,54,21}),"south photo order");
+        check(leaves.size()==1&&!signs.empty()&&
+              fabsf(leaves[0]-signs[signs.size()/2].first)<(end-start).len()/6,"south doorway");
+    }
+}
 bool contains(const Feature& f,V p){
     bool inside=false;
     V a=f.pts.back();
@@ -177,10 +219,10 @@ void surveyedBuildings(){
     }
     for(auto& [key,b]:world.batches)for(auto& v:b.vert){
         unsigned tile=v.color&0xffffff;
-        if((v.color>>24)!=Sign||tile<32||tile>55)continue;
+        if((v.color>>24)!=Sign||tile<32||tile>52)continue;
         int x=int(v.uv.x*896+.5f),y=int((1-v.uv.z)*256+.5f);
         check(x>=4&&x<=892&&y>=74&&y<=250,"directory crop");
-        int label=(tile-32)*20+(y-72)/36*4+x/224;
+        int label=(tile-32)*places::labelsPerTile+(y-72)/places::labelHeight*4+x/places::labelWidth;
         seen.insert(label);
         if(expected.count(label)){
             // Row vertices must stay on the reserved masonry strip, away
@@ -219,6 +261,7 @@ int main(){
     world.build();
     surveyedBuildings();
     pilotEntrances();
+    southStreet();
     // Preserve the required widths, but measure at the current painted centres.
     constexpr float widths[]={5.10f,5.10f,4.50f,2.40f};
     for(size_t i=0;i<std::size(widths);i++){

@@ -86,7 +86,7 @@ inline bool cornerPlay(HWND wnd){
         p.yaw+=clamp(yaw,-dt*5.7f,dt*5.7f);
         p.pitch=.07f+.19f*sinf(seconds*1.27f);
         rest-=dt;
-        float phase=fmodf(app.clock,40.f);
+        float phase=fmodf(float(app.clock),40.f);
         if(waiting&&phase>=21.3f&&phase<25.5f)waiting=false;
         app.keys['W']=!waiting&&rest<=0&&fabsf(yaw)<.36f;
         app.keys[VK_SHIFT]=(route[waypoint].crossing||fmodf(seconds,8.f)<3.75f)&&d.len()>2;

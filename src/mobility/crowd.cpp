@@ -69,10 +69,11 @@ Pedestrian Crowd::sampleAt(size_t i,float now)const{
     const auto& walk=walks[i];
     const auto& visit=visits[i];
     if(visit.path.empty()){
-        auto [p,dir,t,period,distance,length]=sample(walk,now);
+        auto [p,dir,t,period,distance,length]=i==aisleWalker?aisle.pedestrian():sample(walk,now);
         float turn=walk.crossing?1.15f:.81f;
         float pivot=ease((t-period+turn)/turn);
         float motion=ease(distance/.38f)*ease((length-distance)/.36f);
+        if(i==aisleWalker&&aisle.waiting)return {p,dir,distance,0,-.57f};
         // Look up the road once before stepping off the kerb.
         float check=walk.crossing?ease((t-period+2.8f)/.65f)*(1-pivot):0;
         return {p,rotate(dir,pi*pivot),distance,motion,.43f*check};

@@ -43,7 +43,8 @@ def expected_counts():
     if not displays:
         raise ValueError("No displayable tenants at linked addresses")
     print(f"Reviewed {len(keys)}, directory only {displays['index']}, "
-          f"also on exterior {displays['entry']}", flush=True)
+          f"also on exterior {displays['entry'] + displays['sign']} "
+          f"({displays['entry']} entrances, {displays['sign']} signs only)", flush=True)
     return len(keys), sum(displays.values())
 
 

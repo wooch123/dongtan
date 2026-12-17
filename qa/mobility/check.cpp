@@ -3,6 +3,7 @@
 #include "../../src/mobility/walk.hpp"
 #include "estate.hpp"
 #include "pilot.hpp"
+#include "encounters.hpp"
 #include <iostream>
 
 using namespace village;
@@ -32,9 +33,14 @@ bool traverse(World& w,const mobility::Crossing& c,float sign,bool run,mobility:
     return false;
 }
 }
-int main(){
+int main(int argc,char** argv){
     auto& w=app.world;
     w.build();
+    if(argc>=3&&std::string(argv[1])=="--encounters"){
+        int count=atoi(argv[2]),start=argc>=4?atoi(argv[3]):0;
+        if(count<1||count>1000000||start<0||start>1000000)return 2;
+        return mobility::parkingQA::encounters(w,count,start)?0:1;
+    }
     int blocked=mobility::checkEstates(w),walkHits=0,red=0,stops=0;
     float gap=1000,lip=0,axleError=0;
     for(auto& c:mobility::crossings){
@@ -61,11 +67,13 @@ int main(){
     }
     auto& crowd=*w.crowd;
     mobility::Audit audit;
+    mobility::parkingQA::Audit parking;
     vector<float> prior(w.fleet.size());
     for(int k=0;k<=360*30;k++){
         float now=k/30.f,t=fmodf(now,40.f);
         w.simulate(now,{0,0});
         audit.inspect(w,crowd,{},false);
+        parking.inspect(w,1.f/30);
         for(const auto& c:w.fleet){
             auto& lane=w.lanes[c.route];
             if(k%6==0){
@@ -86,13 +94,16 @@ int main(){
                 if(c.speed<.01f&&fabsf(c.s-lane.stops[j])<.01f)stops++;
             }
             prior[c.id]=c.s;
-            for(auto& b:w.fleet)if(c.id!=b.id&&c.route==b.route){
+            // Lane distance has no meaning inside the parking area.
+            // Check its oriented body separately, including other lanes.
+            if(!crowd.aisle.onRoad(c.id))continue;
+            for(auto& b:w.fleet)if(c.id!=b.id&&c.route==b.route&&crowd.aisle.onRoad(b.id)){
                 float d=b.s-c.s;
                 gap=min(gap,(d<0?d+lane.arc.back():d)-4.69f);
             }
         }
         for(auto& path:mobility::walks){
-            V p=mobility::sample(path,now).p;
+            V p=&path==&mobility::walks[mobility::aisleWalker]?crowd.aisle.pedestrian().p:mobility::sample(path,now).p;
             if(w.touchesCar(p)&&++walkHits<=4)
                 std::cout<<"Pedestrian conflict "<<path.id<<" at "<<now<<" "<<p.x<<","<<p.z<<"\n";
         }
@@ -113,7 +124,7 @@ int main(){
     // Enter from both curbs, including at the wrong light. A car stopped
     // across the stripes used to trap the player and hit the next walker.
     int staggered=0;
-    for(int i:{1,2,3,4})for(int phase=0;phase<20;phase++)for(float sign:{-1.f,1.f}){
+    for(int i=0;i<int(std::size(mobility::crossings));i++)for(int phase=0;phase<20;phase++)for(float sign:{-1.f,1.f}){
         if(!traverse(w,mobility::crossings[i],sign,phase%2==0,crowd,audit,phase)){
             std::cout<<"Blocked at crossing "<<i<<" phase "<<phase<<" sign "<<sign<<"\n";
             failed++;
@@ -125,6 +136,10 @@ int main(){
     int expected=0;
     for(const auto& door:places::pilotDoors(w))if(door.art==0||door.art==1)expected++;
     bool ok=audit.report()&&audit.visits==expected&&axleError<.02f&&failed==0&&lip<.01f&&!blocked&&!walkHits&&!red&&stops>0&&gap>=1.5f;
+    ok&=parking.report();
+    ok&=mobility::parkingQA::sweep(w);
+    ok&=mobility::parkingQA::obstruction(w);
+    ok&=mobility::parkingQA::encounters(w);
     std::cout<<(ok?"PASS":"FAIL")<<"\n";
     return ok?0:1;
 }

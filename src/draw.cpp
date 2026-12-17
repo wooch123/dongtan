@@ -512,7 +512,7 @@ void Renderer::render(World& w,const Player& player,float time,bool map,bool pau
         std::sort(nearby.begin(),nearby.end());
         for(int j=0;j<min(8,int(nearby.size()));j++){
             const auto& car=w.fleet[nearby[j].second];auto q=car.pose.p;V u=car.forward();
-            frame.lampsInMotion[2*j]={q.x,q.y,q.z,1+car.brake};
+            frame.lampsInMotion[2*j]={q.x,q.y,q.z,car.pose.flags};
             frame.lampsInMotion[2*j+1]={u.x,u.z,car.pose.z.y,car.pose.x.y};
         }
         ctx->UpdateSubresource(constants.Get(),0,nullptr,&frame,0,0);
