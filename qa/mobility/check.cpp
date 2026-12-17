@@ -9,14 +9,16 @@ using namespace village;
 namespace {
 // Replay the same order as App::tick: first move the player against the
 // previous poses, then advance the cars using the new player position.
-bool traverse(World& w,const mobility::Crossing& c,float sign,bool run,mobility::Crowd& crowd,mobility::Audit& audit){
+bool traverse(World& w,const mobility::Crossing& c,float sign,bool run,mobility::Crowd& crowd,mobility::Audit& audit,
+              int phase=-1){
     const V dir=c.u.left()*sign;
     Player player;
     player.p=c.at(sign>0?c.lo-.58f:c.hi+.58f);
     player.yaw=atan2f(dir.x,dir.z);
     const V exit=c.at(sign>0?c.hi+.39f:c.lo-.39f);
     const float green=c.u.x?21.f:0.f;
-    const float start=green+(run?9.f:.35f);
+    const float start=phase<0?green+(run?9.f:.35f):phase*2.f+.25f;
+    if(phase>=0)player.p=player.p+c.u*((phase%5-2)*.38f);
     w.lastTime=crowd.last=-1;
     w.simulate(start,player.p);
     for(int frame=1;frame<=60*25;frame++){
@@ -108,6 +110,17 @@ int main(){
         }
     }
     std::cout<<"Player crossing trips "<<trips<<", failed "<<failed<<"\n";
+    // Enter from both curbs, including at the wrong light. A car stopped
+    // across the stripes used to trap the player and hit the next walker.
+    int staggered=0;
+    for(int i:{1,2,3,4})for(int phase=0;phase<20;phase++)for(float sign:{-1.f,1.f}){
+        if(!traverse(w,mobility::crossings[i],sign,phase%2==0,crowd,audit,phase)){
+            std::cout<<"Blocked at crossing "<<i<<" phase "<<phase<<" sign "<<sign<<"\n";
+            failed++;
+        }
+        staggered++;
+    }
+    std::cout<<"Staggered crossing trips "<<staggered<<", total failed "<<failed<<"\n";
     audit.pavement(w,crowd);
     int expected=0;
     for(const auto& door:places::pilotDoors(w))if(door.art==0||door.art==1)expected++;

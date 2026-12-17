@@ -1,5 +1,6 @@
 #include "autos.hpp"
 #include "crowd.hpp"
+#include "streets.hpp"
 
 namespace village {
 V Lane::point(float s)const{
@@ -119,6 +120,20 @@ static void locate(const World& w,Driver& car,const Lane& route){
 }
 void World::drive(float dt,float now,V observer){
     const float t=fmodf(now,40.f);
+    // A player can step onto the stripes at any point in the cycle. Reserve
+    // the full crossing before the car reaches it, including the other lane.
+    // Include the curb approach: waiting until a foot is over the paint
+    // can leave a bumper halfway across a narrow crossing.
+    constexpr float approach=.78f;
+    const mobility::Crossing* occupied=nullptr;
+    for(const auto& c:mobility::crossings){
+        V d=observer-c.p;
+        float progress=cross(c.u,d);
+        if(fabsf(dot(c.u,d))<=c.width*.5f+.25f&&progress>=c.lo-approach&&progress<=c.hi+approach){
+            occupied=&c;
+            break;
+        }
+    }
     struct Walker {V p,velocity;};
     Walker crossing[std::size(mobility::walks)];
     int count=0;
@@ -180,6 +195,25 @@ void World::drive(float dt,float now,V observer){
         }
         V delta=observer-p;
         float forward=dot(delta,u),side=fabsf(cross(delta,u));
+        if(occupied&&forward>0&&forward<55&&!c.hidden){
+            V axis=occupied->u;
+            float cosine=dot(axis,u);
+            if(fabsf(cosine)>.76f){
+                float along=dot(occupied->p-p,axis)/cosine;
+                float across=cross(axis,p+u*along-occupied->p);
+                float before=along-(occupied->width*.5f+.8f)/fabsf(cosine)-2.35f;
+                // Roundoff in the projected bumper must not release a stopped car.
+                if(before>=-.12f&&across>occupied->lo-1&&across<occupied->hi+1){
+                    // Hold at the upstream light when the exit is occupied.
+                    // Otherwise a queue backs across the opposite crosswalk.
+                    for(float stop:lane.stops){
+                        float gap=stop-c.s;
+                        if(gap>=-.12f&&before-gap<45.f)before=min(before,gap);
+                    }
+                    limit=min(limit,max(0.f,before));
+                }
+            }
+        }
         if(forward>0&&forward<28&&side<1.91f&&!c.hidden)limit=min(limit,forward-3.39f);
         float wanted=min(v,sqrtf(2*2.94f*max(0.f,limit)));
         if(limit<.75f)wanted=min(wanted,max(.061f,limit*3.24f));

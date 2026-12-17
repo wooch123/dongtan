@@ -125,10 +125,10 @@ void Crowd::advance(const World& w,float now,V player){
         float len=offset[i].len();
         if(len>.001f&&!reset){
             V q=a.p+offset[i]*(1-min(relax,dt*1.47f/len));
-            if(w.clear(q,.62f))a.p=q;
+            if(w.clear(q,.62f)&&!w.touchesCar(q))a.p=q;
             else for(float scale:{.96f,.89f,.75f,.5f,.25f}){
                 V slide=a.p+(q-a.p)*scale;
-                if(w.clear(slide,.62f)){a.p=slide;break;}
+                if(w.clear(slide,.62f)&&!w.touchesCar(slide)){a.p=slide;break;}
             }
         }
     }
@@ -138,7 +138,7 @@ void Crowd::advance(const World& w,float now,V player){
         if(dot(delta,delta)<1e-10f)return false;
         V& p=people[i].p;
         V q=p+delta;
-        if(!w.clear(q,.62f))return false;
+        if(!w.clear(q,.62f)||w.touchesCar(q))return false;
         V travel=q-home[i];
         for(float d=.18f;d<travel.len();d+=.18f)
             if(!w.clear(home[i]+travel.unit()*d,.52f))return false;
