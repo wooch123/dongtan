@@ -70,6 +70,9 @@ inline bool encounter(World& w,int trial,float& gap,int& frames,bool residential
         if(!good){
             std::cout<<"Failed encounter "<<trial<<" time "<<t<<" player "<<p.p.x<<","<<p.p.z
                      <<" walker "<<walker.x<<","<<walker.z<<" phase "<<int(a.phase)<<" hold "<<int(a.hold)<<"\n";
+            std::cout<<"Player touches "<<w.touchesCar(p.p)<<" walker touches "<<w.touchesCar(walker)
+                     <<" player gap "<<gap<<" walker gap "<<(a.owner>=0?personGap(w.fleet[a.owner],walker):100.f)
+                     <<" walker shift "<<(walker-a.pedestrian().p).len()<<" waiting "<<a.waiting<<"\n";
             return false;
         }
     }
@@ -78,11 +81,12 @@ inline bool encounter(World& w,int trial,float& gap,int& frames,bool residential
 inline bool encounters(World& w,int count=0,int start=0,bool residential=false){
     // These approaches used to graze the bumper between two samples.
     constexpr int regression[]={96,186,266};
+    constexpr int gateRegression[]={695,977,1655,3035,3095,3443,3545,3635};
     int frames=0,failed=0;
     float gap=100;
-    int n=count>0?count:int(std::size(regression));
+    int n=count>0?count:residential?int(std::size(gateRegression)):int(std::size(regression));
     for(int i=0;i<n;i++){
-        int trial=count>0?start+i:regression[i];
+        int trial=count>0?start+i:residential?gateRegression[i]:regression[i];
         float distance=100;
         if(!encounter(w,trial,distance,frames,residential))failed++;
         gap=min(gap,distance);

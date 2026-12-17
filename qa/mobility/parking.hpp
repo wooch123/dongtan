@@ -128,15 +128,16 @@ struct Audit {
             };
             arm(a.portal->in,lastIn);arm(a.portal->out,lastOut);
         }
-        if(a.owner<0){
-            if(id>=0){
-                const auto& c=w.fleet[id];
-                if(phase!=ParkingPhase::Depart||(c.center()-prior).len()>.2f||
-                   (w.lanes[c.route].point(c.s)-c.center()).len()>.02f)++errors;
-                ++rejoined;
-            }
-            id=-1;phase=a.phase;return;
+        // A long frame can contain both a return to the lane and the
+        // next reservation. Check the outgoing car before changing IDs.
+        if(id>=0&&a.owner!=id){
+            const auto& c=w.fleet[id];
+            if(phase!=ParkingPhase::Depart||(c.center()-prior).len()>dt*3.45f+.009f||
+               (w.lanes[c.route].point(c.s)-c.center()).len()>.02f)++errors;
+            ++rejoined;
+            id=-1;phase=ParkingPhase::Free;
         }
+        if(a.owner<0)return;
         const auto& c=w.fleet[a.owner];
         if(id>=0){
             if(a.owner!=id||(c.center()-prior).len()>dt*9+.012f)errors++;

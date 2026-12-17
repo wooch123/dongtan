@@ -20,7 +20,8 @@ struct Aisle {
     bool committed=false,waiting=false;
     void reset(const World&);
     void advance(World&,float dt,V observer);
-    bool controls(int id)const{return owner==id&&phase!=ParkingPhase::Approach;}
+    int controlledDriver()const{return phase==ParkingPhase::Approach?-1:owner;}
+    bool controls(int id)const{return id>=0&&controlledDriver()==id;}
     bool onRoad(int id)const;
     void constrain(const Driver&,float& speed,float& remaining)const;
     Step pedestrian()const;

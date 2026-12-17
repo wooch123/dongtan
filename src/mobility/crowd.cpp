@@ -119,6 +119,17 @@ void Crowd::advance(const World& w,float now,V player){
     V playerSpeed=!reset&&dt>.0001f?(player-observer)*(1/dt):V{};
     float relax=reset?1.f:1.f-expf(-dt*2.8f);
     last=now;observer=player;
+    // A walker waiting at the edge of an aisle must not sidestep
+    // towards the passing car just to clear the player. Allow for
+    // their umbrella, including during recovery to the centre line.
+    auto blocked=[&](size_t i,V p){
+        const Aisle* aisleControl=i==gateWalker?&gate:i==aisleWalker?&aisle:nullptr;
+        if(aisleControl&&aisleControl->owner>=0){
+            const auto& car=w.fleet[aisleControl->owner];
+            if(car.fromBody(p).len()<.65f)return true;
+        }
+        return w.touchesCar(p);
+    };
     std::array<V,count> home,velocity;
     for(size_t i=0;i<count;i++){
         auto& a=people[i];
@@ -128,10 +139,10 @@ void Crowd::advance(const World& w,float now,V player){
         float len=offset[i].len();
         if(len>.001f&&!reset){
             V q=a.p+offset[i]*(1-min(relax,dt*1.47f/len));
-            if(w.clear(q,.62f)&&!w.touchesCar(q))a.p=q;
+            if(w.clear(q,.62f)&&!blocked(i,q))a.p=q;
             else for(float scale:{.96f,.89f,.75f,.5f,.25f}){
                 V slide=a.p+(q-a.p)*scale;
-                if(w.clear(slide,.62f)&&!w.touchesCar(slide)){a.p=slide;break;}
+                if(w.clear(slide,.62f)&&!blocked(i,slide)){a.p=slide;break;}
             }
         }
     }
@@ -141,7 +152,7 @@ void Crowd::advance(const World& w,float now,V player){
         if(dot(delta,delta)<1e-10f)return false;
         V& p=people[i].p;
         V q=p+delta;
-        if(!w.clear(q,.62f)||w.touchesCar(q))return false;
+        if(!w.clear(q,.62f)||blocked(i,q))return false;
         V travel=q-home[i];
         for(float d=.18f;d<travel.len();d+=.18f)
             if(!w.clear(home[i]+travel.unit()*d,.52f))return false;

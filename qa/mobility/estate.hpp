@@ -1,5 +1,6 @@
 #pragma once
 #include "../../src/mobility/estate.hpp"
+#include "../../src/mobility/crowd.hpp"
 #include "../../src/mobility/autos.hpp"
 #include <iostream>
 namespace village::mobility {
@@ -25,7 +26,15 @@ inline int checkEstates(World& w){
     for(int id:entries){
         auto e=entrance(w,id);
         for(float s:{-1.f,1.f}){
+            // Test the usable lane width with the movable barrier raised.
+            // The integration test separately drives both arms and walks
+            // into each closed side with the normal player controller.
+            auto& portal=*w.crowd->gate.portal;
+            auto& arm=s<0?portal.in:portal.out;
+            float saved=arm.angle;
+            if(id==Portal::id)arm.angle=1;
             lane("drive",e.at(5,s*2.23f),e.at(e.length-1,s*2.23f),1.02f);
+            arm.angle=saved;
             lane("path",e.at(10,s*5.35f),e.at(e.length-2,s*5.35f),.4f);
             solid(e.at(21),e.axis.left()*s,2.23f);
             solid(e.at(21.3f,s*4.31f),e.axis.left()*s,1.25f);

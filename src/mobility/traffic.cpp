@@ -125,8 +125,12 @@ static void locate(const World& w,Driver& car,const Lane& route){
 }
 void World::drive(float dt,float now,V observer){
     auto& aisle=crowd->aisle;
-    aisle.advance(*this,dt,observer);
     auto& gate=crowd->gate;
+    // A driver that finishes the manoeuvre has already moved in this
+    // substep. Allow the lane controller to take over on the next one.
+    const int lotDriver=aisle.controlledDriver();
+    const int gateDriver=gate.controlledDriver();
+    aisle.advance(*this,dt,observer);
     gate.advance(*this,dt,observer);
     const float t=fmodf(now,40.f);
     // A player can step onto the stripes at any point in the cycle. Reserve
@@ -156,7 +160,7 @@ void World::drive(float dt,float now,V observer){
             crossing[count++]={at.p,at.dir*route.speed};
     }
     for(auto& c:fleet){
-        if(aisle.controls(c.id)||gate.controls(c.id))continue;
+        if(c.id==lotDriver||c.id==gateDriver||aisle.controls(c.id)||gate.controls(c.id))continue;
         auto& lane=lanes[c.route];
         float v=c.preferred,limit=1e5f;
         V u=c.forward(),p=c.center();
