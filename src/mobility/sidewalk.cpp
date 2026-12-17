@@ -59,6 +59,15 @@ void World::sidewalks(){
         tiles({-10+s*11.37f,54},{.145f,1},203,1,true);
         tiles({77+s*15.66f,-15},-N,212,1,true);
     }
+    // Follow the southbound curb from the longitudinal guide to each door.
+    namespace bay=mobility::busBay;
+    for(float offset:bay::doors){
+        float z=bay::doorZ(offset);
+        V start{bay::guideX,z};
+        tiles(start-E*.30f,E,2,2,false);
+        tiles(start+E*.30f,E,9,1,true);
+        tiles(start+E*3.f,E,2,5,false);
+    }
     auto drain=[&](V p,V u){
         float y=ground(p);V v=u.left();
         Paint iron(0x63605a,Steel);

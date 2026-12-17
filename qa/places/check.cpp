@@ -1,4 +1,6 @@
 #include "../../src/places/storefront.hpp"
+#include "../../src/mobility/streets.hpp"
+#include "../../src/mobility/walk.hpp"
 #include <iostream>
 using namespace village;
 namespace {
@@ -32,20 +34,34 @@ int main(){
             check(display?f.width==0:f.width>=1.f,"door width");
         }
     world.build();
-    check(approach({3,-3},{0,1},20,2.55f),"east crosswalk");
-    check(approach({-24.8f,-2.7f},{0,1},20,2.55f),"west crosswalk");
-    check(approach({-20,20},{1,0},20,2.25f),"north crosswalk");
-    check(approach({-14.32f,-4.34f},{1,0},10.64f,1.2f),"south crosswalk");
+    // Preserve the required widths, but measure at the current painted centres.
+    constexpr float widths[]={5.10f,5.10f,4.50f,2.40f};
+    for(size_t i=0;i<std::size(widths);i++){
+        const auto& c=mobility::crossings[i];
+        check(approach(c.at(c.lo-1.08f),c.u.left(),c.hi-c.lo+2.16f,widths[i]*.5f),
+              "crosswalk approach");
+    }
+    // Walk from the tactile guide through each opening. Verify that the bus
+    // itself stops the player and that reversing leads back to the pavement.
+    namespace bay=mobility::busBay;
+    for(float offset:bay::doors){
+        V start{bay::guideX,bay::doorZ(offset)},end{bay::center.x-1.48f,start.z};
+        check(approach(start,{1,0},end.x-start.x,bay::halfClearance),"bus door approach");
+        V p=start;
+        for(int i=0;i<120;i++)p=world.step(p,{.045f,0});
+        check(p.x>=end.x&&p.x<bay::center.x-1.39f&&fabsf(p.z-start.z)<.01f,"bus collision");
+        for(int i=0;i<100;i++)p=world.step(p,{-.045f,0});
+        check(p.x<=start.x&&fabsf(p.z-start.z)<.01f,"bus exit");
+    }
+    check(!world.clear({64.53f,-34.3f},.29f),"missing rail between bus doors");
     auto path=[](V a,V b,float radius=.29f){
         check(approach(a,(b-a).unit(),(b-a).len(),radius),"pedestrian or guide strip clearance");
     };
     for(float x:{-21.37f,1.37f})path({x,23},{x,54},.32f);
     for(float z:{18.99f,-5.33f})path({7,z},{55.3f,z-.62f},.32f);
-    path({-21.19f,23},{-21.19f,52});
     path({-20.97f,20},{.97f,20},.32f);
-    path({6.8f,21.87f},{57,21.08f});
-    path({3,-6.52f},{53,-7.34f});
-    for(float z:{-114.f,-112.f,-110.f})path({-135,z},{-29,z+10});
+    for(const auto& walk:mobility::walks)path(walk.a,walk.b);
+    path({-23.46f,-12.7f},{-23.46f,-4.67f},.75f);
     check(approach({111,6},{1,0},19,1.1f),"park centre path");
     check(!world.clear({120.6f,11.03f},.29f),"walk-through park railing");
     int doors=0;

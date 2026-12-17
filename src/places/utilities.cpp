@@ -1,4 +1,5 @@
 #include "../world.hpp"
+#include "../mobility/streets.hpp"
 namespace village {
 namespace {
 // Flat, recessed lenses keep the back of the signal dark. Both heads use the
@@ -62,7 +63,18 @@ void World::utilities(){
     fence({8,6.78f},{51,6.23f});fence({-10,24},{-10,54});fence({-10,54},{-.6f,118});
     fence({-152,7.81f},{-130,7.7f});fence({-195,8.25f},{-317,9.1f});
     fence({-171,-11},{-168,-61});fence({-172,25},{-169,81});
-    fence({7,-2.4f},{49,-2.9f});fence({64,-16},{65,-50});
+    fence({7,-2.4f},{49,-2.9f});
+    // Keep the two solid portions and the rail between the boarding doors.
+    // Include the end posts when reserving the 1.8 m of clear width.
+    namespace bay=mobility::busBay;
+    auto railAt=[](float z){return V{64.f+(-16.f-z)/34.f,z};};
+    float from=-16.f;
+    for(float d:bay::doors){
+        float z=bay::doorZ(d),margin=bay::halfClearance+.12f;
+        fence(railAt(from),railAt(z+margin));
+        from=z-margin;
+    }
+    fence(railAt(from),railAt(-50.f));
     auto sign=[&](V p,V u,float y,float w,float h,int id){
         box(p,u,w,.09f,y,h,{0x606468,Steel});
         face(p-u.left()*.051f,u,w-.035f,y+.02f,h-.04f,{uint32_t(id),Sign});
@@ -135,8 +147,11 @@ void World::utilities(){
     for(float x=-39;x<54;x+=2.19f)for(float z:{-2.56f,16.37f}){
         if(x<-20||x>1){
             V p{x,z-x*.006f};
-            // 17 tactile tiles across, with room for the bollard foot at either end.
-            if(fabsf(x-3)<2.9f||fabsf(x+24.8f)<2.94f||!clear(p,.38f))continue;
+            // Allow clearance around the actual east and west zebra stripes.
+            bool crossing=false;
+            for(const auto& c:mobility::crossings)if(c.u.x!=0&&fabsf(x-c.p.x)<c.width*.5f+.18f)
+                crossing=true;
+            if(crossing||!clear(p,.38f))continue;
             float y=ground(p);select(p,1);block(p,p,.096f);
             pole({p,y},{p,y+.759f},.076f,black);
             pole({p,y-.035f},{p,y+.091f},.096f,black,8,.89f);

@@ -67,7 +67,7 @@ void wheelStop(World& w,V p){
 void parkingLot(World& w){
     // The bay is on the west (southbound) side. Taper into the regular lane
     // without painting through the crosswalk or the median opening.
-    V busEdge={68.459f,-32};
+    V busEdge=busBay::center+east*1.489f;
     for(float s:{-1.f,1.f}){
         V end=busEdge+north*(s*6.83f);
         w.marking(busEdge,end,.124f,0xf4ead9,2.2f);

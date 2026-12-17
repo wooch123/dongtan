@@ -1,4 +1,5 @@
 #include "trim.hpp"
+#include "streets.hpp"
 
 namespace village::mobility {
 void coachwork(World& w,V p,V u,float length,float y,bool bus){
@@ -41,7 +42,7 @@ void coachwork(World& w,V p,V u,float length,float y,bool bus){
             for(float k:{-4.28f,-2.86f,0.f,1.43f,2.86f,4.28f})if(s>0||fabsf(k)>1){
                 w.box(side+u*k,u,.062f,.028f,y+1.365f,1.312f,trim);
             }
-            if(s<0)for(float offset:{.44f,4.33f}){
+            if(s<0)for(float offset:busBay::doors){
                 V door=side+u*offset+out*.094f;
                 w.box(door,u,1.237f,.078f,y+.262f,.125f,trim);
                 w.box(door+out*.046f,u,1.09f,.021f,y+.332f,.033f,amber);

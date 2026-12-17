@@ -92,7 +92,7 @@ void World::parkedVehicles(){
                 for(int k=-4;k<=4;k++)
                     box(side+u*(k*1.158f),u,.033f,.028f,y+.52f,.478f,{0x874929});
                 face(side+outside*.024f-u*1.62f,u*(-s),1.886f,y+1.982f,.59f,{62,Sign});
-                if(s<0)for(float offset:{.44f,4.33f}){
+                if(s<0)for(float offset:mobility::busBay::doors){
                     V portal=side+u*offset+outside*.042f;
                     box(portal,u,1.21f,.039f,y+.292f,2.39f,gasket);
                     for(float j:{-.292f,.292f}){
@@ -149,7 +149,7 @@ void World::parkedVehicles(){
         mobility::seatOnGround(*this,start,p,u,length*.329f,.96f);
         solid(p,u,length,2.25f);roadMask(p-u*(length*.39f),p+u*(length*.39f),1.1f,2,1.31f);
     };
-    truck({-33.41f,-10.99f},north,false);truck({66.97f,-32},-north,true);
+    truck({-33.41f,-10.99f},north,false);truck(mobility::busBay::center,-north,true);
     truck({-72,14.43f},-east,false);
     for(int j=0;j<8;j++){
         float z=-53.f-j*13.1f;park(*this,{68.95f+z*z*.00057f,z},-north,(j+1)%6);

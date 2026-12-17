@@ -23,6 +23,15 @@ inline constexpr Crossing crossings[]={
     {{-171,21},{0,1},5.8f,-9.28f,10.13f},
     {{-171.3f,-5},{0,-1},5.8f,-9.89f,9.53f}
 };
+// The parked bus faces south. Use these same positions for the mesh, the
+// boarding strips, tree pits, fence openings and collision checks.
+namespace busBay {
+inline constexpr V center{66.97f,-32.f};
+inline constexpr float doors[]={.44f,4.33f};
+inline constexpr float halfClearance=.9f;
+inline constexpr float guideX=61.34f;
+inline constexpr float doorZ(float offset){return center.z-offset;}
+}
 inline float curbHeight(V p){
     float h=.122f;
     for(auto& c:crossings){

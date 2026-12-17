@@ -1,4 +1,5 @@
 #include "../world.hpp"
+#include "../mobility/streets.hpp"
 namespace village {
 // Each twig is anchored in the crown. Its orientation stays fixed while the viewer moves.
 static void spray(World& w,P a,P b,float width,Paint mat,float roll){
@@ -110,6 +111,10 @@ void World::landscaping(V a,V b,float spacing,float height,bool hedge){
             // Keep the whole tree pit clear of boarding passengers. Move a tree
             // parallel to the street within its own spacing interval, if possible.
             auto nearStop=[&](V q){
+                namespace bay=mobility::busBay;
+                if(q.x>bay::guideX-1&&q.x<bay::center.x)
+                    for(float d:bay::doors)
+                        if(fabsf(q.z-bay::doorZ(d))<bay::halfClearance+.91f)return true;
                 for(const auto& f:data)if(f.type=='S'&&(q-f.pts[0]).len()<3.6f)return true;
                 return false;
             };
