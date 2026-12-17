@@ -7,11 +7,13 @@ struct Listing {
     int floor, through, label;
     int art=-1;           // Historical exterior artwork, never inferred from an address.
     V outward{};
+    bool signOnly=false;
 };
 struct Block {
     Form form{};
     int levels=0, retail=0, base=0, title=-1, address=-1;
     vector<Listing> directory;
+    bool south=false;
 };
 struct Survey {
     std::map<std::string,Block> blocks;
@@ -25,9 +27,11 @@ void applySurvey(World& w);
 // The B shop tiles retain their original indices. Their lower strips hold
 // small wayfinding panels sampled with cropped UVs, without a new draw pass.
 struct LabelRect { int tile,x,y; };
-inline constexpr int labelCount=24*20, labelWidth=224, labelHeight=36;
+// Leave the bottom of 53..55 for the observed market and restaurant fronts.
+inline constexpr int labelsPerTile=24, labelCount=21*labelsPerTile, labelWidth=224, labelHeight=30;
 inline constexpr LabelRect labelRect(int index){
-    return {32+index/20,(index%4)*labelWidth,72+(index%20/4)*labelHeight};
+    return {32+index/labelsPerTile,(index%4)*labelWidth,72+(index%labelsPerTile/4)*labelHeight};
 }
+static_assert(labelRect(labelCount-1).y+labelHeight<=256);
 void plaque(World& w,V at,V u,float width,float base,float height,int label);
 }

@@ -16,17 +16,19 @@ int number(const string& text){
 }
 
 bool exterior(Listing& shop,const vector<string>& r){
-    // Only a reviewed entry with an explicit first-floor artwork can own a
-    // bay. A known unit or a photograph on an index row is insufficient.
-    if(shop.floor!=1||r[7]!="checked"||r[5]=="-"||r[8].find("+V")==string::npos||
+    // The photograph can establish a fascia without establishing a doorway.
+    shop.signOnly=r[13]=="sign";
+    if(shop.floor!=1||r[7]!="checked"||(r[5]=="-")!=shop.signOnly||r[8].find("+V")==string::npos||
        !r[6].starts_with("1F:"))return false;
     int tile=number(r[6].substr(3));
     if(r[6]!="1F:"+std::to_string(tile))return false;
     // These are the full-size shop panels in signs.cpp. Road, transit and
     // directory tiles must never be treated as a shop identity.
-    if(!((tile>=0&&tile<=11)||(tile>=18&&tile<=25)))return false;
+    if(!((tile>=0&&tile<=11)||(tile>=18&&tile<=25)||(tile>=53&&tile<=55)))return false;
     if(tile==0&&(r[0]!="92-7"||r[4]!="SW"))return false;
     if(tile==1&&(r[0]!="106-1"||r[4]!="NW"))return false;
+    if(tile==53&&(r[0]!="103-7"||r[4]!="N"||shop.signOnly))return false;
+    if((tile==54||tile==55)&&(r[0]!="104-6"||r[4]!="E"||shop.signOnly!=(tile==55)))return false;
     static const std::map<string,V> normals={
         {"N",{0,1}},{"NE",{1,1}},{"E",{1,0}},{"SE",{1,-1}},
         {"S",{0,-1}},{"SW",{-1,-1}},{"W",{-1,0}},{"NW",{-1,1}}};
@@ -60,6 +62,7 @@ Survey readSurvey(){
     table(data,"assets/places/blocks.tsv",14,[&](const vector<string>& r){
         if(r[6]=="hold")return true;
         Block b;
+        b.south=r[1].starts_with("동탄중심상가1길 ");
         if(r[6]=="mixed")b.form=Form::Mixed;
         else if(r[6]=="office")b.form=Form::Office;
         else if(r[6]=="hotel")b.form=Form::Hotel;
@@ -84,13 +87,13 @@ Survey readSurvey(){
         const int through=r[14]=="-"?floor:number(r[14]);
         if(through<floor||through==0||(b.levels&&through>b.levels))return false;
         Listing shop{floor,through,-1};
-        if(r[13]=="entry"){
+        if(r[13]=="entry"||r[13]=="sign"){
             if(!exterior(shop,r))return false;
         }else if(r[13]!="index")return false;
         string caption=r[2];
         if(through!=floor)caption+="~"+r[14];
         caption+="F   "+r[1];
-        if(r[3]!="-"&&r[3].find('/')==string::npos&&r[3].size()<=8)caption+="  "+r[3];
+        if(r[3]!="-"&&r[3].find('/')==string::npos&&r[3].size()<=12)caption+="  "+r[3];
         shop.label=add(caption);
         b.directory.push_back(shop);
         return true;
