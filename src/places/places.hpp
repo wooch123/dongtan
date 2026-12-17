@@ -2,6 +2,6 @@
 namespace village {
 struct World;
 namespace places {
-void addPreviewBuildings(World&);
+void prepareBuildings(World&);
 }
 }

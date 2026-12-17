@@ -2,7 +2,8 @@
 
 먼저 `git status -sb`와 [협업 안내](docs/COLLABORATION.md)를 확인한다. 이번 요청에 별도 지시가 없다면 다음 기준을 따른다.
 
-- `work/mobility`는 [A · 거리·골목·이동수단](docs/PROMPT-MOBILITY.md), `work/places`는 [B · 건물·거리 오브젝트](docs/PROMPT-PLACES.md)를 담당한다. 두 브랜치 모두 같은 `main`에서 시작한다.
+- `work/mobility`는 [A · 차량·사람·아파트·주차장](docs/PROMPT-MOBILITY.md), `work/places`는 [B · 상가·오피스텔 조사와 재배치](docs/PROMPT-PLACES.md)를 담당한다. 작업 전에 최신 `origin/main`을 병합한다. 주상복합은 B가 상가 저층부를, A가 그 위의 주거동을 만든다. 분류 기준은 `src/buildings.hpp`를 확인한다.
+- A는 도로·보도·단지 입구와 주차 전용 설비까지 맡는다. B는 건물별 총층수, 매장의 실제 층·호수와 출입 방향을 출처별로 기록한다. [조사 기준](docs/places/SURVEY.md)을 따른다.
 - 자신의 폴더에 새 구현과 테스트를 둔다. 공통 인터페이스 변경은 양쪽이 확인할 수 있는 별도 변경으로 분리한다. 상대 브랜치나 `main`에 직접 푸시하지 않는다.
 - `assets/dongtan.map`은 국내 로컬 전용 원본이다. 공개 저장소나 첨부 파일에 추가하지 않는다. 실제 건물 좌표를 복사해 대체 배치를 만들지 않는다. 외부 자료의 출처와 사용 범위를 확인한다.
 - 실행 파일과 생성물, 로컬 경로, 로그, 캡처는 커밋에서 제외한다. 관련 파일만 스테이징하고 작업 전부터 있던 변경을 보존한다.

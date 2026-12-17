@@ -1,4 +1,4 @@
-#include "world.hpp"
+#include "buildings.hpp"
 #include "places/places.hpp"
 #include <filesystem>
 
@@ -216,9 +216,12 @@ void World::build(){
     vector<unsigned char> map(mask.size());
     if(!in.read((char*)map.data(),map.size()))throw std::runtime_error("Invalid street mask");
     for(size_t i=0;i<map.size();++i){mask[i].asphalt=map[i]==2?255:0;mask[i].path=map[i]==1?255:0;}
-    if(!localBuildings)places::addPreviewBuildings(*this);
+    places::prepareBuildings(*this);
     land();roads();
-    for(auto& f:data)if(f.type=='B')house(f);
+    for(const auto& f:data)if(f.type=='B'){
+        if(buildings::role(f)==buildings::Role::Apartment)apartment(f);
+        else house(f);
+    }
     // Preserve generation order. Collision checks and the seeded RNG use prior placements.
     utilities();parkedVehicles();streetFurniture();entranceParking();entranceObjects();
     streetTrees();median();landscape();sidewalks();cameras();speedLimits();
