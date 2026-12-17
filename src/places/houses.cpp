@@ -171,6 +171,7 @@ vector<places::Door> places::pilotDoors(const World& w){
 static void glaze(World& w,const Feature& f){
     const auto* b=places::record(f);
     const auto e=places::elevation(f,true);
+    const bool study=pilot(f);
     planFronts(w,f,false,[&](const ShopBay& s){
         const auto& [q,u,bay,front,label,lobby,lit,variant]=s;
         V v=-u.left();
@@ -191,7 +192,25 @@ static void glaze(World& w,const Feature& f){
         V pier=q-u*(bay*.5f-.13f)+v*.055f;
         w.box(q+v*.142f,u,bay,.47f,floor+4.52f,.22f,{0x55595c,Steel});
         if(label>=0){
-            w.wallPanel(centre+v*.17f,u,span,floor+3.12f,1.38f,label);
+            // Do not stretch one tile over a double storefront. Continue
+            // the fascia with solid returns either side of the lettering.
+            const float signWidth=min(span,6.05f);
+            constexpr float base=3.24f,height=1.26f;
+            if(signWidth<span){
+                w.box(centre+v*.258f,u,span,.23f,floor+base,height,{trim,Steel});
+                float wing=(span-signWidth)*.5f;
+                // Repeat only the blank ends of the existing GS25 tile. The
+                // horizontal band then has the same hue and bloom at night.
+                if(label==0)for(float side:{-1.f,1.f}){
+                    V wingCentre=centre+u*(side*(signWidth+wing)*.5f)+v*.417f;
+                    V a=wingCentre-u*(wing*.5f),z=wingCentre+u*(wing*.5f);
+                    float y=floor+base+.02f;
+                    w.quad({a,y},{z,y},{z,y+height-.04f},{a,y+height-.04f},
+                           {0,Sign},.12f,1.f,side<0?.035f:.845f,0);
+                }
+            }
+            w.box(centre+v*.22f,u,span,.33f,floor+3.10f,.14f,{trim,Steel});
+            w.wallPanel(centre+v*.17f,u,signWidth,floor+base,height,label);
             w.select(q,1);
             places::hangingSign(w,pier,u,floor+3.36f,label,false);
         }else{
@@ -200,7 +219,7 @@ static void glaze(World& w,const Feature& f){
             w.box(q+v*.164f,u,bay-.3f,.22f,floor+3.114f,1.385f,{trim,Panels});
             w.select(q,1);
             w.box(q+v*.274f,u,bay-.31f,.10f,floor+3.134f,.072f,{0x333539,Steel});
-            if(!lobby&&bay>4.3f){
+            if(!study&&!lobby&&bay>4.3f){
                 // Alternate deep ventilation grilles with metal
                 // canopies and slatted lintels at pedestrian distances.
                 if(variant%3==1){
@@ -217,9 +236,10 @@ static void glaze(World& w,const Feature& f){
         if(bay>3.6f&&lit)
             w.light({q+v*1.16f,floor+3.0f},6.4f,lobby?6.6f:4.3f,
                   label==0?P{.22f,.76f,1}:P{1,.712f,.47f});
-        bool awning=label<0&&!lobby&&!e.hotel&&bay>4.6f&&variant%7==0;
+        bool awning=!study&&label<0&&!lobby&&!e.hotel&&bay>4.6f&&variant%7==0;
         places::storefront(w,front,q,u,floor,label,params,trim,false,0,awning,false);
         if(lobby)places::lobby(w,q,u,floor,front,*b);
+        else if(study)places::arcade(w,front,q,u,floor,label,variant,b->form==places::Form::Mixed);
     });
 }
 void places::finishFronts(World& w){

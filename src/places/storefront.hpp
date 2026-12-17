@@ -24,5 +24,6 @@ inline Front layout(float bay,int shop,bool display,unsigned variant){
 void storefront(World&,const Front&,V q,V u,float floor,int shop,unsigned room,uint32_t trim,
                 bool poster,unsigned advert,bool canopy,bool arch);
 void hangingSign(World&,V anchor,V u,float y,unsigned sign,bool tall);
+void arcade(World&,const Front&,V q,V u,float floor,int art,unsigned variant,bool stone);
 void roofPlant(World&,const Feature&,V centre,float top);
 }
