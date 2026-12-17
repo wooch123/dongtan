@@ -177,7 +177,17 @@ void World::streetTrees(){
         landscaping({9,6.76f+s*10.51f},{54,6.2f+s*10.51f},10.51f,9.13f);
         landscaping({-10+s*9.65f,27},{-10+s*9.65f,54},11.5f,8.55f);
         landscaping({-10+s*9.65f,56},{s*9.65f,124},11.4f,9.82f);
-        landscaping({-8.7f+s*5.41f,-10},{-7.8f+s*5.41f,-50},11,7.18f);
+        V a{-8.7f+s*5.41f,-10},b{-7.8f+s*5.41f,-50};
+        if(s<0){
+            // The second west-side pit clears the exit from parking area 2.
+            // Plant each station in its original order, with the same spacing
+            // parameter for the bus-stop check and the same random draws.
+            V u=(b-a).unit();
+            for(float d:{0.f,16.4f,22.f,33.f}){
+                V p=a+u*d;
+                landscaping(p,p+u*5.f,11,7.18f);
+            }
+        }else landscaping(a,b,11,7.18f);
         landscaping({-461,9.81f+s*9.71f},{-198,8.3f+s*9.71f},9.69f,10.1f);
         landscaping({-170+s*11,-12},{-162+s*11,-124},8.55f,9.9f);
         for(int k=-7;k<=7;k++){
