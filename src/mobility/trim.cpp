@@ -7,10 +7,12 @@ constexpr Paint rubber(0x222429),alloy(0xbebdb7,Steel),red(0xd33428,CarPaint);
 
 // A single rigid contact plane through the axle samples. Apply it to the whole
 // vehicle including hubs, mirrors, decals and plates, never to individual wheels.
-void seatOnGround(World& w,size_t start,V p,V u,float halfAxle,float track){
+void seatOnGround(World& w,size_t start,V p,V u,float halfAxle,float track,float offset){
+    float origin=w.ground(p);
+    p=p+u*offset;
     V a=u*halfAxle,b=u.left()*track;
     float fl=w.ground(p+a+b),fr=w.ground(p+a-b),rl=w.ground(p-a+b),rr=w.ground(p-a-b);
-    float base=(fl+fr+rl+rr)*.25f-w.ground(p)-.004f;
+    float base=(fl+fr+rl+rr)*.25f-origin-.004f;
     V slope=u*((fl+fr-rl-rr)/(4*halfAxle))+u.left()*((fl-fr+rl-rr)/(4*track));
     auto& vertices=w.active->vert;
     for(size_t i=start;i<vertices.size();i++){

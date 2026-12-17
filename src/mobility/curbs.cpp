@@ -1,7 +1,10 @@
+#include "estate.hpp"
 #include "streets.hpp"
 
 namespace village::mobility {
 void curbs(World& w){
+    vector<Entrance> gates;
+    for(int id:entries)gates.push_back(entrance(w,id));
     // Split at slab joints, not every texture repeat. The upper bevel follows
     // the ramp at both ends, including the four lips of the two refuges.
     for(auto& f:w.data)if(f.type=='C')for(size_t i=1;i<f.pts.size();i++){
@@ -12,6 +15,7 @@ void curbs(World& w){
         for(int j=0;j<count;j++){
             V p=a+u*(length*j/count),q=a+u*(length*(j+1)/count);
             V mid=(p+q)*.5f;
+            if(parkPavement(mid)||std::any_of(gates.begin(),gates.end(),[&](auto e){return e.contains(mid,1);}))continue;
             bool close=central&&mid.len()<250;
             float hp=close?curbHeight(p):.122f,hq=close?curbHeight(q):.122f;
             bool cut=min(hp,hq)<.121f;

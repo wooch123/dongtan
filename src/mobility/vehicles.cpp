@@ -1,11 +1,118 @@
+#include "autos.hpp"
 #include "trim.hpp"
 namespace village {
+namespace {
+struct Point {P pos,n;V uv;};
+struct Strip {P a,b,c,d;Paint finish;bool parkedOnly;};
+struct Body {vector<Point> vertices;vector<uint32_t> idx;vector<Strip> trim;};
+
+// The compact mesh has a raised circular scan artefact on one side of
+// the bonnet. Mirror the clean side's fitted panel, UVs and tangents in a
+// feathered patch. Keep the source asset and the wheel topology intact.
+void repairBonnet(Body& body){
+    for(auto& vertex:body.vertices){
+        auto& p=vertex.pos;
+        float x=-p.x*mobility::cars[3].width,t=p.z*mobility::cars[3].length-1.5f;
+        float edge=max(fabsf(x-.201f)/.257f,fabsf(t-.046f)/.313f);
+        if(edge>=1||p.y<.57f)continue;
+        float blend=clamp((1-edge)*4.5f,0.f,1.f);
+        float y=1.0064f-x*(.0153f+.0995f*x)-t*(.1145f+.174f*t+.158f*t*t+.094f*x+.128f*x*x);
+        P normal={-.0153f-.199f*x-t*(.094f+.256f*x),1,.1145f+.348f*t+.474f*t*t+.094f*x+.128f*x*x};
+        p.y+=(y/mobility::cars[3].height-p.y)*blend;
+        vertex.n=(vertex.n*(1-blend)+normal*blend).unit();
+    }
+    // Split UVs at the patch edge. A partly mirrored triangle would
+    // interpolate right through the old dark patch in the atlas.
+    vector<uint32_t> copy(body.vertices.size());
+    for(size_t i=0;i<body.idx.size();i+=3){
+        bool inside=false;
+        for(int j=0;j<3;j++){
+            P p=body.vertices[body.idx[i+j]].pos;
+            if(p.y>.57f&&fabsf(p.x*1.82f+.201f)<.246f&&fabsf(p.z*4.42f-1.546f)<.307f)inside=true;
+        }
+        if(!inside)continue;
+        for(int j=0;j<3;j++){
+            auto& index=body.idx[i+j];
+            if(!copy[index]){
+                Point mirror=body.vertices[index];
+                mirror.uv={.637f-mirror.pos.x*.12f,.193f+(mirror.pos.z-.35f)*.337f};
+                copy[index]=uint32_t(body.vertices.size());
+                body.vertices.push_back(mirror);
+            }
+            index=copy[index];
+        }
+    }
+}
+
+// Cast orthographic samples against the actual body panels, once per model.
+// Store fitted quads in unit space so they follow both scale and suspension.
+void detail(Body& body,int model){
+    float height=mobility::cars[model].height;
+    bool tall=model==2||model>=4;
+    constexpr Paint chrome(0xaeb6b9,Steel),black(0x23262a,CarPaint),red(0xbd241c,CarPaint);
+    auto ribbon=[&](bool side,float sign,float x0,float x1,float y,float rise,
+                    float h,float offset,Paint mat,int steps,bool parkedOnly=false){
+        auto project=[&](float x,float y){
+            V hit{x/(side?4.69f:1.92f),y/height};
+            auto xy=[&](P p){return V{side?p.z:p.x,p.y};};
+            auto depth=[&](P p){return sign*(side?p.x:p.z);};
+            float best=0;
+            const auto& ids=body.idx;
+            for(size_t k=0;k<ids.size();k+=3){
+                P a=body.vertices[ids[k]].pos,b=body.vertices[ids[k+1]].pos,c=body.vertices[ids[k+2]].pos;
+                if(hit.z<min(a.y,min(b.y,c.y))||hit.z>max(a.y,max(b.y,c.y)))continue;
+                V ab=xy(b)-xy(a),ac=xy(c)-xy(a),aq=hit-xy(a);
+                float det=cross(ab,ac);
+                if(fabsf(det)<1e-9f)continue;
+                float t=cross(aq,ac)/det,r=cross(ab,aq)/det;
+                if(t>=0&&r>=0&&t+r<=1)best=max(best,depth(a+(b-a)*t+(c-a)*r));
+            }
+            float d=sign*(best+offset/(side?1.92f:4.69f));
+            return side?P{d,hit.z,hit.x}:P{hit.x,hit.z,d};
+        };
+        P a,b;
+        for(int i=0;i<=steps;i++){
+            float t=i/float(steps),x=x0+(x1-x0)*t,base=y+rise*t;
+            P c=project(x,base),d=project(x,base+h);
+            if(i&&min(min(fabsf(side?a.x:a.z),fabsf(side?b.x:b.z)),
+                      min(fabsf(side?c.x:c.z),fabsf(side?d.x:d.z)))>.34f
+                    &&(a-c).len()<.13f&&(b-d).len()<.13f){
+                bool flip=(x1>x0)==(sign>0);
+                if(flip!=side)body.trim.push_back({c,a,b,d,mat,parkedOnly});
+                else body.trim.push_back({a,c,d,b,mat,parkedOnly});
+            }
+            a=c;b=d;
+        }
+    };
+    for(float s:{-1.f,1.f}){
+        // Leave the central lens open on moving cars for the in-shader
+        // brake and headlight intensities. Trim the edges in both modes.
+        float y=tall?.796f:.646f,tail=tall?.94f:.81f;
+        ribbon(false,1,s*.412f,s*.773f,y+.042f,.043f,.016f,.011f,{0xd9ecfe,Steel},10);
+        ribbon(false,1,s*.459f,s*.758f,y-.052f,.038f,.012f,.01f,chrome,9);
+        ribbon(false,1,s*.737f,s*.788f,y+.033f,.015f,.033f,.014f,{0xe59938,CarPaint},3);
+        ribbon(false,-1,s*.355f,s*.801f,tail-.056f,.031f,.113f,.008f,{0x78131b,CarPaint},12,true);
+        ribbon(false,-1,s*.36f,s*.79f,tail+.035f,.03f,.026f,.014f,red,12);
+        ribbon(false,-1,s*.444f,s*.79f,tail-.038f,.03f,.019f,.014f,{0xe43726,CarPaint},10);
+        ribbon(false,-1,s*.395f,s*.535f,tail-.013f,.011f,.024f,.017f,chrome,5,true);
+        ribbon(false,-1,s*.598f,s*.79f,tall?.406f:.341f,.018f,.03f,.01f,red,6);
+        for(float x:{-.997f,.135f}){
+            float h=tall?.976f:.855f;
+            ribbon(true,s,x-.05f,x+.142f,h,.002f,.041f,.009f,black,5);
+            ribbon(true,s,x-.042f,x+.133f,h+.016f,.002f,.026f,.018f,chrome,5);
+        }
+        ribbon(true,s,-.89f,.943f,tall?.327f:.254f,-.008f,.024f,.009f,chrome,14);
+    }
+    for(int j=0;j<3;j++)ribbon(false,1,-.31f,.31f,(tall?.329f:.252f)+.034f*j,0,.012f,.011f,black,14);
+    ribbon(false,-1,-.382f,.382f,(tall?.934f:.804f),0,.016f,.011f,chrome,16);
+}
+}
 void World::car(V p,V u,uint32_t color,bool van){
     select(p,1);
     int model=van?(color==0x393a42?4:2):color==0x444850?1:color==0xf4f3ed?3:
         (color&255)<105?1:(color&255)>231?5:0;
-    const float heights[]={1.47f,1.48f,1.78f,1.46f,1.72f,1.76f};
-    vehicle(p,u,model,4.61f,2.f,heights[model],color);
+    auto a=mobility::cars[model];
+    vehicle(p,u,model,a.length,a.width,a.height,color);
 }
 void World::vehicle(V p,V u,int model,float length,float width,float height,uint32_t color,bool moving){
     auto previous=active;
@@ -16,8 +123,6 @@ void World::vehicle(V p,V u,int model,float length,float width,float height,uint
         active->center=p;active->detail=1;active->parked=true;
     }
     // Body assets have separate cross-car, height, and longitudinal axes, in unit bounds.
-    struct Point {P pos,n;V uv;};
-    struct Body {vector<Point> vertices;vector<uint32_t> idx;};
     static std::array<Body,12> cars;
     auto& body=cars[model];
     if(body.idx.empty()){
@@ -29,6 +134,8 @@ void World::vehicle(V p,V u,int model,float length,float width,float height,uint
         in.read((char*)body.vertices.data(),count*sizeof(Point));
         in.read((char*)body.idx.data(),indices*4);
         if(!in||*std::max_element(body.idx.begin(),body.idx.end())>=count)throw std::runtime_error("Invalid mesh");
+        if(model==3)repairBonnet(body);
+        if(model<6)detail(body,model);
     }
     u=u.unit();V v=u.left();
     float y=moving?0.f:ground(p);
@@ -48,9 +155,17 @@ void World::vehicle(V p,V u,int model,float length,float width,float height,uint
     }
     // Append hardware after reading the wheel mask. Non-wheel vertex colors
     // must have a low byte above 2 for the instanced vehicle shader.
+    auto place=[&](P a){return P{p+v*(width*a.x)+u*(length*a.z),y+height*a.y};};
+    for(auto& r:body.trim)if(!moving||!r.parkedOnly)
+        quad(place(r.a),place(r.b),place(r.c),place(r.d),r.finish);
     mobility::trim(*this,p,u,model,length,y,moving?301+model:parkedCount);
     if(moving)return;
-    mobility::seatOnGround(*this,start,p,u,model<6?1.4f:length*.31f,model<6?.78f:.08f);
+    if(model<6){
+        auto a=mobility::cars[model];
+        float k=length/4.69f;
+        mobility::seatOnGround(*this,start,p,u,(a.front+a.rear)*.5f*k,
+                               a.track*width/1.92f,(a.front-a.rear)*.5f*k);
+    }else mobility::seatOnGround(*this,start,p,u,length*.31f,.08f);
     active=previous;
     if(model>=6){
         float w=width*.36f;
@@ -59,9 +174,11 @@ void World::vehicle(V p,V u,int model,float length,float width,float height,uint
         roadMask(p-edge,p+edge,w,2,w+.48f);
         return;
     }
-    solid(p,u,4.53f,1.91f);
-    roadMask(p-u*1.45f,p+u*1.45f,.92f,2,1.17f);
-    for(float a:{-1.37f,1.37f})for(float b:{-.82f,.82f})
+    solid(p,u,length-.08f,width-.08f);
+    V end=u*((length-width)*.5f);
+    roadMask(p-end,p+end,width*.48f,2,1.17f);
+    auto spec=mobility::cars[model];
+    for(float a:{-spec.rear*length/4.69f,spec.front*length/4.69f})for(float b:{-width*.425f,width*.425f})
         roadMask(p+u*a+v*b,p+u*a+v*b,.2f,2,.62f);
 }
 }

@@ -1,6 +1,7 @@
 #include "../../src/main.cpp"
 #include "../../src/mobility/streets.hpp"
 #include "../../src/mobility/walk.hpp"
+#include "estate.hpp"
 #include <iostream>
 
 using namespace village;
@@ -30,8 +31,8 @@ bool traverse(World& w,const mobility::Crossing& c,float sign,bool run){
 int main(){
     auto& w=app.world;
     w.build();
-    int blocked=0,walkHits=0,red=0,stops=0;
-    float gap=1000,lip=0;
+    int blocked=mobility::checkEstates(w),walkHits=0,red=0,stops=0;
+    float gap=1000,lip=0,axleError=0;
     for(auto& c:mobility::crossings){
         // Require a 1.5 m corridor on the centre of the marked crossing.
         for(float d=c.lo-.32f;d<c.hi+.32f;d+=.1f){
@@ -60,6 +61,13 @@ int main(){
         w.simulate(now,{0,0});
         for(const auto& c:w.fleet){
             auto& lane=w.lanes[c.route];
+            if(k%6==0){
+                auto a=mobility::cars[c.model];
+                for(float z:{-a.rear,a.front})for(float x:{-a.track,a.track}){
+                    P q=c.pose.p+c.pose.x*x+c.pose.z*z;
+                    axleError=max(axleError,fabsf(q.y+.004f-w.ground(q.flat())));
+                }
+            }
             for(size_t j=0;j<lane.stops.size();j++){
                 float bar=lane.stops[j]+.445f; // centre + 2.345 m to bumper
                 if(k&&prior[c.id]<=bar&&c.s>bar){
@@ -76,7 +84,7 @@ int main(){
                 gap=min(gap,(d<0?d+lane.arc.back():d)-4.69f);
             }
         }
-        for(auto& path:mobility::walks)if(path.crossing){
+        for(auto& path:mobility::walks){
             V p=mobility::sample(path,now).p;
             if(w.touchesCar(p)&&++walkHits<=4)
                 std::cout<<"Pedestrian conflict "<<path.id<<" at "<<now<<" "<<p.x<<","<<p.z<<"\n";
@@ -85,6 +93,7 @@ int main(){
     std::cout<<"Crossings "<<std::size(mobility::crossings)<<" curb "<<lip*1000<<" mm, paths "
              <<std::size(mobility::walks)<<", blocked "<<blocked<<", pedestrian conflicts "<<walkHits
              <<", stopped samples "<<stops<<", red entries "<<red<<", minimum bumper gap "<<gap<<" m\n";
+    std::cout<<"Maximum moving axle plane error "<<axleError*1000<<" mm\n";
     int trips=0,failed=0;
     for(auto& c:mobility::crossings)for(float sign:{1.f,-1.f})for(bool run:{false,true}){
         ++trips;
@@ -94,7 +103,7 @@ int main(){
         }
     }
     std::cout<<"Player crossing trips "<<trips<<", failed "<<failed<<"\n";
-    bool ok=failed==0&&lip<.01f&&!blocked&&!walkHits&&!red&&stops>0&&gap>=1.5f;
+    bool ok=axleError<.02f&&failed==0&&lip<.01f&&!blocked&&!walkHits&&!red&&stops>0&&gap>=1.5f;
     std::cout<<(ok?"PASS":"FAIL")<<"\n";
     return ok?0:1;
 }

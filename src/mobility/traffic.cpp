@@ -1,3 +1,4 @@
+#include "autos.hpp"
 #include "walk.hpp"
 
 namespace village {
@@ -38,10 +39,9 @@ static vector<V> roundBends(const vector<V>& path){
 
 void World::motorPool(){
     // Four shared meshes carry separate front and rear wheel vertex groups.
-    const float height[]={1.46f,1.45f,1.77f,1.51f,1.69f,1.76f};
     for(int i:{0,1,2,5}){
         active=&batches[templatesBase+4+i];active->detail=10;
-        vehicle({},{0,1},i,4.69f,1.92f,height[i],0xffffff,true);
+        vehicle({},{0,1},i,4.69f,1.92f,mobility::cars[i].height,0xffffff,true);
     }
     auto road=[&](vector<V> path,bool eastWest,vector<V> stop,float velocity,float gap,V anchor){
         int route=int(lanes.size());
@@ -108,13 +108,14 @@ static void locate(const World& w,Driver& car,const Lane& route){
     V p=route.point(car.s),u=(route.point(car.s+1.46f)-route.point(car.s-1.46f)).unit();
     V x=-u.left();
     auto& m=car.pose;
-    V front=p+u*1.4f,rear=p-u*1.4f,track=x*.78f;
+    auto a=mobility::cars[car.model];
+    V front=p+u*a.front,rear=p-u*a.rear,track=x*a.track;
     float fl=w.ground(front-track),fr=w.ground(front+track);
     float rl=w.ground(rear-track),rr=w.ground(rear+track);
-    float pitch=(fl+fr-rl-rr)/5.6f;
-    float bank=(fr+rr-fl-rl)/3.12f;
+    float pitch=(fl+fr-rl-rr)/(2*(a.front+a.rear));
+    float bank=(fr+rr-fl-rl)/(4*a.track);
     m.x=P(x,bank);m.z=P(u,pitch);m.y=cross(m.z,m.x).unit();
-    m.motion=car.travel;m.flags=1+car.brake;m.p=P(p,(fl+fr+rl+rr)*.25f-.004f);
+    m.motion=car.travel;m.flags=1+car.brake;m.p=P(p,(fl+fr+rl+rr)*.25f-.004f-.5f*pitch*(a.front-a.rear));
 }
 void World::drive(float dt,float now,V observer){
     const float t=fmodf(now,40.f);
