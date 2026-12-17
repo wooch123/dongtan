@@ -100,8 +100,10 @@ void World::motorPool(){
 bool World::touchesCar(V p)const{
     if(!live)return false;
     for(auto& c:fleet){
+        V d=p-c.center();
+        if(c.hidden||dot(d,d)>9.f)continue;
         V u=c.forward()*1.46f;
-        if(!c.hidden&&(nearest(p,c.center()-u,c.center()+u)-p).len()<1.24f)return true;
+        if((nearest(p,c.center()-u,c.center()+u)-p).len()<1.24f||c.fromBody(p).len()<.285f)return true;
     }
     return false;
 }

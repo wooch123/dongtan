@@ -72,11 +72,16 @@ V World::step(V p,V delta)const {
             V u=c.forward()*1.44f,delta=q-nearest(q,c.center()-u,c.center()+u);
             float d=delta.len();
             if(d<1.27f&&d>.0001f){q=q+delta*((1.27f-d)/d);hit=true;}
+            // Include the swinging corners beyond the rounded bumper.
+            V edge=c.fromBody(q);
+            float distance=edge.len();
+            if(distance<.30f&&distance>.0001f){q=q+edge*((.30f-distance)/distance);hit=true;}
         }
         if(q.len()>radius)q=q.unit()*radius;
         if(!hit)break;
     }
 
+    for(int id:nearCars)if(fleet[id].fromBody(q).len()<.29f)return p;
     return clear(q,.288f)&&q.len()<=radius+.001f?q:p;
 }
 void World::load(){
