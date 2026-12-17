@@ -124,7 +124,7 @@ int main(int argc,char** argv){
     // Enter from both curbs, including at the wrong light. A car stopped
     // across the stripes used to trap the player and hit the next walker.
     int staggered=0;
-    for(int i:{1,2,3,4})for(int phase=0;phase<20;phase++)for(float sign:{-1.f,1.f}){
+    for(int i=0;i<int(std::size(mobility::crossings));i++)for(int phase=0;phase<20;phase++)for(float sign:{-1.f,1.f}){
         if(!traverse(w,mobility::crossings[i],sign,phase%2==0,crowd,audit,phase)){
             std::cout<<"Blocked at crossing "<<i<<" phase "<<phase<<" sign "<<sign<<"\n";
             failed++;

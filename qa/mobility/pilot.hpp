@@ -12,7 +12,12 @@ struct Audit {
             V p=crowd.people[i].p;
             if(continuous)step=max(step,(p-previous[i].p).len());
             if(!w.clear(p,.61f))walls++;
-            if(w.touchesCar(p))cars++;
+            if(w.touchesCar(p)&&cars++<5){
+                for(const auto& c:w.fleet)if(!c.hidden&&(c.center()-p).len()<3)
+                    std::cout<<"Crowd conflict t="<<crowd.last<<" walker "<<i<<" at "<<p.x<<","<<p.z
+                             <<" car "<<c.id<<" at "<<c.center().x<<","<<c.center().z
+                             <<" gap "<<c.fromBody(p).len()<<" player "<<player.x<<","<<player.z<<"\n";
+            }
             float d=(p-player).len();
             personal=min(personal,d);
             if(d<.78f)contacts++;

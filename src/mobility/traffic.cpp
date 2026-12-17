@@ -170,6 +170,18 @@ void World::drive(float dt,float now,V observer){
             bool green=ew?t<15:(t>=21&&t<34);
             bool amber=ew?(t>=15&&t<17):(t>=34&&t<36);
             if(!green&&gap>=0&&!(amber&&gap<c.speed*c.speed/6.8f+.65f))limit=min(limit,gap);
+            // On a bend the downstream crossing can be perpendicular
+            // to the current heading. Reserve it in lane distance before
+            // queuing across the upstream stripes.
+            if(occupied&&lane.turn&&gap>=-.12f&&gap<45){
+                float exit=lane.onRoad(occupied->p);
+                float ahead=exit-lane.stops[i];
+                V offset=lane.point(exit)-occupied->p;
+                float side=cross(occupied->u,offset);
+                if(ahead>9&&ahead<45&&fabsf(dot(occupied->u,offset))<occupied->width*.5f&&
+                   side>occupied->lo-1&&side<occupied->hi+1)
+                    limit=min(limit,max(0.f,gap));
+            }
         }
         // Following distance and junction blocking. A driver which is already
         // crossing takes precedence over a newly released perpendicular lane.
