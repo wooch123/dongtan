@@ -1,4 +1,4 @@
-#include "../world.hpp"
+#include "walk.hpp"
 
 namespace village {
 V Lane::point(float s)const{
@@ -15,6 +15,27 @@ float Lane::onRoad(V p)const{
     }
     return result;
 }
+// Round the bends once when constructing each lane. Trim less than half
+// of the adjacent chords so successive bends cannot cross one another.
+static vector<V> roundBends(const vector<V>& path){
+    vector<V> nodes{path.front()};
+    for(size_t i=1;i+1<path.size();i++){
+        V p=path[i],a=path[i-1]-p,b=path[i+1]-p;
+        float r=min(9.f,.46f*min(a.len(),b.len()));
+        if(r<.45f||fabsf(cross(a.unit(),b.unit()))<.02f){
+            nodes.push_back(p);continue;
+        }
+        a=a.unit()*r;b=b.unit()*r;
+        int n=clamp(int(ceilf(r*2)),5,16);
+        for(int j=0;j<=n;j++){
+            float t=float(j)/n;
+            nodes.push_back(p+a*((1-t)*(1-t))+b*(t*t));
+        }
+    }
+    nodes.push_back(path.back());
+    return nodes;
+}
+
 void World::motorPool(){
     // Four shared meshes carry separate front and rear wheel vertex groups.
     const float height[]={1.46f,1.45f,1.77f,1.51f,1.69f,1.76f};
@@ -25,11 +46,22 @@ void World::motorPool(){
     auto road=[&](vector<V> path,bool eastWest,vector<V> stop,float velocity,float gap,V anchor){
         int route=int(lanes.size());
         auto& lane=lanes.emplace_back();
+        path=roundBends(path);
         lane.nodes=path;lane.horizontal=eastWest;lane.speed=velocity;lane.turn=route<2;
         lane.arc.push_back(0);
         for(size_t j=1;j<path.size();j++)lane.arc.push_back(lane.arc.back()+(path[j]-path[j-1]).len());
         // stop position denotes the bumper. The pose pivot is at the car centre.
         for(V p:stop)lane.stops.push_back(lane.onRoad(p)-2.79f);
+        // Burn the wheel tracks into the existing occlusion channel once.
+        // Curve wear now follows actual axles through the turn, not a world axis.
+        for(size_t i=1;i<path.size();i++){
+            V a=path[i-1],b=path[i],side=(b-a).unit().left()*.767f;
+            if(nearest({},a,b).len()>265)continue;
+            for(float s:{-1.f,1.f}){
+                V offset=side*s;
+                roadMask(a+offset,b+offset,-.294f,2,.871f);
+            }
+        }
         float initial=lane.onRoad(anchor);
         for(float d=initial-floorf(initial/gap)*gap;d<lane.arc.back();d+=gap){
             const int models[]={1,5,0,2,1,0,5,1,2,0,1};
@@ -49,7 +81,7 @@ void World::motorPool(){
           {131,315},{123,291},{106,238},{88,168},{80,118},{75.81f,86},{73.8f,63},{72.5f,29},{72.4f,23},
           {72,20},{71,16},{69,13},{66,10.9f},{62.5f,9.1f},{57,8.56f},{7,9.1f},{-29,10.54f},{-130,11.07f},
           {-154,10.35f},{-187,10.1f},{-555,12.6f}},
-          true,{{72,25.6f},{6.81f,9},{-153.3f,10}},8.3f,72,{36,9});
+          true,{{72,25.6f},{7.47f,9},{-153.3f,10}},8.3f,72,{36,9});
     vector<V> middle={{21,-252},{10,-199},{1,-152},{-3,-107},{-8,-59},{-9,-5},{-10,7},{-10,54},{-.13f,124},{8,189},{26,261},{30,272}};
     vector<V> west={{44,-638},{8,-588},{-38,-507},{-72,-442},{-98,-378},{-114,-336},{-127,-296},{-142,-238},
                     {-154,-182},{-163,-122},{-168.4f,-65.5f},{-170.4f,-31.3f},{-172,7.9f},{-168.7f,81.7f},{-161,147},
@@ -76,18 +108,33 @@ static void locate(const World& w,Driver& car,const Lane& route){
     V p=route.point(car.s),u=(route.point(car.s+1.46f)-route.point(car.s-1.46f)).unit();
     V x=-u.left();
     auto& m=car.pose;
-    float pitch=(w.ground(p+u*1.4f)-w.ground(p-u*1.4f))/2.8f;
-    float bank=(w.ground(p+x*.8f)-w.ground(p-x*.8f))/1.6f;
+    V front=p+u*1.4f,rear=p-u*1.4f,track=x*.78f;
+    float fl=w.ground(front-track),fr=w.ground(front+track);
+    float rl=w.ground(rear-track),rr=w.ground(rear+track);
+    float pitch=(fl+fr-rl-rr)/5.6f;
+    float bank=(fr+rr-fl-rl)/3.12f;
     m.x=P(x,bank);m.z=P(u,pitch);m.y=cross(m.z,m.x).unit();
-    m.motion=car.travel;m.flags=1+car.brake;m.p=P(p,w.ground(p)+.009f);
+    m.motion=car.travel;m.flags=1+car.brake;m.p=P(p,(fl+fr+rl+rr)*.25f-.004f);
 }
 void World::drive(float dt,float now,V observer){
     const float t=fmodf(now,40.f);
+    struct Walker {V p,velocity;};
+    Walker crossing[std::size(mobility::walks)];
+    int count=0;
+    for(const auto& route:mobility::walks)if(route.crossing){
+        auto at=mobility::sample(route,now);
+        if(at.distance>0&&at.distance<at.length)
+            crossing[count++]={at.p,at.dir*route.speed};
+    }
     for(auto& c:fleet){
         auto& lane=lanes[c.route];
         float v=c.preferred,limit=1e5f;
         V u=c.forward(),p=c.center();
-        if(lane.turn&&(p-V{69,7}).len()<19)v=min(v,4.4f);
+        // Feather the throttle on approach and feed it back in on exit.
+        if(lane.turn){
+            float f=clamp(((p-V{69,7}).len()-10.f)/17.f,0.f,1.f);
+            v=min(v,4.18f+f*f*(3-2*f)*(v-4.18f));
+        }
         for(size_t i=0;i<lane.stops.size();i++){
             bool ew=lane.horizontal;
             if(c.route==1&&i==0)ew=false;
@@ -102,17 +149,35 @@ void World::drive(float dt,float now,V observer){
             if(other.route==c.route){
                 float gap=other.s-c.s;
                 if(gap<0)gap+=lane.arc.back();
-                if(gap>0)limit=min(limit,gap-6.27f);
+                if(gap>0){
+                    limit=min(limit,gap-6.27f);
+                    // Moving headway and stopping clearance are separate. A
+                    // follower eases off before it reaches the hard bumper gap.
+                    float headroom=gap-6.27f-c.speed*1.12f;
+                    if(headroom<8)v=min(v,max(0.f,other.speed+.81f*headroom));
+                }
             }else if(fabsf(dot(u,other.forward()))<.68f){
                 V rel=other.center()-p;
                 float ahead=dot(u,rel),side=fabsf(cross(u,rel));
                 if(ahead>2.2f&&ahead<17&&side<3.86f)limit=min(limit,ahead-3.85f);
             }
         }
+        for(int i=0;i<count;i++){
+            auto& walker=crossing[i];
+            V rel=walker.p-p;
+            float distance=dot(rel,u);
+            if(distance<.1f||distance>23.f)continue;
+            float ahead=clamp((distance-3.5f)/max(2.f,c.speed),0.f,1.54f);
+            V future=rel+walker.velocity*ahead;
+            float side=cross(u,rel),predicted=cross(u,future);
+            if(min(fabsf(side),fabsf(predicted))<1.65f||side*predicted<0)
+                limit=min(limit,distance-3.52f);
+        }
         V delta=observer-p;
         float forward=dot(delta,u),side=fabsf(cross(delta,u));
         if(forward>0&&forward<28&&side<1.91f&&!c.hidden)limit=min(limit,forward-3.39f);
-        float wanted=min(v,sqrtf(2*3.17f*max(0.f,limit)));
+        float wanted=min(v,sqrtf(2*2.94f*max(0.f,limit)));
+        if(limit<.75f)wanted=min(wanted,max(.061f,limit*3.24f));
         float speed=clamp(wanted,c.speed-6.24f*dt,c.speed+2.48f*dt);
         float step=min(max(0.f,limit),speed*dt);
         if(step<speed*dt)speed=step/std::max(dt,.0001f);

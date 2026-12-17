@@ -1,4 +1,5 @@
 #include "../draw.hpp"
+#include "walk.hpp"
 namespace village {
 namespace {
 const P up{0,1,0},right{1,0,0},front{0,0,1};
@@ -215,29 +216,6 @@ struct Tailor {
         }
     }
 };
-struct Route {
-    V a,b;
-    float speed,bias;
-    int id;
-    int crossing=0;
-};
-constexpr Route routes[]={
-    {{1.8f,19.42f},{59,18.55f},1.33f,1,0},{{6.4f,20.64f},{58,19.85f},1.42f,92,1},
-    {{6.8f,21.87f},{57,21.08f},1.13f,21,2},{{2,-5.15f},{56,-6.02f},1.36f,98,3},
-    {{3,-6.52f},{53,-7.34f},1.21f,14.2f,4},
-    {{-21,21.68f},{-146,22.6f},1.46f,242,5},{{-21,21.68f},{-146,22.6f},1.46f,112,6},
-    {{-39,18.94f},{-131,19.61f},1.18f,1,7},{{-39,20.2f},{-149,20.9f},1.4f,172,8},
-    {{-21,-4.79f},{-31,-4.7f},1.18f,1,9},{{-38,-4.5f},{-143,-3.7f},1.47f,198,10},
-    {{-39,-6.43f},{-142,-5.6f},1.59f,61,11},
-    {{-21.19f,23.2f},{-21.19f,52},1.12f,3.4f,12},{{.88f,23.5f},{.88f,53},1.25f,46,13},
-    {{-135,-114},{-29,-104},1.39f,38,18},{{-135,-112},{-29,-102},1.31f,54,16},
-    {{-135,-110},{-29,-100},1.41f,139,17},{{-135,-114},{-29,-104},1.39f,169,19},
-    {{-19.94f,19.96f},{.1f,19.96f},1.61f,.47f,15,1},{{3.14f,-3.96f},{3.14f,17.87f},1.76f,.28f,14,2},
-    {{-25.07f,18.24f},{-25.07f,-3.62f},1.74f,.21f,20,2},
-    {{67.92f,22.26f},{86.15f,22.26f},1.56f,.18f,6,1},
-    {{-181.35f,21.7f},{-161.30f,21.7f},1.63f,.75f,2,1},
-    {{-156.7f,-2.5f},{-156.7f,18.5f},1.71f,.75f,1,2}
-};
 float ease(float x){x=clamp(x,0.f,1.f);return x*x*(3-2*x);}
 }
 void Renderer::pedestrians(const World& w,const Player& pl,float time){
@@ -246,17 +224,9 @@ void Renderer::pedestrians(const World& w,const Player& pl,float time){
     std::fill_n(frame.feet,16,XMFLOAT4{});
     int shoe=0;
     if(!w.live)return;
-    for(auto& path:routes){
-        V dir=(path.b-path.a).unit();
-        float length=(path.b-path.a).len(),period=length/path.speed+.84f;
-        float clock=time+path.bias/path.speed;
-        if(path.crossing){period=40;clock=max(0.f,time-(path.crossing==2?21.f:0.f)-path.bias);}
-        int phase=int(floorf(clock/period));
-        float tick=clock-phase*period;
-        if(phase&1)dir=-dir;
-        float distance=min(length,path.speed*tick);
+    for(auto& path:mobility::walks){
+        auto [p,dir,tick,period,distance,length]=mobility::sample(path,time);
         float motion=ease(distance/.38f)*ease((length-distance)/.36f);
-        V p=(phase&1?path.b:path.a)+dir*distance;
         float d=(p-pl.p).len();
         if(d>(economy?61:94))continue;
         V toPlayer=pl.p-p;

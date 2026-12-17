@@ -1,4 +1,4 @@
-#include "../world.hpp"
+#include "streets.hpp"
 namespace village {
 void World::marking(V a,V b,float width,uint32_t color,float gap){
     float len=(b-a).len(); V u=(b-a).unit(),v=u.left()*(width*.5f);
@@ -14,37 +14,33 @@ void World::marking(V a,V b,float width,uint32_t color,float gap){
 }
 void World::roads(){
     constexpr uint32_t white=0xfffdf1,yellow=0xefae2e;
-    for(auto& f:data)if(f.type=='C'){
-        for(size_t i=1;i<f.pts.size();i++){
-            V a=f.pts[i-1],b=f.pts[i],u=(b-a).unit();
-            float d=(a-b).len();
-            for(float s=0;s<d;s+=2.05f){
-                V p=a+u*s,q=a+u*min(d,s+2.05f);select(p,1);
-                V v=u.left()*.099f;float y=ground(p),z=ground(q);
-                Paint granite(0xc3b9a9,Granite);
-                quad({p-v,y+.122f},{q-v,z+.122f},{q+v,z+.122f},{p+v,y+.122f},granite);
-                for(float t:{-1.f,1.f})quad({p+v*t,y-.1f},{q+v*t,z-.1f},{q+v*t,z+.123f},{p+v*t,y+.123f},granite);
-            }
-        }
-    }
-    auto avenue=[&](V a,V b,float half,float median,int count){
+    mobility::curbs(*this);
+    auto avenue=[&](V a,V b,float half,float median,int count,bool driveway=false){
         V u=(b-a).unit(),v=u.left();
         for(float s:{-1.f,1.f}){
             for(int j=0;j<=count;j++){
                 V offset=v*(s*(median+(half-median)*j/count));
+                if(j==count&&driveway&&s<0){
+                    // West edge of the south approach opens into the parking lot.
+                    for(auto edge:{offset,offset-v*(s*.21f)}){
+                        marking(a+edge,a+edge+u*7.4f,.107f,yellow);
+                        marking(a+edge+u*16.14f,b+edge,.107f,yellow);
+                    }
+                    continue;
+                }
                 marking(a+offset,b+offset,j==count?.116f:.14f,j&&j<count?white:yellow,j&&j<count?6.4f:0);
                 if(j==count)marking(a+offset-v*(s*.21f),b+offset-v*(s*.21f),.077f,yellow);
             }
         }
     };
-    avenue({-465,9.8f},{-189,8.1f},7.56f,.18f,2);
-    avenue({-154,7.9f},{-130,7.68f},8.48f,.19f,2);
+    avenue({-465,9.8f},{-191,8.1f},7.56f,.18f,2);
+    avenue({-153,7.9f},{-132,7.68f},8.48f,.19f,2);
     avenue({-130,7.68f},{-30,7.1f},8.48f,1.78f,2);
-    avenue({7,6.8f},{54,6.2f},8.44f,.17f,2);
+    avenue({7.83f,6.79f},{54,6.2f},8.44f,.17f,2);
     avenue({-10,24},{-10,54},7.94f,.17f,2);
     avenue({-10,54},{0,123},7.94f,.17f,2);
     avenue({0,123},{8,189},7.01f,.17f,2);
-    avenue({-9,-6},{-8,-53},3.98f,.1f,1);
+    avenue({-8.96f,-6.94f},{-8.1f,-53},3.98f,.1f,1,true);
     avenue({-7,-66},{1,-146},3.98f,.1f,1);
     avenue({-163,-123},{-168,-66},9.3f,.16f,3);
     avenue({-168,-66},{-171,-9},9.3f,.16f,3);
@@ -54,8 +50,15 @@ void World::roads(){
         for(size_t j=1;j<f.pts.size();j++){
             V a=f.pts[j-1],b=f.pts[j],u=(b-a).unit(),v=u.left();float len=(b-a).len();
             if(f.width>15){avenue(a,b,9.04f,.14f,3);continue;}
-            if(a.z>0&&a.z<10&&a.x>60&&a.x<92)a=a+u*15;
-            if(b.z>0&&b.z<10&&b.x>60&&b.x<92)b=b-u*15;
+            // Split carriageways at the school junction end before each stop line.
+            if(f.id==1351||f.id==1353){
+                if(a.z>-14.6f)a=a+u*((-14.6f-a.z)/u.z);
+                if(b.z>-14.6f)b=b+u*((-14.6f-b.z)/u.z);
+            }
+            if(f.id==1091||f.id==1354){
+                if(a.z<25.85f)a=a+u*((25.85f-a.z)/u.z);
+                if(b.z<25.85f)b=b+u*((25.85f-b.z)/u.z);
+            }
             if(dot(b-a,u)<.25f)continue;
             for(float s:{-1.f,1.f}){
                 marking(a+v*(s*1.73f),b+v*(s*1.73f),.128f,white,6.2f);
@@ -63,43 +66,30 @@ void World::roads(){
             }
         }
     }
-    auto zebra=[&](V p,V u,float half,float depth){
-        V v=u.left();
-        for(float x=-half+.32f;x<half;x+=.9f){
-            V q=p+v*x;
-            marking(q-u*(depth*.5f),q-u*.115f,.44f);
-            marking(q+u*.115f,q+u*(depth*.5f),.44f);
-        }
-        V q=p+u*(depth*.5f+.92f);
-        marking(q,q+v*half,.35f);
-    };
-    zebra({-24.8f,7.15f},{-1,0},8.46f,6.1f);
-    zebra({3,6.9f},{1,0},8.45f,5.7f);
-    zebra({-10,20},{0,1},7.9f,5.66f);
-    zebra({-9,-4.15f},{0,-1},3.98f,3.17f);
-    zebra({58.1f,6.17f},{-1,0},8.33f,5.15f);
-    zebra({77,-10.9f},{0,-1},11.96f,5.13f);
-    zebra({77,22.1f},{0,1},11.96f,5.13f);
-    zebra({-157,8},{1,0},8.46f,5.66f);
-    zebra({-187,8},{-1,0},7.6f,5.66f);
-    zebra({-171,21},{0,1},9.12f,5.8f);
-    zebra({-171.3f,-5},{0,-1},9.1f,5.8f);
-    for(float x:{-5.11f,-1.83f})marking({x,17},{x-.2f,-.9f},.14f,white,3.3f);
+    for(const auto& c:mobility::crossings){
+        auto stripes=[&](float lo,float hi){
+            int n=max(1,int((hi-lo-.42f)/.9f));
+            for(int j=0;j<n;j++){
+                V q=c.at((lo+hi)*.5f+.9f*(j-(n-1)*.5f));
+                for(float s:{-1.f,1.f})
+                    marking(q+c.u*(s*.115f),q+c.u*(s*c.width*.5f),.44f);
+            }
+        };
+        if(c.islandHi){
+            stripes(c.lo,c.islandLo);
+            stripes(c.islandHi,c.hi);
+        }else stripes(c.lo,c.hi);
+        V v=c.u.left();
+        marking(c.stop()+v*(c.islandHi+.18f),c.stop()+v*(c.hi-.4f),.36f);
+    }
+    for(float x:{-14.13f,-5.85f})marking({x,16.63f},{x,.14f},.13f,white,3.3f);
     for(float z:{2.9f,10.66f})marking({-21,z},{-.7f,z-.15f},.14f,white,3.5f);
-    for(float x:{19.f,39.f})for(float offset:{2.24f,6.372f}){
-        V p{x,6.8f-.0128f*(x-7)-offset};V q=p+V{1.55f,0};V r=p+V{0,.68f};
-        for(int n=0;n<2;n++){marking(q,r,.155f);marking(r,p*2-q,.155f);r=p*2-r;}
-    }
-    for(float x:{-33.f,-51.f,11.f,29.f}){
-        V p={x,x>0?.42f-.0128f*(x-7):10.67f},u={x>0?1.f:-1.f,0};
-        marking(p-u*2,p+u,.268f);
-        for(float s:{-1.f,1.f})marking(p+u,p-u*.06f+V{0,s*.51f},.25f);
-    }
-    for(float x=-31;x<-27.6f;x+=1.1f)marking({x-1.5f,5.48f},{x,8.74f},.12f,yellow);
-    for(float z:{5.5f,8.72f})marking({-31,z},{-28,z},.14f,yellow);
+    mobility::laneDetails(*this);
+    mobility::alleys(*this);
     for(V p:vector<V>{{-14,2},{-3,8},{-8,-12},{7,10},{23,1},{-34,12},{-10,44},{-175,4},{-91,3},{69,-2},{79,6}}){
-        V u{.39f,0},v=u.left();float y=ground(p)+.03f;select(p,1);
-        quad({p-u-v,y},{p+u-v,y},{p+u+v,y},{p-u+v,y},{0x5f5652,Cover},2,2,-1,-1);
+        V u{.36f,0},v=u.left();select(p,1);
+        auto at=[&](V q){return P{q,ground(q)+.014f};};
+        quad(at(p-u-v),at(p+u-v),at(p+u+v),at(p-u+v),{0x5f5652,Cover},2,2,-1,-1);
     }
 }
 void World::median(){

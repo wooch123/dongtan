@@ -1,4 +1,4 @@
-#include "../world.hpp"
+#include "trim.hpp"
 namespace village {
 void World::car(V p,V u,uint32_t color,bool van){
     select(p,1);
@@ -31,14 +31,11 @@ void World::vehicle(V p,V u,int model,float length,float width,float height,uint
         if(!in||*std::max_element(body.idx.begin(),body.idx.end())>=count)throw std::runtime_error("Invalid mesh");
     }
     u=u.unit();V v=u.left();
-    float y=ground(p)-.008f;
-    float pitch=(ground(p+u*1.4f)-ground(p-u*1.4f))/2.8f;
-    float roll=(ground(p+v*.8f)-ground(p-v*.8f))/1.6f;
-    if(moving)y=pitch=roll=0;
+    float y=moving?0.f:ground(p);
     uint32_t start=(uint32_t)active->vert.size();
     for(const auto& src:body.vertices){
         float x=src.pos.x*width,z=src.pos.z*length;
-        P at={p+v*x+u*z,y+height*src.pos.y+pitch*z+roll*x};
+        P at={p+v*x+u*z,y+height*src.pos.y};
         P n=P{v*src.n.x+u*src.n.z,src.n.y}.unit();
         active->vert.push_back({at,n,src.uv,Paint{color,48+model}.code()});
     }
@@ -48,8 +45,12 @@ void World::vehicle(V p,V u,int model,float length,float width,float height,uint
         vector<uint8_t> axle(body.vertices.size());
         if(!mask.read((char*)axle.data(),axle.size()))throw std::runtime_error("Missing wheel indices");
         for(size_t j=0;j<axle.size();j++)active->vert[start+j].color=(active->vert[start+j].color&0xffffff00u)|axle[j];
-        return;
     }
+    // Append hardware after reading the wheel mask. Non-wheel vertex colors
+    // must have a low byte above 2 for the instanced vehicle shader.
+    mobility::trim(*this,p,u,model,length,y,moving?301+model:parkedCount);
+    if(moving)return;
+    mobility::seatOnGround(*this,start,p,u,model<6?1.4f:length*.31f,model<6?.78f:.08f);
     active=previous;
     if(model>=6){
         float w=width*.36f;
