@@ -1,5 +1,6 @@
 #include "estate.hpp"
 #include "streets.hpp"
+#include "manoeuvre.hpp"
 
 namespace village::mobility {
 namespace {
@@ -111,11 +112,41 @@ void parkingLot(World& w){
                 }
                 continue;
             }
+            if(side<0&&i==5)continue;
             for(float x:{.585f,2.075f})wheelStop(w,a+east*x-axis*.78f);
         }
     }
-    arrow(w,{-20.4f,-17.25f},-east,0,true,.78f);
-    arrow(w,{-21.6f,-21.91f},east,0,true,.78f);
+    // Connect the transfer path to the pedestrian refuge in the south row.
+    // Leave the narrow strip beside the wheelchair symbol free of furniture.
+    for(int i=0;i<13;i++){
+        V p{lot2::walkX,-13.87f-i*.855f};
+        w.marking(p-east*.92f,p+east*.92f,.37f,0xf0ede1);
+    }
+    for(float sign:{1.f,-1.f}){
+        float z=sign>0?lot2::inZ:lot2::outZ;
+        V bar{lot2::walkX+sign*1.66f,z};
+        w.marking(bar-north*1.29f,bar+north*1.29f,.173f,0xf3eee3);
+        for(int i=-1;i<=1;i++){
+            V nose=bar+east*(sign*.48f)+north*(i*.74f);
+            for(float s:{1.f,-1.f})
+                w.marking(nose,nose+east*(sign*.52f)+north*(s*.248f),.092f);
+        }
+    }
+    arrow(w,{-18.2f,lot2::inZ},-east,0,true,.63f);
+    arrow(w,{-18.25f,lot2::outZ},east,0,true,.68f);
+    w.marking({-16.21f,-20.03f},{-16.21f,-23.19f},.186f);
+    for(int i=0;i<4;i++){
+        V a{-15.97f-i*1.376f,-19.39f};
+        w.marking(a,a-east*.76f,.108f,0xe1af38);
+    }
+    for(float sign:{1.f,-1.f}){
+        V p{lot2::walkX+sign*1.04f,-26.57f};
+        w.marking(p-north*1.68f,p+north*1.68f,.108f,0xe8b339);
+    }
+    for(int i=0;i<5;i++){
+        V a{lot2::walkX-.97f,-28.36f+i*.7f};
+        w.marking(a,a+V{1.94f,.65f},.098f,0xe8b339);
+    }
     for(float z:{-17.16f,-21.73f})for(float s:{-1.f,1.f}){
         V p={-15.16f,z+s*.77f};
         w.roadMask(p,p-east*16,-.335f,2,.955f);
@@ -124,7 +155,7 @@ void parkingLot(World& w){
     // in the asphalt with raised stone and a radial cast-iron frame.
     for(int i=0;i<2;i++){
         V u=V{.9f,-40}.unit(),v=u.left();
-        V p=V{-14.11f,-10}+u*(i*11.f);
+        V p=V{-14.11f,-10}+u*(i?lot2::secondPit:0.f);
         w.select(p,2);
         float y=w.ground(p);
         for(float s:{-1.f,1.f}){

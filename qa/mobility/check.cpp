@@ -3,6 +3,7 @@
 #include "../../src/mobility/walk.hpp"
 #include "estate.hpp"
 #include "pilot.hpp"
+#include "parking.hpp"
 #include <iostream>
 
 using namespace village;
@@ -61,11 +62,13 @@ int main(){
     }
     auto& crowd=*w.crowd;
     mobility::Audit audit;
+    mobility::parkingQA::Audit parking;
     vector<float> prior(w.fleet.size());
     for(int k=0;k<=360*30;k++){
         float now=k/30.f,t=fmodf(now,40.f);
         w.simulate(now,{0,0});
         audit.inspect(w,crowd,{},false);
+        parking.inspect(w,1.f/30);
         for(const auto& c:w.fleet){
             auto& lane=w.lanes[c.route];
             if(k%6==0){
@@ -86,13 +89,16 @@ int main(){
                 if(c.speed<.01f&&fabsf(c.s-lane.stops[j])<.01f)stops++;
             }
             prior[c.id]=c.s;
-            for(auto& b:w.fleet)if(c.id!=b.id&&c.route==b.route){
+            // Lane distance has no meaning inside the parking area.
+            // Check its oriented body separately, including other lanes.
+            if(!crowd.aisle.onRoad(c.id))continue;
+            for(auto& b:w.fleet)if(c.id!=b.id&&c.route==b.route&&crowd.aisle.onRoad(b.id)){
                 float d=b.s-c.s;
                 gap=min(gap,(d<0?d+lane.arc.back():d)-4.69f);
             }
         }
         for(auto& path:mobility::walks){
-            V p=mobility::sample(path,now).p;
+            V p=&path==&mobility::walks[mobility::aisleWalker]?crowd.aisle.pedestrian().p:mobility::sample(path,now).p;
             if(w.touchesCar(p)&&++walkHits<=4)
                 std::cout<<"Pedestrian conflict "<<path.id<<" at "<<now<<" "<<p.x<<","<<p.z<<"\n";
         }
@@ -125,6 +131,9 @@ int main(){
     int expected=0;
     for(const auto& door:places::pilotDoors(w))if(door.art==0||door.art==1)expected++;
     bool ok=audit.report()&&audit.visits==expected&&axleError<.02f&&failed==0&&lip<.01f&&!blocked&&!walkHits&&!red&&stops>0&&gap>=1.5f;
+    ok&=parking.report();
+    ok&=mobility::parkingQA::sweep(w);
+    ok&=mobility::parkingQA::obstruction(w);
     std::cout<<(ok?"PASS":"FAIL")<<"\n";
     return ok?0:1;
 }

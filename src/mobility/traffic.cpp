@@ -105,8 +105,7 @@ bool World::touchesCar(V p)const{
     }
     return false;
 }
-static void locate(const World& w,Driver& car,const Lane& route){
-    V p=route.point(car.s),u=(route.point(car.s+1.46f)-route.point(car.s-1.46f)).unit();
+void mobility::seatDriver(const World& w,Driver& car,V p,V u){
     V x=-u.left();
     auto& m=car.pose;
     auto a=mobility::cars[car.model];
@@ -116,9 +115,15 @@ static void locate(const World& w,Driver& car,const Lane& route){
     float pitch=(fl+fr-rl-rr)/(2*(a.front+a.rear));
     float bank=(fr+rr-fl-rl)/(4*a.track);
     m.x=P(x,bank);m.z=P(u,pitch);m.y=cross(m.z,m.x).unit();
-    m.motion=car.travel;m.flags=1+car.brake;m.p=P(p,(fl+fr+rl+rr)*.25f-.004f-.5f*pitch*(a.front-a.rear));
+    m.tint=1; m.motion=car.travel;m.flags=1+car.brake;m.p=P(p,(fl+fr+rl+rr)*.25f-.004f-.5f*pitch*(a.front-a.rear));
+}
+static void locate(const World& w,Driver& car,const Lane& route){
+    V u=(route.point(car.s+1.46f)-route.point(car.s-1.46f)).unit();
+    mobility::seatDriver(w,car,route.point(car.s),u);
 }
 void World::drive(float dt,float now,V observer){
+    auto& aisle=crowd->aisle;
+    aisle.advance(*this,dt,observer);
     const float t=fmodf(now,40.f);
     // A player can step onto the stripes at any point in the cycle. Reserve
     // the full crossing before the car reaches it, including the other lane.
@@ -147,6 +152,7 @@ void World::drive(float dt,float now,V observer){
             crossing[count++]={at.p,at.dir*route.speed};
     }
     for(auto& c:fleet){
+        if(aisle.controls(c.id))continue;
         auto& lane=lanes[c.route];
         float v=c.preferred,limit=1e5f;
         V u=c.forward(),p=c.center();
@@ -165,7 +171,7 @@ void World::drive(float dt,float now,V observer){
         }
         // Following distance and junction blocking. A driver which is already
         // crossing takes precedence over a newly released perpendicular lane.
-        for(auto& other:fleet)if(other.id!=c.id&&!other.hidden){
+        for(auto& other:fleet)if(other.id!=c.id&&!other.hidden&&aisle.onRoad(other.id)){
             if(other.route==c.route){
                 float gap=other.s-c.s;
                 if(gap<0)gap+=lane.arc.back();
@@ -215,18 +221,20 @@ void World::drive(float dt,float now,V observer){
             }
         }
         if(forward>0&&forward<28&&side<1.91f&&!c.hidden)limit=min(limit,forward-3.39f);
+        float entryLimit=1e5f;
+        aisle.constrain(c,v,entryLimit);
         float wanted=min(v,sqrtf(2*2.94f*max(0.f,limit)));
         if(limit<.75f)wanted=min(wanted,max(.061f,limit*3.24f));
         float speed=clamp(wanted,c.speed-6.24f*dt,c.speed+2.48f*dt);
         float step=min(max(0.f,limit),speed*dt);
         if(step<speed*dt)speed=step/std::max(dt,.0001f);
         float stop=(speed+.013f<c.speed||speed<.35f)?1.f:0.f;
+        step=min(step,entryLimit);
         c.brake+=(stop-c.brake)*min(1.f,dt*12);
         c.speed=speed;c.s+=step;c.travel+=step;
         if(c.s>lane.arc.back())c.s-=lane.arc.back();
         locate(*this,c,lane);
-        auto d=(observer-c.center()).len();
-        if(c.hidden&&d>11)c.hidden=false;
+        if(c.id==aisle.owner)aisle.lamps(c);
     }
 }
 void World::simulate(float time,V observer){
@@ -235,7 +243,9 @@ void World::simulate(float time,V observer){
     bool jump=lastTime<0||time<lastTime||time-lastTime>1.f;
     if(jump){
         crowd->last=-1;
-        lastTime=time>60?time-fmodf(time,40.f):0.f;
+        crowd->aisle.reset(*this);
+        // Include the full first parking trip in deterministic camera seeks.
+        lastTime=time>100?time-fmodf(time,40.f):0.f;
         for(auto& c:fleet){
             c.s=c.start;c.speed=c.preferred;c.brake=0;c.travel=0;c.hidden=false;
             locate(*this,c,lanes[c.route]);
@@ -249,6 +259,7 @@ void World::simulate(float time,V observer){
         if(jump||(lastObserver-observer).len()>2){
             if((observer-nearest(observer,c.center()-u,c.center()+u)).len()<1.38f)c.hidden=true;
         }
+        if(c.hidden&&(observer-c.center()).len()>11)c.hidden=false;
         if(!c.hidden&&(observer-c.center()).len()<12)nearCars.push_back(c.id);
     }
     crowd->advance(*this,time,observer);
