@@ -2,13 +2,14 @@
 #include "../../src/mobility/streets.hpp"
 #include "../../src/mobility/walk.hpp"
 #include "estate.hpp"
+#include "pilot.hpp"
 #include <iostream>
 
 using namespace village;
 namespace {
 // Replay the same order as App::tick: first move the player against the
 // previous poses, then advance the cars using the new player position.
-bool traverse(World& w,const mobility::Crossing& c,float sign,bool run){
+bool traverse(World& w,const mobility::Crossing& c,float sign,bool run,mobility::Crowd& crowd,mobility::Audit& audit){
     const V dir=c.u.left()*sign;
     Player player;
     player.p=c.at(sign>0?c.lo-.58f:c.hi+.58f);
@@ -16,11 +17,13 @@ bool traverse(World& w,const mobility::Crossing& c,float sign,bool run){
     const V exit=c.at(sign>0?c.hi+.39f:c.lo-.39f);
     const float green=c.u.x?21.f:0.f;
     const float start=green+(run?9.f:.35f);
-    w.lastTime=-1;
+    w.lastTime=crowd.last=-1;
     w.simulate(start,player.p);
     for(int frame=1;frame<=60*25;frame++){
         player.move(w,1.f/60,1,0,run);
         w.simulate(start+frame/60.f,player.p);
+        crowd.advance(w,start+frame/60.f,player.p);
+        audit.inspect(w,crowd,player.p,frame>1);
         if(!w.clear(player.p,.288f)||w.touchesCar(player.p))return false;
         if(fabsf(dot(player.p-c.p,c.u))>c.width*.5f-.29f)return false;
         if(dot(exit-player.p,dir)<=0)return true;
@@ -55,10 +58,14 @@ int main(){
             }
         }
     }
+    mobility::Crowd crowd;
+    mobility::Audit audit;
     vector<float> prior(w.fleet.size());
     for(int k=0;k<=360*30;k++){
         float now=k/30.f,t=fmodf(now,40.f);
         w.simulate(now,{0,0});
+        crowd.advance(w,now,{});
+        audit.inspect(w,crowd,{},false);
         for(const auto& c:w.fleet){
             auto& lane=w.lanes[c.route];
             if(k%6==0){
@@ -97,13 +104,14 @@ int main(){
     int trips=0,failed=0;
     for(auto& c:mobility::crossings)for(float sign:{1.f,-1.f})for(bool run:{false,true}){
         ++trips;
-        if(!traverse(w,c,sign,run)){
+        if(!traverse(w,c,sign,run,crowd,audit)){
             ++failed;
             std::cout<<"Failed traverse "<<c.p.x<<","<<c.p.z<<" dir "<<sign<<" run "<<run<<"\n";
         }
     }
     std::cout<<"Player crossing trips "<<trips<<", failed "<<failed<<"\n";
-    bool ok=axleError<.02f&&failed==0&&lip<.01f&&!blocked&&!walkHits&&!red&&stops>0&&gap>=1.5f;
+    audit.pavement(w,crowd);
+    bool ok=audit.report()&&axleError<.02f&&failed==0&&lip<.01f&&!blocked&&!walkHits&&!red&&stops>0&&gap>=1.5f;
     std::cout<<(ok?"PASS":"FAIL")<<"\n";
     return ok?0:1;
 }
