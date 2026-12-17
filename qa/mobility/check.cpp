@@ -3,7 +3,7 @@
 #include "../../src/mobility/walk.hpp"
 #include "estate.hpp"
 #include "pilot.hpp"
-#include "parking.hpp"
+#include "encounters.hpp"
 #include <iostream>
 
 using namespace village;
@@ -33,9 +33,14 @@ bool traverse(World& w,const mobility::Crossing& c,float sign,bool run,mobility:
     return false;
 }
 }
-int main(){
+int main(int argc,char** argv){
     auto& w=app.world;
     w.build();
+    if(argc>=3&&std::string(argv[1])=="--encounters"){
+        int count=atoi(argv[2]),start=argc>=4?atoi(argv[3]):0;
+        if(count<1||count>1000000||start<0||start>1000000)return 2;
+        return mobility::parkingQA::encounters(w,count,start)?0:1;
+    }
     int blocked=mobility::checkEstates(w),walkHits=0,red=0,stops=0;
     float gap=1000,lip=0,axleError=0;
     for(auto& c:mobility::crossings){
@@ -134,6 +139,7 @@ int main(){
     ok&=parking.report();
     ok&=mobility::parkingQA::sweep(w);
     ok&=mobility::parkingQA::obstruction(w);
+    ok&=mobility::parkingQA::encounters(w);
     std::cout<<(ok?"PASS":"FAIL")<<"\n";
     return ok?0:1;
 }

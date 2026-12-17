@@ -12,7 +12,8 @@ float clearance(Axle a,float rear,V p){
     V d=p-a.centre(rear);
     float x=fabsf(dot(d,a.forward)),y=fabsf(cross(d,a.forward));
     float capsule=V{max(0.f,x-1.46f),y}.len()-1.27f;
-    return min(capsule,max(x-2.345f,y-.96f)-.30f);
+    float corner=V{max(0.f,x-2.345f),max(0.f,y-.96f)}.len()-.30f;
+    return min(capsule,corner);
 }
 float playerLimit(const Path& path,float s,float rear,V observer,float speed){
     auto here=path.at(s);
@@ -22,7 +23,7 @@ float playerLimit(const Path& path,float s,float rear,V observer,float speed){
     // A person beside a stationary bumper can back out. Allow motion
     // away from them, including parallel travel with a small side gap.
     for(float t=0;t<limit;){
-        t=min(limit,t+.09f);
+        t=min(limit,t+(d<.17f?.014f:.09f));
         float next=clearance(path.at(s+t),rear,observer);
         if(next<.46f&&next<d-.0001f)return max(0.f,t-.10f);
         d=next;
@@ -140,6 +141,14 @@ void Aisle::advance(World& w,float dt,V observer){
     if(limit<.4f)target=min(target,max(.065f,limit*3.85f));
     float speed=clamp(target,car.speed-4.65f*dt,car.speed+(backing?.89f:1.47f)*dt);
     float step=min(min(speed*dt,limit),path.length()-s);
+    // Resolve the exact last substep too. At grazing angles the
+    // closest corner can change between two prediction samples.
+    if(step>0&&(observer-car.center()).len()<4){
+        float after=clearance(path.at(s+step),rear,observer);
+        if(after<0&&after<clearance(path.at(s),rear,observer)){
+            hold=Hold::Player;step=speed=0;
+        }
+    }
     brake(car,limit<speed*dt?limit/max(dt,.00001f):speed,dt);
     s+=step;car.travel+=path.gear*step;
     auto axle=path.at(s);
