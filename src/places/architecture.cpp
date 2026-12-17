@@ -1,4 +1,4 @@
-#include "../world.hpp"
+#include "storefront.hpp"
 
 namespace village {
 // Physical spandrels and fins cast contact shadows on the recessed glazing.
@@ -76,6 +76,29 @@ void World::facadeDetail(int id,V p,V u,float w,float y,float h,int rows,int sty
                 if(close)for(int rail=0;rail<=10;rail++)
                     box(c+v*.50f+u*((rail-5)*gl*.1f),u,.018f,.033f,t0-.036f,.86f,anodized);
             }
+            // A top-hung vent with a dark side reveal. Stay above the sign band.
+            if(commercial&&i<5&&close&&gl>1.9f){
+                select(c,2);
+                if(id==1||id==4){
+                    Paint cap(id==1?0x896448:0x6a737a,Steel);
+                    box(c+v*.138f,u,gl,.307f,t0-.077f,.083f,cap);
+                    if((id+j)%2==0)box(c+v*.12f,u,.081f,.186f,t0,wh*.74f,cap);
+                }
+                if((i*7+j*3+id)%5==0){
+                    float bottom=t0+wh*.76f,head=t0+wh-.04f;
+                    V hinge=c+u*(gl*.25f)+v*.064f,offset=v*.196f;
+                    V edge=u*(gl*.23f);
+                    quad({hinge+offset-edge,bottom},{hinge+offset+edge,bottom},
+                         {hinge+edge,head},{hinge-edge,head},{0x384b54,CarPaint});
+                    for(float s:{-1.f,1.f}){
+                        V r=hinge+edge*s;
+                        tri({r,head},{r,bottom},{r+offset,bottom},reveal);
+                        pole({r,head},{r+offset,bottom},.024f,anodized,4);
+                    }
+                    box(hinge+offset,u,gl*.47f,.063f,bottom-.021f,.048f,anodized);
+                }
+                select(p,1);
+            }
             // Selected condenser racks and insulated lines on the side elevations.
             if(!office||i>6||id==2||id==4||id==8||id>44||j%4!=1||i<2||
                (fabsf(p.z-7)<35||fabsf(p.x+9)<15)||(i+j+id)%4!=0)continue;
@@ -90,6 +113,40 @@ void World::facadeDetail(int id,V p,V u,float w,float y,float h,int rows,int sty
             pole({unit+u*.411f,base+.24f},{riser,base+.26f},.052f,{0xc7bebb,Cloth},6);
             pole({riser,base+.26f},{riser,base+ph},.046f,{0xc7bebb,Cloth},6);
         }
+    }
+}
+
+void places::roofPlant(World& w,const Feature& f,V c,float top){
+    // A polygon centroid can be outside a concave footprint. Only fit a unit
+    // when the entire circumscribed disc clears every edge and its parapet.
+    bool inside=false;
+    float radius=4.f,longest=0;
+    V a=f.pts.back(),u;
+    for(V b:f.pts){
+        if((a.z>c.z)!=(b.z>c.z)&&c.x<(a.x-b.x)*(c.z-b.z)/(a.z-b.z)+b.x)inside=!inside;
+        radius=min(radius,(c-nearest(c,a,b)).len());
+        float length=(a-b).len();
+        if(length>longest){u=(b-a).unit();longest=length;}
+        a=b;
+    }
+    if(!inside||radius<1.34f)return;
+    float size=(radius-.27f)*.25f;
+    V v=u.left();
+    Paint shell(0xb3b4ad,Panels),iron(0x565b60,Steel);
+    w.select(c);
+    w.box(c,u,5.8f*size,3.85f*size,top,.98f,shell);
+    if(c.len()>300)return;
+    w.select(c,1);
+    w.box(c,u,5.96f*size,4.03f*size,top+.98f,.08f,iron);
+    for(float s:{-1.f,1.f}){
+        w.box(c+v*(s*1.94f*size),u,4.87f*size,.035f,top+.17f,.61f,{0x444747,Grate});
+        V fan=c+u*(s*1.43f*size);
+        w.box(fan,u,2.25f*size,2.2f*size,top+1.06f,.56f,shell);
+        w.box(fan,u,2.f*size,1.93f*size,top+1.62f,.026f,iron);
+        w.select(c,2);
+        w.pole({fan,top+1.64f},{fan,top+1.77f},.83f*size,iron,12);
+        for(int k=-3;k<=3;k++)w.box(fan+v*(k*.21f*size),u,1.65f*size,.036f,top+1.73f,.047f,shell);
+        w.select(c,1);
     }
 }
 }
