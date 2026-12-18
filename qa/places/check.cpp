@@ -381,6 +381,11 @@ void trimFaces(){
     world.active=saved;
 }
 
+struct ShopPanel {DisplayFace face; V rise; uint32_t color; int detail;};
+using ShopPrints=vector<std::pair<int,DisplayFace>>;
+enum class FrontRow { HighvillEast, ValleyNorth };
+void shopDisplays(FrontRow,const ShopPrints&,const vector<ShopPanel>&,const vector<V>&);
+
 void valleyFront(const Feature& f,const vector<V>& glass){
     using namespace places;
     size_t k=frontage(world,f);
@@ -407,35 +412,54 @@ void valleyFront(const Feature& f,const vector<V>& glass){
     }
     check(leaves==1,"expected one common entrance on Water Valley north");
     int tanks=0,upper=0,glyphs=0,number=0;
-    for(const auto& [key,batch]:world.batches)for(size_t i=0;i+3<batch.vert.size();++i){
-        const auto& l=batch.vert[i];const auto& r=batch.vert[i+1];
-        if((l.color>>24)!=Sign||l.uv.z!=195/256.f||l.uv.z!=r.uv.z||l.uv.x>=r.uv.x)continue;
-        V mid=(l.p.flat()+r.p.flat())*.5f;
-        float x=dot(mid-a,u)/bay,d=dot(mid-a,v),h=l.p.y-world.ground(mid);
-        check(dot((r.p.flat()-l.p.flat()).unit(),u)>.999f&&d>0&&d<.5f,"Water Valley print direction");
-        if(l.color==Paint(Fish,Sign).code()&&x>3&&x<4&&d<=.219f&&h<.7f)++tanks;
-        if(l.color!=Paint(Parking,Sign).code())continue;
-        if(x>3&&x<4&&h>5&&h<7.4f)++upper;
-        if(x>4&&x<5&&h>.5f&&h<2)++glyphs;
-        if(x>1&&x<2&&h>2.3f&&h<3)++number;
+    ShopPrints signs;
+    vector<ShopPanel> panels;
+    for(const auto& [key,batch]:world.batches){
+        const auto& ids=batch.idx;
+        for(size_t j=0;j+5<ids.size();j+=3){
+            if(ids[j]!=ids[j+3]||ids[j+2]!=ids[j+4]||ids[j+5]!=ids[j]+3)continue;
+            const auto &l=batch.vert[ids[j]],&r=batch.vert[ids[j+1]],&t=batch.vert[ids[j+5]];
+            if(l.p.y!=r.p.y||t.p.y<=l.p.y)continue;
+            V mid=(l.p.flat()+r.p.flat())*.5f,span=r.p.flat()-l.p.flat();
+            float x=dot(mid-a,u)/bay,d=dot(mid-a,v);
+            if(x<0||x>5||d<0||d>1.3f||span.len()<.035f)continue;
+            DisplayFace face{mid,span.unit(),span.len()*.5f,l.p.y,t.p.y};
+            if((l.color>>24)!=Sign){
+                if(dot(face.axis,u)>.999f)panels.push_back({face,t.p.flat()-l.p.flat(),l.color,batch.detail});
+                continue;
+            }
+            int art=l.color&0xffffff;
+            if(l.uv.z==194/256.f&&art>=Fish&&art<=Mart){
+                check(batch.detail==0&&dot(face.axis,u)>.999f,"Water Valley print cut or orientation");
+                signs.emplace_back(art,face);
+            }
+            // The tank and wayfinding crops start one pixel above the header UV.
+            if(l.uv.z!=195/256.f||l.uv.z!=r.uv.z||l.uv.x>=r.uv.x)continue;
+            float h=l.p.y-world.ground(mid);
+            check(dot(face.axis,u)>.999f&&d>0&&d<.5f,"Water Valley print direction");
+            if(art==Fish&&x>3&&x<4&&d<=.219f&&h<.7f)++tanks;
+            if(art!=Parking)continue;
+            if(x>3&&x<4&&h>5&&h<7.4f)++upper;
+            if(x>4&&x<5&&h>.5f&&h<2)++glyphs;
+            if(x>1&&x<2&&h>2.3f&&h<3)++number;
+        }
     }
     check(tanks==3&&upper==1&&glyphs==3&&number==1,"Water Valley display and wayfinding");
+    shopDisplays(FrontRow::ValleyNorth,signs,panels,glass);
 }
 
-// Read the first edge of each generated sign, independent of the layout
-// function. Test order along the observed facade, not registry/atlas order.
 // Retain the slope as well as the vertical drop. A ray is evaluated
 // against the actual cloth, independently of trees and passing traffic.
-struct EastPanel {DisplayFace face; V rise; uint32_t color; int detail;};
-void eastDisplays(const vector<std::pair<int,DisplayFace>>& signs,const vector<EastPanel>& panels,
+void shopDisplays(FrontRow row,const ShopPrints& signs,const vector<ShopPanel>& panels,
                   const vector<V>& glass){
     using namespace places;
-    int counts[Art-Hair+1]{};
-    float minSide=10.f,minGap=1.f;
+    const bool valley=row==FrontRow::ValleyNorth;
+    int counts[Mart+1]{};
+    float minSide=10.f,minGap=1.f,minBand=1.f;
     for(auto [art,sign]:signs){
-        ++counts[art-Hair];
+        ++counts[art];
         V u=sign.axis,v=-u.left();
-        const EastPanel* nearestPanel=nullptr;
+        const ShopPanel* nearestPanel=nullptr;
         float gap=1.f,margin=0;
         for(const auto& panel:panels){
             const auto& s=panel.face;
@@ -445,20 +469,22 @@ void eastDisplays(const vector<std::pair<int,DisplayFace>>& signs,const vector<E
             if(side<=-2*sign.half||d<-.001f||d>=gap)continue;
             gap=d;margin=side;nearestPanel=&panel;
         }
-        if(!nearestPanel){check(false,"east sign backing missing");continue;}
-        check(nearestPanel->detail==0,"east sign backing detail cut");
+        if(!nearestPanel){check(false,"shop sign backing missing");continue;}
+        check(nearestPanel->detail==0,"shop sign backing detail cut");
         const auto* backing=&nearestPanel->face;
-        check(gap>.020f&&gap<.024f&&margin>.04f&&margin>gap*1.733f,"east print clearance");
+        check(gap>.020f&&gap<.024f&&margin>.04f&&margin>gap*1.733f,"shop print clearance");
         minGap=min(minGap,gap);minSide=min(minSide,margin);
         if(art==Dance||art==Art)continue;
         for(V door:glass)
             check(fabsf(dot(door-sign.p,u))>backing->half||fabsf(dot(door-sign.p,v))>.5f,
-                  "unverified Highvill east door");
-        if(art!=Port&&art!=Puff&&art!=Noodles)continue;
-        check(approach(sign.p+v*.35f,v,.84f,.61f),"east sidewalk clearance");
+                  "unverified shop door");
+        if(art!=Port&&art!=Puff&&art!=Noodles&&!valley)continue;
+        check(approach(sign.p+v*.35f,v,.84f,.61f),"shop sidewalk clearance");
+        if(art==Mart)continue;
         float floor=backing->lo-3.29f;
-        vector<const EastPanel*> cloth;
-        int sill=0,base=0;
+        vector<const ShopPanel*> cloth;
+        int sill=0,base=0,lower=0,upper=0;
+        const bool banded=art==Seafood||art==Pub;
         for(const auto& panel:panels){
             const auto& s=panel.face;
             if(dot(s.axis,u)<.999f||fabsf(dot(s.p-sign.p,u))>backing->half+.015f)continue;
@@ -470,22 +496,37 @@ void eastDisplays(const vector<std::pair<int,DisplayFace>>& signs,const vector<E
                 else continue;
                 check(panel.detail==0&&d<-.08f,"kiosk distance cut or protrusion");
             }else if((panel.color>>24)==Cloth&&d>.4f&&d<1.1f){
-                check(panel.detail==0&&s.lo>floor+2.6f,"east canopy detail cut or low edge");
+                check(panel.detail==0&&s.lo>floor+2.6f,"shop canopy detail cut or low edge");
                 cloth.push_back(&panel);
+            }else if(banded&&(panel.color>>24)==Steel&&s.half>backing->half-.05f&&
+                     s.lo>=backing->lo&&s.hi<=backing->hi&&d>-.04f&&d<.05f){
+                float clearance=max(sign.lo-s.hi,s.lo-sign.hi);
+                check(panel.detail==0&&clearance>.04f,"Valley band overlaps print or disappears");
+                minBand=min(minBand,clearance);
+                if(s.hi<sign.lo)++lower;
+                if(s.lo>sign.hi)++upper;
             }
         }
+        if(banded)check(lower==1&&upper==1,"Valley sign rail pair");
         if(art==Noodles){check(sill==1&&base==1,"kiosk sill or base");continue;}
         // Pair each roof strip with a matching drop. A single backing
         // sheet behind the stripes would also fail the coverage check.
-        vector<const EastPanel*> roof,drop;
+        vector<const ShopPanel*> roof,drop,hem;
         for(auto p:cloth){
             if(dot(p->rise,v)<-.7f)roof.push_back(p);
             else if(p->face.hi-p->face.lo>.1f)drop.push_back(p);
+            else hem.push_back(p);
         }
-        auto along=[&](const EastPanel* a,const EastPanel* b){return dot(a->face.p-b->face.p,u)<0;};
+        auto along=[&](const ShopPanel* a,const ShopPanel* b){return dot(a->face.p-b->face.p,u)<0;};
         std::sort(roof.begin(),roof.end(),along);
         std::sort(drop.begin(),drop.end(),along);
-        if(roof.size()!=drop.size()||roof.empty()){check(false,"east canopy incomplete");continue;}
+        if(roof.size()!=drop.size()||roof.empty()){check(false,"shop canopy incomplete");continue;}
+        if(valley){
+            const auto& edge=drop.front()->face;
+            check(hem.size()==1&&(hem.front()->face.p-edge.p).len()<.001f&&
+                  fabsf(hem.front()->face.half-edge.half)<.001f&&fabsf(hem.front()->face.hi-edge.lo)<.001f,
+                  "Valley hem missing or detached");
+        }
         float edge=-backing->half-.0105f;
         int white=0;
         for(size_t i=0;i<roof.size();++i){
@@ -497,8 +538,8 @@ void eastDisplays(const vector<std::pair<int,DisplayFace>>& signs,const vector<E
             edge=x+a.half;
             white+=roof[i]->color==Paint(0xf6f0df,Cloth).code();
         }
-        check(fabsf(edge-backing->half-.0105f)<.001f,"east canopy coverage");
-        check(art==Puff?(white>=2&&white*2==roof.size()):(!white&&roof.size()==1),"east stripe pattern");
+        check(fabsf(edge-backing->half-.0105f)<.001f,"shop canopy coverage");
+        check(art==Puff?(white>=2&&white*2==roof.size()):(!white&&roof.size()==1),"shop stripe pattern");
         // Both oblique approaches at eye height. The valance hides the
         // fascia foot up close, but never the line centre or far foot.
         auto masked=[&](float side,float distance,float target){
@@ -517,11 +558,15 @@ void eastDisplays(const vector<std::pair<int,DisplayFace>>& signs,const vector<E
         };
         for(float side:{-1.f,1.f}){
             check(masked(side,2.05f,backing->lo+.06f)&&!masked(side,2.05f,(sign.lo+sign.hi)*.5f)
-                  &&!masked(side,5.65f,backing->lo+.06f),"east oblique fascia masking");
+                  &&!masked(side,5.65f,backing->lo+.06f),"shop oblique fascia masking");
         }
     }
-    for(int id=Hair;id<=Art;++id)check(counts[id-Hair]==(id>=Dance?2:1),"east print count");
-    std::cout<<"Highvill east prints "<<signs.size()<<" min gap "<<minGap<<" min margin "<<minSide<<'\n';
+    for(int id=valley?Fish:Hair;id<=(valley?Mart:Art);++id)
+        check(counts[id]==(id==Dance||id==Art?2:1),"shop print count");
+    std::cout<<(valley?"Valley north":"Highvill east")<<" prints "<<signs.size()
+             <<" min gap "<<minGap<<" min margin "<<minSide;
+    if(valley)std::cout<<" min band "<<minBand;
+    std::cout<<'\n';
 }
 
 void highvillEntrance(const Feature& f,const vector<V>& glass){
@@ -553,8 +598,8 @@ void highvillEntrance(const Feature& f,const vector<V>& glass){
 
     int panels=0,address=0,shades=0;
     vector<DisplayFace> surfaces,prints;
-    vector<std::pair<int,DisplayFace>> east;
-    vector<EastPanel> visible;
+    ShopPrints east;
+    vector<ShopPanel> visible;
     for(const auto& [key,batch]:world.batches){
         if((batch.center-mid).len()>110)continue;
         const auto& ids=batch.idx;
@@ -594,7 +639,7 @@ void highvillEntrance(const Feature& f,const vector<V>& glass){
     }
     check(panels==4&&address==1&&shades==4,"Highvill north panels, address or corner shades");
     printGaps("Highvill",prints,surfaces);
-    eastDisplays(east,visible,glass);
+    shopDisplays(FrontRow::HighvillEast,east,visible,glass);
     std::cout<<"Highvill stop "<<stop<<" panels "<<panels<<" plates "<<address<<" shades "<<shades<<'\n';
 }
 
