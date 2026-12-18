@@ -59,8 +59,8 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     if(south)p.p=south->route.front().p;
     if(driver){
         if(aisle.shopper.shop.art!=53)return false;
-        p.p=lot2::visitorView;p.yaw=118*rad;p.pitch=-11*rad;
         // Audit from time zero, including the first apartment arrival.
+        p.p=lot2::visitorView;p.yaw=118*rad;p.pitch=-11*rad;
     }
     if(audio){
         if(!app.sound.start())return false;

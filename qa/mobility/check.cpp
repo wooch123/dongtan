@@ -154,6 +154,11 @@ int main(int argc,char** argv){
     bool ok=audit.report()&&audit.visits==expected&&axleError<.02f&&failed==0&&lip<.01f&&!blocked&&!walkHits&&!red&&stops>0&&gap>=1.5f;
     ok&=parking.report();
     ok&=mobility::parkingQA::shopping(w);
+    if(w.crowd->aisle.shopper.shop.art==53){
+        // Previously could deadlock in the strip behind the bumper.
+        ok&=mobility::parkingQA::visitorTrials(w,5,10);
+        ok&=mobility::parkingQA::visitorTrials(w,5,60);
+    }
     ok&=gate.report();
     ok&=mobility::parkingQA::testArms(w);
     ok&=mobility::parkingQA::sweep(w,true);

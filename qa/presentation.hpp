@@ -1,5 +1,6 @@
 #pragma once
 #include "../src/draw.hpp"
+#include "../src/mobility/crowd.hpp"
 #include <iostream>
 
 namespace village {
