@@ -44,6 +44,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     parkingQA::GateWalk walk;
     if(!hidden){
         int width=min(1728,min(GetSystemMetrics(SM_CXSCREEN)-110,(GetSystemMetrics(SM_CYSCREEN)-145)*16/9));
+        if(wcsstr(GetCommandLineW(),L"--test-strip"))width=min(width,1024);
         RECT r{0,0,width,width*9/16};
         AdjustWindowRect(&r,WS_OVERLAPPEDWINDOW,FALSE);
         SetWindowPos(wnd,nullptr,20,20,r.right-r.left,r.bottom-r.top,SWP_NOACTIVATE|SWP_NOZORDER);
@@ -67,7 +68,14 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         app.gpu.silent=app.muted=false;
     }
     app.prepareView();
-    if(!hidden)ShowWindow(wnd,SW_SHOWNOACTIVATE);
+    if(!hidden){
+        ShowWindow(wnd,SW_SHOWNOACTIVATE);
+        if(wcsstr(GetCommandLineW(),L"--test-strip")){
+            SetWindowPos(wnd,HWND_TOPMOST,GetSystemMetrics(SM_CXSCREEN)-app.gpu.width-40,64,0,0,
+                         SWP_NOACTIVATE|SWP_NOSIZE|SWP_SHOWWINDOW);
+        }
+        UpdateWindow(wnd);
+    }
     std::cout<<(driver?"Market visit ":residential?"Estate gate ":south?"South shops ":"Lot 2 ")<<(hidden?"hidden":"visible")<<" "<<app.gpu.width<<"x"<<app.gpu.height
              <<" minutes "<<minutes<<" auto quality, "<<(audio?"sound on":"muted")<<std::endl;
     logbook.beginCase(driver?"Market visit":residential?"Estate gate walk":south?"South shops walk":"Lot 2 walk");
@@ -85,6 +93,12 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
                      {lot2::walkX,-14.74f}};
     int frames=0,minute=0,late=0;
     Presentation display;
+    OutputProbe probe;
+    bool monitor=!hidden&&wcsstr(GetCommandLineW(),L"--output-probe");
+    if(monitor){
+        auto hr=probe.open(app.gpu,minutes);
+        if(FAILED(hr)){std::cerr<<"Probe setup failed "<<std::hex<<hr<<"\n";return false;}
+    }
     // Include delayed Present stalls in the first twelve frames following
     // each change. The fixed-sky control uses exactly the same walk.
     struct Switch {size_t start;bool light;};
@@ -93,22 +107,34 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     int farBakes=0,maxFaces=0,overlap=0,cuts=0,completed=0,lag=-1,maxLag=0;
     uint64_t triangles=0,culled=0;
     double worst=0,slowest=1000;
-    Pacer cap;
+    Pacer cap(hidden?nullptr:&app.gpu);
+    char target[160]{};cap.describe(target);logbook.event(target);
+    std::cout<<target<<std::endl;
+    cap.next=Clock::now();
     auto start=Clock::now(),last=start,sample=start,since=start;
     size_t first=0;
     // Measure the QA-only work separately. Slow desktop messages,
     // collision checks and display counters are outside the renderer.
     struct LateFrame {size_t frame;double lead,pump,steer,audit,display,log;};
+    struct Pump {size_t frame;unsigned count,id;double dispatch,peek;};
+    vector<Pump> pumps;pumps.reserve(128);
     vector<LateFrame> context;context.reserve(128);
     auto ms=[](auto elapsed){return std::chrono::duration<double,std::milli>(elapsed).count();};
     while(firstSouth?gaps.size()<120:last-start<std::chrono::minutes(minutes)){
         auto pumping=Clock::now();
         MSG msg;
+        unsigned count=0,longId=0;double dispatch=0,peek=0;
+        auto began=pumping;
         while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){
+            auto call=Clock::now();peek=max(peek,ms(call-began));++count;
             TranslateMessage(&msg);DispatchMessageW(&msg);
+            began=Clock::now();if(ms(began-call)>dispatch){dispatch=ms(began-call);longId=msg.message;}
+            if(began-pumping>std::chrono::milliseconds(2))break;
         }
         if(!IsWindow(wnd)||(!hidden&&(!IsWindowVisible(wnd)||IsIconic(wnd))))return false;
         auto input=Clock::now();
+        if(ms(input-pumping)>12&&pumps.size()<128)
+            pumps.push_back({gaps.size()+1,count,longId,dispatch,max(peek,ms(input-began))});
         float elapsed=std::chrono::duration<float>(last-start).count();
         int scene=interval?int(elapsed/interval):0;
         if(scene!=sky){
@@ -210,6 +236,8 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         last=now;
     }
     double total=std::chrono::duration<double>(last-start).count();
+    for(auto& e:pumps)std::cout<<"Pump frame "<<e.frame<<" count "<<e.count<<" message "<<e.id
+        <<" dispatch "<<e.dispatch<<" peek "<<e.peek<<"\n";
     for(auto& f:context)std::cout<<"Timing frame "<<f.frame<<" pre="<<f.lead<<" pump="<<f.pump
         <<" steer="<<f.steer<<" audit="<<f.audit<<" display="<<f.display<<" log="<<f.log<<"\n";
     const size_t intro=min(gaps.size(),size_t(120));
@@ -255,6 +283,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
              <<", over33.33 "<<above(100./3)<<std::endl;
     std::cout<<"Pacing thread raised "<<cap.raised<<std::endl;
     if(!hidden)display.report();
+    if(monitor&&!probe.report())return false;
     if(firstSouth)return gaps.size()==120&&!late&&!changes&&!audit.errors&&!other.errors;
     bool ok=minutes<8?!audit.errors:audit.report();
     ok&=minutes<8?!other.errors:other.report();

@@ -20,6 +20,21 @@ Start-Process -FilePath .\DongtanPlus.exe -ArgumentList '--diagnose','--compact-
 
 측정값을 비교할 때는 같은 지도 모드, 동일한 날씨·카메라, 비슷한 백그라운드 부하를 사용합니다. 로그와 스크린샷은 PC 안에 두고 협업 시 수치만 요약합니다.
 
+## 화면에 보이는 간격 확인
+
+실제 플레이와 표시 창 보행 검사의 `PLAY`에는 시작 시 목표 fps, 한 프레임당 모니터 갱신 횟수(`refreshes`), [Present의 동기화 간격](https://learn.microsoft.com/en-us/windows/win32/api/dxgi/nf-dxgi-idxgiswapchain-present)(`present_sync`)이 남습니다. 예를 들어 주 모니터가 119.88Hz이면 갱신 두 번에 한 장인 59.94fps, 약 16.683ms가 목표입니다. 이때 16.67ms를 조금 넘는 프레임도 정상입니다. 화면을 옮기거나 복원하면 다시 확인합니다. 창이 주 모니터를 벗어나거나 60의 1~4배에 가까운 주기 정보를 얻을 수 없으면 60fps 타이머를 사용합니다. `--fixed-60`으로 이전 제출 방식을 비교할 수 있습니다.
+
+```powershell
+.\build.cmd motion
+.\build\motion.exe --gate-play --minutes=1 --test-strip --output-probe --fixed-60
+.\build\motion.exe --gate-play --minutes=1 --test-strip --output-probe
+```
+
+- `--test-strip`은 포커스를 가져오지 않는 작은 검사 창을 오른쪽 위에 표시합니다. 일반 표시 창으로 검사할 때는 이 옵션을 뺍니다. 검사 중에는 창을 움직이거나 가리지 마세요.
+- [DXGI 표시 통계](https://learn.microsoft.com/en-us/windows/win32/api/dxgi/ns-dxgi-dxgi_frame_statistics)의 `2=`는 표시 번호가 연속인 두 장의 차이가 모니터 갱신 두 번이었던 횟수입니다. 같은 번호를 다시 받은 횟수와 번호가 건너뛴 구간은 별도입니다. 일부 창에서는 통계가 오랫동안 갱신되지 않습니다.
+- `--output-probe`는 검사 때만 게임 화면에 48×1픽셀로 프레임 번호를 표시합니다. 별도 스레드가 [Windows 바탕화면 갱신 시각](https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_2/ns-dxgi1_2-dxgi_outdupl_frame_info)과 게임 창의 표식을 대조합니다. `logs/display-프로세스번호.csv`에 표식 번호, 시각, 초당 틱 수와 합쳐진 갱신 수만 저장합니다. 이미지 저장은 없습니다. 일반 플레이에서는 이 기능을 켜지 않습니다.
+- `Output consecutive`는 연속 번호 사이의 시간입니다. 12.5ms 미만, 12.5ms 이상 20.8ms 미만, 20.8ms 이상의 세 범위와 25ms 초과를 집계합니다. 창 가림이나 누락으로 연속 구간이 제출 수의 90% 미만이면 해당 검사를 실패로 처리합니다. 관측 자체가 GPU 작업을 추가하고 다른 창의 합성도 영향을 줍니다. 게임 처리 시간과 별도로 보며 물리 패널의 발광 시각까지 보증할 수 없습니다.
+
 ## 단지 입구와 날씨 전환 비교
 
 - `qa\motion.cmd --gate-play --minutes=2 --rapid-sky`로 2분 동안 같은 길을 걸으며 날씨와 조명을 자주 전환합니다. `--rapid-sky` 대신 `--fixed-sky`를 넣으면 두 조건을 고정합니다. 전환 직후 12프레임 중 가장 긴 간격과 25ms 초과 횟수를 함께 확인합니다.

@@ -5,10 +5,35 @@
 #include <chrono>
 #include <filesystem>
 #include <cmath>
+#include <dwmapi.h>
+#pragma comment(lib,"dwmapi.lib")
 
 namespace village {
 using Clock=std::chrono::steady_clock;
 static PerformanceLog logbook;
+// DWM reports the primary display's clock. Only lock a window fully on
+// that display, and only to an integer multiple of 60 (including 59.94).
+// Other refresh rates, hidden paths and missing data retain the CPU cap.
+struct DisplayTiming {
+    using Ns=std::chrono::nanoseconds;
+    Ns period{16666667};
+    unsigned refreshes=0;
+    static DisplayTiming choose(double tickNs){
+        for(unsigned n=1;n<=4;++n){
+            double ns=tickNs*n;
+            if(ns>=1e9/60.15&&ns<=1e9/59.85)return {Ns(llround(ns)),n};
+        }
+        return {};
+    }
+    Ns trim(double delta)const{
+        if(!refreshes)return {};
+        double tick=double(period.count())/refreshes;
+        // Leave GPU/desktop composition time before the following blank.
+        // Slew deadlines gently, never block on a second clock.
+        double error=std::remainder(delta+tick*.575,tick);
+        return Ns(llround(clamp(error,-150000.,150000.)));
+    }
+};
 struct Pacer {
     HANDLE timer=CreateWaitableTimerExW(nullptr,nullptr,CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,TIMER_ALL_ACCESS);
     Clock::time_point next=Clock::now();
@@ -16,10 +41,55 @@ struct Pacer {
     // priority, system timer resolution or another thread's settings.
     bool requestBoost=!wcsstr(GetCommandLineW(),L"--normal-priority");
     bool raised=false;
-    Pacer()=default;
+    Renderer* output=nullptr;
+    DisplayTiming timing;
+    unsigned poll=0;
+    explicit Pacer(Renderer* r=nullptr){
+        if(r&&!wcsstr(GetCommandLineW(),L"--fixed-60")){
+            output=r;
+            alignDisplay(false);
+            next=Clock::now();
+        }
+    }
+    void alignDisplay(bool trim=true){
+        if(!output)return;
+        MONITORINFO m{};m.cbSize=sizeof m;
+        RECT bounds{};
+        auto wnd=output->window;
+        auto monitor=MonitorFromWindow(wnd,MONITOR_DEFAULTTONULL);
+        DWM_TIMING_INFO f{};f.cbSize=sizeof f;
+        LARGE_INTEGER hz{},q{};
+        DisplayTiming fresh;
+        if(monitor&&GetMonitorInfoW(monitor,&m)&&(m.dwFlags&MONITORINFOF_PRIMARY)&&
+           IsWindowVisible(wnd)&&!IsIconic(wnd)&&GetClientRect(wnd,&bounds)){
+            MapWindowPoints(wnd,nullptr,reinterpret_cast<POINT*>(&bounds),2);
+            RECT overlap{};
+            if(IntersectRect(&overlap,&bounds,&m.rcMonitor)&&EqualRect(&overlap,&bounds)&&
+               SUCCEEDED(DwmGetCompositionTimingInfo(nullptr,&f))&&f.qpcVBlank&&
+               QueryPerformanceFrequency(&hz)&&hz.QuadPart>0)
+                fresh=DisplayTiming::choose(double(f.qpcRefreshPeriod)*1e9/hz.QuadPart);
+        }
+        timing=fresh;
+        // Present on the next refresh. The timer spaces frames; requesting
+        // two mandatory refreshes here would amplify a single missed slot.
+        output->syncInterval=timing.refreshes?1:0;
+        if(trim&&timing.refreshes&&QueryPerformanceCounter(&q)){
+            auto now=Clock::now();
+            double offset=(double(f.qpcVBlank)-double(q.QuadPart))*1e9/hz.QuadPart;
+            if(std::abs(offset)<1e8)
+                next+=timing.trim(std::chrono::duration<double,std::nano>(now-next).count()+offset);
+        }
+    }
+    void describe(char (&line)[160])const{
+        sprintf_s(line,"PLAY target_fps=%.4f refreshes=%u present_sync=%u timer=%s",
+                  1e9/timing.period.count(),timing.refreshes,output?output->syncInterval:0,
+                  timer?"high_resolution":"sleep");
+    }
     Pacer(const Pacer&)=delete;
     Pacer& operator=(const Pacer&)=delete;
     void suspend(){
+        poll=0;
+        if(output)output->syncInterval=0;
         if(raised&&SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_NORMAL)){
             raised=false;
             requestBoost=true;
@@ -34,7 +104,12 @@ struct Pacer {
             if(GetThreadPriority(GetCurrentThread())==THREAD_PRIORITY_NORMAL)
                 raised=SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_ABOVE_NORMAL)!=0;
         }
-        constexpr auto step=nanoseconds(16666667);
+        if(output&&!poll){
+            alignDisplay();
+            poll=timing.refreshes?4:30;
+        }
+        if(poll)--poll;
+        auto step=timing.period;
         auto ms=[](Clock::duration value){return duration<double,std::milli>(value).count();};
         PaceSample p;
         next+=step;
@@ -579,8 +654,8 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
             app.ready=true;ShowWindow(wnd,SW_SHOW);UpdateWindow(wnd);
             app.pause(GetForegroundWindow()!=wnd);
             auto last=std::chrono::steady_clock::now();
-            Pacer cap;int frames=0;auto sample=last;bool first=true;
-            logbook.event(cap.timer?"PLAY cap=60 timer=high_resolution":"PLAY cap=60 timer=sleep");
+            Pacer cap(&app.gpu);int frames=0;auto sample=last;bool first=true;
+            char target[160]{};cap.describe(target);logbook.event(target);
             while(!app.quit){
                 MSG msg{};
                 auto pump=Clock::now();
@@ -593,7 +668,8 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
                     double cost=std::chrono::duration<double,std::milli>(after-dispatch).count();
                     if(cost>longest){longest=cost;slowMessage=msg.message;}
                     // Bound input dispatch time without discarding any queued input.
-                    if(++messages>=256&&after-pump>std::chrono::milliseconds(3))break;
+                    ++messages;
+                    if(after-pump>=std::chrono::milliseconds(2))break;
                 }
                 if(app.quit)break;
                 if(IsIconic(wnd)){cap.suspend();logbook.minimized();WaitMessage();first=true;continue;}

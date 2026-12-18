@@ -1,6 +1,7 @@
 #include "../src/main.cpp"
 #include <iostream>
 #include "corner-play.hpp"
+#include "scanout.hpp"
 #include "parking-play.hpp"
 using namespace village;
 // Query between timed routes only. A process-wide nonlocal memory spike
@@ -9,12 +10,25 @@ static void geometryMemory(Renderer& gpu,int stop){
     std::cout<<"Geometry stop="<<stop<<" "
              <<gpu.geometry.report(gpu.geometry.inspect(gpu.device.Get()))<<std::endl;
 }
+static bool checkDisplay(){
+    auto primary=DisplayTiming::choose(8341700.);
+    return primary.refreshes==2&&primary.period.count()==16683400&&
+           DisplayTiming::choose(1e9/59.94).refreshes==1&&DisplayTiming::choose(1e9/60).refreshes==1&&
+           DisplayTiming::choose(1e9/120).refreshes==2&&DisplayTiming::choose(1e9/180).refreshes==3&&
+           DisplayTiming::choose(1e9/240).refreshes==4&&!DisplayTiming::choose(1e9/144).refreshes&&
+           !DisplayTiming::choose(1e9/165).refreshes&&!DisplayTiming::choose(0).refreshes&&
+           DisplayTiming::choose(0).period.count()==16666667&&primary.trim(0).count()==-150000&&
+           primary.trim(1000000).count()==-150000&&primary.trim(-4000000).count()==150000&&
+           primary.trim(-4796480).count()==primary.trim(8341700-4796480).count();
+}
 int main(int argc,char** argv){
-    if(!checkPresentation()){std::cerr<<"Presentation counters failed\n";return 1;}
+    if(!checkPresentation()||!checkDisplay()||!OutputProbe::check()){std::cerr<<"Presentation counters failed\n";return 1;}
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
     WNDCLASS wc{};wc.lpfnWndProc=DefWindowProcW;wc.hInstance=GetModuleHandleW(nullptr);wc.lpszClassName=L"DongtanRenderCheck";RegisterClass(&wc);
-    auto wnd=CreateWindow(wc.lpszClassName,L"Dongtan checks",WS_OVERLAPPEDWINDOW,20,20,1230,768,nullptr,nullptr,wc.hInstance,nullptr);
+    DWORD style=wcsstr(GetCommandLineW(),L"--test-strip")?WS_EX_NOACTIVATE|WS_EX_TOPMOST:0;
+    auto wnd=CreateWindowEx(style,wc.lpszClassName,L"Dongtan checks",WS_OVERLAPPEDWINDOW,
+                            20,20,1230,768,nullptr,nullptr,wc.hInstance,nullptr);
     if(!wnd)return 1;
     app.window=wnd;
     auto flag=[&](const char* name){
@@ -31,6 +45,7 @@ int main(int argc,char** argv){
     bool fixed=flag("--fixed-sky"),rapid=flag("--rapid-sky");
     if((fixed&&rapid)||((fixed||rapid)&&!gate))return 2;
     bool parking=flag("--parking-play")||gate||south||startup||driver;
+    if((flag("--output-probe")||flag("--test-strip"))&&(!parking||startup||play||flag("--hidden")))return 2;
     if(exercise&&(!fromFirst||!memory||!estates||closeups||play||parking))return 2;
     if((driver&&(gate||south||startup))||(gate&&south)||(startup&&(south||gate)))return 2;
     int minutes=10;
