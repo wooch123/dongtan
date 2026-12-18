@@ -17,6 +17,16 @@ class FrameReportTests(unittest.TestCase):
         self.assertEqual(result["unclassified"], 1)
         self.assertEqual(result["peaks"][0]["frame"], 3)
 
+    def test_changes_exclude_resize_and_initial_load(self):
+        result = summarize([
+            "+0.9s STATE next_id=1 weather=clear time=day",
+            "+1.0s STATE next_id=2 weather=clear time=dusk",
+            "+1.1s STATE next_id=3 weather=clear time=dusk render=960x540",
+            "+1.2s FRAME id=1-5 n=5 max=52 over25=1 over50=1",
+            "  SPIKE worst_id=5 ms=52 events=0 sim=1 audio=0 submit=1 present=50 cap_wait=0",
+        ])
+        self.assertEqual(result["peaks"][0]["frames_since_change"], 3)
+
     def test_incomplete_capture(self):
         result = summarize(["+1.00s FRAME id=1-60 n=60 max=17 over25=0 over50=0"])
         self.assertEqual(result["status"], "incomplete")

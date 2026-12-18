@@ -1,5 +1,6 @@
 """Summarize Dongtan Plus FRAME/SPIKE diagnostics without printing map or player data."""
 import argparse
+from bisect import bisect_right
 from collections import Counter
 import json
 from pathlib import Path
@@ -21,7 +22,16 @@ def summarize(lines):
     worst = 0.0
     end = None
     window = None
+    environment = None
+    transitions = []
     for line in lines:
+        if " STATE next_id=" in line:
+            fields = dict(FIELDS.findall(line))
+            state = (fields.get("weather"), fields.get("time"))
+            if environment is not None and environment != state:
+                transitions.append(int(fields["next_id"]))
+            environment = state
+            continue
         stamp = STAMP.match(line)
         if stamp:
             second, kind, text = stamp.groups()
@@ -50,7 +60,12 @@ def summarize(lines):
             seen.add(frame)
             stage = max(STAGES, key=lambda k: float(fields[k]))
             stages[stage] += 1
-            peaks.append(dict(frame=frame, window_end_s=window[2], ms=float(fields["ms"]),
+            # Count from the first frame rendered with changed light or
+            # weather. Presentation may block several frames after submission.
+            index = bisect_right(transitions, frame)
+            lag = frame - transitions[index - 1] if index else None
+            peaks.append(dict(frame=frame, frames_since_change=lag,
+                              window_end_s=window[2], ms=float(fields["ms"]),
                               stage=stage, stage_ms=float(fields[stage])))
             window = None
     if not totals["frames"]:
@@ -77,7 +92,10 @@ def display(name, result, limit):
     print("  Late frames by window end (minutes from log start)",
           *(f"+{k}m={v}" for k, v in result["late_by_log_minute"].items()))
     for peak in result["peaks"][:limit]:
-        print("  +{window_end_s:.2f}s  frame {frame}  {ms:.2f} ms  {stage} {stage_ms:.2f} ms".format(**peak))
+        age = peak["frames_since_change"]
+        timing = f"  light/weather +{age} frames" if age is not None else ""
+        print("  +{window_end_s:.2f}s  frame {frame}  {ms:.2f} ms  {stage} {stage_ms:.2f} ms".format(**peak)
+              + timing)
 
 
 def main():
