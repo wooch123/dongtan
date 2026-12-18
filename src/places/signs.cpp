@@ -59,6 +59,7 @@ void Canvas::signs(){
         line(x+3,y+5,x+892,y+5,0x726e68,3);line(x+3,y+250,x+892,y+250,0x151716,4);
     }
     places::southSigns(*this);
+    places::streetHeaders(*this);
     const auto& labels=places::survey().labels;
     for(int i=0;i<int(labels.size());++i){
         auto r=places::labelRect(i);

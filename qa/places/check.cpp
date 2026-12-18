@@ -1,5 +1,6 @@
 #include "../../src/places/elevations.hpp"
 #include "../../src/places/doors.hpp"
+#include "../../src/places/south.hpp"
 #include "../../src/buildings.hpp"
 #include <set>
 #include "../../src/mobility/streets.hpp"
@@ -267,7 +268,74 @@ void highvillWalls(const Feature& f,const places::Elevation& e,float ground){
     for(const auto& [floor,missing]:rows)check(missing.empty(),"Highvill office window row");
 }
 
+// Read the first edge of each generated sign, independent of the layout
+// function. Test order along the observed facade, not registry/atlas order.
+void streetViews(){
+    using namespace places;
+    struct HeaderFace {int art; V p,v; float h;};
+    vector<HeaderFace> headers;
+    vector<V> glass;
+    for(const auto& [key,b]:world.batches)for(size_t i=0;i+3<b.vert.size();++i){
+        const auto& a=b.vert[i]; const auto& d=b.vert[i+1];
+        if(a.color!=d.color||a.uv.x>=d.uv.x||a.uv.z!=d.uv.z)continue;
+        V p=(a.p.flat()+d.p.flat())*.5f;
+        if((a.color>>24)==Shop&&a.uv.z==0&&a.uv.x>.001f&&d.uv.x<.999f)glass.push_back(p);
+        int id=a.color&0xffffff;
+        if((a.color>>24)!=Sign||id<Fire||id>Gyodae||a.uv.z!=194/256.f)continue;
+        headers.push_back({id,p,-(d.p.flat()-a.p.flat()).unit().left(),a.p.y-world.ground(p)});
+    }
+    for(auto& f:world.data)if(f.type=='B'){
+        if(f.name=="103-7"){
+            size_t k=frontage(world,f,{1,0});
+            if(k>=f.pts.size()){check(false,"missing market east");continue;}
+            for(V p:glass)check((p-nearest(p,f.pts[k],f.pts[(k+1)%f.pts.size()])).len()>.28f,
+                                "unverified east market entrance");
+        }
+        if(f.name!="106-6"&&f.name!="107-2"&&f.name!="104-6")continue;
+        auto row=[&](V outward,vector<int> expected){
+            vector<std::pair<float,int>> actual;
+            for(auto h:headers){
+                if(dot(h.v,outward)<.88f||std::find(expected.begin(),expected.end(),h.art)==expected.end())continue;
+                bool onWall=false;
+                for(size_t j=0;j<f.pts.size();++j){
+                    V a=f.pts[j],b=f.pts[(j+1)%f.pts.size()];
+                    if((nearest(h.p,a,b)-h.p).len()<.82f&&dot(h.v,-(b-a).unit().left())>.995f)onWall=true;
+                }
+                if(!onWall)continue;
+                if(h.art==Gyodae&&h.h<5)continue;
+                bool upper=h.art==Dance||h.art==Brunch||h.art==Gyodae||(h.art==Art&&outward.x>0);
+                check(upper?(h.h>5&&h.h<8.5f):(h.h>.55f&&h.h<4.75f),"street sign outside floor");
+                actual.emplace_back(dot(h.p,outward.left()),h.art);
+            }
+            std::sort(actual.begin(),actual.end());
+            vector<int> distinct;
+            for(auto [x,id]:actual)if(distinct.empty()||distinct.back()!=id)distinct.push_back(id);
+            check(distinct==expected,"missing or misplaced Street View frontage");
+        };
+        if(f.name=="106-6"){
+            row({-1,0},{Fire,Agency,Grill});
+            row({-1,0},{Brunch});
+            row({1,0},{Hair,Ticket,Chicken,Port,Puff,Noodles});
+            row({1,0},{Dance,Art});
+            row({0,1},{Art,Number18,Fire});
+            for(auto h:headers){
+                if(h.art!=Agency&&h.art!=Grill&&!(h.art==Fire&&h.v.z>.88f))continue;
+                bool found=false;
+                for(V p:glass){
+                    V delta=h.p-p;
+                    if(dot(delta,h.v)>.5f||dot(delta,h.v)<0||fabsf(dot(delta,h.v.left()))>2.6f)continue;
+                    found=true;
+                    check(approach(p+h.v*.56f,h.v,1.f,.61f),"Highvill approach");
+                }
+                check(found,"Highvill signed door missing");
+            }
+        }else if(f.name=="107-2")row({0,1},{Mart,Pub,Valley,Seafood,Fish,Valley,Parking});
+        else row({0,-1},{Gyodae});
+    }
+}
+
 void surveyedBuildings(){
+    streetViews();
     const auto& data=places::survey();
     check(!data.rejected&&!data.blocks.empty(),"invalid or missing survey data");
     check(data.labels.size()<=places::labelCount,"directory atlas overflow");
@@ -316,6 +384,10 @@ void surveyedBuildings(){
         unsigned tile=v.color&0xffffff;
         if((v.color>>24)!=Sign||tile<32||tile>52)continue;
         int x=int(v.uv.x*896+.5f),y=int((1-v.uv.z)*256+.5f);
+        if(y>=4&&y<=62){
+            check(x>=4&&x<=892,"street header crop");
+            continue;
+        }
         check(x>=4&&x<=892&&y>=74&&y<=250,"directory crop");
         int label=(tile-32)*places::labelsPerTile+(y-72)/places::labelHeight*4+x/places::labelWidth;
         seen.insert(label);

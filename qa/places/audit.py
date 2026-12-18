@@ -97,7 +97,25 @@ def audit():
         seen.add(pair)
         if t["floorStatus"] not in {"listed", "checked"}:
             raise ValueError("Unresolved tenant on directory")
-        if t["signFloor:tile"] == "2F:55.7":
+        if t["key"] == "106-6" and t["display"] in {"entry", "sign"}:
+            # Unit 104 and the doorway below the 4B sign are not assigned.
+            fronts = {
+                "1F:32": "109~111", "1F:33": "112", "1F:34": "113·114",
+                "2F:35": "206-1·206-2·207", "1F:36": "101~103", "1F:38": "105",
+                "1F:39": "106", "1F:40": "107", "1F:41": "108", "2F:42": "201·202",
+                "2F:43": "203·204·205-1·205-2",
+            }
+            cell = t["signFloor:tile"]
+            if fronts.get(cell) != t["unit"] or t["floorStatus"] != "checked":
+                raise ValueError("Unknown Highvill header or unit")
+            art = int(cell.split(":")[1])
+            direction = "W" if art <= 35 else "E"
+            if (t["floor"] != cell[0] or t["facing"] != direction
+                    or f"+N{direction}" not in t["source"] or (art <= 34) != (t["display"] == "entry")
+                    or (art <= 34) != (t["entry"] != "-")
+                    or (art == 32 and ("+NN1" not in t["source"] or not t["entry"].startswith("북면")))):
+                raise ValueError("Unconfirmed Highvill direction or door")
+        elif t["signFloor:tile"] == "2F:55.7":
             if ((t["key"], t["floor"], t["unit"], t["facing"], t["entry"], t["display"])
                     != ("104-6", "2", "202", "E", "-", "sign")
                     or t["floorStatus"] != "checked" or "V27" not in t["source"].split("+")):

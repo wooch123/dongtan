@@ -38,9 +38,10 @@ size_t frontage(const World& w,const Feature& f,V normal){
             if(match<.88f)continue;
             score=match;
         }else{
-            // V27 documents a continuous run of shops along the east wall.
-            // Keep the generic wayfinding panel off this frontage.
-            if(f.name=="104-6"&&v.x>.88f)continue;
+            // The shared hotel lobby is around the corner from the eastern
+            // run of restaurants. Do not create a direct door to floor 2.
+            if(f.name=="104-6"&&v.z>-.88f)continue;
+            if((f.name=="106-6"||f.name=="107-2")&&v.z<.88f)continue;
             // Wayfinding boards need a usable walkway, even when the actual
             // position of a building's main entrance has not been published.
             score=min(width,26.f)*.24f;
@@ -146,6 +147,12 @@ void upperWalls(World& w,const Feature& f,const Elevation& e,V centre,float y,ui
         int retail=max(1,e.retail);
         if(f.name=="104-6"&&e.base==9&&e.levels==9)
             primeUpper(w,f,e,k,p,u,width,y);
+        else if(highvill){
+            // The shop headers and dressed piers share this row. Generic
+            // projecting fins would split the lettering into fragments.
+            w.quad({a,y+e.first},{b,y+e.first},{b,ledge},{a,ledge},
+                   {color,Facade},float(max(1,int(roundf(width/4.05f)))),1);
+        }
         else if(retail>1)w.wallSkin(f.id,p,u,width,e.slab(retail+1)-e.first,y+e.first,
                                retail-1,Facade,color);
         if(highvill){
