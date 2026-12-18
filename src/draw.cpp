@@ -476,8 +476,11 @@ void Renderer::render(World& w,const Player& player,float time,bool map,bool pau
     ctx->VSSetShaderResources(24,1,overhead.srv.GetAddressOf());
     ctx->PSSetShaderResources(25,1,ambient.GetAddressOf());
     ctx->PSSetShaderResources(27,1,portraits.GetAddressOf());
-    pedestrians(w,player,time);
+    if(trace)trace->finish(FrameMarks::Setup);
+    pedestrians(w,player,time,trace);
+    if(trace)trace->finish(FrameMarks::Upload);
     imprints(w,player,time);
+    if(trace)trace->finish(FrameMarks::Imprints);
     bool refresh=(lightAt-p).len()>19;
     if(trace)trace->shadowRefresh=refresh;
     if(refresh){
@@ -496,6 +499,7 @@ void Renderer::render(World& w,const Player& player,float time,bool map,bool pau
         bake(local,p,115,frame.localLight,1);
         ctx->OMSetRenderTargets(0,nullptr,nullptr); // release the depth target before binding it as a shader input
     }
+    if(trace)trace->finish(FrameMarks::FixedDepth);
     // Moving occluders require a separate small shadow pass so that car and
     // pedestrian movement never invalidates the static cascades.
     {
@@ -522,6 +526,7 @@ void Renderer::render(World& w,const Player& player,float time,bool map,bool pau
         if(w.live)draw(w,p,5);
         ctx->OMSetRenderTargets(0,nullptr,nullptr);ctx->PSSetShaderResources(26,1,mobile.srv.GetAddressOf());
     }
+    if(trace)trace->finish(FrameMarks::MobileDepth);
     float aspect=float(width)/height,tanfov=tanf((62.f+min(2.5f,player.speed*.45f))*rad*.5f);
     V f=player.forward();float tilt=player.pitch;
     XMVECTOR eye=XMVectorSet(p.x,w.foot(p)+1.68f+player.bob*sinf(player.stride)+altitude,p.z,1);

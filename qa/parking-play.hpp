@@ -1,5 +1,6 @@
 #pragma once
 #include "south-walk.hpp"
+#include "presentation.hpp"
 
 namespace village {
 // One process per trial. Include the first input and the walk-to-run
@@ -21,7 +22,7 @@ inline bool startupPlay(){
         app.keys['W']=true;
         app.keys[VK_SHIFT]=i>=60;
         app.tick(1.f/60);
-        cap.wait();logbook.end(p);
+        logbook.end(p,cap.wait());
         auto now=Clock::now();
         double gap=std::chrono::duration<double,std::milli>(now-prev).count();
         if(i==0)first=gap;
@@ -36,7 +37,7 @@ inline bool startupPlay(){
 
 // Exercise the same App::tick, presentation, diagnostics and 60 Hz timer
 // as play. No cursor capture or injected desktop input.
-inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthWalk* south){
+inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthWalk* south,bool firstSouth=false){
     using namespace mobility;
     using Phase=ParkingPhase;
     auto& p=app.player; auto& w=app.world; auto& aisle=residential?w.crowd->gate:w.crowd->aisle;
@@ -73,11 +74,12 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
                      {-29.3f,-14.22f},{-25.23f,-14.66f},{-18.14f,-14.74f},
                      {lot2::walkX,-14.74f}};
     int frames=0,minute=0,late=0;
+    Presentation display;
     double worst=0,slowest=1000;
     Pacer cap;
     auto start=Clock::now(),last=start,sample=start,since=start;
     size_t first=0;
-    while(last-start<std::chrono::minutes(minutes)){
+    while(firstSouth?gaps.size()<120:last-start<std::chrono::minutes(minutes)){
         MSG msg;
         while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){
             TranslateMessage(&msg);DispatchMessageW(&msg);
@@ -113,8 +115,8 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         distance+=(p.p-prev).len();
         audit.inspect(w,dt);other.inspect(w,dt);
         fleet.inspect(w,p.p,dt);
-        cap.wait();
-        logbook.end(p);
+        if(!hidden)display.observe(app.gpu,w,p);
+        logbook.end(p,cap.wait());
         auto now=Clock::now();
         double gap=std::chrono::duration<double,std::milli>(now-last).count();
         gaps.push_back(gap);
@@ -146,6 +148,8 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     std::cout<<gaps.size()<<" frames over "<<total<<" s, fps "<<gaps.size()/total
              <<", p95 "<<gaps[gaps.size()*95/100-1]<<" ms, p99 "<<gaps[gaps.size()*99/100-1]
              <<" ms, max "<<gaps.back()<<" ms, over 25ms "<<late<<std::endl;
+    if(!hidden)display.report();
+    if(firstSouth)return gaps.size()==120&&!late&&!changes&&!audit.errors&&!other.errors;
     bool ok=minutes<8?!audit.errors:audit.report();
     ok&=minutes<8?!other.errors:other.report();
     if(south)ok&=south->report(minutes);

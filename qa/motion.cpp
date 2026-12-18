@@ -16,6 +16,8 @@ int main(int argc,char** argv){
     };
     bool play=flag("--corner-play"),estates=flag("--estates"),closeups=flag("--closeups");
     bool gate=flag("--gate-play"),south=flag("--south-play"),startup=flag("--startup-play");
+    bool firstSouth=flag("--startup-south");
+    if(firstSouth)south=true;
     bool parking=flag("--parking-play")||gate||south||startup;
     if((gate&&south)||(startup&&(south||gate)))return 2;
     int minutes=10;
@@ -38,7 +40,7 @@ int main(int argc,char** argv){
              <<(app.gpu.startupUsage<0?-1:app.gpu.startupUsage/1048576)<<"\n";
     if(play||parking){
         bool success=startup?startupPlay():parking?
-            parkingPlay(wnd,minutes,flag("--hidden"),gate,south?&shops:nullptr):cornerPlay(wnd);
+            parkingPlay(wnd,minutes,flag("--hidden"),gate,south?&shops:nullptr,firstSouth):cornerPlay(wnd);
         logbook.finish(!success);
         if(IsWindow(wnd))DestroyWindow(wnd);
         CoUninitialize();

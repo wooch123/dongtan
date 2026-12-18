@@ -96,8 +96,7 @@ inline bool cornerPlay(HWND wnd){
         if(!w.clear(p.p,.288f)||w.touchesCar(p.p))problems++;
         for(auto& a:w.crowd->people)
             if((p.p-a.p).len()<.72f||w.touchesCar(a.p)||!w.clear(a.p,.29f))problems++;
-        cap.wait();
-        logbook.end(p);
+        logbook.end(p,cap.wait());
         auto now=Clock::now();
         double gap=std::chrono::duration<double,std::milli>(now-last).count();
         gaps.push_back(gap);

@@ -12,16 +12,49 @@ struct Pacer {
     HANDLE timer=CreateWaitableTimerExW(nullptr,nullptr,CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,TIMER_ALL_ACCESS);
     Clock::time_point next=Clock::now();
     ~Pacer(){if(timer)CloseHandle(timer);}
-    void wait(){
+    int guard=540;
+    PaceSample wait(){
         using namespace std::chrono;
-        next+=nanoseconds(16666667);
-        auto now=Clock::now();
-        if(next<now-milliseconds(17)){next=now;return;}
-        if(timer&&next-now>microseconds(530)){
-            LARGE_INTEGER due{};due.QuadPart=-duration_cast<nanoseconds>(next-now-microseconds(290)).count()/100;
-            if(SetWaitableTimer(timer,&due,0,nullptr,nullptr,FALSE))WaitForSingleObject(timer,22);
-        }else if(!timer&&next-now>milliseconds(2))Sleep(DWORD(duration_cast<milliseconds>(next-now).count()-1));
-        while(Clock::now()<next)YieldProcessor();
+        constexpr auto step=nanoseconds(16666667);
+        auto ms=[](Clock::duration value){return duration<double,std::milli>(value).count();};
+        PaceSample p;
+        next+=step;
+        auto start=Clock::now();
+        auto budget=next-start;
+        if(budget>microseconds(guard+170)){
+            LARGE_INTEGER due{};
+            due.QuadPart=-duration_cast<nanoseconds>(budget-microseconds(guard)).count()/100;
+            if(timer&&SetWaitableTimer(timer,&due,0,nullptr,nullptr,FALSE)){
+                p.requested=-due.QuadPart*.0001;
+                // The timeout protects against a missed signal. Never ask
+                // for a 22 ms backup sleep inside a 16.67 ms frame.
+                p.timeout=unsigned(ceil<milliseconds>(budget).count());
+                DWORD status=WaitForSingleObject(timer,p.timeout);
+                p.result=status==WAIT_FAILED?-4:long(status);
+            }else{
+                p.result=timer?-3:-2;
+                if(budget>milliseconds(2)){
+                    DWORD delay=DWORD(duration_cast<milliseconds>(budget).count()-1);
+                    p.requested=double(delay);Sleep(delay);
+                }
+            }
+        }
+        auto wake=Clock::now();
+        p.elapsed=ms(wake-start);
+        if(p.result==WAIT_OBJECT_0){
+            // Compensate for the observed wake-up tail, then decay back
+            // towards a short spin. No system-wide timer changes.
+            int margin=clamp(int((p.elapsed-p.requested)*1000)+85,470,1080);
+            guard=max(margin,guard-3);
+        }
+        auto now=wake;
+        while(now<next){YieldProcessor();now=Clock::now();}
+        p.spin=ms(now-wake);
+        p.late=ms(now-next);
+        // Do not repay an entire missed refresh in the next input sample.
+        // Preserve phase through ordinary sub-millisecond timer jitter.
+        if(now-next>milliseconds(1))next=now-milliseconds(1);
+        return p;
     }
 };
 // Only sustained load should reduce detail. The first frame after loading,
@@ -219,8 +252,7 @@ static void diagnose(){
             app.keys['W']=app.keys[VK_SHIFT]=!fixed;
             if(!fixed)app.player.yaw=270*rad+.18f*sinf(float(app.clock)*1.6f);
             app.tick(min(dt,.08f));
-            pacer.wait();
-            logbook.end(app.player);
+            logbook.end(app.player,pacer.wait());
         }while(Clock::now()-start<std::chrono::milliseconds(3400));
     }
 }
@@ -507,7 +539,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
                 float dt=std::chrono::duration<float>(now-last).count();last=now;
                 app.tick(min(.08f,dt));
                 if(app.paused){Sleep(36);sample=cap.next=Clock::now();frames=0;first=true;continue;}
-                cap.wait();logbook.end(app.player);
+                logbook.end(app.player,cap.wait());
                 if(app.map||first||pumpMs>100){
                     sample=Clock::now();frames=0;first=false;app.adaptive.reset();continue;
                 }

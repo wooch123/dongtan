@@ -129,7 +129,7 @@ struct Tailor {
             P ankle{sign*(.096f+.023f*(1-moving)),.092f+moving*lift*(.1f+.04f*cosf(pi*swing)),local*moving+.052f*sign*(1-moving)};
             if(driver){
                 float fold=clamp(sitting-duck*(sign<0?.69f:.16f),0.f,1.f);
-                ankle.z+=.326f*fold+.097f*duck;
+                ankle.z+=.408f*fold+.063f*duck;
                 ankle.y+=(.264f+lift)*fold+.102f*duck;
             }
             // Ground the supporting leg before solving the knee, including on
@@ -138,6 +138,12 @@ struct Tailor {
             ankle.y+=clamp((world.foot(soleAt)-world.foot(origin))/scale,-.085f,.085f);
             P span=ankle-a;
             P knee=(ankle+a)*.5f+P{.051f*sign,span.z,-span.y}.unit()*sqrtf(max(.002f,.441f*.441f-.25f*span.len()*span.len()));
+            if(driver){
+                // A folded leg lies forward on the cushion. Place the
+                // outside sole first and bring the other around the sill.
+                float tucked=sitting*(1-duck*(sign<0?.68f:.32f));
+                knee=knee+(a+P{.033f*sign,.033f,.404f}-knee)*tucked;
+            }
             P thigh=knee-a,shin=ankle-knee;
             float w=slim?.91f:1;
             surface({{a+up*.037f,.062f*w,.081f},{a,.082f*w,.09f},{a+thigh*.34f,.09f*w,.102f},
@@ -234,8 +240,11 @@ struct Tailor {
                 wrist=wrist+(rest-wrist)*sitting;
                 float mix=sign<0?sitting:1-sitting;
                 V handle=driver->edge+(driver->hinge-driver->edge)*(.14f+.36f*sitting)-origin;
+                V inward=-(driver->hinge-driver->edge).left().unit();
+                handle=handle+inward*(.235f*sitting-.081f*(1-sitting));
                 P target{dot(handle,acrossPath)/scale,.856f+lift,dot(handle,forward)/scale};
                 wrist=wrist+(target-wrist)*(driver->reach*mix);
+                if(sign<0&&sitting>.85f)wrist.x=max(wrist.x,-.252f);
                 P d=wrist-shoulder;
                 if(d.len()>.552f)wrist=shoulder+d.unit()*.552f;
                 d=wrist-shoulder;
@@ -354,7 +363,7 @@ struct Tailor {
     }
 };
 }
-void Renderer::pedestrians(const World& w,const Player& pl,float time){
+void Renderer::pedestrians(const World& w,const Player& pl,float time,FrameMarks* trace){
     steps.clear();
     walkerMesh.vert.clear();walkerMesh.idx.clear();
     std::fill_n(frame.feet,16,XMFLOAT4{});
@@ -394,6 +403,7 @@ void Renderer::pedestrians(const World& w,const Player& pl,float time){
             v.n=P(across*v.n.x+dir*v.n.z,v.n.y);
         }
     }
+    if(trace)trace->finish(FrameMarks::Tailoring);
     if(walkerMesh.idx.empty())return;
     auto stream=[&](ComPtr<ID3D11Buffer>& gpu,size_t& capacity,auto& src,UINT type){
         size_t bytes=sizeof(src[0])*src.size();
