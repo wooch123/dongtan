@@ -1,6 +1,7 @@
 #include "../draw.hpp"
 #include "south.hpp"
 #include "elevations.hpp"
+#include "trim.hpp"
 
 namespace village::places {
 namespace {
@@ -26,20 +27,26 @@ constexpr Paint iron(0x262929,Steel),chrome(0xb0ada5,Steel),timber(0x78492e,Wood
 void board(World& w,V p,V u,float width,float y,float h,Header art){
     const auto& face=prints[art-Fire];
     float factor=art==Number18?2.48f:art==Parking?1.27f:art==Seafood||art==Pub?4.3f:8.8f;
-    float text=min(width-.032f,h*factor);
+    V v=-u.left();
+    const bool east=art>=Hair&&art<=Art&&v.x>.88f;
+    // Leave enough paper on both sides even at a 60 degree approach.
+    float text=min(width-(east?.104f:.032f),h*factor);
     if(text<.1f)return;
-    V v=-u.left(),side=u*(text*.5f);
+    V side=u*(text*.5f);
     w.box(p-v*.039f,u,width,.078f,y,h,{face.paper,Panels});
     const bool corner=art<=Brunch||art==Number18||(art==Art&&v.z>.88f);
-    V c=p+v*(corner?.022f:.006f);
+    V c=p+v*(corner||east?.022f:.006f);
     float du=art==Number18?.25f:art==Parking?.104f:art==Seafood||art==Pub?.31f:
              art==Fire||art==Valley||art==Chicken||art==Hair||art==Grill?.37f:
              art==Brunch||art==Cozy||art==Port?.79f:.57f;
-    w.quad({c-side,y},{c+side,y},{c+side,y+h},{c-side,y+h},{uint32_t(art),Sign},
+    // The short half-bays shouldn't stretch a full-width line vertically.
+    float ink=east?min(h-.064f,text*.105f/du):h;
+    y+=(h-ink)*.5f;
+    w.quad({c-side,y},{c+side,y},{c+side,y+ink},{c-side,y+ink},{uint32_t(art),Sign},
            du,58/256.f,.5f-du*.5f,194/256.f);
 }
 
-void shade(World& w,V q,V u,float span,float y,uint32_t rgb,bool stripes=false){
+void shade(World& w,V q,V u,float span,float y,uint32_t rgb){
     V v=-u.left(),edge=u*(span*.5f);
     V root=q+v*.28f,lip=q+v*1.104f;
     Paint cloth(rgb,Cloth);
@@ -47,17 +54,67 @@ void shade(World& w,V q,V u,float span,float y,uint32_t rgb,bool stripes=false){
     w.box(lip,u,span,.041f,y+2.626f,.19f,cloth);
     w.select(q,1);
     w.box(lip+v*.023f,u,span,.019f,y+2.64f,.023f,trim);
-    if(stripes){
-        int n=max(2,int(span/.37f));
-        for(int j=0;j<n;++j){
-            V a=lip-edge+u*(span*j/n),b=root-edge+u*(span*j/n),s=u*(.46f*span/n);
-            w.quad({a,y+2.82f},{a+s,y+2.82f},{b+s,y+3.2f},{b,y+3.2f},{0xf6f0df,Cloth});
-            w.face(a+s*.5f+v*.023f,u,s.len(),y+2.63f,.18f,{0xf6f0df,Cloth});
-        }
-    }
     for(float sign:{-1.f,1.f}){
         V arm=u*(sign*(span*.5f-.09f));
         w.pole({root+arm,y+2.71f},{lip+arm,y+2.774f},.023f,iron,5);
+    }
+}
+
+// NE1/NE2. Each strip turns down at its own leading edge. Adjacent
+// colours meet at identical coordinates, with no second cloth behind.
+void eastShade(World& w,V q,V u,float span,float y,bool striped){
+    const V v=-u.left(),root=q+v*.28f,lip=q+v*1.1245f;
+    const Paint cloth(striped?0x008b87:0x17473b,Cloth);
+    w.select(q);
+    const int count=striped?max(2,int(span/.37f)):1;
+    V left=u*(-span*.5f);
+    auto panel=[&](float end,Paint m){
+        V right=u*end;
+        P a(lip+left,y+2.816f),b(lip+right,y+2.816f);
+        w.quad(a,b,{root+right,y+3.19f},{root+left,y+3.19f},m);
+        w.quad({lip+left,y+2.654f},{lip+right,y+2.654f},b,a,m);
+        left=right;
+    };
+    for(int i=0;i<count;++i){
+        if(striped)panel(span*((i+.46f)/count-.5f),{0xf6f0df,Cloth});
+        panel(span*((i+1.f)/count-.5f),cloth);
+    }
+    w.face(lip,u,span,y+2.626f,.028f,striped?Paint(0x23615e,Cloth):Paint(0x132e25,Cloth));
+    for(float s:{-1.f,1.f}){
+        V edge=u*(span*.5f*s);
+        w.tri({root+edge,y+3.19f},{lip+edge,y+2.816f},{root+edge,y+2.816f},cloth);
+    }
+    w.select(q,1);
+    for(float s:{-1.f,1.f}){
+        V arm=u*((span*.5f-.09f)*s);
+        w.pole({root+arm,y+2.71f},{lip+arm-v*.032f,y+2.774f},.023f,iron,5);
+    }
+}
+
+// Fixed sales window. The metal sill and blue base stay with the glass.
+// Fit the existing three counter details between the mullions' outer
+// plane and the sill edge, instead of cutting ellipsoids through glass.
+void eastCounter(World& w,V p,V u,float span,float y){
+    const V v=-u.left();
+    w.select(p);
+    mounted(w,p+v*.18f,u,span-.10f,.131f,y+.15f,.61f,{0x627e94,Panels});
+    mounted(w,p+v*.18f,u,span-.06f,.183f,y+.76f,.073f,chrome);
+    w.select(p,1);
+    for(int i=-1;i<=1;++i){
+        V c=p+u*(i*.49f)+v*.242f;
+        // Shallow domes follow the local sill even on a skew wall.
+        auto rim=[&](int j){
+            float a=(j%8)*pi*.25f;
+            return u*(.204f*sinf(a))+v*(.027f*cosf(a));
+        };
+        for(int j=0;j<8;++j){
+            V a=rim(j),b=rim(j+1);
+            P l(c+a,y+.856f),r(c+b,y+.856f);
+            P tl(c+a*.72f,y+.932f),tr(c+b*.72f,y+.932f);
+            w.quad({c+a,y+.833f},{c+b,y+.833f},r,l,iron);
+            w.quad(l,r,tr,tl,chrome);
+            w.tri(tl,tr,{c,y+.97f},chrome);
+        }
     }
 }
 
@@ -169,8 +226,8 @@ void glass(World& w,Front front,V q,V u,float floor,unsigned params,Header art,b
         if(art==Ticket){
             for(int i=-1;i<=1;++i){
                 V card=mid+u*(i*.53f)+v*.218f;
-                w.face(card,u,.474f,floor+1.33f,.632f,{0xe7e5dc,Plain});
-                w.face(card+v*.003f,u,.474f,floor+1.865f,.094f,{0x254986,Plain});
+                w.face(card,u,.474f,floor+1.33f,.535f,{0xe7e5dc,Plain});
+                w.face(card,u,.474f,floor+1.865f,.094f,{0x254986,Plain});
             }
         }
     }else if(art==Agency){
@@ -185,8 +242,10 @@ void glass(World& w,Front front,V q,V u,float floor,unsigned params,Header art,b
                 w.face(c,u,.34f,floor+.87f+.31f*row,.081f,{row==1?0xb35139u:0x285d96u,Plain});
             }
         }
-    }else if(art==Port||art==Puff||art==Fish||art==Seafood||art==Pub){
-        shade(w,mid,u,width,floor,art==Port?0x17473b:art==Puff?0x008b87:art==Pub?0x9a332d:0x164e87,art==Puff);
+    }else if(art==Port||art==Puff){
+        eastShade(w,mid,u,width,floor,art==Puff);
+    }else if(art==Fish||art==Seafood||art==Pub){
+        shade(w,mid,u,width,floor,art==Pub?0x9a332d:0x164e87);
         if(art==Fish)valleyTank(w,mid,u,width,floor);
         if(art==Seafood||art==Pub){
             Paint accent(art==Seafood?0xbd392e:0x633129,Steel);
@@ -203,12 +262,7 @@ void glass(World& w,Front front,V q,V u,float floor,unsigned params,Header art,b
             }
         }
     }else if(art==Noodles){
-        w.box(mid+v*.18f,u,width-.1f,.131f,floor+.15f,.61f,{0x788998,Panels});
-        w.box(mid+v*.18f,u,width-.06f,.183f,floor+.76f,.073f,chrome);
-        for(int i=0;i<3;++i){
-            V pan=mid+u*((i-1)*.49f)+v*.095f;
-            w.oval({pan,floor+.88f},.222f,.116f,.153f,chrome,10,4);
-        }
+        eastCounter(w,mid,u,width,floor);
     }else if(art==Mart){
         for(float y:{.87f,2.89f}){
             w.box(mid+v*.203f,u,width,.023f,floor+y,.073f,{0x24875d,Plain});
@@ -326,6 +380,7 @@ bool streetBay(World& w,const Feature& f,const Block& b,const Front& front,V q,V
         a.right=-.059f;other.left=.059f;
         glass(w,a,q,u,y,params,left,false);
         glass(w,other,q,u,y,params,right,false,right!=Pub||listed(b,right));
+        if(left==Puff||left==Ticket)w.select(q);
         w.box(q+v*.108f,u,.114f,.235f,y,4.67f,iron);
     };
     if(f.name=="107-2"&&street&&n==5){
