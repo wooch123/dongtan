@@ -1,4 +1,5 @@
 #include "elevations.hpp"
+#include "south.hpp"
 #include "../buildings.hpp"
 
 namespace village::places {
@@ -119,7 +120,9 @@ void upperWalls(World& w,const Feature& f,const Elevation& e,V centre,float y,ui
         if(width<.02f)continue;
         w.select(p);
         int retail=max(1,e.retail);
-        if(retail>1)w.wallSkin(f.id,p,u,width,e.slab(retail+1)-e.first,y+e.first,
+        if(f.name=="104-6"&&e.base==9&&e.levels==9)
+            primeUpper(w,f,e,k,p,u,width,y);
+        else if(retail>1)w.wallSkin(f.id,p,u,width,e.slab(retail+1)-e.first,y+e.first,
                                retail-1,Facade,color);
         if(e.deck){
             for(int j=retail+1;j<=e.base;++j){
@@ -131,6 +134,7 @@ void upperWalls(World& w,const Feature& f,const Elevation& e,V centre,float y,ui
             float low=y+e.slab(retail+1);
             w.wallSkin(f.id,p,u,width,ledge-low,low,e.base-retail,e.retail?Hotel:Tower,color);
         }
+        w.select(p);
         if(width>3)w.box(p,u,width,.31f,ledge-.27f,.63f,{0x9c9f9c,Steel});
         if(!(e.office||e.hotel)||e.levels<=e.base)continue;
         V l=upper[k],r=upper[next],q=(l+r)*.5f,v=-u.left();

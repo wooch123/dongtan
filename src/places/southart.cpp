@@ -3,95 +3,110 @@
 
 namespace village::places {
 namespace {
-// Original illustrations for the grocery panels, drawn once at atlas creation.
-// Each cell has a gutter so neighbouring products stay separate at lower mips.
-void produce(Canvas& c,int x,int y,int kind){
-    int saved=SaveDC(c.dc);
-    IntersectClipRect(c.dc,x,y,x+224,y+96);
-    auto spot=[&](int a,int b,int w,int h,int color){c.oval(x+a,y+b,w,h,color);};
-    auto line=[&](int a,int b,int d,int e,int color,int width){c.line(x+a,y+b,x+d,y+e,color,width);};
-    c.rect(x,y,224,96,kind==1?0x773923:kind==2?0x132439:0x25401a);
-    for(int i=0;i<12;++i){
-        int a=i*47%233,b=i*29%97;
-        spot(a,b,29,21,i%2?0x7b932e:0x376127);
-        spot(a-5,b-7,17,8,0xa6bc46);
-    }
-    if(kind==0||kind==3){
-        for(int i=0;i<8;++i){
-            int a=i*61%233,b=i*27%95;
-            int hue=kind==3?0xffac19:i%3?0x568b22:0xe33616;
-            spot(a,b,32,27,0x582614);
-            spot(a,b-3,31,26,hue);
-            spot(a-12,b-12,9,4,0xffde78);
-        }
-        if(kind==3){
-            spot(113,47,63,56,0x194122);
-            for(int i=-3;i<=3;++i)for(int j=-8;j<=8;++j){
-                int a=113+i*(17-j*j/9)+(i+j)%3;
-                spot(a,47+j*6,6,5,j%3?0x6f9930:0x8eaf3c);
+// Shading on the printed produce panels is baked once. A local coordinate
+// hash keeps the ad art independent of the street and tree generators.
+void printProduce(Canvas& c,int x,int y,int kind){
+    uint32_t* dst=c.pixels+y*c.w+x;
+    auto noise=[](int x,int y){
+        unsigned a=unsigned(x)*84163u+unsigned(y)*30593u;
+        a=(a^(a>>16))*0x7feb352du;
+        return float((a^(a>>13))&255)/255.f;
+    };
+    auto colour=[](unsigned rgb,float light,float sheen=0.f){
+        auto channel=[&](int k){
+            return uint32_t(clamp(float((rgb>>k)&255)*light+sheen,0.f,255.f))<<k;
+        };
+        return channel(16)|channel(8)|channel(0);
+    };
+    // Ellipsoids in print space. Use different grain and highlight profiles
+    // for waxy skin, marbling, fish scales and leafy produce.
+    enum Pattern{Skin,Melon,Meat,Fish,Leafy,Cabbage};
+    auto stamp=[&](int cx,int cy,int rx,int ry,float slope,unsigned base,Pattern type=Skin){
+        int ext=ry+int(rx*fabsf(slope))+3;
+        for(int j=max(0,cy-ext);j<min(96,cy+ext);++j)for(int i=max(0,cx-rx);i<min(224,cx+rx);++i){
+            float a=float(i-cx)/rx,b=(float(j-cy)-slope*(i-cx))/ry;
+            float r=a*a+b*b;
+            if(r>=1.f)continue;
+            float z=sqrtf(1.f-r),n=noise(i,j);
+            float l=.31f+.69f*z-.23f*a-.24f*b;
+            float sheen=powf(max(0.f,.87f*z-.38f*a-.31f*b),32)*74;
+            unsigned tint=base;
+            if(type==Melon){
+                float stripe=sinf(25*atan2f(a,z)+.44f*sinf(b*24)+1.5f*n);
+                tint=stripe>.1f?0x26652b:stripe>-.25f?0x7c9b31:0xa9c64b;
+            }else if(type==Meat){
+                float vein=fabsf(sinf((b+.27f*a+.06f*sinf(a*11)+n*.038f)*18));
+                if(r>.88f||vein<.11f)tint=0xffd3b0;
+                else if(vein<.34f)tint=0xdf7763;
+                sheen*=.16f;
+            }else if(type==Fish){
+                tint=b<-.27f?0x42687c:b<.1f?0x89a6a4:0xffe5c3;
+                if(a<-.58f&&a>-.76f&&fabsf(b+.09f)<.29f)tint=0x0e1c1f;
+                sheen+=22*sinf(i*1.8f+j*.83f);
+            }else if(type==Leafy||type==Cabbage){
+                float fibre=type==Leafy?b*12:r*41+2*sinf(atan2f(a,b)*8);
+                if(sinf(fibre+n)>.62f)tint=type==Leafy?0x91b744:0xe9cd75;
+                sheen*=.23f;
             }
-            spot(92,23,13,5,0xb6cb76);
-        }else{
-            for(int i=0;i<3;++i){
-                spot(110+17*i,54-3*i,23,28,0xb7100b);
-                spot(113+17*i,48-3*i,17,23,0xf4430f);
-                spot(110+17*i,39-3*i,6,4,0xffb575);
-            }
-            line(126,29,146,10,0x477a1e,10);
+            dst[j*c.w+i]=colour(tint,l*(.89f+.21f*n),sheen);
         }
+    };
+    for(int j=0;j<96;++j)for(int i=0;i<224;++i)
+        dst[j*c.w+i]=colour(kind==2?0x223749:0x274117,.7f+.3f*noise(i,j));
+    if(kind==5){
+        for(int i=0;i<98;++i){
+            int cx=int(noise(33,i)*229),cy=int(noise(i,37)*99);
+            stamp(cx,cy,19,11,.035f,cx<116?(i%2?0x63365d:0x57304e):i%2?0x99b535:0xbbcb4a);
+        }
+    }else if(kind==3){
+        for(int j=0;j<8;++j)stamp(j%2?207:14,j*15,45,26,.09f,j%3?0xef8d15:0xe8c738);
+        stamp(108,52,83,54,.03f,0,Melon);
     }else if(kind==1){
-        for(int i=0;i<3;++i){
-            int a=63+i*45,b=56-i*8;
-            spot(a,b,52,38,0xffe2c1);spot(a,b,46,34,0x9e1715);
-            spot(a+4,b-2,40,29,0xcb3630);
-            for(int j=-2;j<=2;++j){
-                line(a-21,b+9*j,a+7,b+9*j-3,0xf19b79,2);
-                line(a+7,b+9*j-3,a+25,b+9*j+4,0xffb398,2);
-            }
-        }
+        for(int i=0;i<3;++i)stamp(48+55*i,57-9*i,56,39,-.28f,i==1?0xcf271a:0xb12319,Meat);
+        for(int i=0;i<3;++i)stamp(164+22*i,87-6*i,23,13,.1f,0xc92213);
     }else if(kind==2){
-        spot(104,48,99,57,0x243c4c);
-        for(int i=0;i<3;++i){
-            int a=72+i*21,b=20+26*i;
-            for(int s:{-1,1})line(a+55,b,a+82,b+s*12,0x82a2b1,9);
-            spot(a,b,65,14,0x597e94);spot(a-1,b+4,61,10,0xe4d8be);
-            line(a-38,b-4,a+35,b,0x9ababe,4);spot(a-47,b-2,4,4,0x121820);
-        }
-        spot(187,72,22,18,0xf8bb2b);spot(187,72,17,13,0xffeb7d);
+        for(int i=0;i<4;++i)stamp(88+i*11,12+i*24,91,15,-.12f,0,Fish);
+        stamp(191,72,31,19,0,0xeeb731);
     }else if(kind==4){
-        for(int i=0;i<7;++i){
-            int a=i*36,b=(i*51)%72;
-            spot(a,b,39,32,0xcbac5a);spot(a,b,35,29,0xf3dd8b);
-            for(int j=0;j<9;++j)
-                line(a-26+j*6,b-19,a-18+j*4,b+20,j%2?0xfef1ac:0xe0b754,3);
-        }
-        for(int i=0;i<6;++i){
-            line(20,21+i*7,196,72+i*4,0x315425,7);
-            line(106,46+i*7,193,72+i*4,0xcbd981,6);
-        }
-    }else if(kind==5){
-        for(int i=0;i<5;++i)for(int j=0;j<9;++j){
-            int a=17+j*24+(i%2)*11,b=15+i*19;
-            spot(a,b,16,13,0x321f37);
-            spot(a,b-2,13,12,j<5?0x614670:0x8e9d36);
-            spot(a-4,b-7,6,3,j<5?0xa393bc:0xcfe178);
-        }
+        for(int i=0;i<3;++i)stamp(21+i*89,18,70,36,0,0xffefbe,Cabbage);
+        for(int i=0;i<9;++i)stamp(77,42+i*4,96,6,.14f,0x5d9130,Leafy);
+        for(int i=0;i<6;++i)stamp(145+i*13,58+i*6,33,12,-.21f,0xeed396);
+        stamp(49,85,46,8,-.29f,0xc82012);
     }else{
-        c.rect(x,y,224,96,0x392420);
-        spot(81,53,72,43,0x19110f);spot(81,51,64,35,0xb94419);
-        for(int i=0;i<32;++i)spot(40+i*13%86,34+i*19%33,9,5,i%3?0xdc6827:0xffdaa1);
-        for(int i=0;i<2;++i){
-            spot(183,26+46*i,31,22,0xf2e4ca);
-            spot(183,26+46*i,23,16,i?0xaf3015:0x847833);
-        }
-        spot(80,42,20,14,0xffecd7);spot(79,43,11,9,0xf4ad24);
+        for(int i=0;i<4;++i)stamp(60+i*38,6+i*14,93,14,-.16f,0x619f2c,Leafy);
+        for(int j=0;j<3;++j)for(int i=0;i<3;++i)
+            stamp(15+j*76+18*i,67-j*7,23,22,.18f,j==1?0xffa20f:0xd6200e);
+        for(int i=0;i<20;++i)stamp((i*57)%224,98-i%4*4,13,8,.23f,i%2?0x669728:0x335c1d);
     }
-    RestoreDC(c.dc,saved);
+}
+void menuCard(Canvas& c,int x,int y){
+    auto spot=[&](int a,int b,int w,int h,int color){c.oval(x+a,y+b,w,h,color);};
+    c.rect(x,y,223,95,0x392420);
+    spot(81,53,72,42,0x19110f);
+    spot(81,51,64,35,0xb94419);
+    for(int i=0;i<32;++i)spot(40+i*13%86,34+i*19%33,9,5,i%3?0xdc6827:0xffdaa1);
+    for(int i=0;i<2;++i){
+        spot(183,26+46*i,31,22,0xf2e4ca);
+        spot(183,26+46*i,23,16,i?0xaf3015:0x847833);
+    }
+    spot(80,42,20,14,0xffecd7);
+    spot(79,43,11,9,0xf4ad24);
 }
 }
 void southSigns(Canvas& c){
     // Keep the legacy 64 tile numbers and the 69-pixel headers untouched.
     const int x=896,y=13*256;
+    // Keep the CU ID. A shallow lime lightbox surrounds raised lettering.
+    const int cu=5*256;
+    c.rect(x,cu,895,255,0x77594b);
+    for(int i=0;i<2;++i){
+        int start=x+18+i*568;
+        c.rect(start,cu+64,290,141,0x402650,96);
+        c.rect(start+3,cu+52,284,139,0x98c539,96);
+    }
+    c.text(L"Nice to",x+162,cu+73,65,0x573280,true,900);
+    c.text(L"CU",x+449,cu+3,177,0x3b1c60,true,900);
+    c.text(L"CU",x+442,cu-4,177,0xe2d6fc,true,900);
     c.rect(x,y+70,895,132,0xe4551c);
     for(int j=75;j<200;j+=17)c.line(x,y+j,x+895,y+j,0xb23b15,5);
     c.rect(x+54,y+82,113,107,0xf6eee0,8);
@@ -112,9 +127,19 @@ void southSigns(Canvas& c){
         c.text(i?L"제주은희네해장국":L"북 창 동 순 두 부",left+485,y+72,63,
                i?0xb61b11:0xfff5e2,true,900);
     }
-    for(int i=0;i<7;++i)produce(c,x+(1+i/4)*896+i%4*224,y+160,i);
+    menuCard(c,x+2*896+448,y+160);
+    // Last cell of tile 55. Individual glyphs also feed the blade sign.
+    int board=x+2*896+672;
+    c.rect(board,y+160,223,95,0xd4c8ab);
+    const wchar_t* shop=L"교대이층집";
+    for(int j=0;j<5;++j){
+        wchar_t glyph[]={shop[j],0};
+        c.text(glyph,board+25+j*43,y+189,38,0x938670,true,900);
+        c.text(glyph,board+23+j*43,y+187,38,j<2?0x11606b:0x201d19,true,900);
+    }
     // Bake the print falloff and grain here, not in the per-frame shader.
     GdiFlush();
+    for(int i=0;i<6;++i)printProduce(c,x+896+i*224,y+160,i);
     unsigned seed=57;
     for(int j=0;j<96;++j)for(int i=0;i<7*224;++i){
         uint32_t& pixel=c.pixels[(y+160+j)*c.w+x+896+i];

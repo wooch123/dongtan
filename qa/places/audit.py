@@ -60,7 +60,12 @@ def audit():
         seen.add(pair)
         if t["floorStatus"] not in {"listed", "checked"}:
             raise ValueError("Unresolved tenant on directory")
-        if t["display"] in {"entry", "sign"}:
+        if t["signFloor:tile"] == "2F:55.7":
+            if ((t["key"], t["floor"], t["unit"], t["facing"], t["entry"], t["display"])
+                    != ("104-6", "2", "202", "E", "-", "sign")
+                    or t["floorStatus"] != "checked" or "V27" not in t["source"].split("+")):
+                raise ValueError("Unconfirmed Prime upper fascia")
+        elif t["display"] in {"entry", "sign"}:
             if ((t["entry"] == "-") != (t["display"] == "sign")
                     or t["facing"] == "-" or not t["signFloor:tile"].startswith("1F:")
                     or t["floorStatus"] != "checked" or t["floor"] != "1" or "+V" not in t["source"]):
