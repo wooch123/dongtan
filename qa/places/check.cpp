@@ -229,6 +229,28 @@ bool overlaps(const Feature& f,const Feature& g){
     return false;
 }
 
+void valleyWalls(const Feature& f,const places::Elevation& e,float ground){
+    check(e.levels==9&&e.base==9,"Water Valley storeys");
+    V centre{};
+    for(V p:f.pts)centre=centre+p;
+    centre=centre*(1.f/f.pts.size());
+    // Verify the actual bottom edge of every stepped plate, not just the
+    // area helper. A single full-height curtain wall fails this check.
+    for(auto [floor,area]:std::map<int,float>{{2,1426.5f},{6,1238.3f},{8,1073.7f},{9,910.f}}){
+        float y=ground+e.slab(floor);
+        vector<V> expected;
+        for(V p:f.pts)expected.push_back(centre+(p-centre)*sqrtf(area/1426.5f));
+        for(const auto& [key,b]:world.batches){
+            if(expected.empty())break;
+            for(auto& a:b.vert){
+                if((a.color>>24)!=Facade||fabsf(a.p.y-y)>.002f)continue;
+                std::erase_if(expected,[&](V p){return (a.p.flat()-p).len()<.002f;});
+            }
+        }
+        check(expected.empty(),"Water Valley tier corners");
+    }
+}
+
 void surveyedBuildings(){
     const auto& data=places::survey();
     check(!data.rejected&&!data.blocks.empty(),"invalid or missing survey data");
@@ -263,6 +285,7 @@ void surveyedBuildings(){
             std::cout<<"podium "<<f.id<<" floors "<<e.base<<" top "<<y/f.pts.size()+e.slab(e.base+1)<<'\n';
         if(!b)continue;
         ++linked;
+        if(f.name=="107-2")valleyWalls(f,e,y/f.pts.size());
         check(!b->levels||f.levels==b->levels,"wrong surveyed height");
         check(e.retail>=1&&e.retail<=e.base&&e.base<=f.levels,"podium range");
         for(int n=1;n<=f.levels;++n)check(e.slab(n+1)>e.slab(n)+2.9f,"storey pitch");

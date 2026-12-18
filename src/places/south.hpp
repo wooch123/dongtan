@@ -12,5 +12,8 @@ void marketBay(World&,const Block&,const Front&,V q,V u,float bay,float floor,
                int index,int count,bool entrance,unsigned room);
 void primeFascia(World&,V centre,V u,float span,float floor,int art);
 void southWindow(World&,const Front&,V q,V u,float floor,unsigned variant);
+float valleyScale(int floor);
+void valleyStep(World&,V a,V b,float y,bool top);
+void valleyWindow(World&,const Front&,V q,V u,float floor,int bay);
 }
 }
