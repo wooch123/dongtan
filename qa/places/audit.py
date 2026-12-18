@@ -5,6 +5,8 @@ The street address join is deliberately separate from the fictional preview.
 """
 import argparse
 import csv
+import re
+import subprocess
 from collections import Counter
 from pathlib import Path
 
@@ -24,6 +26,41 @@ def unique(records, field):
             raise ValueError(f"Duplicate {field}")
         result[r[field]] = r
     return result
+
+
+def compare_ids(commit):
+    """Check public atlas order without reading a map or the local join."""
+    if not re.fullmatch(r"[0-9a-fA-F]{7,40}", commit):
+        raise ValueError("Expected a baseline commit SHA")
+
+    def catalog(rev):
+        def table(name):
+            path = f"assets/places/{name}.tsv"
+            if not rev:
+                return rows(path)
+            data = subprocess.check_output(["git", "show", f"{rev}:{path}"])
+            return csv.DictReader(data.decode("utf-8-sig").splitlines(), delimiter="\t")
+
+        # readSurvey assigns two cells per linked block before any tenants.
+        labels = [(b["key"], field) for b in table("blocks") if b["profile"] != "hold"
+                  for field in ("title", "address")]
+        signs = {}
+        for t in table("tenants"):
+            if t["display"] == "-":
+                continue
+            key = t["key"], t["tenant"]
+            labels.append(key)
+            if t["signFloor:tile"] != "-":
+                signs[key] = t["signFloor:tile"]
+        return labels, signs
+
+    old, art = catalog(commit)
+    current, signs = catalog(None)
+    if current[:len(old)] != old:
+        raise ValueError("A previous directory ID changed")
+    if any(signs.get(key) != tile for key, tile in art.items()):
+        raise ValueError("A previous exterior tile changed")
+    print(len(old), "directory IDs and", len(art), "exterior assignments preserved")
 
 
 def audit():
@@ -115,9 +152,12 @@ def bind(by_road, map_path):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("--compare-ids", metavar="SHA", help="verify earlier label and sign IDs")
     parser.add_argument("--bind", metavar="MAP", type=Path,
                         help="write local/places-links.tsv from reviewed local/places-addresses.tsv")
     args = parser.parse_args()
     inventory = audit()
+    if args.compare_ids:
+        compare_ids(args.compare_ids)
     if args.bind:
         bind(inventory, args.bind)

@@ -99,7 +99,17 @@ Survey readSurvey(){
         string caption=r[2];
         if(through!=floor)caption+="~"+r[14];
         caption+="F   "+r[1];
-        if(r[3]!="-"&&r[3].find('/')==string::npos&&r[3].size()<=12)caption+="  "+r[3];
+        // Count visible characters for long south-street unit lists.
+        // The separators in 206-1·206-2·207 occupy two UTF-8 bytes each.
+        auto fits=[&]{
+            if(r[3].size()<=12)return true;
+            if(!b.south)return false;
+            auto glyphs=[](const string& s){
+                return std::count_if(s.begin(),s.end(),[](unsigned char c){return (c&0xc0)!=0x80;});
+            };
+            return glyphs(r[3])<=15&&glyphs(caption)+2+glyphs(r[3])<=29;
+        };
+        if(r[3]!="-"&&r[3].find('/')==string::npos&&fits())caption+="  "+r[3];
         shop.label=add(caption);
         b.directory.push_back(shop);
         return true;

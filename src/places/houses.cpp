@@ -107,7 +107,7 @@ struct ShopBay {
     bool lobby,lit;
     unsigned variant;
     int index,count;
-    bool market;
+    bool market,street;
 };
 
 // The collision shell exists before street fittings are placed. Choose the
@@ -159,7 +159,7 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
                 front.automatic=true;
             }
             positionDoor(w,q,u,front,label>=0);
-            visit(ShopBay{q,u,bay,front,label,lobby,!display||j%2==0,variant,j,n,market});
+            visit(ShopBay{q,u,bay,front,label,lobby,!display||j%2==0,variant,j,n,market,k==entrance});
         }
     }
 }
@@ -201,7 +201,7 @@ static void glaze(World& w,const Feature& f){
     const auto e=places::elevation(f,true);
     const bool study=pilot(f);
     planFronts(w,f,false,[&](const ShopBay& s){
-        const auto& [q,u,bay,front,label,lobby,lit,variant,index,count,market]=s;
+        const auto& [q,u,bay,front,label,lobby,lit,variant,index,count,market,street]=s;
         const bool south=b&&b->south;
         const bool prime=south&&label>=0&&!market;
         V v=-u.left();
@@ -277,6 +277,8 @@ static void glaze(World& w,const Feature& f){
         places::storefront(w,front,q,u,floor,label,params,trim,false,0,awning,false);
         if(lobby)places::lobby(w,q,u,floor,front,*b);
         else if(study)places::arcade(w,front,q,u,floor,label,variant,b->form==places::Form::Mixed);
+        else if(street&&f.name=="107-2"&&label<0)places::valleyWindow(w,front,q,u,floor,index);
+        else if(street&&f.name=="106-6"&&label<0)places::highvillWindow(w,front,q,u,floor,index);
         else if(south&&!prime)places::southWindow(w,front,q,u,floor,variant);
     });
 }
