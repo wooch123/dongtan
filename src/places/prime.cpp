@@ -17,25 +17,52 @@ void restaurantName(World& w,V p,V u,float width,float base,float height,int gly
 
 void flowerBox(World& w,V p,V u,float base,float width,int n){
     V v=-u.left();
+    // The sill, pots and green silhouette belong together. The tiny flowers
+    // can fall away without emptying the whole ledge at one distance.
+    w.select(p);
     w.box(p+v*.31f,u,width,.61f,base,.12f,cream);
-    for(float y:{.28f,.49f})
-        w.box(p+v*.594f,u,width,.035f,base+y,.036f,ink);
+    w.box(p+v*.61f,u,width,.058f,base+.463f,.054f,ink);
+    w.select(p,1);
+    w.box(p+v*.61f,u,width,.042f,base+.25f,.04f,ink);
     for(int j=0;j<=n;++j)
-        w.box(p+u*(width*(float(j)/n-.5f))+v*.594f,u,.026f,.029f,base+.1f,.404f,ink);
-    w.select(p,2);
+        w.box(p+u*(width*(float(j)/n-.5f))+v*.61f,u,.039f,.04f,base+.1f,.39f,ink);
     constexpr uint32_t flowers[]={0xc04c37,0xcd8a99,0xeac493,0xb44656};
     for(int j=0;j<n;++j){
-        V pot=p+u*(width*((j+.5f)/n-.5f))+v*.392f;
-        w.pole({pot,base+.12f},{pot,base+.34f},.106f,j%2?bronze:ink,7,1.34f);
-        w.pole({pot,base+.31f},{pot,base+.353f},.158f,ink,7);
-        for(int i=-1;i<=1;++i){
-            V stem=pot+u*(i*.113f);
-            float y=base+.47f+.086f*sinf(j*5.f+i*2.4f);
-            w.oval({stem,y},.12f,.119f,.101f,{0x446438,Plain},5,3);
-            w.oval({stem+v*.035f,y+.077f},.082f,.063f,.069f,{flowers[(j+i+1)%4],Plain},5,3);
-        }
+        V pot=p+u*(width*((j+.5f)/n-.5f))+v*.352f;
+        const float leaf=base+.51f+.052f*sinf(j*4.f);
+        w.select(p);
+        w.pole({pot,base+.113f},{pot,base+.387f},.135f,j%2?bronze:ink,7,1.37f);
+        w.oval({pot,leaf},.244f,.206f,.215f,{j%2?0x526936u:0x394e2bu,Plain},7,4);
+        w.select(p,1);
+        w.pole({pot,base+.341f},{pot,base+.392f},.199f,{0x985437,Stucco},7);
+        for(int i:{-1,1})
+            w.oval({pot+u*(i*.104f)+v*.119f,leaf+.103f+i*.045f},.108f,.091f,.093f,
+                   {flowers[(j+i+1)%4],Plain},5,3);
     }
-    w.select(p,1);
+}
+
+void projectingSign(World& w,V post,V u,float bottom,float height){
+    V v=-u.left(),blade=post+v*.89f;
+    // One cream housing instead of a second skin 3.5 mm from a dark box.
+    // The lettering and the floor number are 24 mm proud on both faces.
+    w.select(post);
+    w.box(blade,v,1.22f,.18f,bottom,height,cream);
+    for(float s:{-1.f,1.f}){
+        w.box(blade+v*(s*.586f),v,.058f,.218f,bottom,height,bronze);
+        V p=blade+u*(s*.114f),axis=-v*s;
+        float step=(height-.773f)/5;
+        for(int j=0;j<5;++j)
+            restaurantName(w,p,axis,.59f,bottom+.105f+(4-j)*step,step-.013f,j);
+        V a=p-axis*.425f,b=p+axis*.425f;
+        float y=bottom+height-.611f;
+        w.quad({a,y},{b,y},{b,y+.506f},{a,y+.506f},{Gyodae,Sign},
+               96/896.f,54/256.f,46/896.f,196/256.f);
+    }
+    for(float y:{bottom,bottom+height-.065f})
+        w.box(blade,v,1.248f,.229f,y,.065f,ink);
+    w.select(post,1);
+    for(float y:{bottom+.27f,bottom+height-.32f})
+        w.box(post+v*.17f,v,.34f,.115f,y,.082f,ink);
 }
 
 void secondFloor(World& w,V p,V u,float width,float y,float h){
@@ -71,14 +98,7 @@ void secondFloor(World& w,V p,V u,float width,float y,float h){
             w.oval({lamp,y+h-1.372f},.072f,.041f,.072f,warm,6,3);
         }
     }
-    V blade=front+u*(span*.5f)+v*.826f;
-    w.box(blade,v,1.24f,.165f,y+.12f,h-.31f,ink);
-    for(float side:{-1.f,1.f}){
-        V at=blade+u*(side*.086f);
-        w.face(at,-v*side,1.14f,y+.22f,h-.51f,cream);
-        for(int j=0;j<5;++j)
-            restaurantName(w,at+u*(side*.007f),-v*side,.67f,y+.33f+(4-j)*.574f,.562f,j);
-    }
+    projectingSign(w,front+u*(span*.5f),u,y+.12f,h-.31f);
 }
 }
 

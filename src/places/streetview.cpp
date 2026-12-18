@@ -252,7 +252,11 @@ void streetHeaders(Canvas& c){
                 c.text(glyph,x+448+(2*i-3)*37,y+3,51,item.ink,true,800);
             }
         }else c.text(item.text,x+448,y+4,47,item.ink,true,780);
-        if(tile==Fish){
+        if(tile==Gyodae){
+            // Outside the 2F fascia crop, above the directory strip.
+            c.rect(x+34,y,120,65,0x204644);
+            c.text(L"2F",x+94,y+4,47,0xfff0cc,true,850);
+        }else if(tile==Fish){
             tankPrint(c,x+6,y,0);
             tankPrint(c,x+718,y,1);
         }else if(tile==Parking){
