@@ -2,7 +2,7 @@
 
 namespace village::places {
 namespace {
-constexpr Paint orange(0xe55319,Steel),rib(0xf4661e,Steel),rail(0x596165,Steel),
+constexpr Paint orange(0xc74120,Steel),rib(0xba351c,Steel),rail(0x596165,Steel),
                 dark(0x252d2c,Steel),lamp(0xffdda1,Illuminated),granite(0x936c59,Granite);
 
 void crop(World& w,V p,V u,float width,float y,float h,unsigned art,int x,int top,int dx,int dy){
@@ -10,13 +10,23 @@ void crop(World& w,V p,V u,float width,float y,float h,unsigned art,int x,int to
     w.quad({a,y},{b,y},{b,y+h},{a,y+h},{art,Sign},dx/896.f,dy/256.f,x/896.f,1-(top+dy)/256.f);
 }
 
-void ribs(World& w,V q,V u,float width,float base,float height){
-    V v=-u.left();
+// Continuous folded sheet. Each fold ends at the next one's starting edge.
+// Keep its profile and the printed panels together in the base mesh.
+void ribs(World& w,V q,V u,float width,float base,float height,int folds){
+    V v=-u.left(),edge=u*(width*.5f);
     w.select(q);
-    w.box(q+v*.203f,u,width,.169f,base,height,orange);
-    w.select(q,1);
-    for(float y=.045f;y<height-.042f;y+=.132f)
-        w.box(q+v*.293f,u,width,.044f,base+y,.063f,rib);
+    V root=q+v*.284f,crest=q+v*.314f;
+    auto strip=[&](V a,float low,V b,float high,Paint m){
+        w.quad({a-edge,low},{a+edge,low},{b+edge,high},{b-edge,high},m);
+    };
+    strip(q,base+.03f,root,base,rib);
+    float pitch=height/folds;
+    for(int i=0;i<folds;++i){
+        float y=base+i*pitch,lip=y+pitch*.27f;
+        strip(root,y,crest,lip,{0x912919,Steel});
+        strip(crest,lip,root,base+(i+1)*pitch,orange);
+    }
+    strip(root,base+height,q,base+height-.03f,rib);
 }
 
 // Mount the displays on the fixed panes. Nothing extends past the clearance
@@ -25,7 +35,7 @@ void displayRack(World& w,V q,V u,float floor,bool carts){
     V v=-u.left();
     w.select(q,1);
     auto bar=[&](float x,float y,float width,float height,Paint paint){
-        w.box(q+u*x+v*.197f,u,width,.039f,floor+y,height,paint);
+        w.box(q+u*x+v*.187f,u,width,.034f,floor+y,height,paint);
     };
     if(carts){
         constexpr Paint chrome(0xb1b8b9,Steel),red(0xd92216,Plain);
@@ -64,40 +74,51 @@ void displayRack(World& w,V q,V u,float floor,bool carts){
             float h=i<0?.293f:.164f;
             for(int j=0;j<count;++j){
                 float x=i*.64f+(i>=0?.019f*(j%3-1):0),y=.22f+j*h;
-                V p=q+u*x+v*.218f;
+                V p=q+u*x+v*.217f;
                 bar(x,y,.618f,h-.009f,{i<0?0xdce4e0u:i==2?0xd89e45u:0xd5b989u,Cloth});
                 w.face(p,u,i<0?.592f:.324f,floor+y+.023f,h*.62f,
                        {i<0?0x29508bu:i==2?0xa23f18u:0x915234u,Plain});
-                w.select(q,2);
-                w.face(p+v*.002f,u,.211f,floor+y+h*.36f,.027f,{0xe7d69d,Plain});
-                w.face(p+v*.002f,u,.547f,floor+y+h*.84f,.014f,{i<0?0x4b99cau:0xaf8751u,Plain});
-                w.select(q,1);
+                if(i<0)w.face(p,u,.547f,floor+y+h*.78f,.033f,{0x4b99ca,Plain});
             }
         }
     }
 }
 
-void marketShade(World& w,V q,V u,float width,float y){
-    V v=-u.left(),a=q+v*.29f,b=q+v*1.30f,edge=u*(width*.5f);
+// One connected fabric profile. The hem occupies its own part of the
+// valance instead of a thin strip intersecting the face of another box.
+void shopShade(World& w,V q,V u,float width,float y,int art){
+    const bool market=art==53,tofu=art==54;
+    const float reach=market?1.30f:tofu?1.55f:.98f;
+    const float lip=y+(market?2.77f:tofu?2.71f:2.84f),root=y+(market?3.19f:3.11f);
+    const float drop=market?.176f:tofu?.245f:.168f;
+    const Paint cloth(market?0x12837du:tofu?0x802f29u:0x60443au,Cloth);
+    const Paint seam(market?0x0d726du:tofu?0x923f35u:0x684a40u,Cloth);
+    const Paint hem(market?0x96bdb0u:0xe0c8a2u,Cloth);
+    V v=-u.left(),a=q+v*.304f,b=q+v*reach,edge=u*(width*.5f);
     w.select(q);
-    w.quad({b-edge,y+2.77f},{b+edge,y+2.77f},{a+edge,y+3.19f},{a-edge,y+3.19f},{0x12837d,Cloth});
-    w.box(b,u,width,.042f,y+2.60f,.172f,{0x09514d,Cloth});
+    int panels=max(3,int(width/.96f));
+    for(int i=0;i<panels;++i){
+        V l=u*(width*(float(i)/panels-.5f)),r=u*(width*(float(i+1)/panels-.5f));
+        Paint canvas=i%2?seam:cloth;
+        float low=lip-drop;
+        w.quad({b+l,lip},{b+r,lip},{a+r,root},{a+l,root},canvas);
+        w.quad({b+l,low+.039f},{b+r,low+.039f},{b+r,lip},{b+l,lip},market?Paint(0x09514d,Cloth):canvas);
+        w.quad({b+l,low},{b+r,low},{b+r,low+.039f},{b+l,low+.039f},hem);
+    }
+    if(!market)for(float s:{-1.f,1.f}){
+        V end=edge*s;
+        w.tri({a+end,root},{a+end,lip},{b+end,lip},cloth);
+    }
     w.select(q,1);
-    w.box(b+v*.026f,u,width,.025f,y+2.752f,.019f,{0xc4c9b8,Steel});
-    w.box(a+v*.22f,u,width-.18f,.087f,y+3.012f,.042f,lamp);
-    w.box(a+v*.115f,u,width,.25f,y+3.135f,.095f,rail);
-    w.box(a+v*.248f,u,width,.028f,y+3.139f,.029f,{0xc5d8ca,Steel});
-    w.box(b+v*.027f,u,width,.02f,y+2.61f,.022f,{0x6b9b91,Cloth});
-    w.select(q,2);
-    for(int i=0;i<5;++i){
-        V offset=u*(width*(i/5.f-.5f));
-        w.pole({a+offset,y+3.19f},{b+offset,y+2.77f},.013f,{0x57a19a,Cloth},4);
-        if(i==0||i==3){
-            V joint=a+offset+v*.42f+u*.14f;
-            w.pole({a+offset,y+2.65f},{joint,y+2.83f},.025f,rail,5);
-            w.pole({joint,y+2.83f},{b+offset,y+2.74f},.021f,rail,5);
-            w.box(joint,u,.082f,.095f,y+2.79f,.091f,dark);
-        }
+    w.box(b-v*.054f,u,width-.046f,.064f,lip-.077f,.064f,rail);
+    w.box(a,u,width-.046f,.144f,root-.129f,.113f,rail);
+    if(market)w.box(a+v*.22f,u,width-.18f,.087f,y+3.012f,.042f,lamp);
+    for(float s:{-1.f,1.f}){
+        V offset=u*(s*(width*.5f-.235f));
+        V joint=(a+b)*.5f+offset-u*(s*.18f);
+        w.pole({a+offset,lip-.11f},{joint,lip+.036f},.027f,rail,5);
+        w.pole({joint,lip+.036f},{b+offset-v*.054f,lip-.04f},.024f,rail,5);
+        w.box(joint,u,.084f,.088f,lip-.004f,.087f,dark);
     }
 }
 }
@@ -105,43 +126,48 @@ void marketShade(World& w,V q,V u,float width,float y){
 void marketBay(World& w,const Block& b,const Front& front,V q,V u,float bay,float floor,
                int index,int count,bool entrance,unsigned room){
     V v=-u.left();
-    ribs(w,q,u,bay,floor+3.10f,1.72f);
+    // Level the long metal courses at the wall midpoint. Sampling the
+    // sidewalk separately at each bay leaves a step in every fold.
+    V wall=q+u*(bay*((count-1)*.5f-index));
+    const float datum=w.ground(wall)+.036f,run=bay*count;
+    if(!index)ribs(w,wall,u,run,datum+3.10f,1.72f,9);
     if(v.z<.88f){
         // Only the east wall has photographic evidence for food panels.
         // Do not turn the other elevations into independent businesses.
-        w.select(q);
-        w.box(q+v*.126f,u,bay,.18f,floor-.17f,3.27f,orange);
-        ribs(w,q,u,bay,floor+.04f,.83f);
+        if(!index){
+            w.select(wall);
+            w.box(wall+v*.126f,u,run,.18f,datum-.23f,3.33f,orange);
+            ribs(w,wall,u,run,datum+.055f,.805f,4);
+        }
         if(v.x>.88f){
-            w.select(q,1);
-            w.box(q+v*.184f,u,bay,.267f,floor-.176f,.24f,{0x625b53,Granite});
-            // Continue the red folded metal trim to both corner returns.
-            for(float h:{.83f,3.063f})
-                w.box(q+v*.31f,u,bay,.063f,floor+h,.045f,{0x933619,Steel});
-            for(int i=0;i<3;++i)
-                w.box(q+v*.32f,u,bay,.042f,floor+.22f+i*.245f,.058f,{0xb5361d,Steel});
+            // Single recessed red frame per run. Adjacent posters share a
+            // mullion instead of nearly touching pairs of narrow boxes.
+            if(!index){
+                w.box(wall+v*.184f,u,run,.267f,datum-.236f,.30f,{0x625b53,Granite});
+                w.box(wall+v*.218f,u,run,.161f,datum+.86f,2.24f,rib);
+                for(float h:{.851f,3.041f})
+                    w.box(wall+v*.311f,u,run,.066f,datum+h,.068f,{0x882819,Steel});
+            }
+            w.select(q);
             if(!index||index==count-1){
                 V corner=q+u*((index?1.f:-1.f)*(bay*.5f-.047f));
-                w.box(corner+v*.245f,u,.107f,.212f,floor+.065f,4.732f,{0xb73117,Steel});
+                w.box(corner+v*.245f,u,.107f,.212f,datum+.065f,4.732f,{0xb73117,Steel});
             }
             const float pitch=bay/3.f;
             for(int j=0;j<3;++j){
                 V panel=q+u*((j-1)*pitch);
-                w.select(q);
-                w.box(panel+v*.208f,u,pitch-.05f,.16f,floor+.86f,2.25f,rib);
                 constexpr int panels[]={0,1,2,5,3,4};
                 int kind=panels[(index*3+j)%std::size(panels)];
-                crop(w,panel+v*.301f,u,pitch-.133f,floor+.945f,2.08f,
-                     54+kind/4,kind%4*224+4,164,216,88);
-                w.select(q,1);
-                for(float side:{-1.f,1.f})
-                    w.box(panel+u*((pitch*.5f-.04f)*side)+v*.286f,u,.062f,.092f,floor+.86f,2.22f,rib);
+                crop(w,panel+v*.321f,u,pitch-.162f,datum+.945f,2.064f,
+                     54+kind/4,kind%4*224+8,167,208,82);
+                if(j||index)
+                    w.box(panel-u*(pitch*.5f)+v*.309f,u,.088f,.07f,datum+.914f,2.132f,rib);
             }
             if(index==count-1){
                 V end=q+u*(bay*.205f)+v*.345f;
-                w.box(end,u,bay*.565f,.047f,floor+3.19f,1.39f,orange);
-                crop(w,end+v*.037f,u,bay*.55f,floor+3.68f,.85f,53,6,75,884,122);
-                crop(w,end+v*.037f,u,bay*.54f,floor+3.22f,.37f,53,196,205,504,48);
+                w.box(end,u,bay*.565f,.047f,datum+3.19f,1.39f,orange);
+                crop(w,end+v*.047f,u,bay*.55f,datum+3.68f,.85f,53,6,75,884,122);
+                crop(w,end+v*.047f,u,bay*.54f,datum+3.22f,.37f,53,196,205,504,48);
             }
         }else{
             w.select(q,1);
@@ -162,10 +188,10 @@ void marketBay(World& w,const Block& b,const Front& front,V q,V u,float bay,floa
             plaque(w,board+v*.032f,u,1.33f,floor+1.68f-step*(i+1),step-.018f,b.directory[i].label);
     }
     storefront(w,f,q,u,floor,3,room,0x243732,false,0,false,false);
-    marketShade(w,q,u,bay,floor);
+    shopShade(w,q,u,bay,datum,53);
     if(entrance){
         w.select(q);
-        crop(w,q+v*.343f,u,min(6.44f,bay-.12f),floor+3.37f,1.30f,53,6,75,884,122);
+        crop(w,q+v*.343f,u,min(6.44f,bay-.12f),datum+3.37f,1.30f,53,6,75,884,122);
         w.select(q,1);
         for(int j=-1;j<=1;++j){
             V foot=q+u*(j*2.36f)+v*.23f,head=foot+v*.48f;
@@ -199,8 +225,8 @@ void marketBay(World& w,const Block& b,const Front& front,V q,V u,float bay,floa
             float x=mid+(i-1)*.63f;
             V at=q+u*x+v*.19f;
             w.face(at,u,.545f,floor+1.78f,.48f,{0xefe7d1,Plain});
-            w.face(at+v*.008f,u,.538f,floor+2.15f,.106f,{0xb22f16,Plain});
-            crop(w,at+v*.01f,u,.473f,floor+1.82f,.29f,54,i*224+4,164,216,88);
+            w.face(at+v*.024f,u,.538f,floor+2.15f,.106f,{0xb22f16,Plain});
+            crop(w,at+v*.024f,u,.473f,floor+1.82f,.29f,54,i*224+4,164,216,88);
         }
     }
 }
@@ -212,27 +238,28 @@ void primeFascia(World& w,V p,V u,float span,float floor,int art){
     if(art==21){
         float width=min(4.14f,span*.76f);
         w.box(p+v*.361f,u,width+.04f,.084f,floor+3.276f,1.11f,granite);
-        w.face(p+v*.411f,u,width,floor+3.29f,1.08f,{21,Sign});
+        w.face(p+v*.427f,u,width,floor+3.29f,1.08f,{21,Sign});
     }else{
         crop(w,p+v*.39f,u,min(span-.04f,7.68f),floor+3.25f,1.105f,art,6,73,884,80);
     }
+    if(art==54||art==55)shopShade(w,p,u,span*.986f,floor,art);
     w.select(p,1);
     w.box(p+v*.391f,u,span,.082f,floor+4.423f,.066f,dark);
     w.box(p+v*.379f,u,span,.095f,floor+3.128f,.041f,rail);
     for(float s:{-1.f,1.f}){
         V jamb=p+u*(s*(span*.5f-.086f));
         w.box(jamb+v*.112f,u,.16f,.21f,floor-.055f,3.169f,granite);
-        for(int j=0;j<=5;++j)
-            w.box(jamb+v*.219f,u,.158f,.01f,floor+.51f*j,.013f,rail);
+        for(int j=1;j<=4;++j)
+            w.face(jamb+v*.232f,u,.158f,floor+.61f*j,.026f,rail);
     }
     if(art==54){
         // Keep the illustrated transom on the fixed panes below the valance.
         for(int j=0;j<6;++j){
             float pitch=(span*.5f-1.36f)/3;
             V panel=p+u*((j<3?-1.f:1.f)*(1.13f+(j%3+.5f)*pitch))+v*.246f;
-            w.box(panel,u,pitch,.044f,floor+2.145f,.361f,dark);
+            w.box(panel,u,pitch-.012f,.044f,floor+2.145f,.361f,dark);
             int cell=j==0||j==2?1:j==4?0:6;
-            crop(w,panel+v*.026f,u,pitch-.032f,floor+2.182f,.292f,
+            crop(w,panel+v*.044f,u,pitch-.048f,floor+2.182f,.292f,
                  54+cell/4,4+224*(cell%4),164,216,88);
         }
         for(int j=0;j<3;++j){
@@ -248,18 +275,13 @@ void primeFascia(World& w,V p,V u,float span,float floor,int art){
             w.box(glass+v*.193f,u,span*.32f,.034f,floor+1.16f,.026f,{0xa8251e,Steel});
             for(int j=0;j<2;++j){
                 V card=glass+u*((j-.5f)*.66f);
-                w.box(card+v*.205f,u,.646f,.039f,floor+1.31f,.76f,{0xd9d3bd,Plain});
-                crop(w,card+v*.231f,u,.574f,floor+1.59f,.41f,55,452,164,216,88);
-                w.face(card+v*.231f,u,.49f,floor+1.42f,.068f,{0x93261c,Plain});
+                w.box(card+v*.191f,u,.646f,.039f,floor+1.31f,.76f,{0xd9d3bd,Plain});
+                crop(w,card+v*.232f,u,.574f,floor+1.59f,.41f,55,452,164,216,88);
+                w.face(card+v*.232f,u,.49f,floor+1.42f,.068f,{0x93261c,Plain});
             }
         }
     }else if(art==55){
         w.box(p+v*.186f,u,span,.055f,floor+.17f,.43f,{0x644334,Wood});
-        V edge=u*(span*.493f),a=p+v*.31f,b=p+v*.98f;
-        w.quad({b-edge,floor+2.84f},{b+edge,floor+2.84f},
-               {a+edge,floor+3.11f},{a-edge,floor+3.11f},{0x60443a,Cloth});
-        w.box(b,u,span*.986f,.035f,floor+2.68f,.168f,{0x48332c,Cloth});
-        w.box(b+v*.022f,u,span*.986f,.011f,floor+2.813f,.013f,{0xc3ab89,Steel});
         for(int i=0;i<4;++i){
             V at=p+u*((i-1.5f)*span*.236f);
             w.box(at+v*.413f,u,.233f,.18f,floor+4.39f,.104f,dark);

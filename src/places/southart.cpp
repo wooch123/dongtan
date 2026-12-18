@@ -32,23 +32,23 @@ void printProduce(Canvas& c,int x,int y,int kind){
             float sheen=powf(max(0.f,.87f*z-.38f*a-.31f*b),32)*74;
             unsigned tint=base;
             if(type==Melon){
-                float stripe=sinf(25*atan2f(a,z)+.44f*sinf(b*24)+1.5f*n);
+                float stripe=sinf(18*atan2f(a,z)+.44f*sinf(b*17)+.65f*n);
                 tint=stripe>.1f?0x26652b:stripe>-.25f?0x7c9b31:0xa9c64b;
             }else if(type==Meat){
-                float vein=fabsf(sinf((b+.27f*a+.06f*sinf(a*11)+n*.038f)*18));
+                float vein=fabsf(sinf((b+.27f*a+.06f*sinf(a*11)+n*.021f)*12));
                 if(r>.88f||vein<.11f)tint=0xffd3b0;
                 else if(vein<.34f)tint=0xdf7763;
                 sheen*=.16f;
             }else if(type==Fish){
                 tint=b<-.27f?0x42687c:b<.1f?0x89a6a4:0xffe5c3;
                 if(a<-.58f&&a>-.76f&&fabsf(b+.09f)<.29f)tint=0x0e1c1f;
-                sheen+=22*sinf(i*1.8f+j*.83f);
+                sheen+=10*sinf(i*.62f+j*.41f);
             }else if(type==Leafy||type==Cabbage){
-                float fibre=type==Leafy?b*12:r*41+2*sinf(atan2f(a,b)*8);
+                float fibre=type==Leafy?b*8:r*25+1.6f*sinf(atan2f(a,b)*6);
                 if(sinf(fibre+n)>.62f)tint=type==Leafy?0x91b744:0xe9cd75;
                 sheen*=.23f;
             }
-            dst[j*c.w+i]=colour(tint,l*(.89f+.21f*n),sheen);
+            dst[j*c.w+i]=colour(tint,l*(.94f+.12f*n),sheen);
         }
     };
     for(int j=0;j<96;++j)for(int i=0;i<224;++i)
@@ -60,7 +60,7 @@ void printProduce(Canvas& c,int x,int y,int kind){
         }
     }else if(kind==3){
         for(int j=0;j<8;++j)stamp(j%2?207:14,j*15,45,26,.09f,j%3?0xef8d15:0xe8c738);
-        stamp(108,52,83,54,.03f,0,Melon);
+        stamp(108,52,88,42,.03f,0,Melon);
     }else if(kind==1){
         for(int i=0;i<3;++i)stamp(48+55*i,57-9*i,56,39,-.28f,i==1?0xcf271a:0xb12319,Meat);
         for(int i=0;i<3;++i)stamp(164+22*i,87-6*i,23,13,.1f,0xc92213);
@@ -107,8 +107,8 @@ void southSigns(Canvas& c){
     c.text(L"Nice to",x+162,cu+73,65,0x573280,true,900);
     c.text(L"CU",x+449,cu+3,177,0x3b1c60,true,900);
     c.text(L"CU",x+442,cu-4,177,0xe2d6fc,true,900);
-    c.rect(x,y+70,895,132,0xe4551c);
-    for(int j=75;j<200;j+=17)c.line(x,y+j,x+895,y+j,0xb23b15,5);
+    c.rect(x,y+70,895,132,0xc74120);
+    for(int j=82;j<200;j+=23)c.line(x,y+j,x+895,y+j,0xa8351c,5);
     c.rect(x+54,y+82,113,107,0xf6eee0,8);
     c.rect(x+67,y+93,86,58,0xc12514,7);
     c.text(L"FUTURE",x+110,y+97,19,0xfff9ef,true,900);
@@ -145,7 +145,9 @@ void southSigns(Canvas& c){
         uint32_t& pixel=c.pixels[(y+160+j)*c.w+x+896+i];
         float dx=(i%224-96)/111.f,dy=(j-40)/48.f;
         seed=seed*1664525u+1013904223u;
-        float shade=.96f-.26f*(dx*dx+dy*dy)+.20f*((seed>>24)/255.f-.5f);
+        // Coarser, quieter print on the six full-height food panels.
+        float grain=i<6*224?.072f:.20f;
+        float shade=.96f-.26f*(dx*dx+dy*dy)+grain*((seed>>24)/255.f-.5f);
         auto channel=[&](int shift){return min(255u,unsigned(((pixel>>shift)&255)*shade))<<shift;};
         pixel=channel(0)|channel(8)|channel(16);
     }

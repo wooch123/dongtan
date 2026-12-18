@@ -60,6 +60,8 @@ struct FrameMarks {
 void packShaders();
 struct Renderer{
     HWND window{};
+    UINT syncInterval=0;
+    void (*frameTag)(Renderer&){}; // Optional QA marker on this swap chain only.
     ComPtr<ID3D11Device> device;
     ComPtr<ID3D11DeviceContext> ctx;
     ComPtr<IDXGISwapChain> swap;

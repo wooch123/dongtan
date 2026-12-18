@@ -138,6 +138,85 @@ bool clearView(const places::Door& door,float height){
     }
     return true;
 }
+// Inspect emitted mesh, including the two side faces of the Prime blade.
+// A board must not lose its print with a detail cut, or have a backing
+// within a few millimetres of its print at oblique viewing angles.
+void southDisplays(const Feature& f,bool market){
+    size_t k=places::frontage(world,f,{1,0});
+    if(k==f.pts.size()){check(false,"east display wall missing");return;}
+    V a=f.pts[k],b=f.pts[(k+1)%f.pts.size()],u=(b-a).unit(),v=-u.left();
+    float width=(b-a).len();
+    struct Face {V p,axis;float half,lo,hi;};
+    vector<Face> surfaces,prints;
+    int floors[2]{},letters[2]{},folds=0;
+    float canopy=0;
+    for(const auto& [key,batch]:world.batches){
+        const auto& ids=batch.idx;
+        for(size_t j=0;j+5<ids.size();j+=3){
+            if(ids[j]!=ids[j+3]||ids[j+2]!=ids[j+4]||ids[j+5]!=ids[j]+3)continue;
+            const auto& l=batch.vert[ids[j]];
+            const auto& r=batch.vert[ids[j+1]];
+            const auto& top=batch.vert[ids[j+5]];
+            if(l.p.y!=r.p.y||l.p.y>=top.p.y)continue;
+            V p=(l.p.flat()+r.p.flat())*.5f;
+            if((p-nearest(p,a,b)).len()>1.7f)continue;
+            float h=l.p.y-world.ground(p);
+            if(h<0||h>8.6f)continue;
+            V span=r.p.flat()-l.p.flat(),rise=top.p.flat()-l.p.flat();
+            if(market&&l.color==Paint(0x912919,Steel).code()&&dot(span,u)>4){
+                check(batch.detail==0&&dot(rise,v)>.02f&&fabsf(dot(span,u)-width)<.002f,
+                      "market rib detail cut, flat overlay or stepped seam");
+                ++folds;
+            }
+            if(!market&&(l.color>>24)==Cloth&&dot(rise,v)<-1.f&&dot(span,u)>.25f){
+                check(batch.detail==0&&h>2.5f&&h<3,"Prime canopy clearance or detail cut");
+                canopy+=dot(span,u);
+            }
+            if(rise.len()>.001f||span.len()<.035f)continue;
+            Face face{p,span.unit(),span.len()*.5f,l.p.y,top.p.y};
+            if((l.color>>24)!=Sign){surfaces.push_back(face);continue;}
+            int tile=l.color&0xffffff;
+            if(market){
+                if((tile!=54&&tile!=55)||top.p.y-l.p.y<1.9f)continue;
+                check(dot(face.axis,u)>.999f&&h<1.2f&&l.uv.z>=6/256.f&&top.uv.z<=90/256.f,
+                      "market print orientation or atlas bleed");
+            }else{
+                if(h<4.7f||fabsf(dot(face.axis,v))<.99f)continue;
+                int side=dot(face.axis,v)>0;
+                if(tile==places::Gyodae&&h>7.4f)++floors[side];
+                else if(tile==55&&h<7.4f)++letters[side];
+                else continue;
+            }
+            check(batch.detail==0,"primary south sign disappears at detail cut");
+            prints.push_back(face);
+        }
+    }
+    if(market){
+        int bays=max(1,int(width/6.5f));
+        check(int(prints.size())==3*bays&&folds==13,"market food or fold coverage");
+        for(const auto& p:prints)
+            check(fabsf(p.lo-prints.front().lo)<.001f,"market panel seam");
+    }else{
+        for(int i=0;i<2;++i)check(floors[i]==1&&letters[i]==5,"Prime projecting sign face");
+        check(canopy>width*.25f&&canopy<width*.36f,"Prime awning missing or duplicated");
+    }
+    float minGap=1.f;
+    for(auto print:prints){
+        V normal=-print.axis.left();
+        float gap=1.f;
+        for(auto s:surfaces){
+            if(s.hi<print.lo||s.lo>print.hi||fabsf(dot(s.axis,print.axis))<.999f)continue;
+            V d=print.p-s.p;
+            if(fabsf(dot(d,print.axis))>=s.half+print.half-.001f)continue;
+            float depth=dot(d,normal);
+            if(depth>=-.001f)gap=min(gap,depth);
+        }
+        check(gap>.016f&&gap<.05f,"south print flush or detached from backing");
+        minGap=min(minGap,gap);
+    }
+    std::cout<<(market?"market":"Prime")<<" printed faces "<<prints.size()<<" min backing gap "<<minGap<<'\n';
+}
+
 void southStreet(){
     const auto doors=places::southDoors(world),repeat=places::southDoors(world);
     static World empty;
@@ -162,6 +241,7 @@ void southStreet(){
     for(const auto& f:world.data){
         if(f.type!='B'||(f.name!="103-7"&&f.name!="104-6"))continue;
         const bool market=f.name=="103-7";
+        southDisplays(f,market);
         ++linked;
         auto door=std::find_if(doors.begin(),doors.end(),[&](const auto& d){return d.art==(market?53:54);});
         if(door==doors.end()){check(false,"missing south API door");continue;}

@@ -714,7 +714,8 @@ void Renderer::render(World& w,const Player& player,float time,bool map,bool pau
     if(!geometry.checked)geometry.prepare(device.Get(),ctx.Get());
     if(save)shot(save);
     else if(present){
-        HRESULT hr=swap->Present(0,0);
+        if(frameTag)frameTag(*this);
+        HRESULT hr=swap->Present(paused?0:syncInterval,0);
         if(trace){trace->afterPresent=FrameClock::now();trace->presented=hr;}
         check(hr);
     }
