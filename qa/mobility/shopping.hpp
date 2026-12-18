@@ -6,7 +6,7 @@ inline bool shopping(World& w){
     auto& lot=w.crowd->aisle;
     int checks=0,events=0,fail=0;
     float minCar=100,minDoor=100,maxSpeed=0;
-    for(int model:{0,1,2,5}){
+    for(bool spare:{false,true})for(int model:{0,1,2,5}){
         auto key=templatesBase+cabinMesh(model);
         const auto& frame=w.batches.at(key);
         const auto& panel=w.batches.at(key+1);
@@ -15,7 +15,7 @@ inline bool shopping(World& w){
         // A-only builds can have no surveyed door until B is integrated.
         if(!lot.shopper.shop.art)continue;
         Driver c{};c.model=model;c.id=model+11;
-        Axle axle=lot.plan.reverse.nodes.back().pose;
+        Axle axle=(spare==lot.second?lot.plan:lot.standby).reverse.nodes.back().pose;
         seatDriver(w,c,axle.centre(cars[model].rear),axle.forward);
         Shopper s=lot.shopper;
         s.begin(w,c);
@@ -70,7 +70,61 @@ inline bool shopping(World& w){
     }
     std::cout<<"Shopper samples "<<checks<<", pauses "<<events<<", max speed "<<maxSpeed
              <<", upright gap car "<<minCar<<", panel "<<minDoor<<", errors "<<fail<<"\n";
-    return !fail&&(!lot.shopper.shop.art||(events==100&&checks>20000&&maxSpeed<1.8f&&minCar>.34f&&minDoor>.28f));
+    return !fail&&(!lot.shopper.shop.art||(events==200&&checks>40000&&maxSpeed<1.8f&&minCar>.34f&&minDoor>.28f));
+}
+// The same through traffic sees the bay free, already in use by a
+// pedestrian, and obstructed after the turn has been reserved.
+inline bool pairedTrips(World& w){
+    auto& a=w.crowd->aisle;
+    const V spot{lot2::spareX,lot2::wheelStop+1.76f};
+    const auto& lane=w.lanes[lot2::lane];
+    int failures=0;
+    for(int mode:{0,1,2}){
+        Audit lot;
+        int held=0,passes=0,offers=0,started=0,returned=0;
+        bool stopped=false;
+        int through=-1;
+        float line=0;
+        w.lastTime=-1;
+        for(int i=0;i<=600*30;i++){
+            V observer{};
+            if(mode==1||(i&&mode==2&&a.second&&a.staged>=0&&!stopped))observer=spot;
+            w.simulate(i/30.f,observer);
+            lot.inspect(w,1.f/30);
+            if(w.touchesCar(observer)||!w.clear(observer,.287f)){++failures;break;}
+            if(a.offer>0){
+                ++offers;
+                for(const auto& c:w.fleet)if(c.route==lot2::lane&&c.id!=a.owner&&!c.hidden){
+                    float entry=lane.onRoad(a.standby.enter.at(0).centre(cars[c.model].rear));
+                    if(through<0&&entry-c.s>.1f&&entry-c.s<=16){
+                        through=c.id;line=entry;
+                    }
+                }
+            }
+            // A car can cross the entry line just after the offer
+            // expires. Track its identity until it passes the entrance.
+            if(through>=0){
+                auto& c=w.fleet[through];
+                if(c.s>=line+.7f&&c.s<line+2&&c.speed>1&&a.onRoad(through)){
+                    ++passes;through=-1;
+                }
+            }
+            if(a.second&&a.staged>=0&&a.hold==Hold::Player&&w.fleet[a.owner].speed<.01f)
+                if(++held>=60)stopped=true;
+            if(a.second&&a.phase==ParkingPhase::Parked){
+                if(a.shopper.id>=0)started=a.owner+1;
+                else if(started==a.owner+1){++returned;started=0;}
+            }
+        }
+        if(!offers||!lot.report())++failures;
+        if(mode==1){
+            if(lot.pairs||lot.resumed||!passes)++failures;
+        }else if(!lot.pairs||lot.resumed<2||!returned||(mode==2&&!stopped))++failures;
+        std::cout<<"Two bays case "<<mode<<", pairs "<<lot.pairs<<", through cars "<<passes
+                 <<", yielded "<<held<<", spare visits completed "<<returned<<", failures "<<failures<<"\n";
+    }
+    w.lastTime=-1;
+    return !failures;
 }
 // Exercise the actual player controller against the moving panel and
 // the pedestrian. No respawn, input injection or skipped return phase.

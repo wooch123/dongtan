@@ -19,11 +19,11 @@ inline float segmentGap(V p,V u,V a,V b,float radius){
     if(half.len()>.0001f)dMin=max(dMin,gap(half.left().unit()));
     return dMin-radius;
 }
-inline bool sweep(const World& w,bool residential=false){
+inline bool sweep(const World& w,bool residential=false,bool spare=false){
     ParkingPlan plan;
     Portal portal;
     if(residential)portal.build(w,plan);
-    else plan.build(w.lanes[lot2::lane]);
+    else plan.build(w.lanes[lot2::lane],spare?lot2::spareX:lot2::stallX);
     V centre=residential?portal.road.at(36,-10):V{-24,-20};
     vector<Barrier> obstacles;
     for(auto& b:w.barriers)if((nearest(centre,b.a,b.b)-centre).len()<(residential?56:23))obstacles.push_back(b);
@@ -51,6 +51,13 @@ inline bool sweep(const World& w,bool residential=false){
                     float d=segmentGap(p,u,b.a,b.b,b.r);
                     if(d<clearance){clearance=d;obstacle=nearest(p,b.a,b.b);where=p;}
                 }
+                // During a handover one whole car is already stopped
+                // beside the swept path. Check all four rear offsets.
+                if(!residential)for(int neighbour:{0,1,2,5}){
+                    V stall{spare?lot2::stallX:lot2::spareX,lot2::wheelStop+.42f+cars[neighbour].rear};
+                    float d=bodyGap(p,u,stall,{0,1});
+                    if(d<clearance){clearance=d;obstacle=stall;where=p;}
+                }
                 for(float x:{-.74f,.74f})for(float z:{-car.rear,car.front})
                     if(w.pixel(p+u*z+u.left()*x).asphalt<120)++errors;
                 if(i){
@@ -67,10 +74,10 @@ inline bool sweep(const World& w,bool residential=false){
         if(residential){
             V u=plan.reverse.nodes.back().pose.forward;
             if((parked-u*car.rear-portal.stall).len()>.001f||car.rear+2.345f>4.01f)++errors;
-        }else if(fabsf(parked.x-lot2::stallX)>.01f||parked.z-2.345f< -29.9f||parked.z+2.345f> -24.69f||
+        }else if(fabsf(parked.x-(spare?lot2::spareX:lot2::stallX))>.01f||parked.z-2.345f< -29.9f||parked.z+2.345f> -24.69f||
             parked.z-car.rear-lot2::wheelStop<.395f)++errors;
     }
-    std::cout<<(residential?"Gate":"Lot")<<" sweep "<<samples<<" bodies, clearance "<<clearance<<" m, inner lock "<<maxLock
+    std::cout<<(residential?"Gate":spare?"Spare":"Lot")<<" sweep "<<samples<<" bodies, clearance "<<clearance<<" m, inner lock "<<maxLock
              <<" deg, rear slip "<<slip*1000<<" mm, errors "<<errors<<"\n";
     if(clearance<.18f)std::cout<<"Closest obstacle "<<obstacle.x<<","<<obstacle.z<<" body "<<where.x<<","<<where.z<<"\n";
     return !errors&&clearance>.18f&&maxLock<=38&&slip<.0004f;
@@ -113,7 +120,9 @@ struct Audit {
     bool residential=false;
     int lifts=0,closed=0,readers=0;
     float lastIn=0,lastOut=0;
-    int alighted=0,visits=0,boarded=0;
+    int alighted=0,visits=0,boarded=0,heldId=-1,pairs=0,resumed=0;
+    V heldPos;
+    bool pendingVisit=false;
     float hingeClearance=100,sideClearance=100;
     V shopperAt;
     bool seen=false,atDoor=false;
@@ -167,10 +176,35 @@ struct Audit {
         // next reservation. Check the outgoing car before changing IDs.
         if(id>=0&&a.owner!=id){
             const auto& c=w.fleet[id];
-            if(phase!=ParkingPhase::Depart||(c.center()-prior).len()>dt*3.45f+.009f||
-               (w.lanes[c.route].point(c.s)-c.center()).len()>.02f)++errors;
-            ++rejoined;
+            if(a.staged==id){
+                if((c.center()-prior).len()>dt*1.7f+.009f)++errors;
+                if(phase==ParkingPhase::Reverse){
+                    ++parked;pendingVisit=true;
+                }else if(phase==ParkingPhase::Parked)++pairs;
+                else ++errors;
+            }else{
+                if(phase!=ParkingPhase::Depart||(c.center()-prior).len()>dt*3.45f+.009f||
+                   (w.lanes[c.route].point(c.s)-c.center()).len()>.02f)++errors;
+                ++rejoined;
+            }
             id=-1;phase=ParkingPhase::Free;
+        }
+        if(heldId>=0){
+            const auto& hold=w.fleet[heldId];
+            if((hold.center()-heldPos).len()>.001f||hold.hidden||hold.speed>.001f)++errors;
+            if(a.staged!=heldId){
+                if(a.owner!=heldId||a.phase!=ParkingPhase::Parked)++errors;
+                id=heldId;prior=heldPos;phase=ParkingPhase::Parked;
+                if(a.second)pendingVisit=false;
+                ++resumed;
+            }
+        }
+        heldId=a.staged;
+        if(heldId>=0){
+            const auto& hold=w.fleet[heldId];
+            V at=a.standby.reverse.nodes.back().pose.centre(cars[hold.model].rear);
+            if((hold.center()-at).len()>.005f||a.onRoad(heldId)||!hold.parked()||!a.controls(heldId))++errors;
+            heldPos=hold.center();
         }
         if(a.owner<0)return;
         const auto& c=w.fleet[a.owner];
@@ -199,6 +233,7 @@ struct Audit {
         for(const auto& p:w.crowd->people)person=min(person,personGap(c,p.p));
     }
     bool report()const{
+        if(pairs)std::cout<<"Paired arrivals "<<pairs<<" resumed "<<resumed<<" pending "<<pendingVisit<<"\n";
         if(alighted)std::cout<<"Driver visits started "<<alighted<<" reached "<<visits<<" boarded "<<boarded
             <<" upright min car "<<sideClearance<<" m, panel "<<hingeClearance<<" m\n";
         if(residential)std::cout<<"Boom lifts "<<lifts<<", closed "<<closed<<", reader stops "<<readers<<"\n";
@@ -206,7 +241,7 @@ struct Audit {
                  <<", stopped samples pedestrian "<<walkerStops<<", merge "<<roadStops
                  <<", min car "<<gap<<" m, walker "<<person<<" m, errors "<<errors<<"\n";
         return (!residential||(lifts>=rejoined*2&&closed>=rejoined*2&&readers>0))&&
-               (!alighted||(alighted==parked&&visits>=boarded&&boarded>=rejoined))&&
+               (!alighted||(alighted+int(pendingVisit)==parked&&visits>=boarded&&boarded>=rejoined))&&
                rejoined>=3&&parked>=rejoined&&walkerStops>0&&gap>.25f&&person>.65f&&!errors;
     }
 };

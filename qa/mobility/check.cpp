@@ -155,6 +155,7 @@ int main(int argc,char** argv){
     ok&=parking.report();
     ok&=mobility::parkingQA::shopping(w);
     if(w.crowd->aisle.shopper.shop.art==53){
+        ok&=mobility::parkingQA::pairedTrips(w);
         // Previously could deadlock in the strip behind the bumper.
         ok&=mobility::parkingQA::visitorTrials(w,5,10);
         ok&=mobility::parkingQA::visitorTrials(w,5,60);
@@ -163,6 +164,7 @@ int main(int argc,char** argv){
     ok&=mobility::parkingQA::testArms(w);
     ok&=mobility::parkingQA::sweep(w,true);
     ok&=mobility::parkingQA::sweep(w);
+    ok&=mobility::parkingQA::sweep(w,false,true);
     ok&=mobility::parkingQA::obstruction(w);
     ok&=mobility::parkingQA::obstruction(w,true);
     ok&=mobility::parkingQA::encounters(w);

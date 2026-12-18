@@ -54,7 +54,7 @@ void Path::bend(V corner,V incoming,V outgoing,float radius){
     }
 }
 
-void ParkingPlan::build(const Lane& lane){
+void ParkingPlan::build(const Lane& lane,float stallX){
     using namespace lot2;
     const V north{0,1},east{1,0};
     V a=lane.point(lane.onRoad({-11,-16})),b=lane.point(lane.onRoad({-11,-25}));

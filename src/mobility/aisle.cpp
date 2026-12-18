@@ -35,10 +35,56 @@ void brake(Driver& car,float speed,float dt){
     car.speed=speed;
 }
 }
+void Aisle::selectBay(bool spare){
+    if(second==spare)return;
+    std::swap(plan,standby);
+    second=spare;
+}
+void Aisle::startVisit(World& w){
+    auto& car=w.fleet[owner];
+    ++arrivals;
+    phase=Phase::Parked;
+    s=plan.reverse.length();
+    shopper.begin(w,car);
+    wait=shopper.id>=0?1.34f+.077f*(car.id%6):8.75f;
+    car.speed=car.brake=0;
+    lamps(car);
+}
+bool Aisle::admit(World& w,V observer,bool spare){
+    int route=portal?Portal::route:lot2::lane;
+    const auto& lane=w.lanes[route];
+    if(spare){
+        // Decline the reservation rather than queue across the pavement.
+        // The next through car continues along its ordinary lane.
+        V p=observer-V{lot2::spareX,lot2::wheelStop+1.76f};
+        if(p.x> -2.33f&&p.x<1.34f&&fabsf(p.z)<2.97f)return false;
+    }
+    const auto& target=spare?standby:plan;
+    for(const auto& c:w.fleet){
+        if(c.route!=route||c.hidden||c.id==owner||c.id==staged)continue;
+        float rear=cars[c.model].rear;
+        float start=lane.onRoad(target.enter.at(0).centre(rear));
+        if(start-c.s<.1f||start-c.s>16)continue;
+        if(spare){
+            staged=owner;
+            selectBay(true);
+        }
+        owner=c.id;phase=Phase::Approach;entry=start;
+        join=lane.onRoad(plan.depart.nodes.back().pose.centre(rear));
+        offer=0;committed=false;hold=Hold::None;
+        return true;
+    }
+    return false;
+}
 void Aisle::reset(const World& w){
+    selectBay(false);
+    staged=-1;arrivals=0;offer=0;
     if(plan.enter.nodes.empty()){
         if(portal)portal->build(w,plan);
-        else plan.build(w.lanes[lot2::lane]);
+        else{
+            plan.build(w.lanes[lot2::lane]);
+            standby.build(w.lanes[lot2::lane],lot2::spareX);
+        }
     }
     if(portal)portal->reset();
     shopper.reset();
@@ -47,6 +93,7 @@ void Aisle::reset(const World& w){
 }
 bool Aisle::onRoad(int id)const{
     if(!controls(id))return true;
+    if(id==staged)return false;
     return (phase==Phase::Enter&&s<6.65f)||(phase==Phase::Depart&&committed);
 }
 void Aisle::constrain(const Driver& c,float& speed,float& remaining)const{
@@ -96,26 +143,22 @@ void Aisle::advance(World& w,float dt,V observer){
         if(clock>=2*walker.period)clock-=2*walker.period;
         walker=pedestrian();
     }
-    if(owner<0){
-        for(const auto& c:w.fleet){
-            if(c.route!=route||c.hidden)continue;
-            float rear=cars[c.model].rear;
-            float start=lane.onRoad(plan.enter.at(0).centre(rear));
-            if(start-c.s<.1f||start-c.s>16)continue;
-            owner=c.id;phase=Phase::Approach;entry=start;
-            join=lane.onRoad(plan.depart.nodes.back().pose.centre(rear));
-            break;
-        }
-        if(owner<0)return;
-    }
+    if(owner<0&&!admit(w,observer,false))return;
     auto& car=w.fleet[owner];
     if(phase==Phase::Approach){
         if(car.s<entry-.001f)return;
         phase=Phase::Enter;s=0;
     }
     if(phase==Phase::Shift||phase==Phase::Parked){
-        if(shopper.id>=0)shopper.advance(dt,observer);
-        else wait=max(0.f,wait-dt);
+        if(shopper.id>=0){
+            shopper.advance(dt,observer);
+            // Some drivers stay in the car after returning. Only offer
+            // the adjacent bay once their driver-side door is latched.
+            if(shopper.id<0&&!second&&arrivals%3==2)offer=31.f;
+        }else if(offer>0){
+            offer=max(0.f,offer-dt);
+            if(offer<30.75f&&admit(w,observer,true))return;
+        }else wait=max(0.f,wait-dt);
         hold=phase==Phase::Shift?Hold::Gear:Hold::Stay;
         brake(car,0,dt);
         if(shopper.blocked)hold=Hold::Player;
@@ -155,9 +198,10 @@ void Aisle::advance(World& w,float dt,V observer){
     if(phase==Phase::Depart&&!committed){
         // Wait clear of the public lane. A released car becomes a leader
         // on that lane before its nose swings into through traffic.
-        float mouth=portal?portal->stopOut:13.12f;
+        float mouth=portal?portal->stopOut:13.12f+(second?lot2::stallX-lot2::spareX:0);
         bool clear=true;
-        for(auto& other:w.fleet)if(other.id!=owner&&other.route==car.route&&!other.hidden){
+        // The other parked car projects onto the same lane but is off-road.
+        for(auto& other:w.fleet)if(other.id!=owner&&other.id!=staged&&other.route==car.route&&!other.hidden){
             float delta=other.s-join;
             if(delta>(portal?-61.f:-48.f)&&delta<8){clear=false;break;}
         }
@@ -198,6 +242,14 @@ void Aisle::advance(World& w,float dt,V observer){
     if(phase==Phase::Depart){
         car.s=join;car.pose.flags=1+car.brake;
         committed=false;owner=-1;phase=Phase::Free;hold=Hold::None;
+        if(staged>=0){
+            // The first car cleared the aisle. Resume the second car from
+            // its unchanged axle position, then allow its driver to alight.
+            owner=staged;staged=-1;
+            selectBay(true);
+            join=lane.onRoad(plan.depart.nodes.back().pose.centre(cars[w.fleet[owner].model].rear));
+            startVisit(w);
+        }else selectBay(false);
     }else{
         phase=entering?Phase::Shift:Phase::Parked;
         car.speed=0;
@@ -205,10 +257,15 @@ void Aisle::advance(World& w,float dt,V observer){
         if(!portal){
             // Stable variation on repeat plays, independent of frame rate.
             if(entering)wait=1.08f+.065f*((car.id*5+6)%7);
-            else{
-                shopper.begin(w,car);
-                if(shopper.id>=0)wait=1.34f+.077f*(car.id%6);
-            }
+            else if(staged>=0){
+                // Both are now parked. Keep the newcomer stationary while
+                // the older reservation gets the shared aisle back.
+                car.brake=0;lamps(car);
+                std::swap(staged,owner);
+                selectBay(false);
+                s=plan.reverse.length();wait=1.82f;
+                join=lane.onRoad(plan.depart.nodes.back().pose.centre(cars[w.fleet[owner].model].rear));
+            }else startVisit(w);
         }
     }
 }
