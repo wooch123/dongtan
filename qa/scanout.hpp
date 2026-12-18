@@ -13,9 +13,14 @@ struct OutputProbe {
     static constexpr UINT magic=0xd3a6;
     struct Sample {UINT id,accumulated;LONGLONG time;};
     vector<Sample> samples;
+    vector<LONGLONG> input;
+    void beginInput(){
+        LARGE_INTEGER q{};QueryPerformanceCounter(&q);input.push_back(q.QuadPart);
+    }
     std::thread observer;
     std::atomic_bool stop{false};
     inline static UINT issued=0;
+    inline static vector<LONGLONG> submit;
     HRESULT error=S_OK;
     UINT obscured=0,invalid=0,updates=0,repeats=0;
     Renderer* owner=nullptr;
@@ -34,6 +39,8 @@ struct OutputProbe {
         UINT pixel[N];encode(++issued,pixel);
         D3D11_BOX box={UINT(X),UINT(Y),0,UINT(X+N),UINT(Y+1),1};
         r.ctx->UpdateSubresource(r.buffer.Get(),0,&box,pixel,sizeof pixel,0);
+        LARGE_INTEGER q{};QueryPerformanceCounter(&q);
+        submit.push_back(q.QuadPart);
     }
     static bool decode(const UINT* pixel,UINT& id){
         uint64_t code=0;
@@ -84,7 +91,8 @@ struct OutputProbe {
         D3D11_TEXTURE2D_DESC d{};d.Width=N;d.Height=d.MipLevels=d.ArraySize=d.SampleDesc.Count=1;
         d.Format=DXGI_FORMAT_B8G8R8A8_UNORM;d.CPUAccessFlags=D3D11_CPU_ACCESS_READ;d.Usage=D3D11_USAGE_STAGING;
         if(FAILED(hr=dev->CreateTexture2D(&d,nullptr,&tag)))return hr;
-        samples.reserve(size_t(minutes)*3650);
+        samples.reserve(size_t(minutes)*3650);input.reserve(size_t(minutes)*3650);
+        submit.clear();submit.reserve(size_t(minutes)*3650);
         observer=std::thread([this]{observe();});
         issued=0;owner=&r;r.frameTag=stamp;
         return S_OK;
@@ -128,12 +136,19 @@ struct OutputProbe {
         auto path="logs/display-"+std::to_string(GetCurrentProcessId())+".csv";
         std::ofstream trace(path);
         std::cout<<"Output file "<<path<<"\n";
-        trace<<"id,qpc,frequency,accumulated\n";
-        vector<double> intervals,individual;
+        trace<<"id,qpc,frequency,accumulated,submit_qpc,input_qpc\n";
+        vector<double> intervals,individual,latency,fromInput;
         UINT lost=0,coalesced=0,backwards=0;
         Sample last{};
         for(auto& sample:samples){
-            trace<<sample.id<<','<<sample.time<<','<<hz.QuadPart<<','<<sample.accumulated<<'\n';
+            LONGLONG sent=sample.id&&sample.id<=submit.size()?submit[sample.id-1]:0;
+            auto began=sample.id&&sample.id<=input.size()?input[sample.id-1]:0;
+            trace<<sample.id<<','<<sample.time<<','<<hz.QuadPart<<','<<sample.accumulated
+                 <<','<<sent<<','<<began<<'\n';
+            if(began&&began<=sent&&sent<sample.time){
+                latency.push_back(1000.*(sample.time-sent)/hz.QuadPart);
+                fromInput.push_back(1000.*(sample.time-began)/hz.QuadPart);
+            }
             if(sample.accumulated>1)++coalesced;
             if(last.id){
                 if(sample.id<=last.id||sample.time<=last.time)++backwards;
@@ -150,7 +165,15 @@ struct OutputProbe {
                  <<" same "<<repeats<<" obscured "<<obscured<<" invalid "<<invalid<<" coalesced "<<coalesced
                  <<" backwards "<<backwards<<" error "<<std::hex<<error<<std::dec<<"\n";
         trace.flush();
-        if(intervals.empty())return false;
+        if(intervals.empty()||latency.empty())return false;
+        auto delay=[](const char* label,vector<double>& times){
+            std::sort(times.begin(),times.end());
+            auto n=times.size();
+            std::cout<<label<<" to desktop "<<n<<" median "<<times[n/2]<<" p95 "<<times[(n*95-1)/100]
+                     <<" p99 "<<times[(n*99-1)/100]<<" max "<<times.back()<<"\n";
+        };
+        delay("Submit",latency);
+        delay("Input",fromInput);
         std::sort(intervals.begin(),intervals.end());
         auto below=[&](double ms){return std::lower_bound(intervals.begin(),intervals.end(),ms)-intervals.begin();};
         auto n=intervals.size();
@@ -162,7 +185,8 @@ struct OutputProbe {
             std::cout<<"Output uncoalesced "<<individual.size()<<" p99 "<<individual[(individual.size()*99-1)/100]
                      <<" over25 "<<individual.end()-std::upper_bound(individual.begin(),individual.end(),25.)<<"\n";
         }
-        return trace.good()&&SUCCEEDED(error)&&!backwards&&intervals.size()*10>=size_t(issued)*9;
+        return trace.good()&&SUCCEEDED(error)&&!backwards&&latency.size()==samples.size()&&
+               intervals.size()*10>=size_t(issued)*9;
     }
 };
 }
