@@ -6,6 +6,8 @@ namespace village {
 struct Canvas;
 namespace places {
 void southSigns(Canvas&);
+struct Elevation;
+void primeUpper(World&,const Feature&,const Elevation&,size_t edge,V p,V u,float width,float y);
 void marketBay(World&,const Block&,const Front&,V q,V u,float bay,float floor,
                int index,int count,bool entrance,unsigned room);
 void primeFascia(World&,V centre,V u,float span,float floor,int art);

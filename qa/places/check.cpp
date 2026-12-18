@@ -108,6 +108,34 @@ void planting(){
     plant({130,20},true,true);
     plant({157.2f,31},false,true);
 }
+// Horizontal rays through the opening at eye level catch visual obstacles
+// even when a fitting has no collision body. Stop just short of the glass.
+bool clearView(const places::Door& door,float height){
+    const V u=door.outward.left();
+    for(const auto& [key,b]:world.batches){
+        for(size_t i=0;i+2<b.idx.size();i+=3){
+            auto point=[&](size_t k){return b.vert[b.idx[i+k]].p;};
+            P p=point(0),q=point(1),r=point(2);
+            if((p.y<height&&q.y<height&&r.y<height)||(p.y>height&&q.y>height&&r.y>height))continue;
+            if((p.flat()-door.centre).len()>door.depth+(p-q).len()+(p-r).len()+door.width)continue;
+            V cuts[2];int n=0;
+            auto cut=[&](P a,P z){
+                if((a.y>height)==(z.y>height))return;
+                cuts[n++]=(a+(z-a)*((height-a.y)/(z.y-a.y))).flat()-door.centre;
+            };
+            cut(p,q);cut(q,r);cut(r,p);
+            if(n!=2)continue;
+            float a=dot(cuts[0],u),z=dot(cuts[1],u);
+            for(float side:{-.27f,.27f}){
+                float x=side*door.width;
+                if((a>x)==(z>x))continue;
+                float d=dot(cuts[0]+(cuts[1]-cuts[0])*((x-a)/(z-a)),door.outward);
+                if(d>.073f&&d<door.depth)return false;
+            }
+        }
+    }
+    return true;
+}
 void southStreet(){
     const auto doors=places::southDoors(world),repeat=places::southDoors(world);
     static World empty;
@@ -145,6 +173,7 @@ void southStreet(){
         check(approach(door->centre+v*.56f,v,door->depth-.56f,door->width*.5f),"south approach width");
         vector<std::pair<float,int>> signs;
         vector<float> leaves;
+        bool upper=false;
         for(const auto& [key,b]:world.batches)for(size_t i=0;i+3<b.vert.size();++i){
             const auto& a=b.vert[i];const auto& d=b.vert[i+1];
             if(a.color!=d.color||a.uv.z!=d.uv.z||a.uv.x>=d.uv.x)continue;
@@ -153,12 +182,15 @@ void southStreet(){
             V p=(a.p.flat()+d.p.flat())*.5f;
             if((nearest(p,start,end)-p).len()>.45f||dot(d.p.flat()-a.p.flat(),u)<.95f)continue;
             if(material==Shop&&a.uv.z==0&&a.uv.x>.001f&&d.uv.x<.999f){
+                check(clearView(*door,a.p.y+1.59f),"south visual obstruction");
                 leaves.push_back(dot(p-start,u));
                 check((door->centre-p).len()<.001f&&fabsf((d.p-a.p).len()-door->width)<.001f,
                       "south API differs from rendered leaf");
                 check(!world.clear(p,.29f),"south door missing collision");
                 check(approach(p+v*.56f,v,1.f,(d.p-a.p).len()*.5f),"south shop approach");
             }
+            if(material==Sign&&(a.color&0xffffff)==55&&a.uv.x>.75f&&d.uv.x>.99f&&
+               a.p.y-world.ground(p)>6.5f&&a.p.y-world.ground(p)<8.6f)upper=true;
             if(material==Sign&&a.uv.x<.015f&&d.uv.x>.985f)
                 signs.emplace_back(dot(p-start,u),int(a.color&0xffffff));
         }
@@ -166,6 +198,7 @@ void southStreet(){
         vector<int> order;
         for(auto [x,art]:signs)order.push_back(art);
         check(order==(market?vector<int>{53}:vector<int>{55,54,21}),"south photo order");
+        check(upper==!market,"second-floor fascia missing or wrong location");
         check(leaves.size()==1&&!signs.empty()&&
               fabsf(leaves[0]-signs[signs.size()/2].first)<(end-start).len()/6,"south doorway");
         std::cout<<"south art "<<door->art<<" width "<<door->width<<" depth "<<door->depth<<'\n';
