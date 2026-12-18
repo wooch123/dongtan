@@ -1,6 +1,7 @@
 #include "elevations.hpp"
 #include "south.hpp"
 #include "doors.hpp"
+#include "trim.hpp"
 #include "places.hpp"
 #include "../buildings.hpp"
 
@@ -60,6 +61,9 @@ void World::house(const Feature& f){
     c=c*(1.f/pts.size());y/=pts.size();
     const bool mixed=buildings::role(f)==buildings::Role::Mixed;
     const bool shops=shopfronts(f,c);
+    const auto* blockData=places::record(f);
+    const auto portal=blockData&&blockData->south&&f.name=="107-2"?
+        places::frontage(*this,f):pts.size();
     const auto e=places::elevation(f,shops);
     const float top=y+e.slab(e.base+1);
     auto saved=rng;
@@ -77,7 +81,11 @@ void World::house(const Feature& f){
         float width=(a-end).len();
         if(width<.02f)continue;
         select(p);block(a,end,.065f);roadMask(a,end,.25f,2,1.62f);
-        face(p,u,width,bottom-1.3f,y+e.first-bottom+1.3f,{color,id==1?BrickGrey:Panels});
+        // Keep the full collision line above and the regular pier barriers
+        // below. Only the west bay of the surveyed north wall is recessed.
+        float omit=k==portal&&bayCount(f,width)==5?width/5:0.f;
+        face(p-u*(omit*.5f),u,width-omit,bottom-1.3f,y+e.first-bottom+1.3f,{color,id==1?BrickGrey:Panels});
+        if(omit)places::valleyPortal(*this,a+u*(width-omit*.5f),u,omit,bottom-1.3f,y+e.first);
         if(!shops||width<2.3f){
             if(width>5)wallSkin(id,p+v*.02f,u,width-.42f,2.7f,y+.54f,1,Tower,0xadb0b2);
             continue;
@@ -88,7 +96,8 @@ void World::house(const Feature& f){
             V q=a+u*((j+.5f)*bay);
             float floor=ground(q)+.036f;
             V pier=q-u*(bay*.5f-.13f)+v*.055f;
-            box(pier,u,.32f,.44f,floor-.31f,4.92f,{color,Granite});
+            if(j==0)box(pier,u,.32f,.44f,floor-.31f,4.92f,{color,Granite});
+            else places::mounted(*this,pier,u,.32f,.44f,floor-.31f,4.92f,{color,Granite});
             block(pier,pier+v*.06f,.16f);
             V glass=q+v*.126f;
             block(glass-u*(bay*.5f-.29f),glass+u*(bay*.5f-.12f),.093f);
@@ -228,7 +237,7 @@ static void glaze(World& w,const Feature& f){
         }
         if(south&&!lobby&&places::streetBay(w,f,*b,front,q,u,bay,floor,index,count,street,params))return;
         V pier=q-u*(bay*.5f-.13f)+v*.055f;
-        w.box(q+v*.142f,u,bay,.47f,floor+4.52f,.22f,{0x55595c,Steel});
+        places::mounted(w,q+v*.142f,u,bay,.47f,floor+4.52f,.22f,{0x55595c,Steel});
         if(prime){
             places::primeFascia(w,centre,u,span,floor,label);
         }else if(label>=0){
@@ -258,19 +267,19 @@ static void glaze(World& w,const Feature& f){
             // tenant names, freestanding price boards or fake upstairs ads.
             w.box(q+v*.164f,u,bay-.3f,.22f,floor+3.114f,1.385f,{trim,Panels});
             w.select(q,1);
-            w.box(q+v*.274f,u,bay-.31f,.10f,floor+3.134f,.072f,{0x333539,Steel});
+            places::mounted(w,q+v*.274f,u,bay-.31f,.10f,floor+3.134f,.072f,{0x333539,Steel});
             if(!study&&!south&&!lobby&&bay>4.3f){
                 // Alternate deep ventilation grilles with metal
                 // canopies and slatted lintels at pedestrian distances.
                 if(variant%3==1){
-                    w.box(centre+v*.34f,u,span*.80f,.135f,floor+3.62f,.41f,{0x34393d,Grate});
+                    places::mounted(w,centre+v*.34f,u,span*.80f,.135f,floor+3.62f,.41f,{0x34393d,Grate});
                     for(int r=-1;r<=1;++r)
-                        w.box(centre+v*.42f,u,span*.79f,.07f,floor+3.8f+r*.114f,.024f,{0x969185,Steel});
+                        places::mounted(w,centre+v*.42f,u,span*.79f,.07f,floor+3.8f+r*.114f,.024f,{0x969185,Steel});
                 }
-                w.box(q+v*.29f,u,bay*.62f,.047f,floor+3.21f,.027f,{0xffd79c,Illuminated});
+                places::mounted(w,q+v*.29f,u,bay*.62f,.047f,floor+3.21f,.027f,{0xffd79c,Illuminated});
                 if(variant%3==0)
                     for(int r=-3;r<=3;++r)
-                        w.box(q+v*.29f+u*(r*.115f),u,.052f,.112f,floor+3.35f,1.f,{0x9e8263,Wood});
+                        places::mounted(w,q+v*.29f+u*(r*.115f),u,.052f,.112f,floor+3.35f,1.f,{0x9e8263,Wood});
             }
         }
         if(bay>3.6f&&lit)

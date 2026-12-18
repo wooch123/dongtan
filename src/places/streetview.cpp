@@ -9,12 +9,12 @@ struct Print {const wchar_t* text; uint32_t paper,ink;};
 constexpr Print prints[]={
     {L"후  대  화  로",0xf4eee0,0x302923},{L"남광장 공인중개사",0x154b91,0xffde43},
     {L"고기의즐거움",0xfff9ec,0x1b1817},{L"B R U N C H   B E A N",0xf8f7f1,0x252424},
-    {L"타마시헤어",0xfaf6e9,0x997438},{L"티 켓 판 매",0x20578b,0xf6f7ee},
+    {L"타마시헤어",0xfaf6e9,0x997438},{L"상 품 권",0x20578b,0xf6f7ee},
     {L"노랑통닭",0xfac644,0x31251f},{L"PORT CAN COFFEE",0xf8f5e8,0x233a33},
     {L"24시  뻥튀기공작소",0x128f92,0xf8faf1},{L"메밀소바 & 만두",0xf1eee2,0xa82717},
     {L"S.na 신경화무용학원",0x3a3742,0xf6eee6},{L"4B  미술학원",0x313941,0xffe7cb},
     {L"18",0x114c88,0xffffff},{L"회  ·  세꼬시",0xfcf9eb,0x1f4772},
-    {L"수  산",0x14437b,0xffebd2},{L"포  차",0xa62d26,0xffedd1},
+    {L"대박수산",0x14437b,0xfff6e7},{L"놀부포차",0xa62d26,0xffedd1},
     {L"편 의 점",0xf3f1e2,0x147151},{L"워 터 밸 리",0x302923,0xe3bf72},
     {L"P",0x1e5079,0xfbf8ee},{L"COZY   HOTEL    8F  9F",0x22232d,0xf6dfae},
     {L"교 대 이 층 집    2F",0xe7d9ba,0x242825}
@@ -76,7 +76,7 @@ bool listed(const Block& b,Header art){
         [art](const Listing& t){return t.art==int(art);});
 }
 
-void glass(World& w,Front front,V q,V u,float floor,unsigned params,Header art,bool door){
+void glass(World& w,Front front,V q,V u,float floor,unsigned params,Header art,bool door,bool header=true){
     const float width=front.right-front.left;
     V v=-u.left(),mid=q+u*((front.left+front.right)*.5f);
     if(!door)front.width=0;
@@ -88,7 +88,7 @@ void glass(World& w,Front front,V q,V u,float floor,unsigned params,Header art,b
     w.select(q);
     w.box(mid+v*.143f,u,width,.223f,floor+3.105f,1.64f,art==Fire?timber:iron);
     float height=art==Port||art==Agency?.81f:1.06f;
-    if(art!=Fire||!door)board(w,mid+v*.331f,u,width-.021f,floor+3.29f,height,art);
+    if(header&&(art!=Fire||!door))board(w,mid+v*.331f,u,width-.021f,floor+3.29f,height,art);
     w.select(q,1);
     w.box(mid+v*.297f,u,width,.10f,floor+4.482f,.055f,chrome);
     int lamps=max(2,int(width/1.6f));
@@ -150,6 +150,21 @@ void glass(World& w,Front front,V q,V u,float floor,unsigned params,Header art,b
         }
     }else if(art==Port||art==Puff||art==Fish||art==Seafood||art==Pub){
         shade(w,mid,u,width,floor,art==Port?0x17473b:art==Puff?0x008b87:art==Pub?0x9a332d:0x164e87,art==Puff);
+        if(art==Fish)valleyTank(w,mid,u,width,floor);
+        if(art==Seafood||art==Pub){
+            Paint accent(art==Seafood?0xbd392e:0x633129,Steel);
+            for(float h:{3.305f,4.247f})
+                w.box(mid+v*.343f,u,width-.028f,.032f,floor+h,.085f,accent);
+            w.face(mid+v*1.132f,u,width-.03f,floor+2.676f,.047f,accent);
+            w.box(mid+v*.171f,u,width-.084f,.089f,floor+.02f,.474f,art==Pub?timber:iron);
+            for(int i=-1;i<=1;++i){
+                V sheet=mid+u*((width*.5f-.67f)+i*.309f)+v*.213f;
+                w.face(sheet,u,.276f,floor+1.22f,.396f,{0xfff1cf,Plain});
+                w.face(sheet+v*.003f,u,.276f,floor+1.56f,.055f,accent);
+                for(int j=0;j<3;++j)
+                    w.face(sheet+v*.003f,u,.183f,floor+1.31f+j*.06f,.012f,iron);
+            }
+        }
     }else if(art==Noodles){
         w.box(mid+v*.18f,u,width-.1f,.131f,floor+.15f,.61f,{0x788998,Panels});
         w.box(mid+v*.18f,u,width-.06f,.183f,floor+.76f,.073f,chrome);
@@ -158,9 +173,57 @@ void glass(World& w,Front front,V q,V u,float floor,unsigned params,Header art,b
             w.oval({pan,floor+.88f},.222f,.116f,.153f,chrome,10,4);
         }
     }else if(art==Mart){
-        for(float y:{.87f,2.89f})
-            w.box(mid+v*.216f,u,width,.023f,floor+y,.073f,{0x24875d,Plain});
+        for(float y:{.87f,2.89f}){
+            w.box(mid+v*.203f,u,width,.023f,floor+y,.073f,{0x24875d,Plain});
+            w.face(mid+v*.215f,u,width,floor+y-.039f,.029f,{0xe68137,Plain});
+        }
     }
+}
+
+// Supplemental graphics occupy only side gutters of existing headers.
+void parkingPrint(World& w,V p,V u,float width,float y,float h,int x,int pixels){
+    V a=p-u*(width*.5f),b=p+u*(width*.5f);
+    w.quad({a,y},{b,y},{b,y+h},{a,y+h},{Parking,Sign},pixels/896.f,56/256.f,x/896.f,195/256.f);
+}
+
+void waterSigns(World& w,V q,V u,float bay,float y){
+    V v=-u.left(),post=q+u*(bay*.414f);
+    w.select(q);
+    board(w,q+v*.324f,u,bay*.804f,y+3.42f,.81f,Valley);
+    w.box(post+v*.197f,u,.667f,.156f,y+.588f,2.475f,iron);
+    board(w,post+v*.311f,u,.606f,y+2.292f,.709f,Parking);
+    for(int i=0;i<3;++i)
+        parkingPrint(w,post+v*.286f,u,.486f,y+1.762f-i*.529f,.472f,539+72*i,58);
+    w.select(q,1);
+    for(float s:{-1.f,1.f}){
+        w.box(q+u*(s*bay*.38f)+v*.218f,u,.032f,.035f,y+3.244f,1.403f,trim);
+        w.box(q+v*.227f,u,bay*.88f,.043f,y+3.94f+s*.59f,.033f,trim);
+    }
+}
+
+void tankPrint(Canvas& c,int x,int y,int variation){
+    // Dark floor, waterline, reflections and silhouettes. No photo import.
+    for(int row=0;row<65;++row){
+        int k=65-row;
+        c.rect(x,y+row,172,1,0x052638+k*0x000202);
+    }
+    for(int i=0;i<6;++i){
+        int a=x+32+((i*43+variation*17)%108),b=y+23+(i*17+variation*9)%28;
+        int dir=(i+variation)%3?-1:1,tail=a+dir*14;
+        c.line(tail,b,tail+dir*6,b-4,0x234759,2);
+        c.line(tail,b,tail+dir*6,b+4,0x234759,2);
+        c.oval(a,b,15,5,0x153748);
+        c.oval(a,b+2,14,3,0x557a87);
+        c.line(a-dir*10,b+2,a+dir*7,b+2,0x7b9aa0);
+        c.oval(a-dir*10,b,1,1,0x122738);
+    }
+    for(int i=0;i<27;++i){
+        int a=x+18+(i*41+variation*17)%130;
+        c.oval(x+33+variation*92+i*7%11,y+14+(i*19)%37,1,1,0x8ac4c3);
+        c.line(a,y+9+i%3,a+12,y+9+(i+1)%3,0xa6dfda);
+    }
+    c.line(x+67,y+14,x+56,y+55,0x468593,2);
+    c.line(x+71,y+14,x+60,y+55,0x468593);
 }
 
 // Follow the contiguous edges that meet the north wall. A concave courtyard
@@ -189,6 +252,20 @@ void streetHeaders(Canvas& c){
                 c.text(glyph,x+448+(2*i-3)*37,y+3,51,item.ink,true,800);
             }
         }else c.text(item.text,x+448,y+4,47,item.ink,true,780);
+        if(tile==Fish){
+            tankPrint(c,x+6,y,0);
+            tankPrint(c,x+718,y,1);
+        }else if(tile==Parking){
+            const wchar_t* label=L"주차장";
+            for(int i=0;i<3;++i){
+                wchar_t glyph[]={label[i],0};
+                c.text(glyph,x+568+72*i,y+5,46,item.ink,true,800);
+            }
+            c.rect(x+4,y,374,66,0x282435);
+            c.text(L"코인노래연습장",x+151,y+7,40,0xffefd0,true,750);
+            c.text(L"2F",x+335,y+6,42,0xffb24f,true,850);
+            c.text(L"8",x+822,y+4,48,0xffffff,true,820);
+        }
     }
 }
 
@@ -196,36 +273,29 @@ bool streetBay(World& w,const Feature& f,const Block& b,const Front& front,V q,V
                float bay,float y,int j,int n,bool street,unsigned params){
     V v=-u.left();
     auto draw=[&](Header sign,bool door=false){
-        glass(w,front,q,u,y,params,sign,door);
+        glass(w,front,q,u,y,params,sign,door,sign!=Seafood||listed(b,sign));
     };
     auto divide=[&](Header left,Header right){
-        Front a=front,b=front;
-        a.right=-.059f;b.left=.059f;
+        Front a=front,other=front;
+        a.right=-.059f;other.left=.059f;
         glass(w,a,q,u,y,params,left,false);
-        glass(w,b,q,u,y,params,right,false);
+        glass(w,other,q,u,y,params,right,false,right!=Pub||listed(b,right));
         w.box(q+v*.108f,u,.114f,.235f,y,4.67f,iron);
     };
     if(f.name=="107-2"&&street&&n==5){
-        // Looking south, west is to the right. These are descriptive category
-        // signs only. No named unit is assigned to an unverified entrance.
+        // Looking south, west is to the right. Only the two signs read in
+        // NV2 carry names. Their glazing stays fixed, with no door assigned.
         if(j==0)divide(Mart,Pub);
         else if(j==2)draw(Seafood);
-        else if(j==3)draw(Fish);
-        else if(j==4){
+        else if(j==3){
+            draw(Fish);
+            // The 2F category is readable, not its unit or stair access.
             w.select(q);
-            w.box(q+v*.107f,u,bay-.19f,.18f,y-.1f,4.82f,{0xdec55d,Panels});
-            w.box(q+v*.19f,u,bay*.69f,.034f,y,3.17f,{0x23292b,Grate});
-            board(w,q+v*.324f,u,bay*.77f,y+3.42f,.81f,Valley);
-            w.select(q,1);
-            V post=q+u*(bay*.402f);
-            w.box(post+v*.181f,u,.71f,.215f,y+.69f,2.313f,iron);
-            board(w,post+v*.299f,u,.64f,y+2.21f,.72f,Parking);
-            for(int i=0;i<3;++i)for(float s:{-1.f,1.f}){
-                V a=post+v*.299f;
-                float base=y+.94f+i*.362f;
-                w.pole({a,base},{a+u*(s*.211f),base+.183f},.034f,trim,5);
-            }
-        }else return false;
+            float width=min(bay-.41f,6.18f);
+            w.box(q+v*.307f,u,width,.191f,y+6.705f,.991f,iron);
+            parkingPrint(w,q+v*.418f,u,width-.061f,y+6.734f,.933f,12,358);
+        }else if(j==4)waterSigns(w,q,u,bay,y);
+        else return false;
         return true;
     }
     if(f.name!="106-6")return false;
@@ -302,6 +372,9 @@ void streetLobby(World& w,const Feature& f,V q,V u,float y,const Front& front){
         board(w,q+u*(front.left-.46f)+v*.353f,u,.614f,y+2.57f,.446f,Number18);
     }else if(f.name=="107-2"){
         board(w,p+v*.456f,u,span*.937f,y+3.36f,.804f,Valley);
+        V number=q+u*(front.left-.46f);
+        w.box(number+v*.269f,u,.454f,.1f,y+2.52f,.451f,iron);
+        parkingPrint(w,number+v*.33f,u,.402f,y+2.55f,.391f,796,52);
     }else if(f.name=="104-6"){
         board(w,p+v*.461f,u,span*.942f,y+3.307f,.601f,Gyodae);
         board(w,p+v*.46f,u,span*.941f,y+3.954f,.553f,Cozy);

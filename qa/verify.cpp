@@ -10,6 +10,7 @@ static_assert(role(8,11101)==Role::Places && role(9,10202)==Role::Places);
 static_assert(role(22,10202)==Role::Places && role(40,10202)==Role::Places);
 #include <iostream>
 #include <queue>
+#include <cstring>
 using namespace village;
 constexpr uint64_t GiB=1ull<<30;
 static_assert(Renderer::preferCompact(16*GiB,11*GiB));
@@ -354,6 +355,59 @@ static bool logging(){
     }
     return false;
 }
+// Inject locations into a private copy of the page references, never force
+// a real driver eviction. Copy, query, replacement and readback use the GPU.
+static bool geometryRecovery(){
+    auto& gpu=app.gpu;
+    auto device=gpu.device.Get();
+    auto ctx=gpu.ctx.Get();
+    auto& scene=gpu.geometry;
+    std::cout<<"Scene index round trip "<<scene.audit<<" "<<scene.report(scene.inspect(device))<<"\n";
+    if(!scene.audit||scene.pages.empty()||scene.sourceBytes<=scene.vertexBytes+scene.indexBytes)return false;
+    SceneMesh test;
+    test.pages={scene.pages.front(),scene.pages.back()};
+    auto same=[&](ID3D11Buffer* a,ID3D11Buffer* b){
+        D3D11_BUFFER_DESC desc{},other{};
+        a->GetDesc(&desc);b->GetDesc(&other);
+        if(desc.ByteWidth!=other.ByteWidth||desc.BindFlags!=other.BindFlags)return false;
+        desc.Usage=D3D11_USAGE_STAGING;desc.CPUAccessFlags=D3D11_CPU_ACCESS_READ;desc.BindFlags=0;
+        ComPtr<ID3D11Buffer> stage;
+        if(FAILED(device->CreateBuffer(&desc,nullptr,&stage)))return false;
+        vector<unsigned char> expected(desc.ByteWidth);
+        bool equal=true;
+        for(auto* source:{a,b}){
+            ctx->CopyResource(stage.Get(),source);
+            D3D11_MAPPED_SUBRESOURCE map{};
+            if(FAILED(ctx->Map(stage.Get(),0,D3D11_MAP_READ,0,&map)))return false;
+            if(source==a)memcpy(expected.data(),map.pData,desc.ByteWidth);
+            else equal=memcmp(expected.data(),map.pData,desc.ByteWidth)==0;
+            ctx->Unmap(stage.Get(),0);
+        }
+        return equal;
+    };
+    test.transfer.locations.resize(4);
+    test.advance(device,ctx);
+    if(test.retried||!test.transfer.locations.empty())return false;
+    test.transfer.locations={DXGI_RESIDENCY_RESIDENT_IN_SHARED_MEMORY,DXGI_RESIDENCY_FULLY_RESIDENT,
+                             DXGI_RESIDENCY_FULLY_RESIDENT,DXGI_RESIDENCY_EVICTED_TO_DISK};
+    auto deadline=Clock::now()+std::chrono::seconds(3);
+    while(!test.transfer.locations.empty()&&Clock::now()<deadline){
+        test.advance(device,ctx);
+        ctx->Flush();Sleep(1);
+    }
+    const auto& v=test.pages.front();
+    const auto& i=test.pages.back();
+    bool ok=test.transfer.locations.empty()&&
+        v.indices.Get()==scene.pages.front().indices.Get()&&i.vertices.Get()==scene.pages.back().vertices.Get()&&
+        same(scene.pages.front().vertices.Get(),v.vertices.Get())&&same(scene.pages.back().indices.Get(),i.indices.Get());
+    unsigned swaps=(scene.pages.front().vertices.Get()!=v.vertices.Get())+
+                   (scene.pages.back().indices.Get()!=i.indices.Get());
+    ok&=swaps==test.replaced&&test.retried<=2;
+    std::cout<<"Simulated shared/evicted, attempts "<<test.retried<<" replaced "<<test.replaced
+             <<" byte comparison "<<ok<<"\n";
+    return ok;
+}
+
 int main(int argc,char** argv){
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
@@ -361,6 +415,7 @@ int main(int argc,char** argv){
     auto wnd=CreateWindow(wc.lpszClassName,L"Dongtan checks",WS_OVERLAPPEDWINDOW,20,20,1230,768,nullptr,nullptr,wc.hInstance,nullptr);
     if(!wnd)return 1;
     app.window=wnd;
+    app.gpu.geometry.audit=true;
     app.world.build();app.gpu.init(wnd,app.world);
     app.action('1');
     std::filesystem::create_directories("previews/qa");
@@ -382,6 +437,7 @@ int main(int argc,char** argv){
     good&=audio();
     good&=snow();
     good&=lighting();
+    good&=geometryRecovery();
     good&=miniMap(880,512);good&=miniMap(1280,720);good&=miniMap(1920,1080);
     if(argc>1&&std::string(argv[1])=="--gallery")gallery();
     app.gpu.resize(1230,768);

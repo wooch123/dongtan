@@ -1,4 +1,5 @@
 #include "storefront.hpp"
+#include "trim.hpp"
 
 namespace village::places {
 namespace {
@@ -162,6 +163,10 @@ void storefront(World& w,const Front& f,V q,V u,float floor,int shop,unsigned ro
     auto bar=[&](float x,float out,float width,float depth,float base,float height,Paint paint){
         w.box(at(x,out),u,width,depth,floor+base,height,paint);
     };
+    auto inset=[&](float x,float out,float width,float depth,float base,float height,Paint paint,
+                   Fit fit=Fit::Backed){
+        mounted(w,at(x,out),u,width,depth,floor+base,height,paint,fit);
+    };
     // The same panoramic room continues across the recessed door. Crop its UVs
     // instead of repeating the image for every pane or adding a second glass layer.
     auto glass=[&](float l,float r,float out){
@@ -177,18 +182,19 @@ void storefront(World& w,const Front& f,V q,V u,float floor,int shop,unsigned ro
     }else glass(f.left,f.right,.165f);
     // World::house already registered the full glass and pier collision line.
     bar(mid,.118f,span+.09f,.202f,3.04f,.09f,frame);
-    bar(mid,.105f,span,.211f,f.head,.078f,frame);
+    inset(mid,.105f,span,.211f,f.head,.078f,frame,Fit::BetweenPosts);
     if(convenience){
-        bar(mid,.112f,span,.204f,f.head+.078f,.51f,frame);
+        inset(mid,.112f,span,.204f,f.head+.078f,.51f,frame,Fit::BetweenPosts);
         bar(mid,.218f,span,.017f,2.72f,.186f,{shop==0?0x2394a7u:0x745489u,Illuminated});
     }
-    for(float x:{f.left,f.right})bar(x,.11f,.087f,.232f,-.08f,3.2f,frame);
+    for(float x:{f.left,f.right})inset(x,.11f,.087f,.232f,-.08f,3.2f,frame);
     w.select(q,1);
     auto window=[&](float l,float r){
         int count=max(1,int(roundf((r-l)/(cafe?1.38f:1.62f))));
         float pitch=(r-l)/count;
         bar((l+r)*.5f,.11f,r-l,.22f,-.085f,cafe?.55f:.26f,cafe?Paint(0x7a5036,Wood):frame);
-        for(int i=1;i<count;i++)bar(l+pitch*i,.169f,.052f,.078f,.12f,2.97f,frame);
+        // Mullions terminate inside the plinth and the continuous top rail.
+        for(int i=1;i<count;i++)inset(l+pitch*i,.169f,.052f,.078f,.12f,2.97f,frame,Fit::BetweenRails);
         w.select(q,2);
         if(cafe)bar((l+r)*.5f,.201f,r-l,.07f,.445f,.036f,bronze);
         if(convenience||shop==3){
@@ -224,12 +230,12 @@ void storefront(World& w,const Front& f,V q,V u,float floor,int shop,unsigned ro
     if(f.width){
         window(f.left,f.jamb(-1));
         window(f.jamb(1),f.right);
-        for(float s:{-1.f,1.f})bar(f.jamb(s),.123f,.095f,.231f,-.035f,3.13f,frame);
-        bar(f.centre,.12f,f.width,.237f,f.head-.096f,.154f,frame);
+        for(float s:{-1.f,1.f})inset(f.jamb(s),.123f,.095f,.231f,-.035f,3.13f,frame);
+        inset(f.centre,.12f,f.width,.237f,f.head-.096f,.154f,frame);
         bar(f.centre,.118f,f.width,.235f,-.045f,.091f,handle);
-        bar(f.centre,.057f,f.width,.058f,.044f,.079f,frame);
+        inset(f.centre,.057f,f.width,.058f,.044f,.079f,frame,Fit::BetweenPosts);
         bool pair=f.width>1.4f;
-        if(pair)bar(f.centre,.058f,.047f,.062f,.076f,f.head-.13f,frame);
+        if(pair)inset(f.centre,.058f,.047f,.062f,.076f,f.head-.13f,frame,Fit::BetweenRails);
         if(!arch)bar(f.centre,.52f,f.width+.13f,.79f,-.022f,.027f,{cafe?0x393432u:0x45484au,Grate});
         w.select(q,2);
         bar(f.centre,.044f,f.width-.11f,.009f,1.12f,.060f,f.automatic?Paint(0xd2dbcd,Plain):stripe);

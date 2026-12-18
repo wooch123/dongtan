@@ -1,5 +1,5 @@
 #pragma once
-#include "world.hpp"
+#include "mesh.hpp"
 #include <windows.h>
 #include <d3d11.h>
 #include <d3dcompiler.h>
@@ -71,7 +71,8 @@ struct Renderer{
     ComPtr<ID3D11RasterizerState> raster;
     ComPtr<ID3D11DepthStencilState> ignoreZ,readZ;
     ComPtr<ID3D11BlendState> alpha;
-    ComPtr<ID3D11Buffer> vb,ib,constants;
+    ComPtr<ID3D11Buffer> constants;
+    SceneMesh geometry;
     ComPtr<ID3D11InputLayout> layout,instances;
     ComPtr<ID3D11VertexShader> instanceVS,instanceShadow;
     ComPtr<ID3D11Buffer> transforms,walkerVB,walkerIB;

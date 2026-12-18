@@ -89,6 +89,7 @@ struct Adaptive {
             ++slow;stable=0;
             if(slow<(fps<36?2:fps<54?3:4))return nullptr;
             slow=0;hold=25;
+            gpu.geometry.checkPressure(gpu.device.Get());
             if(gpu.supersample){
                 gpu.supersample=false;gpu.resize(gpu.width,gpu.height);
                 return "AUTO sustained low FPS, supersample off";
@@ -210,6 +211,7 @@ struct App {
         walking.speed=1.72f;
         gpu.render(world,walking,float(clock),false,false,true,true,nullptr,0,false);
         gpu.render(world,player,float(clock),false,false,true,true);
+        logbook.event(("MESH "+gpu.geometry.report(gpu.geometry.settled)).c_str());
         // Present queues work asynchronously. Finish the initial uploads and
         // shadow/probe passes before accepting input, never in the play loop.
         D3D11_QUERY_DESC desc{D3D11_QUERY_EVENT,0};

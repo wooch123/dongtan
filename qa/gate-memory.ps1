@@ -4,6 +4,7 @@
 param(
     [ValidateRange(1,20)][int]$Runs=2,
     [switch]$NoSunCache,
+    [switch]$FromFirst,
     [switch]$Strict
 )
 $ErrorActionPreference='Stop'
@@ -13,6 +14,7 @@ if(!(Test-Path -LiteralPath $motion -PathType Leaf)){throw 'Build first with .\b
 $dest=Join-Path $root ('logs\estate-{0}-{1}' -f (Get-Date -Format 'yyyyMMdd-HHmmss-fff'),$PID)
 New-Item -ItemType Directory -Path $dest -Force | Out-Null
 $flags=@('--estates','--compact-textures','--geometry-memory')
+if($FromFirst){$flags+='--from-first'}
 if($NoSunCache){$flags+='--no-sun-cache'}
 $csvOptions=@{}
 if($PSVersionTable.PSVersion.Major -lt 6){$csvOptions.NoTypeInformation=$true}
@@ -51,6 +53,16 @@ for($run=1;$run -le $Runs;$run++){
     $summary=Get-Content -LiteralPath $file -Tail 1
     if($summary -notmatch '^2700 frames over .*over 25ms (\d+)$'){throw "Missing estate summary in $file"}
     $misses+=[int]$Matches[1]
+    $records=Get-Content -LiteralPath $file
+    $pages=@($records -match '^Geometry stop=\d+ pages=\d+ .* video=\d+ shared=\d+ evicted=\d+ unknown=\d+ ')
+    if($pages.Count -ne 9){throw "Missing geometry samples in $file. Rebuild with .\build.cmd motion"}
+    if($FromFirst){
+        $inputs=@($records -match '^Input stop=\d+ first_ms=\S+ first120_max=\S+ first120_over25=\d+$')
+        if($inputs.Count -ne 9){throw "Missing first-input samples in $file. Rebuild with .\build.cmd motion"}
+        Write-Output $inputs[0]
+    }
+    $unconfirmed=@($pages -notmatch ' shared=0 evicted=0 unknown=0 ').Count
+    Write-Output "Run $run samples without full video residency $unconfirmed of 9"
     if($null -eq $peak){$peak='NA'}
     Write-Output "Run $run peak nonlocal MiB $peak"
     Get-Content -LiteralPath $file -TotalCount 1

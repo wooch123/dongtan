@@ -426,7 +426,6 @@ void Renderer::drawWalkers(){
     ctx->IASetVertexBuffers(0,1,walkerVB.GetAddressOf(),&stride,&offset);
     ctx->IASetIndexBuffer(walkerIB.Get(),DXGI_FORMAT_R32_UINT,0);
     ctx->DrawIndexed(UINT(walkerMesh.idx.size()),0,0);
-    ctx->IASetVertexBuffers(0,1,vb.GetAddressOf(),&stride,&offset);
-    ctx->IASetIndexBuffer(ib.Get(),DXGI_FORMAT_R32_UINT,0);
+    geometry.unbind();
 }
 }

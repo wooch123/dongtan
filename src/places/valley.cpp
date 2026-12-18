@@ -5,6 +5,95 @@ namespace {
 constexpr Paint steel(0x707a80,Steel),edge(0x30363a,Steel),gold(0xffce87,Illuminated);
 }
 
+// Closed architectural recess, not a road or a navigation target. The black
+// end wall, returns and ceiling stay in the base mesh even at distance.
+void valleyPortal(World& w,V q,V u,float bay,float bottom,float top){
+    V v=-u.left();
+    const float y=w.ground(q)+.036f,head=y+3.18f;
+    constexpr float depth=3.28f,lip=.195f;
+    const float opening=bay*.665f,half=opening*.5f,wing=(bay-opening)*.5f;
+    constexpr Paint yellow(0xe6bd40,Panels),shadow(0x252831,Grate),stripe(0xf2e5ce,Steel);
+    V rear=q-v*depth,front=q+v*lip,delta=u*half;
+    w.face(rear,u,opening+.02f,bottom,head-bottom,shadow);
+    float slab=y+.068f;
+    w.quad({front-delta,slab},{front+delta,slab},{rear+delta,slab},{rear-delta,slab},{0x5b5d60,Plain});
+    w.quad({rear-delta,head},{rear+delta,head},{front+delta,head},{front-delta,head},{0x383c40,Panels});
+    w.face(front,u,opening,bottom,slab-bottom,edge);
+    w.box(q+v*.08f,u,bay,.23f,head,top-head,yellow);
+    for(float s:{-1.f,1.f}){
+        V jamb=q+u*(s*(half+wing*.5f));
+        w.box(jamb+v*.08f,u,wing,.23f,bottom,head-bottom,yellow);
+        V side=q+delta*s;
+        // Successively darker returns carry the opening into the wall.
+        for(int i=0;i<3;++i){
+            float d=depth/3;
+            V p=side-v*((i+.5f)*d);
+            w.face(p,v*s,d,bottom,head-bottom,{i==0?0xd8aa31u:i==1?0x9a7524u:0x584727u,Panels});
+        }
+        w.box(side-u*(s*.063f)-v*1.56f,v,3.36f,.143f,y,.17f,edge);
+    }
+    // A fixed striped bar just inside the mouth makes the closed state
+    // legible. Nothing here changes the street mask, parking or collisions.
+    V beam=q-v*.51f;
+    w.box(beam+u*(half-.24f),u,.32f,.399f,y,1.23f,{0xe4a22b,Steel});
+    w.box(beam+u*(half-.24f),u,.34f,.411f,y+1.16f,.119f,edge);
+    w.box(beam+v*.242f,u,opening-.27f,.079f,y+.91f,.125f,{0xc4bcb1,Illuminated});
+    w.select(q,1);
+    for(int i=-3;i<=3;++i){
+        V a=beam+u*(i*.56f-.135f)+v*.285f,b=a+u*.22f,c=u*.061f;
+        w.quad({a,y+.91f},{b,y+.91f},{b+c,y+1.035f},{a+c,y+1.035f},{0xb52e1b,Illuminated});
+    }
+    for(float s:{-1.f,1.f}){
+        V post=front+u*(s*(half+.073f));
+        w.face(post+v*.009f,u,.143f,y,2.33f,edge);
+        for(int i=0;i<7;++i){
+            V a=post-u*.071f+v*.014f,b=a+u*.142f;
+            float h=y+.082f+i*.31f;
+            w.quad({a,h},{b,h+.086f*s},{b,h+.142f+.086f*s},{a,h+.142f},yellow);
+        }
+        V inside=q+u*(s*(half-.015f))-v*1.58f;
+        w.face(inside,v*s,3.25f,y+.29f,.117f,edge);
+        w.face(inside,v*s,3.25f,y+1.29f,.081f,stripe);
+    }
+    for(float d:{.29f,1.53f,2.88f}){
+        V rail=q-v*d;
+        w.box(rail,u,opening,.132f,head-.12f,.121f,edge);
+        w.box(rail,u,opening*.47f,.11f,head-.134f,.02f,stripe);
+    }
+    w.box(q+v*.061f,u,opening,.196f,slab+.002f,.015f,{0x272e32,Grate});
+}
+
+// A shallow display against the fixed glass. The front rail stays inside
+// the existing 0.219 m glazing collision envelope.
+void valleyTank(World& w,V q,V u,float span,float floor){
+    V v=-u.left();
+    float width=min(span*.79f,4.89f),pitch=width/3;
+    constexpr Paint rim(0x547881,Steel);
+    w.select(q);
+    w.box(q+v*.153f,u,width,.11f,floor+.018f,.41f,{0x174872,Panels});
+    for(float h:{.397f,1.078f})
+        w.box(q+v*.166f,u,width+.045f,.105f,floor+h,.066f,steel);
+    for(int i=0;i<3;++i){
+        V mid=q+u*(pitch*(i-1))+v*.211f;
+        V l=mid-u*(pitch*.5f),r=mid+u*(pitch*.5f);
+        // Two crops of the unused edges of the sashimi header. The directory
+        // below it is untouched. No transparent render pass or water plane.
+        w.quad({l,floor+.455f},{r,floor+.455f},{r,floor+1.08f},{l,floor+1.08f},
+               {Fish,Sign},151/896.f,56/256.f,(i==1?728:17)/896.f,195/256.f);
+    }
+    w.select(q,1);
+    for(int i=0;i<=3;++i)
+        w.box(q+u*(pitch*(i-1.5f))+v*.188f,u,.039f,.06f,floor+.442f,.638f,rim);
+    for(float s:{-1.f,1.f}){
+        V at=q+u*(s*(width*.5f-.38f))+v*.21f;
+        for(int j=0;j<5;++j)
+            w.face(at,u,.46f,floor+.122f+j*.041f,.018f,edge);
+        V elbow=at-v*.019f;
+        w.pole({elbow,floor+1.14f},{elbow,floor+1.33f},.022f,steel,6);
+        w.pole({elbow,floor+1.33f},{elbow+u*(s*.189f),floor+1.33f},.022f,steel,6);
+    }
+}
+
 // The recorded areas describe levels, not a plan. Inset only when all the
 // homothetic rings fit inside the existing footprint (checked in upperWalls).
 float valleyScale(int floor){
