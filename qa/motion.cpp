@@ -12,21 +12,35 @@ static void geometryMemory(Renderer& gpu,int stop){
 }
 static bool checkDisplay(){
     auto primary=DisplayTiming::choose(8341700.);
+    WakeGuard guard;
+    guard.start(true);guard.observe(.9);
+    if(guard.us!=1040)return false;
+    guard.observe(6.);
+    if(guard.us!=1750)return false;
+    guard.observe(0.);
+    if(guard.us!=1748)return false;
+    for(int i=0;i<500;i++)guard.observe(.1);
+    if(guard.us!=820)return false;
+    guard.start(false);guard.observe(6.);
+    if(guard.us!=1080)return false;
     return primary.refreshes==2&&primary.period.count()==16683400&&
            DisplayTiming::choose(1e9/59.94).refreshes==1&&DisplayTiming::choose(1e9/60).refreshes==1&&
            DisplayTiming::choose(1e9/120).refreshes==2&&DisplayTiming::choose(1e9/180).refreshes==3&&
            DisplayTiming::choose(1e9/240).refreshes==4&&!DisplayTiming::choose(1e9/144).refreshes&&
            !DisplayTiming::choose(1e9/165).refreshes&&!DisplayTiming::choose(0).refreshes&&
-           DisplayTiming::choose(0).period.count()==16666667&&primary.trim(0).count()==-150000&&
-           primary.trim(1000000).count()==-150000&&primary.trim(-4000000).count()==150000&&
-           primary.trim(-4796480).count()==primary.trim(8341700-4796480).count();
+           DisplayTiming::choose(1e9/60).phase(false)==.575&&primary.phase(false)==.325&&
+           primary.phase(true)==.575&&primary.trim(0,true).count()==-150000&&
+           DisplayTiming::choose(0).period.count()==16666667&&primary.trim(0).count()==150000&&
+           primary.trim(2000000).count()==-150000&&primary.trim(-4000000).count()==-150000&&
+           primary.trim(-2711053).count()==primary.trim(8341700-2711053).count();
 }
 int main(int argc,char** argv){
     if(!checkPresentation()||!checkDisplay()||!OutputProbe::check()){std::cerr<<"Presentation counters failed\n";return 1;}
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
     WNDCLASS wc{};wc.lpfnWndProc=DefWindowProcW;wc.hInstance=GetModuleHandleW(nullptr);wc.lpszClassName=L"DongtanRenderCheck";RegisterClass(&wc);
-    DWORD style=wcsstr(GetCommandLineW(),L"--test-strip")?WS_EX_NOACTIVATE|WS_EX_TOPMOST:0;
+    bool pinned=wcsstr(GetCommandLineW(),L"--test-strip")||wcsstr(GetCommandLineW(),L"--probe-window");
+    DWORD style=pinned?WS_EX_NOACTIVATE|WS_EX_TOPMOST:0;
     auto wnd=CreateWindowEx(style,wc.lpszClassName,L"Dongtan checks",WS_OVERLAPPEDWINDOW,
                             20,20,1230,768,nullptr,nullptr,wc.hInstance,nullptr);
     if(!wnd)return 1;
@@ -45,7 +59,8 @@ int main(int argc,char** argv){
     bool fixed=flag("--fixed-sky"),rapid=flag("--rapid-sky");
     if((fixed&&rapid)||((fixed||rapid)&&!gate))return 2;
     bool parking=flag("--parking-play")||gate||south||startup||driver;
-    if((flag("--output-probe")||flag("--test-strip"))&&(!parking||startup||play||flag("--hidden")))return 2;
+    if(flag("--probe-window")&&(!flag("--output-probe")||flag("--test-strip")))return 2;
+    if((flag("--output-probe")||pinned)&&(!parking||startup||play||flag("--hidden")))return 2;
     if(exercise&&(!fromFirst||!memory||!estates||closeups||play||parking))return 2;
     if((driver&&(gate||south||startup))||(gate&&south)||(startup&&(south||gate)))return 2;
     int minutes=10;

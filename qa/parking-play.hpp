@@ -69,12 +69,11 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     }
     app.prepareView();
     if(!hidden){
-        ShowWindow(wnd,SW_SHOWNOACTIVATE);
-        if(wcsstr(GetCommandLineW(),L"--test-strip")){
+        if(GetWindowLongPtr(wnd,GWL_EXSTYLE)&WS_EX_TOPMOST){
             SetWindowPos(wnd,HWND_TOPMOST,GetSystemMetrics(SM_CXSCREEN)-app.gpu.width-40,64,0,0,
-                         SWP_NOACTIVATE|SWP_NOSIZE|SWP_SHOWWINDOW);
+                         SWP_NOACTIVATE|SWP_NOSIZE);
         }
-        UpdateWindow(wnd);
+        showPlayWindow(wnd,SW_SHOWNOACTIVATE);
     }
     std::cout<<(driver?"Market visit ":residential?"Estate gate ":south?"South shops ":"Lot 2 ")<<(hidden?"hidden":"visible")<<" "<<app.gpu.width<<"x"<<app.gpu.height
              <<" minutes "<<minutes<<" auto quality, "<<(audio?"sound on":"muted")<<std::endl;
@@ -111,6 +110,8 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     char target[160]{};cap.describe(target);logbook.event(target);
     std::cout<<target<<std::endl;
     cap.next=Clock::now();
+    vector<double> lates;lates.reserve(size_t(minutes)*3650);
+    double spinTotal=0;
     auto start=Clock::now(),last=start,sample=start,since=start;
     size_t first=0;
     // Measure the QA-only work separately. Slow desktop messages,
@@ -132,6 +133,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
             if(began-pumping>std::chrono::milliseconds(2))break;
         }
         if(!IsWindow(wnd)||(!hidden&&(!IsWindowVisible(wnd)||IsIconic(wnd))))return false;
+        if(monitor)probe.beginInput();
         auto input=Clock::now();
         if(ms(input-pumping)>12&&pumps.size()<128)
             pumps.push_back({gaps.size()+1,count,longId,dispatch,max(peek,ms(input-began))});
@@ -207,6 +209,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         if(!hidden)display.observe(app.gpu,w,p);
         auto pace=Clock::now();
         auto result=cap.wait();
+        lates.push_back(result.late);spinTotal+=result.spin;
         auto logging=Clock::now();
         logbook.end(p,result);
         auto now=Clock::now();
@@ -282,6 +285,11 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     std::cout<<"Tail p99.9 "<<gaps[(gaps.size()*999-1)/1000]<<" ms, over20 "<<above(20.)
              <<", over33.33 "<<above(100./3)<<std::endl;
     std::cout<<"Pacing thread raised "<<cap.raised<<std::endl;
+    std::sort(lates.begin(),lates.end());
+    std::cout<<"Wake p99 "<<lates[(lates.size()*99-1)/100]<<" p999 "<<lates[(lates.size()*999-1)/1000]
+             <<" max "<<lates.back()<<" over0.25 "<<lates.end()-std::upper_bound(lates.begin(),lates.end(),.25)
+             <<" over1 "<<lates.end()-std::upper_bound(lates.begin(),lates.end(),1.)
+             <<" mean_spin "<<spinTotal/lates.size()<<"\n";
     if(!hidden)display.report();
     if(monitor&&!probe.report())return false;
     if(firstSouth)return gaps.size()==120&&!late&&!changes&&!audit.errors&&!other.errors;

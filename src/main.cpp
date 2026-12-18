@@ -25,13 +25,50 @@ struct DisplayTiming {
         }
         return {};
     }
-    Ns trim(double delta)const{
+    double phase(bool previous)const{
+        // On ~120 Hz the old offset left less than 3.55 ms for drawing
+        // and composition. Give the pair another quarter refresh (~2 ms).
+        return refreshes==2&&!previous ? .325 : .575;
+    }
+    Ns trim(double delta,bool previous=false)const{
         if(!refreshes)return {};
         double tick=double(period.count())/refreshes;
         // Leave GPU/desktop composition time before the following blank.
         // Slew deadlines gently, never block on a second clock.
-        double error=std::remainder(delta+tick*.575,tick);
+        double error=std::remainder(delta+tick*phase(previous),tick);
         return Ns(llround(clamp(error,-150000.,150000.)));
+    }
+};
+static bool previousPacing(){
+    return wcsstr(GetCommandLineW(),L"--phase6")||wcsstr(GetCommandLineW(),L"--fixed-60");
+}
+// The first back buffer is ready before the window opens. Avoid stretching
+// it through a desktop opening animation; leave later window transitions alone.
+static void showPlayWindow(HWND wnd,int how){
+    BOOL disable=TRUE;
+    bool reset=!previousPacing()&&
+        SUCCEEDED(DwmSetWindowAttribute(wnd,DWMWA_TRANSITIONS_FORCEDISABLED,&disable,sizeof disable));
+    ShowWindow(wnd,how);
+    UpdateWindow(wnd);
+    if(reset){
+        disable=FALSE;
+        DwmSetWindowAttribute(wnd,DWMWA_TRANSITIONS_FORCEDISABLED,&disable,sizeof disable);
+    }
+}
+// Keep the final busy wait local to this thread. On battery or in the
+// control run, retain the original smaller margin. A slow wake increases
+// the next margin immediately; in quiet periods it decays a few us/frame.
+struct WakeGuard {
+    bool responsive=false;
+    int us=540;
+    void start(bool enabled){
+        responsive=enabled;
+        us=enabled?840:540;
+    }
+    void observe(double excessMs){
+        int late=int(clamp(excessMs*1000.,0.,2000.));
+        if(responsive)us=max(us-2,clamp(late+140,820,1750));
+        else us=max(us-3,clamp(late+85,470,1080));
     }
 };
 struct Pacer {
@@ -44,7 +81,12 @@ struct Pacer {
     Renderer* output=nullptr;
     DisplayTiming timing;
     unsigned poll=0;
+    WakeGuard guard;
+    const bool previous=previousPacing();
     explicit Pacer(Renderer* r=nullptr){
+        SYSTEM_POWER_STATUS power{};
+        guard.start(!previous&&timer&&GetSystemPowerStatus(&power)&&
+                    power.ACLineStatus==1&&power.SystemStatusFlag==0);
         if(r&&!wcsstr(GetCommandLineW(),L"--fixed-60")){
             output=r;
             alignDisplay(false);
@@ -77,13 +119,13 @@ struct Pacer {
             auto now=Clock::now();
             double offset=(double(f.qpcVBlank)-double(q.QuadPart))*1e9/hz.QuadPart;
             if(std::abs(offset)<1e8)
-                next+=timing.trim(std::chrono::duration<double,std::nano>(now-next).count()+offset);
+                next+=timing.trim(std::chrono::duration<double,std::nano>(now-next).count()+offset,previous);
         }
     }
     void describe(char (&line)[160])const{
-        sprintf_s(line,"PLAY target_fps=%.4f refreshes=%u present_sync=%u timer=%s",
+        sprintf_s(line,"PLAY target_fps=%.4f refreshes=%u present_sync=%u timer=%s phase=%.3f wake_us=%d",
                   1e9/timing.period.count(),timing.refreshes,output?output->syncInterval:0,
-                  timer?"high_resolution":"sleep");
+                  timer?"high_resolution":"sleep",timing.refreshes?timing.phase(previous):0.,guard.us);
     }
     Pacer(const Pacer&)=delete;
     Pacer& operator=(const Pacer&)=delete;
@@ -96,7 +138,6 @@ struct Pacer {
         }
     }
     ~Pacer(){suspend();if(timer)CloseHandle(timer);}
-    int guard=540;
     PaceSample wait(){
         using namespace std::chrono;
         if(requestBoost){
@@ -115,9 +156,9 @@ struct Pacer {
         next+=step;
         auto start=Clock::now();
         auto budget=next-start;
-        if(budget>microseconds(guard+170)){
+        if(budget>microseconds(guard.us+170)){
             LARGE_INTEGER due{};
-            due.QuadPart=-duration_cast<nanoseconds>(budget-microseconds(guard)).count()/100;
+            due.QuadPart=-duration_cast<nanoseconds>(budget-microseconds(guard.us)).count()/100;
             if(timer&&SetWaitableTimer(timer,&due,0,nullptr,nullptr,FALSE)){
                 p.requested=-due.QuadPart*.0001;
                 // The timeout protects against a missed signal. Never ask
@@ -135,12 +176,7 @@ struct Pacer {
         }
         auto wake=Clock::now();
         p.elapsed=ms(wake-start);
-        if(p.result==WAIT_OBJECT_0){
-            // Compensate for the observed wake-up tail, then decay back
-            // towards a short spin. No system-wide timer changes.
-            int margin=clamp(int((p.elapsed-p.requested)*1000)+85,470,1080);
-            guard=max(margin,guard-3);
-        }
+        if(p.result==WAIT_OBJECT_0)guard.observe(p.elapsed-p.requested);
         auto now=wake;
         while(now<next){YieldProcessor();now=Clock::now();}
         p.spin=ms(now-wake);
@@ -651,7 +687,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
             }
             app.prepareView();
             logbook.event(app.sound.start()?"LOAD audio ready":"LOAD audio unavailable");
-            app.ready=true;ShowWindow(wnd,SW_SHOW);UpdateWindow(wnd);
+            app.ready=true;showPlayWindow(wnd,SW_SHOW);
             app.pause(GetForegroundWindow()!=wnd);
             auto last=std::chrono::steady_clock::now();
             Pacer cap(&app.gpu);int frames=0;auto sample=last;bool first=true;

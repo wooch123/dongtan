@@ -30,10 +30,19 @@ Start-Process -FilePath .\DongtanPlus.exe -ArgumentList '--diagnose','--compact-
 .\build\motion.exe --gate-play --minutes=1 --test-strip --output-probe
 ```
 
-- `--test-strip`은 포커스를 가져오지 않는 작은 검사 창을 오른쪽 위에 표시합니다. 일반 표시 창으로 검사할 때는 이 옵션을 뺍니다. 검사 중에는 창을 움직이거나 가리지 마세요.
+- `--test-strip`은 포커스를 가져오지 않는 작은 검사 창을 오른쪽 위에 표시합니다. 일반 표시 창으로 검사할 때는 이 옵션을 뺍니다. 다른 창에 가려져 표식 검사에 실패하면 `--test-strip` 대신 `--probe-window`를 `--output-probe`와 함께 사용하세요. 게임과 같은 창 크기를 유지하면서 검사 창만 오른쪽 위에 표시합니다. 검사 중에는 창을 움직이거나 가리지 마세요.
 - [DXGI 표시 통계](https://learn.microsoft.com/en-us/windows/win32/api/dxgi/ns-dxgi-dxgi_frame_statistics)의 `2=`는 표시 번호가 연속인 두 장의 차이가 모니터 갱신 두 번이었던 횟수입니다. 같은 번호를 다시 받은 횟수와 번호가 건너뛴 구간은 별도입니다. 일부 창에서는 통계가 오랫동안 갱신되지 않습니다.
 - `--output-probe`는 검사 때만 게임 화면에 48×1픽셀로 프레임 번호를 표시합니다. 별도 스레드가 [Windows 바탕화면 갱신 시각](https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_2/ns-dxgi1_2-dxgi_outdupl_frame_info)과 게임 창의 표식을 대조합니다. `logs/display-프로세스번호.csv`에 표식 번호, 시각, 초당 틱 수와 합쳐진 갱신 수만 저장합니다. 이미지 저장은 없습니다. 일반 플레이에서는 이 기능을 켜지 않습니다.
 - `Output consecutive`는 연속 번호 사이의 시간입니다. 12.5ms 미만, 12.5ms 이상 20.8ms 미만, 20.8ms 이상의 세 범위와 25ms 초과를 집계합니다. 창 가림이나 누락으로 연속 구간이 제출 수의 90% 미만이면 해당 검사를 실패로 처리합니다. 관측 자체가 GPU 작업을 추가하고 다른 창의 합성도 영향을 줍니다. 게임 처리 시간과 별도로 보며 물리 패널의 발광 시각까지 보증할 수 없습니다.
+
+## 7차 표시 간격과 스레드 복귀 검사
+
+- 주 모니터가 약 120Hz일 때 7차는 다음 프레임을 시작하는 기준점을 갱신 주기의 57.5%에서 32.5%로 옮겼습니다. 약 119.88Hz에서는 그리기와 합성에 약 2.09ms를 더 쓸 수 있습니다. 기준 시각은 한 번에 최대 0.15ms 보정합니다. `--phase6`은 이전 기준점과 타이머를 함께 사용합니다. `--fixed-60`은 기존 고정 60fps 비교용입니다.
+- 게임을 열 때에만 [창 전환 효과](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwmwindowattribute)를 해당 창에서 잠시 끕니다. 준비한 첫 화면이 보이기 시작하면 설정을 돌려놓습니다. 새 창을 연 뒤 게임 프레임을 버리거나 측정 시작을 늦추는 대기는 넣지 않았습니다.
+- 시작 시 AC 전원, 절전 해제, 고해상도 타이머를 모두 확인하면 [타이머](https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-setwaitabletimer)를 목표보다 0.82~1.75ms 먼저 울리도록 요청합니다. 스레드가 늦게 돌아오면 다음 여유를 늘립니다. 마지막 짧은 대기에는 CPU를 씁니다. 다른 경우에는 기존 0.47~1.08ms 범위를 유지합니다.
+- `PLAY`의 `phase`는 목표 기준점의 비율, `wake_us`는 시작할 때 정한 대기 여유(μs)입니다. 보행 검사의 `Wake`는 마지막 직접 대기를 포함해 프레임 시작 목표를 얼마나 넘겼는지 표시합니다. 이미 렌더링이 늦어 타이머를 쓰지 못한 경우도 포함합니다. `mean_spin`은 프레임당 CPU가 직접 기다린 시간(ms)입니다.
+- `--output-probe`는 프레임마다 자동 입력 처리 시작, 화면 제출 직전, Windows의 바탕화면 갱신 시각을 같은 카운터로 비교합니다. `Input to desktop`은 실제 마우스나 키보드 장치의 지연을 포함하지 않습니다. `Submit to desktop`에는 드라이버, GPU와 화면 합성 대기가 함께 들어갈 수 있습니다. 특정 Windows 구성 요소만의 지연으로 단정하지 마세요. 검사 CSV에 `submit_qpc`와 `input_qpc`를 추가했습니다.
+- 검사 출력의 `Output file` 경로를 `python -B qa/display_report.py --require-first` 뒤에 전달하면 첫 번호 누락을 검사하고 지표를 다시 계산합니다. 이전 형식은 시간 간격만 계산합니다. 표시 번호가 뛰어넘은 구간과 여러 업데이트가 합쳐진 구간을 별도로 구분합니다. 단위 검사는 `python -B qa/test_display_report.py`로 실행합니다.
 
 ## 단지 입구와 날씨 전환 비교
 
