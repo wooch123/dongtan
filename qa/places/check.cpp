@@ -386,7 +386,47 @@ using ShopPrints=vector<std::pair<int,DisplayFace>>;
 enum class FrontRow { HighvillEast, ValleyNorth };
 void shopDisplays(FrontRow,const ShopPrints&,const vector<ShopPanel>&,const vector<V>&);
 
-void valleyFront(const Feature& f,const vector<V>& glass){
+// Compare both edges of each slanted strip. Area alone would miss a gap
+// compensated by an overlap at the other end.
+struct PortalRun {
+    struct Piece {float a,b,c,d;bool accent;};
+    vector<Piece> pieces;
+    void verify(float start,float finish,int accents,const char* message){
+        std::sort(pieces.begin(),pieces.end(),[](const Piece& a,const Piece& b){return a.a<b.a;});
+        float left=start,right=start;
+        bool ok=true;
+        for(auto p:pieces){
+            ok&=fabsf(p.a-left)<.001f&&fabsf(p.b-right)<.001f&&p.c>p.a&&p.d>p.b;
+            left=p.c;right=p.d;
+            if(p.accent)--accents;
+        }
+        check(ok&&!accents&&fabsf(left-finish)<.001f&&fabsf(right-finish)<.001f,message);
+    }
+};
+
+void valleyPrints(const vector<DisplayFace>& prints,const vector<ShopPanel>& panels){
+    float minGap=1,minSide=1;
+    for(auto p:prints){
+        float gap=1,margin=0,vertical=0;
+        V v=-p.axis.left();
+        for(const auto& panel:panels){
+            const auto& s=panel.face;
+            if(panel.detail||panel.rise.len()>.001f||dot(p.axis,s.axis)<.999f)continue;
+            V delta=p.p-s.p;
+            float d=dot(delta,v),side=s.half-fabsf(dot(delta,p.axis))-p.half;
+            if(d<-.001f||d>=gap||side<=-2*p.half||s.hi<p.lo||p.hi<s.lo)continue;
+            gap=d;margin=side;vertical=min(s.hi-p.hi,p.lo-s.lo);
+        }
+        check(gap>.020f&&gap<.024f&&margin>.04f&&vertical>.028f,"Valley wayfinding print clearance");
+        // Project either outer edge onto the backing at 45 and 60 degrees.
+        for(float slope:{1.f,1.732051f})check(margin>gap*slope,"Valley oblique print overhang");
+        minGap=min(minGap,gap);minSide=min(minSide,margin);
+    }
+    check(prints.size()==10,"Valley wayfinding count");
+    std::cout<<"Valley entrance prints "<<prints.size()<<" min gap "<<minGap<<" min margin "<<minSide<<'\n';
+}
+
+void valleyFront(const Feature& f,const vector<V>& glass,bool checkCards=true){
     using namespace places;
     size_t k=frontage(world,f);
     if(k==f.pts.size()){check(false,"missing Water Valley north frontage");return;}
@@ -411,7 +451,11 @@ void valleyFront(const Feature& f,const vector<V>& glass){
         check(approach(p+v*.56f,v,1.f,.85f),"Water Valley common door approach");
     }
     check(leaves==1,"expected one common entrance on Water Valley north");
-    int tanks=0,upper=0,glyphs=0,number=0;
+    int tanks=0,upper=0,glyphs=0,number=0,gold=0,parking=0,blade=0;
+    vector<DisplayFace> prints;
+    PortalRun ceiling,returns[2],beam,posts[2];
+    struct Notices {int headers=0,lines=0;float area=0;} cards[2];
+    float floor=world.ground(q)+.036f,half=bay*.665f*.5f;
     ShopPrints signs;
     vector<ShopPanel> panels;
     for(const auto& [key,batch]:world.batches){
@@ -419,23 +463,66 @@ void valleyFront(const Feature& f,const vector<V>& glass){
         for(size_t j=0;j+5<ids.size();j+=3){
             if(ids[j]!=ids[j+3]||ids[j+2]!=ids[j+4]||ids[j+5]!=ids[j]+3)continue;
             const auto &l=batch.vert[ids[j]],&r=batch.vert[ids[j+1]],&t=batch.vert[ids[j+5]];
+            V rel=l.p.flat()-q;
+            if(fabsf(l.p.y-floor)<3.3f&&dot(rel,rel)<bay*bay){
+                const auto& tr=batch.vert[ids[j+2]];
+                float x=dot(rel,u),z=dot(rel,v),xr=dot(r.p.flat()-q,u);
+                float h=l.p.y-floor;
+                if(fabsf(h-3.18f)<.001f&&fabsf(t.p.y-l.p.y)<.001f&&x<0&&xr>0){
+                    float end=dot(t.p.flat()-q,v);
+                    // Only downward faces. The rails' hidden top is inside the slab.
+                    if(end>z)ceiling.pieces.push_back({z,z,end,end,false});
+                }
+                if(fabsf(fabsf(x)-half)<.001f&&fabsf(xr-x)<.001f&&h<0&&t.p.y>floor+3.1f){
+                    float end=dot(r.p.flat()-q,v);
+                    returns[x>0].pieces.push_back({min(z,end),min(z,end),max(z,end),max(z,end),false});
+                }
+                if(fabsf(z+.2285f)<.01f&&fabsf(h-.91f)<.001f&&xr>x&&fabsf(dot(r.p.flat()-q,v)-z)<.001f){
+                    beam.pieces.push_back({x,dot(t.p.flat()-q,u),xr,dot(tr.p.flat()-q,u),
+                                           l.color==Paint(0xb52e1b,Illuminated).code()});
+                    check(!batch.detail,"Valley gate detail cut");
+                }
+                if(z>.20f&&z<.23f&&fabsf(fabsf(x+.0715f)-half-.073f)<.002f&&fabsf(xr-x-.143f)<.002f){
+                    posts[x>0].pieces.push_back({h,r.p.y-floor,t.p.y-floor,tr.p.y-floor,
+                                                l.color==Paint(0xe6bd40,Panels).code()});
+                    check(!batch.detail,"Valley warning detail cut");
+                }
+            }
             if(l.p.y!=r.p.y||t.p.y<=l.p.y)continue;
             V mid=(l.p.flat()+r.p.flat())*.5f,span=r.p.flat()-l.p.flat();
             float x=dot(mid-a,u)/bay,d=dot(mid-a,v);
             if(x<0||x>5||d<0||d>1.3f||span.len()<.035f)continue;
             DisplayFace face{mid,span.unit(),span.len()*.5f,l.p.y,t.p.y};
+            float h=l.p.y-world.ground(mid);
+            bool projecting=x>1&&x<2&&d>.9f&&d<1.2f&&h>3.3f&&h<3.8f&&fabsf(dot(face.axis,v))>.999f;
             if((l.color>>24)!=Sign){
-                if(dot(face.axis,u)>.999f)panels.push_back({face,t.p.flat()-l.p.flat(),l.color,batch.detail});
+                if((l.color>>24)==Plain&&fabsf(d-.231f)<.001f&&h>1&&h<1.7f&&
+                   ((x>.5f&&x<1)||(x>2&&x<3))){
+                    auto& card=cards[x>2];
+                    card.headers+=l.color==Paint(x>2?0xbd392e:0x633129,Plain).code();
+                    card.lines+=l.color==Paint(0x433631,Plain).code();
+                    card.area+=span.len()*(t.p.y-l.p.y);
+                    check(batch.detail==1&&dot(face.axis,u)>.999f,"Valley paper orientation or distance");
+                }
+                if(projecting||dot(face.axis,u)>.999f)panels.push_back({face,t.p.flat()-l.p.flat(),l.color,batch.detail});
                 continue;
             }
             int art=l.color&0xffffff;
+            if(projecting||((art==Valley||art==Parking)&&l.uv.z==194/256.f)
+               ||(art==Parking&&l.uv.z==195/256.f)){
+                check(!batch.detail&&(projecting||dot(face.axis,u)>.999f),"Valley entrance print cut or direction");
+                prints.push_back(face);
+                if(projecting)++blade;
+                else if(art==Valley)gold|=x>4?2:x>1&&x<2?1:0;
+                else if(l.uv.z==194/256.f&&x>4)++parking;
+            }
+            check((art!=Seafood&&art!=Pub)||l.uv.z!=196/256.f,"emissive Valley window card");
             if(l.uv.z==194/256.f&&art>=Fish&&art<=Mart){
                 check(batch.detail==0&&dot(face.axis,u)>.999f,"Water Valley print cut or orientation");
                 signs.emplace_back(art,face);
             }
             // The tank and wayfinding crops start one pixel above the header UV.
             if(l.uv.z!=195/256.f||l.uv.z!=r.uv.z||l.uv.x>=r.uv.x)continue;
-            float h=l.p.y-world.ground(mid);
             check(dot(face.axis,u)>.999f&&d>0&&d<.5f,"Water Valley print direction");
             if(art==Fish&&x>3&&x<4&&d<=.219f&&h<.7f)++tanks;
             if(art!=Parking)continue;
@@ -445,6 +532,15 @@ void valleyFront(const Feature& f,const vector<V>& glass){
         }
     }
     check(tanks==3&&upper==1&&glyphs==3&&number==1,"Water Valley display and wayfinding");
+    check(gold==3&&parking==1&&blade==2,"Valley gold names, P and projecting title");
+    valleyPrints(prints,panels);
+    if(checkCards)for(auto card:cards)
+        check(card.headers==3&&card.lines==9&&fabsf(card.area-3*.276f*.395f)<.001f,
+              "Valley window cards or ink missing");
+    ceiling.verify(-3.28f,.195f,0,"Valley ceiling gap or overlap");
+    for(auto& wall:returns)wall.verify(-3.28f,.195f,0,"Valley return gap or overlap");
+    beam.verify(.135f-half,half-.135f,7,"Valley stationary gate stripes");
+    for(auto& post:posts)post.verify(0,2.33f,7,"Valley warning stripes");
     shopDisplays(FrontRow::ValleyNorth,signs,panels,glass);
 }
 

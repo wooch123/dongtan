@@ -1,4 +1,5 @@
 #include "south.hpp"
+#include "trim.hpp"
 
 namespace village::places {
 namespace {
@@ -10,24 +11,26 @@ constexpr Paint steel(0x707a80,Steel),edge(0x30363a,Steel),gold(0xffce87,Illumin
 void valleyPortal(World& w,V q,V u,float bay,float bottom,float top){
     V v=-u.left();
     const float y=w.ground(q)+.036f,head=y+3.18f;
-    constexpr float depth=3.28f,lip=.195f;
+    constexpr float depth=3.28f,lip=.195f,thickness=.23f,reveal=thickness-lip;
     const float opening=bay*.665f,half=opening*.5f,wing=(bay-opening)*.5f;
     constexpr Paint yellow(0xe6bd40,Panels),shadow(0x252831,Grate),stripe(0xf2e5ce,Steel);
     V rear=q-v*depth,front=q+v*lip,delta=u*half;
     w.face(rear,u,opening+.02f,bottom,head-bottom,shadow);
     float slab=y+.068f;
     w.quad({front-delta,slab},{front+delta,slab},{rear+delta,slab},{rear-delta,slab},{0x5b5d60,Plain});
-    w.quad({rear-delta,head},{rear+delta,head},{front+delta,head},{front-delta,head},{0x383c40,Panels});
+    // The lintel and jambs already own the first 230 mm of the opening.
+    V frame=front-v*(thickness*.5f),joint=frame-v*(thickness*.5f);
+    w.quad({rear-delta,head},{rear+delta,head},{joint+delta,head},{joint-delta,head},{0x383c40,Panels});
     w.face(front,u,opening,bottom,slab-bottom,edge);
-    w.box(q+v*.08f,u,bay,.23f,head,top-head,yellow);
+    w.box(frame,u,bay,thickness,head,top-head,yellow);
     for(float s:{-1.f,1.f}){
-        V jamb=q+u*(s*(half+wing*.5f));
-        w.box(jamb+v*.08f,u,wing,.23f,bottom,head-bottom,yellow);
+        V jamb=frame+u*(s*(half+wing*.5f));
+        w.box(jamb,u,wing,thickness,bottom,head-bottom,yellow);
         V side=q+delta*s;
         // Successively darker returns carry the opening into the wall.
         for(int i=0;i<3;++i){
-            float d=depth/3;
-            V p=side-v*((i+.5f)*d);
+            float d=(depth-reveal)/3;
+            V p=side-v*(reveal+(i+.5f)*d);
             w.face(p,v*s,d,bottom,head-bottom,{i==0?0xd8aa31u:i==1?0x9a7524u:0x584727u,Panels});
         }
         w.box(side-u*(s*.063f)-v*1.56f,v,3.36f,.143f,y,.17f,edge);
@@ -37,20 +40,39 @@ void valleyPortal(World& w,V q,V u,float bay,float bottom,float top){
     V beam=q-v*.51f;
     w.box(beam+u*(half-.24f),u,.32f,.399f,y,1.23f,{0xe4a22b,Steel});
     w.box(beam+u*(half-.24f),u,.34f,.411f,y+1.16f,.119f,edge);
-    w.box(beam+v*.242f,u,opening-.27f,.079f,y+.91f,.125f,{0xc4bcb1,Illuminated});
-    w.select(q,1);
+    // The reversed extrusion leaves the street face open. Fill it with
+    // adjoining red and white strips, all in the same batch as the bar.
+    constexpr Paint white(0xc4bcb1,Illuminated),red(0xb52e1b,Illuminated);
+    V bar=beam+v*.242f;
+    mounted(w,bar,-u,opening-.27f,.079f,y+.91f,.125f,white);
+    V centre=bar+v*.0395f,end=u*(half-.135f),lo=centre-end,hi=lo;
+    auto segment=[&](V a,V b,Paint color){
+        w.quad({lo,y+.91f},{a,y+.91f},{b,y+1.035f},{hi,y+1.035f},color);
+        lo=a;hi=b;
+    };
     for(int i=-3;i<=3;++i){
-        V a=beam+u*(i*.56f-.135f)+v*.285f,b=a+u*.22f,c=u*.061f;
-        w.quad({a,y+.91f},{b,y+.91f},{b+c,y+1.035f},{a+c,y+1.035f},{0xb52e1b,Illuminated});
+        V a=centre+u*(i*.56f-.135f),b=a+u*.061f;
+        segment(a,b,white);
+        segment(a+u*.22f,b+u*.22f,red);
     }
+    segment(centre+end,centre+end,white);
     for(float s:{-1.f,1.f}){
-        V post=front+u*(s*(half+.073f));
-        w.face(post+v*.009f,u,.143f,y,2.33f,edge);
+        V post=front+u*(s*(half+.073f))+v*.022f;
+        V a=post-u*.0715f,b=post+u*.0715f;
+        float left=y,right=y;
+        auto stripeTo=[&](float l,float r,Paint color){
+            w.quad({a,left},{b,right},{b,r},{a,l},color);
+            left=l;right=r;
+        };
         for(int i=0;i<7;++i){
-            V a=post-u*.071f+v*.014f,b=a+u*.142f;
-            float h=y+.082f+i*.31f;
-            w.quad({a,h},{b,h+.086f*s},{b,h+.142f+.086f*s},{a,h+.142f},yellow);
+            float h=y+.127f+i*.31f;
+            stripeTo(h-.043f*s,h+.043f*s,edge);
+            stripeTo(h+.142f-.043f*s,h+.142f+.043f*s,yellow);
         }
+        stripeTo(y+2.33f,y+2.33f,edge);
+    }
+    w.select(q,1);
+    for(float s:{-1.f,1.f}){
         V inside=q+u*(s*(half-.015f))-v*1.58f;
         w.face(inside,v*s,3.25f,y+.29f,.117f,edge);
         w.face(inside,v*s,3.25f,y+1.29f,.081f,stripe);

@@ -319,7 +319,7 @@ static void glaze(World& w,const Feature& f){
         V glazing=recessed?q-v*places::highvillDepth:q;
         places::storefront(w,front,glazing,u,floor,label,params,trim,false,0,awning,recessed);
         if(lobby){
-            places::lobby(w,q,u,floor,front,*b);
+            places::lobby(w,q,u,floor,front,*b,south&&f.name=="107-2"&&front.width);
             if(south)places::streetLobby(w,f,q,u,floor,front);
         }
         else if(study)places::arcade(w,front,q,u,floor,label,variant,b->form==places::Form::Mixed);
