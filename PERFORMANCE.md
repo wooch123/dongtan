@@ -39,6 +39,8 @@ Start-Process -FilePath .\DongtanPlus.exe -ArgumentList '--diagnose','--compact-
 
 `initial_displaced_MiB`와 `displaced_MiB`는 첫 조회와 최근 조회에서 공유 메모리 또는 디스크로 보고된 합계입니다. `retries`와 `replaced`는 복사 시도와 비디오 메모리 확인 후 교체한 누적 개수입니다. `ready`는 첫 장면의 GPU 완료 신호를 기한 안에 받았는지 나타냅니다. 지속적인 프레임 저하가 감지되면 최대 10초에 한 번 재조회합니다. 이후 메모리 로그에 함께 나오는 `MESH`는 마지막 조회 결과를 다시 표시하므로 `checks`도 함께 확인합니다.
 
+복구 경로만 별도로 검증할 때는 `build\motion.exe --compact-textures --estates --geometry-memory --from-first --exercise-repair`를 실행합니다. 검사 시작 시 모든 버퍼가 비디오 메모리에 있어야 합니다. 이 상태에서만 전체 버퍼를 교체 대상으로 등록하고 실제 GPU 복사와 완료 신호, 새 버퍼의 위치를 검사합니다. 원본을 강제로 내보내지 않으므로 실제 공유 메모리에서 복귀하는 시간은 알 수 없습니다. 교체가 하나라도 덜 끝나면 실패합니다. 이 표본은 일반 주행 통계와 분리합니다.
+
 ## 느려지는 PC에서 로그 받기
 
 1. 기존 **DongtanPlus**를 종료합니다. 최적화 패치의 전체 내용을 기존 게임 폴더에 풀고 덮어씁니다. **`assets` 폴더는 기존 폴더와 병합**하세요. 원래 자료를 지우면 게임이 실행되지 않습니다. `DongtanPlus.exe`와 `assets/scene.hlsl`, `assets/pipeline.bin`을 함께 업데이트해야 합니다.

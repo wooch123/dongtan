@@ -24,11 +24,14 @@ int main(int argc,char** argv){
     bool play=flag("--corner-play"),estates=flag("--estates"),closeups=flag("--closeups");
     bool gate=flag("--gate-play"),south=flag("--south-play"),startup=flag("--startup-play");
     bool firstSouth=flag("--startup-south"),driver=flag("--driver-play");
+    bool memory=flag("--geometry-memory"),fromFirst=flag("--from-first");
+    bool exercise=flag("--exercise-repair");
     if(firstSouth)south=true;
     if(flag("--sound")&&(play||startup||flag("--hidden")))return 2;
     bool fixed=flag("--fixed-sky"),rapid=flag("--rapid-sky");
     if((fixed&&rapid)||((fixed||rapid)&&!gate))return 2;
     bool parking=flag("--parking-play")||gate||south||startup||driver;
+    if(exercise&&(!fromFirst||!memory||!estates||closeups||play||parking))return 2;
     if((driver&&(gate||south||startup))||(gate&&south)||(startup&&(south||gate)))return 2;
     int minutes=10;
     for(int i=1;i<argc;i++)if(std::string(argv[i]).starts_with("--minutes="))minutes=atoi(argv[i]+10);
@@ -61,7 +64,8 @@ int main(int argc,char** argv){
     constexpr float heading[]={322,180,328,225,21,335,52,245,76};
     constexpr V lots[]={{-252,0},{-260,-18},{-254,-42},{-281,-62},{-411,-13},{-181,-116},{-207,-120},{129,13},{145,20}};
     constexpr float lotHeading[]={188,178,176,181,162,253,264,42,34};
-    bool memory=flag("--geometry-memory"),fromFirst=flag("--from-first");
+    auto& mesh=app.gpu.geometry;
+    UINT before=0;
     const int count=(closeups||estates)?300:600;
     std::cout<<"1920x1080 hidden window, moving with minimap, "
              <<(fromFirst?"from first input, ":"10 warmup frames per stop, ")
@@ -85,7 +89,21 @@ int main(int argc,char** argv){
         // First input uses the same one-time load as the game. Include every
         // subsequent change of camera, time and weather in the measured run.
         if(fromFirst){
-            if(!k)app.prepareView();
+            if(!k){
+                app.prepareView();
+                if(exercise){
+                    // Queue the same work as a fully displaced mesh. Never
+                    // evict anything or override a real recovery in progress.
+                    auto state=mesh.inspect(app.gpu.device.Get());
+                    if(!mesh.transfer.locations.empty()||state.video!=mesh.pages.size()*2){
+                        std::cerr<<"Need a fully resident mesh for simulated displacement\n";
+                        return 2;
+                    }
+                    before=mesh.replaced;
+                    mesh.transfer.locations.assign(state.video,DXGI_RESIDENCY_RESIDENT_IN_SHARED_MEMORY);
+                    std::cout<<"Simulated displacement only, queued buffers "<<state.video<<std::endl;
+                }
+            }
         }else for(int i=0;i<10;i++)draw();
         vector<double> gaps;gaps.reserve(count);
         Pacer cap;
@@ -122,6 +140,8 @@ int main(int argc,char** argv){
     std::cout<<all.size()<<" frames over "<<total<<" s, fps "<<all.size()/total
              <<", p95 "<<all[all.size()*95/100-1]<<" ms, p99 "<<all[all.size()*99/100-1]
              <<" ms, max "<<all.back()<<" ms, over 25ms "<<(all.end()-std::upper_bound(all.begin(),all.end(),25.0))<<std::endl;
+    bool ok=!exercise||(mesh.transfer.locations.empty()&&mesh.replaced-before==mesh.pages.size()*2);
+    if(!ok)std::cerr<<"Simulated repair incomplete. Check video residency and available budget.\n";
     DestroyWindow(wnd);CoUninitialize();
-    return 0;
+    return ok?0:1;
 }
