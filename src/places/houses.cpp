@@ -285,7 +285,8 @@ static void glaze(World& w,const Feature& f){
         if(bay>3.6f&&lit)
             w.light({q+v*1.16f,floor+3.0f},6.4f,lobby?6.6f:4.3f,
                   label==0?P{.22f,.76f,1}:P{1,.712f,.47f});
-        bool awning=label==54||(!study&&!south&&label<0&&!lobby&&!e.hotel&&bay>4.6f&&variant%7==0);
+        // Surveyed south awnings are part of their fascia, never a second canopy.
+        bool awning=!study&&!south&&label<0&&!lobby&&!e.hotel&&bay>4.6f&&variant%7==0;
         places::storefront(w,front,q,u,floor,label,params,trim,false,0,awning,false);
         if(lobby){
             places::lobby(w,q,u,floor,front,*b);
