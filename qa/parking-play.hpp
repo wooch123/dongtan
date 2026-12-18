@@ -89,12 +89,19 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     Pacer cap;
     auto start=Clock::now(),last=start,sample=start,since=start;
     size_t first=0;
+    // Measure the QA-only work separately. Slow desktop messages,
+    // collision checks and display counters are outside the renderer.
+    struct LateFrame {size_t frame;double lead,pump,steer,audit,display,log;};
+    vector<LateFrame> context;context.reserve(128);
+    auto ms=[](auto elapsed){return std::chrono::duration<double,std::milli>(elapsed).count();};
     while(firstSouth?gaps.size()<120:last-start<std::chrono::minutes(minutes)){
+        auto pumping=Clock::now();
         MSG msg;
         while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){
             TranslateMessage(&msg);DispatchMessageW(&msg);
         }
         if(!IsWindow(wnd)||(!hidden&&(!IsWindowVisible(wnd)||IsIconic(wnd))))return false;
+        auto input=Clock::now();
         float elapsed=std::chrono::duration<float>(last-start).count();
         int scene=int(elapsed/20.f);
         if(scene!=sky){
@@ -144,15 +151,23 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
             app.keys[VK_SHIFT]=false;
         }
         auto prev=p.p;
+        auto update=Clock::now();
         app.tick(dt);
+        auto inspect=Clock::now();
         distance+=(p.p-prev).len();
         audit.inspect(w,dt);other.inspect(w,dt);
         fleet.inspect(w,p.p,dt);
+        auto counters=Clock::now();
         if(!hidden)display.observe(app.gpu,w,p);
-        logbook.end(p,cap.wait());
+        auto pace=Clock::now();
+        auto result=cap.wait();
+        auto logging=Clock::now();
+        logbook.end(p,result);
         auto now=Clock::now();
         double gap=std::chrono::duration<double,std::milli>(now-last).count();
         gaps.push_back(gap);
+        if(gap>20&&context.size()<128)context.push_back({gaps.size(),ms(pumping-last),ms(input-pumping),
+            ms(update-input),ms(counters-inspect),ms(pace-counters),ms(now-logging)});
         worst=max(gap,worst);
         if(gap>25){++late;if(gaps.size()==1||gaps[gaps.size()-2]<=25)app.action(VK_F9);}
         ++frames;
@@ -175,12 +190,19 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         last=now;
     }
     double total=std::chrono::duration<double>(last-start).count();
+    for(auto& f:context)std::cout<<"Timing frame "<<f.frame<<" pre="<<f.lead<<" pump="<<f.pump
+        <<" steer="<<f.steer<<" audit="<<f.audit<<" display="<<f.display<<" log="<<f.log<<"\n";
     std::cout<<"First input frame "<<gaps.front()<<" ms, min minute fps "<<(minute?slowest:0)
              <<", weather changes "<<sky<<", light changes "<<sky/3<<std::endl;
     std::sort(gaps.begin(),gaps.end());
     std::cout<<gaps.size()<<" frames over "<<total<<" s, fps "<<gaps.size()/total
              <<", p95 "<<gaps[gaps.size()*95/100-1]<<" ms, p99 "<<gaps[gaps.size()*99/100-1]
              <<" ms, max "<<gaps.back()<<" ms, over 25ms "<<late<<std::endl;
+    // Keep rare delays visible even when the 99th percentile is stable.
+    auto above=[&](double ms){return gaps.end()-std::upper_bound(gaps.begin(),gaps.end(),ms);};
+    std::cout<<"Tail p99.9 "<<gaps[(gaps.size()*999-1)/1000]<<" ms, over20 "<<above(20.)
+             <<", over33.33 "<<above(100./3)<<std::endl;
+    std::cout<<"Pacing thread raised "<<cap.raised<<std::endl;
     if(!hidden)display.report();
     if(firstSouth)return gaps.size()==120&&!late&&!changes&&!audit.errors&&!other.errors;
     bool ok=minutes<8?!audit.errors:audit.report();

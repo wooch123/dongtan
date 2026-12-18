@@ -211,8 +211,20 @@ void Renderer::init(HWND wnd,World& world,void (*onDevice)(Renderer&)){
     preferredResult=CreateDXGIFactory1(IID_PPV_ARGS(&factory6));
     if(SUCCEEDED(preferredResult))
         preferredResult=factory6->EnumAdapterByGpuPreference(0,DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,IID_PPV_ARGS(&preferred));
-    if(preferred)
-        preferredResult=D3D11CreateDeviceAndSwapChain(preferred.Get(),D3D_DRIVER_TYPE_UNKNOWN,nullptr,0,&level,1,D3D11_SDK_VERSION,&sc,&swap,&device,nullptr,&ctx);
+    if(preferred){
+        // An extra back buffer lets short presentation delays overlap
+        // the next draw. Keep the existing frame limiter and latency cap.
+        DXGI_ADAPTER_DESC1 info{};
+        if(SUCCEEDED(preferred->GetDesc1(&info))&&info.DedicatedVideoMemory>=8ull*1024*1024*1024&&
+           !wcsstr(GetCommandLineW(),L"--double-buffer"))sc.BufferCount=3;
+        auto create=[&](){return D3D11CreateDeviceAndSwapChain(preferred.Get(),D3D_DRIVER_TYPE_UNKNOWN,nullptr,0,
+            &level,1,D3D11_SDK_VERSION,&sc,&swap,&device,nullptr,&ctx);};
+        preferredResult=create();
+        if(FAILED(preferredResult)&&sc.BufferCount==3){
+            sc.BufferCount=2;
+            preferredResult=create();
+        }
+    }
     preferredUsed=preferred&&SUCCEEDED(preferredResult);
     if(!preferredUsed)
         check(D3D11CreateDeviceAndSwapChain(nullptr,D3D_DRIVER_TYPE_HARDWARE,nullptr,0,&level,1,D3D11_SDK_VERSION,&sc,&swap,&device,nullptr,&ctx));

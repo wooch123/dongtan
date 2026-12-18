@@ -12,10 +12,28 @@ static PerformanceLog logbook;
 struct Pacer {
     HANDLE timer=CreateWaitableTimerExW(nullptr,nullptr,CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,TIMER_ALL_ACCESS);
     Clock::time_point next=Clock::now();
-    ~Pacer(){if(timer)CloseHandle(timer);}
+    // One level above ordinary work while pacing. Never change process
+    // priority, system timer resolution or another thread's settings.
+    bool requestBoost=!wcsstr(GetCommandLineW(),L"--normal-priority");
+    bool raised=false;
+    Pacer()=default;
+    Pacer(const Pacer&)=delete;
+    Pacer& operator=(const Pacer&)=delete;
+    void suspend(){
+        if(raised&&SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_NORMAL)){
+            raised=false;
+            requestBoost=true;
+        }
+    }
+    ~Pacer(){suspend();if(timer)CloseHandle(timer);}
     int guard=540;
     PaceSample wait(){
         using namespace std::chrono;
+        if(requestBoost){
+            requestBoost=false;
+            if(GetThreadPriority(GetCurrentThread())==THREAD_PRIORITY_NORMAL)
+                raised=SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_ABOVE_NORMAL)!=0;
+        }
         constexpr auto step=nanoseconds(16666667);
         auto ms=[](Clock::duration value){return duration<double,std::milli>(value).count();};
         PaceSample p;
@@ -479,6 +497,25 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
         app.gpu.init(wnd,app.world,[](Renderer& gpu){logbook.device(gpu);});
         logbook.event("LOAD graphics ready");
         app.player.reset(0);
+        // Advance actual lane traffic to the first handover. The same
+        // starting instant is available for interactive play and QA shots.
+        bool twoBays=wcsstr(args,L"--two-bays")!=nullptr;
+        auto pairStart=[&](){
+            auto& lot=app.world.crowd->aisle;
+            if(lot.shopper.shop.art!=53)return false;
+            app.world.lastTime=-1;
+            for(int i=0;i<1200;i++){
+                float t=i*.5f;
+                app.world.simulate(t,app.player.p);
+                if(lot.second&&lot.staged>=0&&lot.phase==mobility::ParkingPhase::Reverse&&
+                   lot.plan.reverse.length()-lot.s<5.1f){
+                    app.clock=t;
+                    return true;
+                }
+            }
+            app.world.lastTime=-1;
+            return false;
+        };
         if(study){
             std::filesystem::create_directories("previews");
             std::ifstream input("study.txt");
@@ -489,6 +526,12 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
                 wchar_t path[100];swprintf_s(path,L"previews/s-%d.png",id);
                 app.gpu.lastLight=-1;
                 app.gpu.minimal=id>=200;
+                if(twoBays){
+                    if(!pairStart())throw std::runtime_error("No second parking reservation");
+                    time+=float(app.clock);
+                    while(app.world.lastTime+.5f<time)
+                        app.world.simulate(app.world.lastTime+.5f,app.player.p);
+                }
                 app.gpu.render(app.world,app.player,time,false,false,id>=100,id>=100,path,h);
             }
         }
@@ -499,9 +542,12 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
             RAWINPUTDEVICE rid{1,2,0,wnd};
             if(!RegisterRawInputDevices(&rid,1,sizeof rid))throw std::runtime_error("Raw mouse unavailable");
             // This optional start leaves the normal map and traffic clock intact.
-            if(wcsstr(args,L"--market-visit")&&app.world.crowd->aisle.shopper.shop.art==53){
-                // Seek through normal traffic. No second car, special
-                // camera path or manual control of the driver.
+            if(twoBays){
+                app.player.p={-34.24f,-24.08f};
+                app.player.yaw=121*rad;app.player.pitch=-10*rad;
+                if(!pairStart())logbook.event("VIEW two bays unavailable, starting at lot");
+            }else if(wcsstr(args,L"--market-visit")&&app.world.crowd->aisle.shopper.shop.art==53){
+                // Seek through normal traffic to the first visitor.
                 app.player.p=mobility::lot2::visitorView;
                 app.player.yaw=118*rad;app.player.pitch=-11*rad;
                 app.clock=52;
@@ -534,7 +580,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
                     if(++messages>=256&&after-pump>std::chrono::milliseconds(3))break;
                 }
                 if(app.quit)break;
-                if(IsIconic(wnd)){logbook.minimized();WaitMessage();first=true;continue;}
+                if(IsIconic(wnd)){cap.suspend();logbook.minimized();WaitMessage();first=true;continue;}
                 auto now=Clock::now();
                 double pumpMs=std::chrono::duration<double,std::milli>(now-pump).count();
                 if(pumpMs>15){
@@ -545,7 +591,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
                 }
                 float dt=std::chrono::duration<float>(now-last).count();last=now;
                 app.tick(min(.08f,dt));
-                if(app.paused){Sleep(36);sample=cap.next=Clock::now();frames=0;first=true;continue;}
+                if(app.paused){cap.suspend();Sleep(36);sample=cap.next=Clock::now();frames=0;first=true;continue;}
                 logbook.end(app.player,cap.wait());
                 if(app.map||first||pumpMs>100){
                     sample=Clock::now();frames=0;first=false;app.adaptive.reset();continue;
