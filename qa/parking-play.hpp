@@ -37,7 +37,7 @@ inline bool startupPlay(){
 
 // Exercise the same App::tick, presentation, diagnostics and 60 Hz timer
 // as play. No cursor capture or injected desktop input.
-inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthWalk* south,bool firstSouth=false,bool driver=false,bool audio=false){
+inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthWalk* south,bool firstSouth=false,bool driver=false,bool audio=false,int interval=20){
     using namespace mobility;
     using Phase=ParkingPhase;
     auto& p=app.player; auto& w=app.world; auto& aisle=residential?w.crowd->gate:w.crowd->aisle;
@@ -85,6 +85,13 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
                      {lot2::walkX,-14.74f}};
     int frames=0,minute=0,late=0;
     Presentation display;
+    // Include delayed Present stalls in the first twelve frames following
+    // each change. The fixed-sky control uses exactly the same walk.
+    struct Switch {size_t start;bool light;};
+    vector<Switch> switches;
+    switches.reserve(minutes*30);
+    int farBakes=0,maxFaces=0,overlap=0,cuts=0,completed=0,lag=-1,maxLag=0;
+    uint64_t triangles=0,culled=0;
     double worst=0,slowest=1000;
     Pacer cap;
     auto start=Clock::now(),last=start,sample=start,since=start;
@@ -103,8 +110,9 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         if(!IsWindow(wnd)||(!hidden&&(!IsWindowVisible(wnd)||IsIconic(wnd))))return false;
         auto input=Clock::now();
         float elapsed=std::chrono::duration<float>(last-start).count();
-        int scene=int(elapsed/20.f);
+        int scene=interval?int(elapsed/interval):0;
         if(scene!=sky){
+            if(scene)switches.push_back({gaps.size(),scene%3==0});
             if(scene)app.action('G');
             if(scene&&scene%3==0)app.action('T');
             sky=scene;
@@ -154,6 +162,18 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         auto update=Clock::now();
         app.tick(dt);
         auto inspect=Clock::now();
+        const auto& work=app.gpu.work;
+        farBakes+=work.farBakes;
+        maxFaces=max(maxFaces,work.faces);
+        overlap+=work.faces&&(work.localBakes||work.farBakes);
+        cuts+=work.cut;
+        triangles+=work.staticTriangles;culled+=work.culledTriangles;
+        if(work.changed)lag=0;
+        if(lag>=0){
+            if(app.gpu.probeFace==6){
+                maxLag=max(maxLag,lag);lag=-1;++completed;
+            }else ++lag;
+        }
         distance+=(p.p-prev).len();
         audit.inspect(w,dt);other.inspect(w,dt);
         fleet.inspect(w,p.p,dt);
@@ -194,6 +214,27 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         <<" steer="<<f.steer<<" audit="<<f.audit<<" display="<<f.display<<" log="<<f.log<<"\n";
     std::cout<<"First input frame "<<gaps.front()<<" ms, min minute fps "<<(minute?slowest:0)
              <<", weather changes "<<sky<<", light changes "<<sky/3<<std::endl;
+    std::cout<<"Budget sun_cache "<<app.gpu.cacheSun<<" far_bakes "<<farBakes
+        <<" max_faces "<<maxFaces<<" overlap "<<overlap<<" cuts "<<cuts<<" switches_ready "<<completed
+        <<" max_lag "<<maxLag<<" triangles_per_frame "<<(triangles-culled)/gaps.size()
+        <<" rejected_pct "<<(triangles?100.*culled/triangles:0.)<<std::endl;
+    for(bool light:{false,true}){
+        vector<double> windows;
+        int spikes=0;
+        for(auto trigger:switches)if(trigger.light==light){
+            auto lo=gaps.begin()+trigger.start;
+            auto hi=gaps.begin()+min(gaps.size(),trigger.start+12);
+            double peak=*std::max_element(lo,hi);
+            windows.push_back(peak);
+            spikes+=peak>25;
+        }
+        if(!windows.empty()){
+            std::sort(windows.begin(),windows.end());
+            std::cout<<"Transition "<<(light?"combined":"weather")<<" count "<<windows.size()
+                <<" peak median "<<windows[windows.size()/2]<<" p95 "<<windows[(windows.size()*95-1)/100]
+                <<" max "<<windows.back()<<" windows over25 "<<spikes<<"\n";
+        }
+    }
     std::sort(gaps.begin(),gaps.end());
     std::cout<<gaps.size()<<" frames over "<<total<<" s, fps "<<gaps.size()/total
              <<", p95 "<<gaps[gaps.size()*95/100-1]<<" ms, p99 "<<gaps[gaps.size()*99/100-1]
@@ -207,6 +248,9 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     if(firstSouth)return gaps.size()==120&&!late&&!changes&&!audit.errors&&!other.errors;
     bool ok=minutes<8?!audit.errors:audit.report();
     ok&=minutes<8?!other.errors:other.report();
+    if(residential&&app.gpu.stagedLighting)
+        ok&=maxFaces<=1&&!overlap&&!cuts&&(!app.gpu.cacheSun||!farBakes)&&
+            maxLag<=8&&completed+(lag>=0)==int(switches.size());
     if(south)ok&=south->report(minutes);
     if(driver)ok&=audit.boarded>=max(1,minutes/3)&&audit.visits>=audit.boarded;
     int required=residential?minutes/3:minutes/2;

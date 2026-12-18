@@ -97,23 +97,37 @@ struct Renderer{
     ComPtr<ID3D11SamplerState> samplers[4];
     ComPtr<ID3D11ShaderResourceView> terrain,labels,noise,ui,mini,portraits;
     ComPtr<ID3D11Texture2D> dynamic;
-    Depth zbuf,local,farMap,cubeZ,mirrorZ,overhead,mobile;
+    Depth zbuf,local,cubeZ,mirrorZ,overhead,mobile;
+    // The far cascade contains only immutable geometry. The three sun
+    // directions are discrete. Keep the corresponding matrices together.
+    struct SunMap {Depth depth;XMMATRIX matrix;int light=-1;};
+    std::array<SunMap,3> sunMaps;
+    bool cacheSun=false;
+    struct RenderWork {
+        int farBakes=0,localBakes=0,faces=0;
+        unsigned staticTriangles=0,culledTriangles=0,instanceTriangles=0;
+        bool cut=false,changed=false;
+    } work;
+    bool stagedLighting=true;
     ComPtr<ID3D11ShaderResourceView> ambient;
     void daylight(const World&);
     std::unique_ptr<Canvas> canvas;
     int width=0,height=0,samples=4,scale=1,fullSamples=4;
     int renderWidth=0,renderHeight=0,percent=100;
+    // Pixel scaling by itself does not reduce instance or vertex work.
+    bool reducedGeometry()const{return economy&&percent<=70&&!supersample;}
     void quality(bool light,int resolution=100);
     bool supersample=false,silent=false,economy=false,minimal=false;
     int lastWeather=-1;
     V lightAt{4000,5000};
     int lastLight=-1;
-    bool shadowsReady=false;
+    float probeFade=.575f;
+    bool skyProbe=false;
     int probeIndex=0;
     int uiKey=-1,probeFace=6;
     V updatingAt;
     float uiTime=-1;
-    float lastProbe=-1;
+    float lastProbe=-1,lastView=-1;
     V probeAt{4000,5000};
     Frame frame{};
     std::wstring adapter;

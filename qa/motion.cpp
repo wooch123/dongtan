@@ -20,6 +20,8 @@ int main(int argc,char** argv){
     bool firstSouth=flag("--startup-south"),driver=flag("--driver-play");
     if(firstSouth)south=true;
     if(flag("--sound")&&(play||startup||flag("--hidden")))return 2;
+    bool fixed=flag("--fixed-sky"),rapid=flag("--rapid-sky");
+    if((fixed&&rapid)||((fixed||rapid)&&!gate))return 2;
     bool parking=flag("--parking-play")||gate||south||startup||driver;
     if((driver&&(gate||south||startup))||(gate&&south)||(startup&&(south||gate)))return 2;
     int minutes=10;
@@ -42,7 +44,7 @@ int main(int argc,char** argv){
              <<(app.gpu.startupUsage<0?-1:app.gpu.startupUsage/1048576)<<"\n";
     if(play||parking){
         bool success=startup?startupPlay():parking?
-            parkingPlay(wnd,minutes,flag("--hidden"),gate,south?&shops:nullptr,firstSouth,driver,flag("--sound")):cornerPlay(wnd);
+            parkingPlay(wnd,minutes,flag("--hidden"),gate,south?&shops:nullptr,firstSouth,driver,flag("--sound"),fixed?0:rapid?2:20):cornerPlay(wnd);
         app.sound.close();logbook.finish(!success);
         if(IsWindow(wnd))DestroyWindow(wnd);
         CoUninitialize();

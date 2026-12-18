@@ -144,6 +144,54 @@ static vector<uint8_t> readFrame(Renderer& gpu){
     gpu.ctx->Unmap(buffer.Get(),0);
     return output;
 }
+// Change the light while the weather cube is half written. The old cube
+// must stay active until six faces from the final sky have been produced.
+static bool lighting(){
+    auto& gpu=app.gpu;
+    if(!gpu.stagedLighting)return true;
+    auto p=app.player;
+    p.reset(0);p.weather=p.seasonLight=0;
+    bool live=app.world.live;
+    app.world.live=false;
+    gpu.resize(960,540);
+    gpu.lastLight=-1;
+    auto draw=[&](float t){gpu.render(app.world,p,t,false,false,false,false,nullptr,0,false);};
+    draw(18);
+    bool ok=gpu.work.cut&&gpu.work.faces==6;
+    int initial=gpu.probeIndex;
+    p.weather=1;draw(18.01f);
+    ok&=gpu.probeFace==0&&!gpu.work.faces;
+    for(int i=1;i<=3;i++){
+        draw(18.01f+i/60.f);
+        ok&=gpu.probeFace==i&&gpu.probeIndex==initial&&gpu.frame.probeMix.x==1;
+    }
+    p.seasonLight=2;p.weather=0;
+    draw(18.09f);
+    ok&=gpu.work.localBakes==1&&gpu.work.farBakes==int(!gpu.cacheSun)&&
+        gpu.probeIndex==initial&&gpu.probeFace==0&&!gpu.work.faces;
+    for(int i=1;i<=6;i++){
+        draw(18.09f+i/60.f);
+        ok&=gpu.work.faces==1&&gpu.probeFace==i&&
+            gpu.probeIndex==(i==6?1-initial:initial)&&gpu.frame.probeMix.x==(i==6?0.f:1.f);
+    }
+    draw(18.27f);
+    ok&=gpu.frame.probeMix.x>0&&gpu.frame.probeMix.x<1;
+    draw(18.38f);
+    ok&=gpu.frame.probeMix.x==1;
+    auto staged=readFrame(gpu);
+    gpu.lastLight=-1;draw(18.38f);
+    auto sync=readFrame(gpu);
+    // Leaves can move slightly during the fade. Reject a stale daylight image.
+    size_t different=0;
+    for(size_t i=0;i<sync.size();i++)different+=abs(int(sync[i])-int(staged[i]))>4;
+    ok&=different<sync.size()/1000;
+    draw(18.35f);
+    ok&=gpu.work.cut&&gpu.work.faces==6;
+    app.world.live=live;app.world.lastTime=-1;
+    std::cout<<"Lighting restart, fade and seek "<<ok<<", cache "<<gpu.cacheSun
+             <<", changed channels "<<different<<"/"<<sync.size()<<"\n";
+    return ok;
+}
 static bool miniMap(int w,int h){
     auto& gpu=app.gpu;
     gpu.resize(w,h);app.player.reset(0);app.player.weather=0;app.player.seasonLight=0;
@@ -229,20 +277,34 @@ static bool adaptive(){
     auto samples=[&](float fps,int repeats,double gpuMs=0){
         for(int j=0;j<repeats;++j)test.sample(gpu,fps,gpuMs);
     };
+    samples(57,5,9.);
+    samples(57,3,19.);
+    ok&=!gpu.economy;
+    samples(57,1,19.);
+    ok&=gpu.economy&&gpu.percent==100;
+    test.reset();gpu.quality(false);
+    samples(31,2,31.);
+    ok&=gpu.economy&&gpu.percent==70&&gpu.reducedGeometry();
+    test.reset();gpu.quality(false);
     samples(12,1);samples(60,1);
     ok&=!gpu.economy;
     samples(16,2);
     ok&=gpu.economy&&gpu.samples==1&&gpu.renderWidth==1728;
     samples(18,2);
     ok&=gpu.renderWidth==1036&&gpu.renderHeight==583&&gpu.width==1728&&gpu.height==972;
+    ok&=gpu.reducedGeometry();
     app.player.reset(0);app.player.weather=1;
     gpu.render(app.world,app.player,14,false,false,true,true,L"previews/qa/scaled.png");
+    auto reduced=gpu.work.instanceTriangles;
     samples(42,3);
     ok&=gpu.percent==50&&gpu.renderWidth==864;
     samples(60,40,13.);
     ok&=gpu.percent==50;
     samples(60,50,7.);
-    ok&=gpu.percent==100&&gpu.renderHeight==972;
+    ok&=gpu.percent==100&&gpu.renderHeight==972&&!gpu.reducedGeometry();
+    gpu.render(app.world,app.player,14,false,false,false,false,nullptr,0,false);
+    std::cout<<"Adaptive instance triangles "<<gpu.work.instanceTriangles<<" -> "<<reduced<<"\n";
+    ok&=reduced<=gpu.work.instanceTriangles;
     app.action(VK_F7);
     ok&=!gpu.economy&&gpu.samples==gpu.fullSamples;
     app.action(VK_F8);ok&=gpu.renderWidth==3456;
@@ -319,6 +381,7 @@ int main(int argc,char** argv){
     good&=traffic(app.world);
     good&=audio();
     good&=snow();
+    good&=lighting();
     good&=miniMap(880,512);good&=miniMap(1280,720);good&=miniMap(1920,1080);
     if(argc>1&&std::string(argv[1])=="--gallery")gallery();
     app.gpu.resize(1230,768);
