@@ -37,7 +37,7 @@ inline bool startupPlay(){
 
 // Exercise the same App::tick, presentation, diagnostics and 60 Hz timer
 // as play. No cursor capture or injected desktop input.
-inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthWalk* south,bool firstSouth=false,bool driver=false,bool audio=false,int interval=20){
+inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthWalk* south,bool firstOnly=false,bool driver=false,bool audio=false,int interval=20){
     using namespace mobility;
     using Phase=ParkingPhase;
     auto& p=app.player; auto& w=app.world; auto& aisle=residential?w.crowd->gate:w.crowd->aisle;
@@ -76,7 +76,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         showPlayWindow(wnd,SW_SHOWNOACTIVATE);
     }
     std::cout<<(driver?"Market visit ":residential?"Estate gate ":south?"South shops ":"Lot 2 ")<<(hidden?"hidden":"visible")<<" "<<app.gpu.width<<"x"<<app.gpu.height
-             <<" minutes "<<minutes<<" auto quality, "<<(audio?"sound on":"muted")<<std::endl;
+             <<(firstOnly?" frames ":" minutes ")<<(firstOnly?120:minutes)<<" auto quality, "<<(audio?"sound on":"muted")<<std::endl;
     logbook.beginCase(driver?"Market visit":residential?"Estate gate walk":south?"South shops walk":"Lot 2 walk");
     parkingQA::FleetAudit fleet;
     parkingQA::Audit audit,other;
@@ -121,7 +121,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     vector<Pump> pumps;pumps.reserve(128);
     vector<LateFrame> context;context.reserve(128);
     auto ms=[](auto elapsed){return std::chrono::duration<double,std::milli>(elapsed).count();};
-    while(firstSouth?gaps.size()<120:last-start<std::chrono::minutes(minutes)){
+    while(firstOnly?gaps.size()<120:last-start<std::chrono::minutes(minutes)){
         auto pumping=Clock::now();
         MSG msg;
         unsigned count=0,longId=0;double dispatch=0,peek=0;
@@ -285,6 +285,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     std::cout<<"Tail p99.9 "<<gaps[(gaps.size()*999-1)/1000]<<" ms, over20 "<<above(20.)
              <<", over33.33 "<<above(100./3)<<std::endl;
     std::cout<<"Pacing thread raised "<<cap.raised<<std::endl;
+    if(cap.sampled)std::cout<<"Initial phase error "<<cap.initialErrorMs<<" ms\n";
     std::sort(lates.begin(),lates.end());
     std::cout<<"Wake p99 "<<lates[(lates.size()*99-1)/100]<<" p999 "<<lates[(lates.size()*999-1)/1000]
              <<" max "<<lates.back()<<" over0.25 "<<lates.end()-std::upper_bound(lates.begin(),lates.end(),.25)
@@ -292,7 +293,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
              <<" mean_spin "<<spinTotal/lates.size()<<"\n";
     if(!hidden)display.report();
     if(monitor&&!probe.report())return false;
-    if(firstSouth)return gaps.size()==120&&!late&&!changes&&!audit.errors&&!other.errors;
+    if(firstOnly)return fleet.report()&&gaps.size()==120&&!late&&!changes&&!audit.errors&&!other.errors;
     bool ok=minutes<8?!audit.errors:audit.report();
     ok&=minutes<8?!other.errors:other.report();
     if(residential&&app.gpu.stagedLighting)

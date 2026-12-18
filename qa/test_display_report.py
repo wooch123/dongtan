@@ -29,6 +29,20 @@ class DisplayReportTests(unittest.TestCase):
             with self.subTest(last=last), self.assertRaises(ValueError):
                 summarize([NEW, "1,100,1000,1,96,95", last])
 
+    def test_first_120_require_consecutive_ids(self):
+        data = [f"{i},{20*i},1000,1" for i in range(1, 130)]
+        self.assertEqual(summarize([OLD, *data])["first_120"]["count"], 119)
+        del data[27]
+        self.assertEqual(summarize([OLD, *data])["first_120"]["count"], 117)
+        self.assertIsNone(summarize([OLD, *data[-8:]])["first_120"])
+
+    def test_desktop_gap_boundaries(self):
+        r = summarize([OLD, "1,1,10000,1", "2,125,10000,1", "3,250,10000,1",
+                       "4,458,10000,1", "5,708,10000,1", "6,959,10000,1"])
+        self.assertEqual(r["first_120"]["short"], 1)
+        self.assertEqual(r["first_120"]["long"], 3)
+        self.assertEqual(r["first_120"]["over25"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

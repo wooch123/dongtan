@@ -30,13 +30,21 @@ struct DisplayTiming {
         // and composition. Give the pair another quarter refresh (~2 ms).
         return refreshes==2&&!previous ? .325 : .575;
     }
-    Ns trim(double delta,bool previous=false)const{
-        if(!refreshes)return {};
+    double phaseError(double delta,bool previous)const{
+        if(!refreshes)return 0;
         double tick=double(period.count())/refreshes;
-        // Leave GPU/desktop composition time before the following blank.
-        // Slew deadlines gently, never block on a second clock.
-        double error=std::remainder(delta+tick*phase(previous),tick);
-        return Ns(llround(clamp(error,-150000.,150000.)));
+        return std::remainder(delta+tick*phase(previous),tick);
+    }
+    bool largeOffset(double errorNs)const{
+        // If the first frame already lands within a quarter refresh of
+        // the target, keep the normal gradual corrections from frame 1.
+        return refreshes==2&&std::abs(errorNs)>period.count()/8.;
+    }
+    Ns trim(double delta,bool previous=false,bool acquiring=false)const{
+        // A half-refresh of initial error at 120 Hz takes up to 112 frames
+        // to correct at 150 us every fourth frame. Shorten only acquisition.
+        double limit=acquiring&&refreshes==2&&!previous?250000.:150000.;
+        return Ns(llround(clamp(phaseError(delta,previous),-limit,limit)));
     }
 };
 static bool previousPacing(){
@@ -83,6 +91,10 @@ struct Pacer {
     unsigned poll=0;
     WakeGuard guard;
     const bool previous=previousPacing();
+    unsigned acquire=0;
+    const bool fastStart=!previous&&!wcsstr(GetCommandLineW(),L"--phase7");
+    bool sampled=false;
+    double initialErrorMs=0.;
     explicit Pacer(Renderer* r=nullptr){
         SYSTEM_POWER_STATUS power{};
         guard.start(!previous&&timer&&GetSystemPowerStatus(&power)&&
@@ -118,8 +130,16 @@ struct Pacer {
         if(trim&&timing.refreshes&&QueryPerformanceCounter(&q)){
             auto now=Clock::now();
             double offset=(double(f.qpcVBlank)-double(q.QuadPart))*1e9/hz.QuadPart;
-            if(std::abs(offset)<1e8)
-                next+=timing.trim(std::chrono::duration<double,std::nano>(now-next).count()+offset,previous);
+            if(std::abs(offset)<1e8){
+                auto delta=std::chrono::duration<double,std::nano>(now-next).count()+offset;
+                if(!sampled){
+                    auto error=timing.phaseError(delta,previous);
+                    initialErrorMs=error*1e-6;
+                    if(fastStart&&timing.largeOffset(error))acquire=18;
+                    sampled=true;
+                }
+                next+=timing.trim(delta,previous,acquire!=0);
+            }
         }
     }
     void describe(char (&line)[160])const{
@@ -147,7 +167,13 @@ struct Pacer {
         }
         if(output&&!poll){
             alignDisplay();
-            poll=timing.refreshes?4:30;
+            if(acquire&&timing.refreshes==2){
+                --acquire;
+                poll=acquire?1:4;
+            }else{
+                acquire=0;
+                poll=timing.refreshes?4:30;
+            }
         }
         if(poll)--poll;
         auto step=timing.period;
