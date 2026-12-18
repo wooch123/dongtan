@@ -21,6 +21,8 @@ struct OutputProbe {
     std::atomic_bool stop{false};
     inline static UINT issued=0;
     inline static vector<LONGLONG> submit;
+    struct Paint {LONGLONG tagStart; int64_t drawUs,transferUs; int rows;};
+    inline static vector<Paint> painting;
     HRESULT error=S_OK;
     UINT obscured=0,invalid=0,updates=0,repeats=0;
     Renderer* owner=nullptr;
@@ -36,11 +38,13 @@ struct OutputProbe {
         for(int i=0;i<N;i++)pixel[i]=(code>>i)&1?0xffeeeeee:0xff111111;
     }
     static void stamp(Renderer& r){
+        LARGE_INTEGER begin{};QueryPerformanceCounter(&begin);
         UINT pixel[N];encode(++issued,pixel);
         D3D11_BOX box={UINT(X),UINT(Y),0,UINT(X+N),UINT(Y+1),1};
         r.ctx->UpdateSubresource(r.buffer.Get(),0,&box,pixel,sizeof pixel,0);
         LARGE_INTEGER q{};QueryPerformanceCounter(&q);
         submit.push_back(q.QuadPart);
+        painting.push_back({begin.QuadPart,r.work.hudPaintUs,r.work.hudTransferUs,r.work.hudRows});
     }
     static bool decode(const UINT* pixel,UINT& id){
         uint64_t code=0;
@@ -93,6 +97,7 @@ struct OutputProbe {
         if(FAILED(hr=dev->CreateTexture2D(&d,nullptr,&tag)))return hr;
         samples.reserve(size_t(minutes)*3650);input.reserve(size_t(minutes)*3650);
         submit.clear();submit.reserve(size_t(minutes)*3650);
+        painting.clear();painting.reserve(size_t(minutes)*3650);
         observer=std::thread([this]{observe();});
         issued=0;owner=&r;r.frameTag=stamp;
         return S_OK;
@@ -136,6 +141,18 @@ struct OutputProbe {
         auto path="logs/display-"+std::to_string(GetCurrentProcessId())+".csv";
         std::ofstream trace(path);
         std::cout<<"Output file "<<path<<"\n";
+        if(painting.size()!=issued||input.size()!=issued||submit.size()!=issued)return false;
+        auto hudPath="logs/hud-"+std::to_string(GetCurrentProcessId())+".csv";
+        std::ofstream hud(hudPath);
+        hud<<"id,rows,paint_us,transfer_us,tag_start_qpc,submit_qpc,input_qpc,frequency\n";
+        for(size_t i=0;i<painting.size();++i){
+            const auto& p=painting[i];
+            hud<<i+1<<','<<p.rows<<','<<p.drawUs<<','<<p.transferUs<<','<<p.tagStart
+               <<','<<submit[i]<<','<<input[i]<<','<<hz.QuadPart<<'\n';
+        }
+        hud.flush();
+        if(!hud.good())return false;
+        std::cout<<"HUD file "<<hudPath<<"\n";
         trace<<"id,qpc,frequency,accumulated,submit_qpc,input_qpc\n";
         vector<double> intervals,individual,latency,fromInput;
         UINT lost=0,coalesced=0,backwards=0;

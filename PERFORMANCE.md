@@ -30,7 +30,7 @@ Start-Process -FilePath .\DongtanPlus.exe -ArgumentList '--diagnose','--compact-
 .\build\motion.exe --gate-play --minutes=1 --test-strip --output-probe
 ```
 
-- `build\motion.exe --startup-gate --probe-window --output-probe`는 정문을 걸으며 첫 120장을 검사합니다. `Initial phase error`는 처음 측정한 목표와의 시차(ms)입니다. 검사마다 새 프로세스를 사용하고 `--phase7`을 추가한 조건과 기본 조건을 번갈아 실행하세요. `python -B qa/display_report.py --require-startup <CSV 경로>`는 첫 120장의 번호가 모두 있는지 검사합니다. 첫 120장 중 연속한 두 장의 간격만 모아 `first_120`에 표시합니다. `short`는 12.5ms 미만, `long`은 20.8ms 이상, `over25`는 25ms 초과 횟수입니다.
+- `build\motion.exe --startup-gate --probe-window --output-probe`는 정문을 걸으며 첫 120장을 검사합니다. `Initial phase error`는 처음 측정한 목표와의 시차(ms)입니다. 검사마다 새 프로세스를 사용하고 `--phase7`과 `--phase8`을 번갈아 실행하세요. `python -B qa/display_report.py --require-startup <CSV 경로>`는 첫 120장의 번호가 모두 있는지 검사합니다. 첫 120장 중 연속한 두 장의 간격만 모아 `first_120`에 표시합니다. `short`는 12.5ms 미만, `long`은 20.8ms 이상, `over25`는 25ms 초과 횟수입니다.
 - `--test-strip`은 포커스를 가져오지 않는 작은 검사 창을 오른쪽 위에 표시합니다. 일반 표시 창으로 검사할 때는 이 옵션을 뺍니다. 다른 창에 가려져 표식 검사에 실패하면 `--test-strip` 대신 `--probe-window`를 `--output-probe`와 함께 사용하세요. 게임과 같은 창 크기를 유지하면서 검사 창만 오른쪽 위에 표시합니다. 검사 중에는 창을 움직이거나 가리지 마세요.
 - [DXGI 표시 통계](https://learn.microsoft.com/en-us/windows/win32/api/dxgi/ns-dxgi-dxgi_frame_statistics)의 `2=`는 표시 번호가 연속인 두 장의 차이가 모니터 갱신 두 번이었던 횟수입니다. 같은 번호를 다시 받은 횟수와 번호가 건너뛴 구간은 별도입니다. 일부 창에서는 통계가 오랫동안 갱신되지 않습니다.
 - `--output-probe`는 검사 때만 게임 화면에 48×1픽셀로 프레임 번호를 표시합니다. 별도 스레드가 [Windows 바탕화면 갱신 시각](https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_2/ns-dxgi1_2-dxgi_outdupl_frame_info)과 게임 창의 표식을 대조합니다. `logs/display-프로세스번호.csv`에 표식 번호, 시각, 초당 틱 수와 합쳐진 갱신 수만 저장합니다. 이미지 저장은 없습니다. 일반 플레이에서는 이 기능을 켜지 않습니다.
@@ -44,6 +44,9 @@ Start-Process -FilePath .\DongtanPlus.exe -ArgumentList '--diagnose','--compact-
 - `PLAY`의 `phase`는 목표 기준점의 비율, `wake_us`는 시작할 때 정한 대기 여유(μs)입니다. 보행 검사의 `Wake`는 마지막 직접 대기를 포함해 프레임 시작 목표를 얼마나 넘겼는지 표시합니다. 이미 렌더링이 늦어 타이머를 쓰지 못한 경우도 포함합니다. `mean_spin`은 프레임당 CPU가 직접 기다린 시간(ms)입니다.
 - `--output-probe`는 프레임마다 자동 입력 처리 시작, 화면 제출 직전, Windows의 바탕화면 갱신 시각을 같은 카운터로 비교합니다. `Input to desktop`은 실제 마우스나 키보드 장치의 지연을 포함하지 않습니다. `Submit to desktop`에는 드라이버, GPU와 화면 합성 대기가 함께 들어갈 수 있습니다. 특정 Windows 구성 요소만의 지연으로 단정하지 마세요. 검사 CSV에 `submit_qpc`와 `input_qpc`를 추가했습니다.
 - 검사 출력의 `Output file` 경로를 `python -B qa/display_report.py --require-first` 뒤에 전달하면 첫 번호 누락을 검사하고 지표를 다시 계산합니다. 이전 형식은 시간 간격만 계산합니다. 표시 번호가 뛰어넘은 구간과 여러 업데이트가 합쳐진 구간을 별도로 구분합니다. 단위 검사는 `python -B qa/test_display_report.py`로 실행합니다.
+- 9차는 평상시 안내 표시(HUD)를 갱신할 때 위 160줄과 아래 100줄만 지우고 다시 그려 전송합니다. 처음 만들거나 크기를 바꾼 직후, 전체 지도·일시정지를 열거나 닫을 때는 전부 다시 그립니다. 글자·표시 주기·도움말은 유지합니다. `--phase8`은 8차와 같은 전면 갱신을 사용합니다. `--phase7` 이하 비교 옵션에도 전면 갱신을 적용합니다. 시작 시각 보정만 비교할 때는 `--phase7`과 `--phase8`을 사용하세요.
+- 정문에서 `build\motion.exe --gate-play --minutes=1 --probe-window --output-probe`를 `--phase8` 추가, 기본, 기본, `--phase8` 추가 순으로 반복해 봅니다. 실행 직후 출력된 `HUD file`과 `Output file`의 경로를 차례로 `python -B qa/hud_report.py --require-complete` 뒤에 넣으세요. 프로세스 번호가 재사용되기 전에 결과를 보관하세요. 단위 검사는 `python -B qa/test_hud_report.py`로 실행합니다.
+- 같은 제출 번호와 시각을 대조해 갱신한 프레임(`updated`)과 이전 표시를 재사용한 프레임(`reused`)을 나눕니다. CSV에는 전송한 줄 수와 그리기·전송 호출에 걸린 CPU 측 경과 시간(µs), 표식 삽입 전후와 입력 시작 시각을 기록합니다. 보고서의 시간 단위는 ms입니다. `transfer`에는 GPU 작업 완료까지 걸리는 시간이 전부 포함되지는 않습니다. `tag`는 검사 표식을 넣는 비용입니다. 표시 간격은 연속 번호 두 장 중 뒤쪽 프레임에 집계하며 누락된 표식을 건너뛰어 계산하지 않습니다. `--require-complete`는 양 끝을 포함해 표시 번호가 한 장이라도 빠지면 실패합니다.
 
 ## 단지 입구와 날씨 전환 비교
 

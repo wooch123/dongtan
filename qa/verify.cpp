@@ -130,13 +130,14 @@ bool traffic(World& w){
     return ok&&!overlaps&&!stuck;
 }
 
-static vector<uint8_t> readFrame(Renderer& gpu){
-    D3D11_TEXTURE2D_DESC desc{};gpu.buffer->GetDesc(&desc);
+static vector<uint8_t> readFrame(Renderer& gpu,ID3D11Texture2D* image=nullptr){
+    if(!image)image=gpu.buffer.Get();
+    D3D11_TEXTURE2D_DESC desc{};image->GetDesc(&desc);
     desc.Usage=D3D11_USAGE_STAGING;desc.CPUAccessFlags=D3D11_CPU_ACCESS_READ;
     desc.BindFlags=desc.MiscFlags=0;
     ComPtr<ID3D11Texture2D> buffer;
     if(FAILED(gpu.device->CreateTexture2D(&desc,nullptr,&buffer)))throw std::runtime_error("Test texture");
-    gpu.ctx->CopyResource(buffer.Get(),gpu.buffer.Get());
+    gpu.ctx->CopyResource(buffer.Get(),image);
     D3D11_MAPPED_SUBRESOURCE src{};
     if(FAILED(gpu.ctx->Map(buffer.Get(),0,D3D11_MAP_READ,0,&src)))throw std::runtime_error("Test readback");
     vector<uint8_t> output(desc.Width*desc.Height*4);
@@ -192,6 +193,52 @@ static bool lighting(){
     std::cout<<"Lighting restart, fade and seek "<<ok<<", cache "<<gpu.cacheSun
              <<", changed channels "<<different<<"/"<<sync.size()<<"\n";
     return ok;
+}
+// Compare every byte of both the CPU canvas and the GPU texture with
+// a fresh full repaint. Translucent leftovers in the middle count too.
+static bool hudUpdates(int w,int h){
+    auto& gpu=app.gpu;auto& p=app.player;
+    p={};p.reset(0);gpu.resize(w,h);
+    const bool silent=gpu.silent,live=app.world.live;
+    app.world.live=false;
+    Canvas full(gpu.canvas->w,gpu.canvas->h);
+    int count=0,errors=0;
+    float t=20;
+    auto draw=[&](bool bands,bool map=false,bool paused=false,bool help=false){
+        gpu.render(app.world,p,t+=.25f,map,paused,help,true,nullptr,0,false);
+        ++count;
+        full.hud(app.world,p,map,paused,help,gpu.silent);
+        auto texture=readFrame(gpu,gpu.dynamic.Get());
+        int rows=bands&&!gpu.fullHudUpload?Canvas::topRows+Canvas::bottomRows:full.h;
+        if(gpu.work.hudRows!=rows||texture.size()!=size_t(full.w)*full.h*4||
+           memcmp(texture.data(),full.pixels,texture.size())||
+           memcmp(gpu.canvas->pixels,full.pixels,texture.size())){
+            std::cout<<"HUD mismatch at step "<<count<<" rows "<<gpu.work.hudRows<<"/"<<rows<<"\n";
+            ++errors;
+        }
+    };
+    draw(false);
+    gpu.silent=true;p.fps=59.94f;p.speed=1.7f;p.yaw=1.5f;
+    draw(true,false,false,true);
+    gpu.silent=false;p.speed=4;p.p={495,0};p.weather=1;p.seasonLight=1;
+    draw(true);
+    p.p={0,0};p.weather=2;p.seasonLight=2;p.speed=0;
+    draw(true,false,false,true);
+    draw(false,true);
+    gpu.minimal=true;
+    gpu.render(app.world,p,t+=.25f,false,false,false,true,nullptr,0,false);
+    if(gpu.work.hudRows)++errors;
+    gpu.minimal=false;
+    draw(false);
+    draw(true);
+    draw(false,false,true);
+    gpu.render(app.world,p,t+=.25f,false,false,false,false,nullptr,0,false);
+    if(gpu.work.hudRows)++errors;
+    draw(false,false,false,true);
+    draw(true);
+    gpu.silent=silent;app.world.live=live;app.world.lastTime=-1;
+    std::cout<<"HUD pixels "<<w<<"x"<<h<<" compared "<<count<<" errors "<<errors<<"\n";
+    return !errors;
 }
 static bool miniMap(int w,int h){
     auto& gpu=app.gpu;
@@ -439,6 +486,8 @@ int main(int argc,char** argv){
     good&=lighting();
     good&=geometryRecovery();
     good&=miniMap(880,512);good&=miniMap(1280,720);good&=miniMap(1920,1080);
+    good&=hudUpdates(800,600);good&=hudUpdates(1280,720);good&=hudUpdates(1728,972);
+    good&=hudUpdates(1920,1080);good&=hudUpdates(2560,1080);
     if(argc>1&&std::string(argv[1])=="--gallery")gallery();
     app.gpu.resize(1230,768);
     app.player={};app.player.reset(0);app.world.lastTime=-1;
