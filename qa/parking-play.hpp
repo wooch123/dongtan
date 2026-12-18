@@ -35,6 +35,14 @@ inline bool startupPlay(){
     return !late&&(p.p-origin).len()>6;
 }
 
+// QA-only, one process per run. Drop the constructor sample and the
+// first post-Present sample. Keep the real monitor, clock and OS settings.
+inline unsigned forcedMisses=0;
+inline HRESULT WINAPI skipOpeningClock(HWND wnd,DWM_TIMING_INFO* data){
+    if(forcedMisses<2){++forcedMisses;return E_FAIL;}
+    return DwmGetCompositionTimingInfo(wnd,data);
+}
+
 // Exercise the same App::tick, presentation, diagnostics and 60 Hz timer
 // as play. No cursor capture or injected desktop input.
 inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthWalk* south,bool firstOnly=false,bool driver=false,bool audio=false,int interval=20){
@@ -106,7 +114,13 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     int farBakes=0,maxFaces=0,overlap=0,cuts=0,completed=0,lag=-1,maxLag=0;
     uint64_t triangles=0,culled=0;
     double worst=0,slowest=1000;
-    Pacer cap(hidden?nullptr:&app.gpu);
+    const bool simulate=wcsstr(GetCommandLineW(),L"--simulate-clock-miss")!=nullptr;
+    Pacer cap(hidden?nullptr:&app.gpu,simulate?skipOpeningClock:DwmGetCompositionTimingInfo);
+    // Delay only the retry in the control. Leave HUD and rendering identical.
+    const bool delayRetry=simulate&&wcsstr(GetCommandLineW(),L"--delay-retry");
+    if(delayRetry)cap.retry.remaining=0;
+    size_t firstSync=0,firstTrim=0,synced=0,changesSync=0;
+    bool lastSync=false;
     char target[160]{};cap.describe(target);logbook.event(target);
     std::cout<<target<<std::endl;
     cap.next=Clock::now();
@@ -188,6 +202,13 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         }
         auto prev=p.p;
         auto update=Clock::now();
+        // Record the actual sync request for this Present, before wait()
+        // can change the request for the next frame.
+        const bool sync=app.gpu.syncInterval!=0;
+        if(!firstSync&&sync)firstSync=gaps.size()+1;
+        if(!gaps.empty()&&sync!=lastSync)++changesSync;
+        lastSync=sync;
+        synced+=sync;
         app.tick(dt);
         auto inspect=Clock::now();
         const auto& work=app.gpu.work;
@@ -209,6 +230,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         if(!hidden)display.observe(app.gpu,w,p);
         auto pace=Clock::now();
         auto result=cap.wait();
+        if(!firstTrim&&cap.sampled)firstTrim=gaps.size()+1;
         lates.push_back(result.late);spinTotal+=result.spin;
         auto logging=Clock::now();
         logbook.end(p,result);
@@ -285,6 +307,12 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     std::cout<<"Tail p99.9 "<<gaps[(gaps.size()*999-1)/1000]<<" ms, over20 "<<above(20.)
              <<", over33.33 "<<above(100./3)<<std::endl;
     std::cout<<"Pacing thread raised "<<cap.raised<<std::endl;
+    const char* opening=cap.opening==Pacer::ClockRead::Ready?"ready":
+                        cap.opening==Pacer::ClockRead::Missing?"missing":
+                        cap.opening==Pacer::ClockRead::Unsupported?"unsupported":"skipped";
+    std::cout<<"Opening clock "<<opening<<"\n";
+    std::cout<<"Sync first_frame="<<firstSync<<" first_trim_after="<<firstTrim
+             <<" requested="<<synced<<" changes="<<changesSync<<" simulated_misses="<<forcedMisses<<"\n";
     if(cap.sampled)std::cout<<"Initial phase error "<<cap.initialErrorMs<<" ms\n";
     std::sort(lates.begin(),lates.end());
     std::cout<<"Wake p99 "<<lates[(lates.size()*99-1)/100]<<" p999 "<<lates[(lates.size()*999-1)/1000]
@@ -293,6 +321,14 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
              <<" mean_spin "<<spinTotal/lates.size()<<"\n";
     if(!hidden)display.report();
     if(monitor&&!probe.report())return false;
+    if(simulate){
+        const size_t expected=cap.quickRetry&&!delayRetry?3:32;
+        if(cap.opening!=Pacer::ClockRead::Missing||forcedMisses!=2||firstSync!=expected||firstTrim+1!=firstSync||
+           changesSync!=1||synced+firstSync-1!=gaps.size()){
+            std::cerr<<"Clock recovery check requires a stable supported primary display after two misses\n";
+            return false;
+        }
+    }
     if(firstOnly)return fleet.report()&&gaps.size()==120&&!late&&!changes&&!audit.errors&&!other.errors;
     bool ok=minutes<8?!audit.errors:audit.report();
     ok&=minutes<8?!other.errors:other.report();

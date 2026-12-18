@@ -204,12 +204,13 @@ static bool hudUpdates(int w,int h){
     Canvas full(gpu.canvas->w,gpu.canvas->h);
     int count=0,errors=0;
     float t=20;
-    auto draw=[&](bool bands,bool map=false,bool paused=false,bool help=false){
+    auto draw=[&](bool bands,bool map=false,bool paused=false,bool help=false,bool retained=false){
         gpu.render(app.world,p,t+=.25f,map,paused,help,true,nullptr,0,false);
         ++count;
         full.hud(app.world,p,map,paused,help,gpu.silent);
         auto texture=readFrame(gpu,gpu.dynamic.Get());
         int rows=bands&&!gpu.fullHudUpload?Canvas::topRows+Canvas::bottomRows:full.h;
+        if(retained&&gpu.reuseHelp)rows=Canvas::topRows;
         if(gpu.work.hudRows!=rows||texture.size()!=size_t(full.w)*full.h*4||
            memcmp(texture.data(),full.pixels,texture.size())||
            memcmp(gpu.canvas->pixels,full.pixels,texture.size())){
@@ -220,8 +221,12 @@ static bool hudUpdates(int w,int h){
     draw(false);
     gpu.silent=true;p.fps=59.94f;p.speed=1.7f;p.yaw=1.5f;
     draw(true,false,false,true);
+    p.fps=58;p.yaw=2.3f;
+    draw(true,false,false,true,true);
     gpu.silent=false;p.speed=4;p.p={495,0};p.weather=1;p.seasonLight=1;
+    draw(true,false,false,true,true);
     draw(true);
+    draw(true,false,false,false,true);
     p.p={0,0};p.weather=2;p.seasonLight=2;p.speed=0;
     draw(true,false,false,true);
     draw(false,true);
@@ -230,12 +235,16 @@ static bool hudUpdates(int w,int h){
     if(gpu.work.hudRows)++errors;
     gpu.minimal=false;
     draw(false);
-    draw(true);
+    draw(true,false,false,false,true);
     draw(false,false,true);
     gpu.render(app.world,p,t+=.25f,false,false,false,false,nullptr,0,false);
     if(gpu.work.hudRows)++errors;
     draw(false,false,false,true);
+    draw(true,false,false,true,true);
+    gpu.render(app.world,p,t+=.25f,false,false,false,false,nullptr,0,false);
+    if(gpu.work.hudRows)++errors;
     draw(true);
+    draw(true,false,false,false,true);
     gpu.silent=silent;app.world.live=live;app.world.lastTime=-1;
     std::cout<<"HUD pixels "<<w<<"x"<<h<<" compared "<<count<<" errors "<<errors<<"\n";
     return !errors;

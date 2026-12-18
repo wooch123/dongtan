@@ -28,11 +28,12 @@ void Canvas::text(const wchar_t* txt,int x,int y,int size,int c,bool centered,in
     SetTextColor(dc,rgb(c));SetTextAlign(dc,centered?TA_CENTER:TA_LEFT);
     TextOutW(dc,x,y,txt,lstrlenW(txt));SelectObject(dc,save);DeleteObject(f);
 }
-void Canvas::hud(const World& world,const Player& pl,bool map,bool paused,bool help,bool silent,bool bands){
+void Canvas::hud(const World& world,const Player& pl,bool map,bool paused,bool help,bool silent,HudUpdate update){
+    if(map||paused||h<=topRows+bottomRows)update=HudUpdate::Full;
     auto visibleRows=[&](auto visit){
-        if(bands&&!map&&!paused&&h>topRows+bottomRows){
+        if(update!=HudUpdate::Full){
             visit(pixels,w*topRows);
-            visit(pixels+w*(h-bottomRows),w*bottomRows);
+            if(update==HudUpdate::BothEdges)visit(pixels+w*(h-bottomRows),w*bottomRows);
         }else visit(pixels,w*h);
     };
     visibleRows([](uint32_t* p,int n){std::fill_n(p,n,0u);});
@@ -97,7 +98,7 @@ void Canvas::hud(const World& world,const Player& pl,bool map,bool paused,bool h
         else swprintf_s(txt,L"%s   ·   %s       G  날씨",times[pl.seasonLight],skies[pl.weather]);
         text(txt,w-122,34,16,pl.weather?0xb3dbfa:0xffd796,true);
         if(silent){rect(24,101,86,31,dark,12);text(L"음소거",67,105,15,cream,true);}
-        if(help&&!paused){
+        if(help&&!paused&&update!=HudUpdate::Top){
             int start=w-796;
             if(start>int(min(w/1580.f,h/1080.f)*390)){
                 rect(start,h-65,772,40,dark,16);

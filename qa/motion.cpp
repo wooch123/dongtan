@@ -11,6 +11,10 @@ static void geometryMemory(Renderer& gpu,int stop){
              <<gpu.geometry.report(gpu.geometry.inspect(gpu.device.Get()))<<std::endl;
 }
 static bool checkDisplay(){
+    StartupRetry cold,unsupported;
+    for(int i=0;i<8;i++)if(cold.interval(true)!=1)return false;
+    if(cold.interval(true)!=30||cold.interval(true)!=30||
+       unsupported.interval(false)!=30||unsupported.interval(true)!=30)return false;
     auto primary=DisplayTiming::choose(8341700.);
     if(primary.largeOffset(2085425.)||!primary.largeOffset(-2085426.)||
        !primary.largeOffset(2085426.)||DisplayTiming::choose(1e9/60).largeOffset(6000000.))return false;
@@ -69,6 +73,8 @@ int main(int argc,char** argv){
     bool firstSouth=flag("--startup-south"),firstGate=flag("--startup-gate"),driver=flag("--driver-play");
     bool memory=flag("--geometry-memory"),fromFirst=flag("--from-first");
     bool exercise=flag("--exercise-repair");
+    if(flag("--delay-retry")&&!flag("--simulate-clock-miss"))return 2;
+    if(flag("--simulate-clock-miss")&&(!firstGate||!flag("--probe-window")||flag("--fixed-60")))return 2;
     if(firstSouth)south=true;
     if(firstGate){
         if(play||gate||flag("--parking-play")||flag("--rapid-sky"))return 2;
