@@ -20,6 +20,7 @@ struct Portal {
     float gateIn=0,gateOut=0,stopOut=0;
     V stall;
     void build(const World&,ParkingPlan&);
+    V frontView()const{return road.at(-10.5f);}
     float along(V p)const{return dot(p-road.start,road.axis);}
     float side(V p)const{return cross(road.axis,p-road.start);}
     bool strip(V p)const{return fabsf(side(p))<4.01f;}

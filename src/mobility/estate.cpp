@@ -1,6 +1,7 @@
 #include "estate.hpp"
 #include "streets.hpp"
 #include "portal.hpp"
+#include "stonegate.hpp"
 
 namespace village::mobility {
 namespace {
@@ -86,6 +87,7 @@ void portal(World& w,Entrance e,bool automated){
     auto at=[&](float x,float z){return e.at(z,x);};
     const V u=e.axis.left(),v=e.axis;
     const float y=w.ground(at(0,21));
+    if(automated)stoneGate(w,e);
     w.select(at(0,21),1);
     auto fixture=[&](float x,float z,float width,float depth,float top,Paint mat){
         V p=at(x,z);
@@ -160,8 +162,19 @@ void portal(World& w,Entrance e,bool automated){
         w.box(at(2.4f*s,21.3f),u,2.6f,.18f,y+4.335f,.06f,{0xffe7c1,Illuminated});
     }
     w.box(at(0,22),u,1.63f,3.54f,y+2.55f,.17f,ink);
-    w.box(at(0,21.3f),u,11.71f,3.42f,y+4.38f,.36f,{0x484749,Steel});
-    w.box(at(0,21.3f),u,11.8f,3.51f,y+4.68f,.114f,{0xb09e80,Steel});
+    if(automated){
+        // Recess the signal rack behind the masonry, clear of the booms.
+        for(float s:{-1.f,1.f}){
+            w.box(at(0,21.3f+1.77f*s),u,8.79f,.14f,y+4.18f,.135f,ink);
+            w.box(at(4.31f*s,21.3f),v,3.73f,.18f,y+4.305f,.151f,ink);
+            w.box(at(2.25f*s,21.3f),v,3.56f,.122f,y+4.223f,.109f,ink);
+            w.box(at(2.25f*s,21.3f),u,4.36f,.21f,y+4.39f,.118f,ink);
+            for(float side:{-1.f,1.f})w.box(at(2.25f*s,21.3f+1.77f*side),u,.063f,.078f,y+4.12f,.12f,ink);
+        }
+    }else{
+        w.box(at(0,21.3f),u,11.71f,3.42f,y+4.38f,.36f,{0x484749,Steel});
+        w.box(at(0,21.3f),u,11.8f,3.51f,y+4.68f,.114f,{0xb09e80,Steel});
+    }
     w.light({at(0,21.3f),y+4.22f},8,6,{1,.79f,.58f});
     // Raised crossing, short yield bars and side ramps.
     for(int i=-5;i<=5;i++)w.marking(at(i*.69f,10.26f),at(i*.69f,12.53f),.356f);

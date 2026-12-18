@@ -82,15 +82,24 @@ struct Adaptive {
     int slow=0,stable=0,hold=0;
     void reset(){slow=stable=hold=0;}
     const char* sample(Renderer& gpu,float fps,double gpuMs=0){
-        if(fps<54){
+        // A slow GPU can repeatedly miss the 60 Hz target without ever
+        // crossing 54 fps. Require both evidence and four consecutive
+        // periods in that narrow band so a single switch cannot trigger it.
+        if(fps<54||(fps<58&&gpuMs>16.67)){
             ++slow;stable=0;
-            if(slow<(fps<36?2:3))return nullptr;
+            if(slow<(fps<36?2:fps<54?3:4))return nullptr;
             slow=0;hold=25;
             if(gpu.supersample){
                 gpu.supersample=false;gpu.resize(gpu.width,gpu.height);
                 return "AUTO sustained low FPS, supersample off";
             }
             if(!gpu.economy){
+                // Avoid allocating a full-size single-sample buffer and
+                // immediately discarding it under sustained severe load.
+                if(fps<36&&gpuMs>25){
+                    gpu.quality(true,70);
+                    return "AUTO sustained GPU overload, single sample at 70 percent";
+                }
                 gpu.quality(true);
                 return "AUTO sustained low FPS, economy on, single sample";
             }
@@ -554,6 +563,11 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
             }else if(wcsstr(args,L"--lot2")){
                 app.player.p={-24.65f,-14.72f};
                 app.player.yaw=111*rad;app.player.pitch=-8*rad;
+            }else if(wcsstr(args,L"--gate-front")){
+                const auto& gate=*app.world.crowd->gate.portal;
+                app.player.p=gate.frontView();
+                app.player.yaw=atan2f(gate.road.axis.x,gate.road.axis.z);
+                app.player.pitch=9*rad;
             }else if(wcsstr(args,L"--estate-gate")){
                 app.player.p={-249.6f,-3.24f};
                 app.player.yaw=289*rad;app.player.pitch=-6*rad;

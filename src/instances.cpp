@@ -4,6 +4,13 @@
 namespace village {
 void Renderer::companions(const World& w,V camera,int pass,const XMFLOAT4* planes){
     const bool shadowPass=pass==1||pass==2||pass==4||pass==5;
+    // When the existing adaptive controller has already reached 70%,
+    // use the resident lower-detail meshes sooner. Keep draw distances,
+    // traffic, visibility tests and the immutable sun maps unchanged.
+    bool reducedView=reducedGeometry()&&pass!=2&&pass!=4;
+    float treeFull=reducedView?24.f:economy?37.f:72.f;
+    float treeCoarse=reducedView?43.f:economy?65.f:108.f;
+    float carCoarse=reducedView?24.f:economy?34.f:67.f;
     // CPU culling runs per tree, but draw calls are batched per species and LOD.
     constexpr int maxModels=44;
     std::array<vector<Pose>,maxModels> queue;
@@ -19,8 +26,8 @@ void Renderer::companions(const World& w,V camera,int pass,const XMFLOAT4* plane
         float d=(pose.p.flat()-camera).len();
         if(!shadowPass&&d>(pass==3?145.f:327.f))continue;
         if(!inside(pose.p+pose.y*.51f,.75f*pose.y.y))continue;
-        bool full=(pass==0||pass==1)&&(d<(economy?37:72));
-        bool distant=!full&&d>(economy?65.f:108.f);
+        bool full=(pass==0||pass==1)&&d<treeFull;
+        bool distant=!full&&d>treeCoarse;
         queue[plant.index+(full?0:1)+(distant?16:0)].push_back(pose);
     }
     if(pass==5||(!shadowPass&&frame.pass.x!=1.f)){
@@ -37,7 +44,7 @@ void Renderer::companions(const World& w,V camera,int pass,const XMFLOAT4* plane
         }
         if(w.live)for(auto& c:w.fleet){
             if(c.hidden||(c.center()-camera).len()>(pass?106.f:economy?131.f:192.f))continue;
-            bool distant=(c.center()-camera).len()>(economy?34.f:67.f);
+            bool distant=(c.center()-camera).len()>carCoarse;
             if(!inside(c.pose.p+P{0,.81f,0},3.16f))continue;
             const auto& shop=w.crowd->aisle.shopper;
             if(shop.id==c.id&&shop.pose.angle>.001f&&!distant){
@@ -75,7 +82,9 @@ void Renderer::companions(const World& w,V camera,int pass,const XMFLOAT4* plane
         const auto& mesh=w.batches.at(templatesBase+model);
         if(!shadowPass)bindMaterial(model<4?Plants:Objects,pass==0);
         bool reduced=i>=16&&i<32&&mesh.coarseCount;
-        ctx->DrawIndexedInstanced(reduced?mesh.coarseCount:mesh.count,UINT(queue[i].size()),
+        UINT indices=reduced?mesh.coarseCount:mesh.count;
+        if(!pass)work.instanceTriangles+=indices/3*UINT(queue[i].size());
+        ctx->DrawIndexedInstanced(indices,UINT(queue[i].size()),
                                   reduced?mesh.coarseFirst:mesh.first,0,first);
         first+=UINT(queue[i].size());
     }

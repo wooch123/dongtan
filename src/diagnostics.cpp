@@ -178,6 +178,8 @@ double percentile(vector<double>& sorted,int p){
 struct Query {
     ComPtr<ID3D11Query> period,stamp[FrameMarks::Count];
     uint64_t frame=0,window=0;
+    bool skyChange=false;
+    PassTimes latest{};
     HRESULT init(ID3D11Device* d){
         D3D11_QUERY_DESC desc{D3D11_QUERY_TIMESTAMP_DISJOINT,0};
         HRESULT hr=d->CreateQuery(&desc,&period);
@@ -208,6 +210,7 @@ struct Query {
         for(int i=0;i<passCount;++i)part[i]=1000.*(t[i+1]-t[i])/range.Frequency;
         double duration=1000.*(t[passCount]-t[0])/range.Frequency;
         if(duration>stats.maxGPU){stats.maxGPU=duration;stats.peakGpuId=frame;}
+        if(skyChange)latest=part;
         stats.gpu.push_back(duration);
         add(stats.totalGPU,part);
         return S_OK;
@@ -324,7 +327,15 @@ struct PerformanceLog::Impl {
         for(auto& q:queries){
             if(!q.frame||(!final&&id<q.frame+3))continue;
             Window late;
-            auto hr=q.read(renderer->ctx.Get(),q.window==serial?bucket:late);
+            auto& result=q.window==serial?bucket:late;
+            size_t before=result.gpu.size();
+            auto hr=q.read(renderer->ctx.Get(),result);
+            if(q.skyChange&&result.gpu.size()>before){
+                auto out=line();
+                out<<"GPU_SKY id="<<q.frame<<" ms="<<result.gpu.back()<<" passes=";
+                passes(out,q.latest,1);
+                record(out.str());
+            }
             if(!late.gpu.empty()){
                 auto out=line();
                 out<<"GPU_LATE id="<<q.frame<<" ms="<<late.maxGPU<<" passes=";
@@ -412,6 +423,7 @@ struct PerformanceLog::Impl {
         Mode next{r.width,r.height,r.renderWidth,r.renderHeight,r.samples,p.weather,p.seasonLight,
             play.show?(r.minimal?2:1):0,r.economy,r.supersample,play.fullscreen,play.traffic,
             play.sound,play.paused,play.map,MonitorFromWindow(r.window,MONITOR_DEFAULTTONEAREST)};
+        bool skyChange=known&&(mode.weather!=next.weather||mode.light!=next.light);
         if(!known||!(mode==next)){
             report();
             mode=next;known=true;
@@ -426,7 +438,7 @@ struct PerformanceLog::Impl {
         ++id;
         collect(false);
         if(timing&&bucket.frames.size()%5==0)
-            for(auto& q:queries)if(!q.frame){q.attach(current.render,id,serial);break;}
+            for(auto& q:queries)if(!q.frame){q.skyChange=skyChange;q.attach(current.render,id,serial);break;}
         current.update=FrameClock::now();
         return &current;
     }

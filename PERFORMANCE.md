@@ -14,11 +14,26 @@ Start-Process -FilePath .\DongtanPlus.exe -ArgumentList '--diagnose','--full-tex
 Start-Process -FilePath .\DongtanPlus.exe -ArgumentList '--diagnose','--compact-textures' -WindowStyle Hidden -Wait
 ```
 
-각 로그의 `MAP`, `DEVICE` 행의 `compact_textures` 값과 `RESULT CASE`, `END`를 비교합니다. `adapter_used_start_MiB`는 시작 시 선택된 GPU의 전체 전용 메모리 사용량입니다. 설정을 직접 지정했거나 카운터를 읽지 못하면 `NA`로 기록합니다. 큰 텍스처를 사용하는 앱이 동시에 실행되면 평균 fps 외에 `over25`, `over50`, `present_avg`, `frame_p95`도 확인하세요. 큰 `present` 값은 프레임을 넘기는 동안 기다렸다는 뜻입니다. 원인을 확인하려면 GPU 시간과 다른 앱의 사용량도 함께 봅니다. `local_used_budget`은 이 프로세스의 사용량과 예산이므로 시스템 전체의 여유 VRAM으로 해석할 수 없습니다.
+각 로그의 `MAP`, `DEVICE` 행의 `compact_textures` 값과 `RESULT CASE`, `END`를 비교합니다. `adapter_used_start_MiB`는 시작 시 선택된 GPU의 전체 전용 메모리 사용량입니다. 시작 시 조회를 생략했거나 카운터를 읽지 못하면 `NA`로 기록합니다. 큰 텍스처를 사용하는 앱이 동시에 실행되면 평균 fps 외에 `over25`, `over50`, `present_avg`, `frame_p95`도 확인하세요. 큰 `present` 값은 프레임을 넘기는 동안 기다렸다는 뜻입니다. 원인을 확인하려면 GPU 시간과 다른 앱의 사용량도 함께 봅니다. `local_used_budget`은 이 프로세스의 사용량과 예산이므로 시스템 전체의 여유 VRAM으로 해석할 수 없습니다.
 
 `--compact-textures`는 출력 해상도와 MSAA를 유지하면서 색상·노멀 맵 두 배열(각 24장)을 2048²에서 1024²로, 실내 11장을 3072×1536에서 1536×768로 줄입니다. 한 교차로 측정에서 게임의 로컬 GPU 메모리가 약 966MiB 줄었습니다. 가까이서 보는 표면과 창 안은 약간 흐려질 수 있습니다. F7과 자동 해상도 조정은 시작할 때 올린 이 배열을 다시 만들지 않습니다. 실제 플레이에는 `compact.cmd`를 사용합니다.
 
 측정값을 비교할 때는 같은 지도 모드, 동일한 날씨·카메라, 비슷한 백그라운드 부하를 사용합니다. 로그와 스크린샷은 PC 안에 두고 협업 시 수치만 요약합니다.
+
+## 단지 입구와 날씨 전환 비교
+
+- `qa\motion.cmd --gate-play --minutes=2 --rapid-sky`로 2분 동안 같은 길을 걸으며 날씨와 조명을 자주 전환합니다. `--rapid-sky` 대신 `--fixed-sky`를 넣으면 두 조건을 고정합니다. 전환 직후 12프레임 중 가장 긴 간격과 25ms 초과 횟수를 함께 확인합니다.
+- 연속 이동 중 새 환경 반사는 한 프레임에 한 면씩 준비합니다. 완성된 여섯 면을 한꺼번에 전환하며 155ms 동안 이전 반사와 섞습니다. 준비 중 다시 바뀌면 미완성 반사를 폐기합니다. 시작과 순간 이동은 즉시 갱신합니다.
+- 전용 메모리가 8GiB 이상이고 시작 시 여유가 2.5GiB를 넘으면 원거리 정적 그림자를 세 방향으로 미리 계산합니다. 두 장의 추가 비용은 128MiB입니다. 카운터나 할당에 실패하면 한 장을 재사용합니다. `--no-sun-cache`로 한 장만 사용하도록 지정할 수 있습니다.
+- 같은 실행 파일에서 `--sync-lighting --whole-tiles`를 함께 붙여 전환 시 즉시 갱신과 기존 타일 단위 그리기를 비교합니다. 카메라, 텍스처, 화면 크기와 다른 앱의 부하가 비슷한지 확인합니다.
+
+### 같은 단지 경로가 실행할 때마다 달라질 때
+
+`build.cmd motion`으로 이동 검사기를 만든 뒤 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\qa\gate-memory.ps1 -Runs 2`를 실행합니다. 1080p 숨김 창에서 원래 단지 경로 9곳을 경량 텍스처로 반복하며 매번 프로세스를 다시 시작합니다. 검사마다 표본 2,700개의 요약과 그 프로세스의 GPU 메모리 카운터를 실행 폴더 아래 `logs`에 따로 남깁니다. `-NoSunCache`는 원거리 그림자 한 장을 사용하고, `-Strict`는 25ms 초과가 있으면 마지막에 실패로 처리합니다.
+
+`NonLocalMiB`는 Windows의 프로세스별 GPU 메모리 카운터를 약 3초마다 읽은 값입니다. 로딩 중 표본도 포함됩니다. 정상 실행과 느린 실행에서 주행 중 수치가 유지되는지 비교합니다. 카운터만으로 어떤 버퍼가 이동했는지, 지연이 어디서 발생했는지 확정할 수 없습니다. 카운터가 없으면 프로세스 표본 없이 프레임 검사만 계속합니다.
+
+검사기는 `--geometry-memory`를 지정했을 때만 지점별 측정 종료 후 `Geometry` 행을 기록합니다. 정점 버퍼 `vb`와 인덱스 버퍼 `ib`의 용량과 메모리 위치를 보여 줍니다. `video`, `shared`, `evicted`는 [DXGI가 보고하는 위치](https://learn.microsoft.com/en-us/windows/win32/api/dxgi/ne-dxgi-dxgi_residency)이고, `NA`는 확인할 수 없다는 뜻입니다. [조회 시점의 상태](https://learn.microsoft.com/en-us/windows/win32/api/dxgi/nf-dxgi-idxgidevice-queryresourceresidency)는 이동 중 바뀔 수 있습니다.
 
 ## 느려지는 PC에서 로그 받기
 
@@ -38,6 +53,7 @@ Start-Process -FilePath .\DongtanPlus.exe -ArgumentList '--diagnose','--compact-
 | FRAME | 약 1초 단위 평균 FPS와 프레임 간격의 50·95·99백분위, 최댓값, 25ms와 50ms를 초과한 횟수. 일시정지·최소화·전체 지도는 제외 |
 | CPU | 입력 처리 등 프레임 사이의 시간(events), 이동과 시뮬레이션(sim), 소리(audio), 렌더링 명령 제출과 드라이버 대기(submit), 화면 표시 호출(present), 60fps 제한 대기(cap_wait) |
 | GPU | 표본 수, GPU 경과 시간과 단계별 평균. 수치의 단위는 ms입니다. CPU와 GPU 작업은 겹치므로 두 시간을 더하면 안 됩니다. |
+| GPU_SKY | 날씨나 조명이 바뀐 첫 프레임의 GPU 표본과 단계별 시간입니다. 반사 전환이 끝날 때까지의 지연은 이동 검사에서 따로 확인합니다. |
 | passes | v2는 준비·그림자 / 환경 반사 / 빗길 평면 반사 / 건물 외벽 / 기타 물체 / 도로·지면 / 정적 식생 / 인스턴스 나무·차량·보행자 / 하늘 / 강수 입자 / 후처리 / 화면 안내와 미니맵 순서입니다. v1의 네 번째 항목은 v2의 4~10번째 항목에 해당합니다. |
 | PUMP, WINDOW | 15ms 넘는 윈도우 메시지 처리, 가장 오래 걸린 메시지 번호와 처리 시간, 창 이동·크기 조절 및 메뉴 시작·끝 |
 | SPIKE | 25ms 초과 구간에서 가장 느린 프레임의 번호, CPU 시간, 그림자 갱신 여부, 반사 지도 갱신 면 수, 화면 안내 업로드 여부 |

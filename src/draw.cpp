@@ -236,7 +236,8 @@ void Renderer::init(HWND wnd,World& world,void (*onDevice)(Renderer&)){
     // Texture sizes are independent of MSAA and the adaptive viewport.
     const bool compact=wcsstr(GetCommandLineW(),L"--compact-textures")!=nullptr;
     const bool full=wcsstr(GetCommandLineW(),L"--full-textures")!=nullptr;
-    if(!lowMemoryStart&&!compact&&!full)startupUsage=adapterUsageAtStart(desc.AdapterLuid);
+    stagedLighting=!wcsstr(GetCommandLineW(),L"--sync-lighting");
+    if(!lowMemoryStart&&(stagedLighting||(!compact&&!full)))startupUsage=adapterUsageAtStart(desc.AdapterLuid);
     compactTextures=lowMemoryStart||compact||(!full&&preferCompact(desc.DedicatedVideoMemory,startupUsage));
     if(economy)samples=1;
     ComPtr<IDXGIFactory> factory;check(card->GetParent(IID_PPV_ARGS(&factory)));
@@ -281,6 +282,7 @@ void Renderer::init(HWND wnd,World& world,void (*onDevice)(Renderer&)){
         D3D11_SUBRESOURCE_DATA init{data,0,0};
         check(device->CreateBuffer(&b,data?&init:nullptr,&dst));
     };
+    bool split=!wcsstr(GetCommandLineW(),L"--whole-tiles");
     size_t nv=0,ni=0;
     for(auto& [id,b]:world.batches){nv+=b.vert.size();ni+=b.idx.size();}
     vector<Vertex> vertices;vector<uint32_t> indices;vertices.reserve(nv+nv/5);indices.reserve(ni+ni/6);
@@ -310,6 +312,25 @@ void Renderer::init(HWND wnd,World& world,void (*onDevice)(Renderer&)){
             }
         }
         vertices.insert(vertices.end(),b.vert.begin(),b.vert.end());
+        // Retain index order and the full shadow range. Narrow the view
+        // test within large static tiles, especially along an estate wall.
+        if(split&&id<templatesBase&&!b.parked){
+            constexpr uint32_t step=384*3;
+            for(int g=0;g<GroupCount;g++){
+                uint32_t first=b.ranges[g],end=b.ranges[g+1];
+                if(g!=Plants&&end-first>=2*step)for(uint32_t j=first;j<end;j+=step){
+                    P lo=vertices[indices[j]].p,hi=lo;
+                    auto limit=min(end,j+step);
+                    for(auto k=j+1;k<limit;k++){
+                        auto p=vertices[indices[k]].p;
+                        lo={min(lo.x,p.x),min(lo.y,p.y),min(lo.z,p.z)};
+                        hi={max(hi.x,p.x),max(hi.y,p.y),max(hi.z,p.z)};
+                    }
+                    b.parts.push_back({lo,hi,j,limit});
+                }
+                b.boundaries[g+1]=uint32_t(b.parts.size());
+            }
+        }
         int model=id-templatesBase;
         if(b.parked||model==1||model==3||model>=4)
             distantMesh(b,model==1||model==3,vertices,indices);
@@ -342,7 +363,20 @@ void Renderer::init(HWND wnd,World& world,void (*onDevice)(Renderer&)){
     }
     loadMaterials();makeCube();
     depth(mobile,economy?1024:2048,economy?1024:2048,true);
-    depth(local,4096,4096,true);depth(farMap,4096,4096,true);
+    depth(local,4096,4096,true);
+    depth(sunMaps[0].depth,4096,4096,true);
+    // Cache only on cards with room for two additional 64 MiB maps.
+    // A failed optional allocation still leaves the original cascade.
+    constexpr uint64_t MiB=1024ull*1024;
+    cacheSun=stagedLighting&&!wcsstr(GetCommandLineW(),L"--no-sun-cache")&&
+        desc.DedicatedVideoMemory>=8192*MiB&&
+        startupUsage>=0&&uint64_t(startupUsage)+2560*MiB<desc.DedicatedVideoMemory;
+    if(cacheSun)try{
+        for(int i=1;i<3;i++)depth(sunMaps[i].depth,4096,4096,true);
+    }catch(const std::runtime_error&){
+        for(int i=1;i<3;i++)sunMaps[i].depth={};
+        cacheSun=false;
+    }
     // Static light lists in 8 m cells. Store position + radius and linear RGB + flux.
     constexpr int cells=160,cap=16;
     vector<Lamp> list(cells*cells*cap);
@@ -389,6 +423,11 @@ void Renderer::draw(const World& w,V center,int pass,FrameMarks* trace){
     XMMATRIX t=XMMatrixTranspose(frame.view);
     XMVECTOR planes[]={t.r[3]+t.r[0],t.r[3]-t.r[0],t.r[3]+t.r[1],t.r[3]-t.r[1],t.r[2],t.r[3]-t.r[2]};
     XMFLOAT4 eq[6];for(int i=0;i<6;i++)XMStoreFloat4(eq+i,planes[i]);
+    auto inside=[&](const P& lo,const P& hi){
+        for(auto& q:eq)if(q.x*(q.x>=0?hi.x:lo.x)+q.y*(q.y>=0?hi.y:lo.y)+
+                           q.z*(q.z>=0?hi.z:lo.z)+q.w<-.24f)return false;
+        return true;
+    };
     if(pass!=5)for(auto& [id,b]:w.batches){
         if(!b.count||id>=templatesBase)continue;
         float d=(center-b.center).len();
@@ -396,11 +435,7 @@ void Renderer::draw(const World& w,V center,int pass,FrameMarks* trace){
         if(pass==2&&b.detail>0)continue;
         if(pass==3&&(b.detail>1||d>(b.detail?109:295))&&b.detail>=0)continue;
         if(!pass&&((b.detail==1&&d>(economy?154:246))||(b.detail==2&&d>111)))continue;
-        bool visible=true;
-        for(auto& q:eq)if(q.x*(q.x>=0?b.hi.x:b.lo.x)+q.y*(q.y>=0?b.hi.y:b.lo.y)+q.z*(q.z>=0?b.hi.z:b.lo.z)+q.w<-.24f){
-            visible=false;break;
-        }
-        if(!visible)continue;
+        if(!inside(b.lo,b.hi))continue;
         if(lit)visibleTiles.emplace_back(d,&b);
         else if(b.parked&&b.coarseCount&&d>50)ctx->DrawIndexed(b.coarseCount,b.coarseFirst,0);
         else ctx->DrawIndexed(b.count,b.first,0);
@@ -412,11 +447,23 @@ void Renderer::draw(const World& w,V center,int pass,FrameMarks* trace){
             for(auto& tile:visibleTiles){
                 auto& batch=*tile.second;
                 if(batch.parked&&batch.coarseCount&&tile.first>(economy?36.f:72.f)){
-                    if(group==Objects)ctx->DrawIndexed(batch.coarseCount,batch.coarseFirst,0);
+                    if(group==Objects){
+                        ctx->DrawIndexed(batch.coarseCount,batch.coarseFirst,0);
+                        if(!pass)work.staticTriangles+=batch.coarseCount/3;
+                    }
                     continue;
                 }
-                auto& r=batch.ranges;
-                if(r[group+1]!=r[group])ctx->DrawIndexed(r[group+1]-r[group],r[group],0);
+                auto first=batch.ranges[group],end=batch.ranges[group+1];
+                if(!pass)work.staticTriangles+=(end-first)/3;
+                // Merge consecutive visible parts into a single submission.
+                for(auto i=batch.boundaries[group];i<batch.boundaries[group+1];i++){
+                    auto& part=batch.parts[i];
+                    if(inside(part.lo,part.hi))continue;
+                    if(part.first>first)ctx->DrawIndexed(part.first-first,first,0);
+                    first=part.end;
+                    if(!pass)work.culledTriangles+=(part.end-part.first)/3;
+                }
+                if(first<end)ctx->DrawIndexed(end-first,first,0);
             }
             if(trace)trace->mark(ctx.Get(),FrameMarks::Pass(FrameMarks::Facades+group));
         }
@@ -456,6 +503,7 @@ void Renderer::daylight(const World& w){
     ctx->CSSetShader(nullptr,nullptr,0);
 }
 void Renderer::render(World& w,const Player& player,float time,bool map,bool paused,bool help,bool show,const wchar_t* save,float altitude,bool present,FrameMarks* trace){
+    work={};
     if(trace)trace->mark(ctx.Get(),FrameMarks::Begin);
     const auto& p=player.p;
     w.simulate(time,p);
@@ -465,11 +513,16 @@ void Renderer::render(World& w,const Player& player,float time,bool map,bool pau
     frame.probeMix.y=float(player.weather);
     frame.probeMix.w=samples==1?1.f:0.f;
     frame.probeMix.z=player.weather==1&&!economy&&altitude<10?1.f:0.f;
-    if(lastWeather!=player.weather){lastWeather=player.weather;probeAt={4000,5000};probeFace=6;}
-    if(lastLight!=tod){lastLight=tod;shadowsReady=false;probeAt=lightAt={4000,5000};probeFace=6;}
+    bool first=lastLight<0;
+    bool lightChanged=lastLight!=tod;
+    work.changed=lightChanged||lastWeather!=player.weather;
+    lastWeather=player.weather;lastLight=tod;
     XMVECTOR up=XMVectorSet(0,1,0,0);
-    XMVECTOR sun=XMVector3Normalize(tod==0?XMVectorSet(.81f,1.36f,-.244f,0):
-        tod==1?XMVectorSet(-.425f,.298f,.88f,0):XMVectorSet(.715f,.67f,.28f,0));
+    auto direction=[](int light){
+        return XMVector3Normalize(light==0?XMVectorSet(.81f,1.36f,-.244f,0):
+            light==1?XMVectorSet(-.425f,.298f,.88f,0):XMVectorSet(.715f,.67f,.28f,0));
+    };
+    XMVECTOR sun=direction(tod);
     XMStoreFloat4(&frame.sun,sun);frame.sun.w=float(tod);
     ctx->RSSetState(raster.Get());
     UINT stride=sizeof(Vertex),offset=0;
@@ -493,22 +546,34 @@ void Renderer::render(World& w,const Player& player,float time,bool map,bool pau
     if(trace)trace->finish(FrameMarks::Upload);
     imprints(w,player,time);
     if(trace)trace->finish(FrameMarks::Imprints);
-    bool refresh=(lightAt-p).len()>19;
+    auto& farMap=sunMaps[cacheSun?tod:0];
+    bool refresh=lightChanged||(lightAt-p).len()>19;
     if(trace)trace->shadowRefresh=refresh;
     if(refresh){
         lightAt=p;
         ID3D11ShaderResourceView* none[2]={};ctx->PSSetShaderResources(0,2,none);
         ctx->VSSetShader(shadow.Get(),nullptr,0);ctx->PSSetShader(shadowPS.Get(),nullptr,0);
         viewPort(4096,4096);
-        auto bake=[&](Depth& d,V center,float span,XMMATRIX& matrix,int pass){
+        auto bake=[&](Depth& d,V center,float span,XMMATRIX& matrix,int pass,XMVECTOR dir){
             XMVECTOR base=XMVectorSet(center.x,w.ground(center),center.z,1);
-            matrix=XMMatrixLookAtLH(base+sun*1050,base,up)*XMMatrixOrthographicLH(span,span,1,2150);
+            matrix=XMMatrixLookAtLH(base+dir*1050,base,up)*XMMatrixOrthographicLH(span,span,1,2150);
             frame.view=matrix;ctx->UpdateSubresource(constants.Get(),0,nullptr,&frame,0,0);
             ctx->OMSetRenderTargets(0,nullptr,d.dsv.Get());ctx->ClearDepthStencilView(d.dsv.Get(),D3D11_CLEAR_DEPTH,1,0);
             draw(w,center,pass);
         };
-        if(!shadowsReady){bake(farMap,{},1590,frame.farLight,2);shadowsReady=true;}
-        bake(local,p,115,frame.localLight,1);
+        // Populate all enabled slots in the first view, before gameplay.
+        // Pass 2 excludes cars, pedestrians and all animated props.
+        for(int i=0;i<(cacheSun?3:1);i++){
+            auto& slot=sunMaps[i];
+            int light=cacheSun?i:tod;
+            if(slot.light==light)continue;
+            bake(slot.depth,{},1590,slot.matrix,2,direction(light));
+            slot.light=light;
+            ++work.farBakes;
+        }
+        frame.farLight=farMap.matrix;
+        bake(local,p,115,frame.localLight,1,sun);
+        ++work.localBakes;
         ctx->OMSetRenderTargets(0,nullptr,nullptr); // release the depth target before binding it as a shader input
     }
     if(trace)trace->finish(FrameMarks::FixedDepth);
@@ -545,7 +610,7 @@ void Renderer::render(World& w,const Player& player,float time,bool map,bool pau
     XMVECTOR at=XMVectorSet(f.x*cosf(tilt),sinf(tilt),f.z*cosf(tilt),0);
 
 
-    ID3D11ShaderResourceView* tex[]={local.srv.Get(),farMap.srv.Get(),terrain.Get(),labels.Get(),noise.Get()};
+    ID3D11ShaderResourceView* tex[]={local.srv.Get(),farMap.depth.srv.Get(),terrain.Get(),labels.Get(),noise.Get()};
     ctx->PSSetShaderResources(0,5,tex);
     auto fullscreen=[&](ID3D11PixelShader* shader){
         ctx->OMSetDepthStencilState(ignoreZ.Get(),0);ctx->VSSetShader(screen.Get(),nullptr,0);ctx->PSSetShader(shader,nullptr,0);
@@ -578,25 +643,35 @@ void Renderer::render(World& w,const Player& player,float time,bool map,bool pau
     if(trace)trace->mark(ctx.Get(),FrameMarks::Shadows);
     // Amortize local reflections over the walk. Cross-fade only within a continuous shot.
     float traveled=(p-probeAt).len();
-    // Jumps and lighting changes need an immediate refresh. During continuous motion
-    // fill one face per frame into the inactive cubemap, then crossfade.
-    bool jump=traveled>12.f||time<lastProbe||(save&&player.speed<.01f&&traveled>1.f);
-    if(jump||(traveled>5.7f&&probeFace==6&&time-lastProbe>.61f)){updatingAt=p;probeFace=0;}
-    if(probeFace<6){
+    // A capture, teleport or seek has no previous view to reuse. During play,
+    // keep the last complete cube bound until all six new faces agree on the
+    // sky. A second change cancels the unfinished set without publishing it.
+    bool jump=first||traveled>12.f||time<lastView||(!stagedLighting&&work.changed)||
+        (save&&(work.changed||probeFace<6||(skyProbe&&time-lastProbe<probeFade)||
+                (player.speed<.01f&&traveled>1.f)));
+    lastView=time;
+    work.cut=jump;
+    if(jump||work.changed||(traveled>5.7f&&probeFace==6&&time-lastProbe>.61f)){
+        updatingAt=p;probeFace=0;
+        skyProbe=work.changed;
+    }
+    if(probeFace<6&&(jump||(!refresh&&!work.changed))){
         viewPort(320,320);
         const XMVECTOR axes[]={XMVectorSet(1,0,0,0),XMVectorSet(-1,0,0,0),up,-up,XMVectorSet(0,0,1,0),XMVectorSet(0,0,-1,0)};
         XMVECTOR center=XMVectorSet(updatingAt.x,w.foot(updatingAt)+1.53f,updatingAt.z,1);
         int end=jump?6:probeFace+1;
-        if(trace)trace->cubeFaces=end-probeFace;
+        work.faces=end-probeFace;
+        if(trace)trace->cubeFaces=work.faces;
         for(;probeFace<end;probeFace++){
             int i=probeFace;view(center,axes[i],i==2?axes[5]:i==3?axes[4]:up,1,1,faces[1-probeIndex][i].Get(),cubeZ,1,-500);
         }
         if(probeFace==6){
+            probeFade=skyProbe?.155f:1.f/1.75f;
             lastProbe=jump?time-1.f:time;probeAt=updatingAt;probeIndex=1-probeIndex;
             ctx->GenerateMips(env[probeIndex].Get());
         }
     }
-    frame.probeMix.x=clamp((time-lastProbe)*1.75f,0.f,1.f);
+    frame.probeMix.x=probeFace<6?1.f:clamp((time-lastProbe)/probeFade,0.f,1.f);
     ctx->PSSetShaderResources(9,1,env[probeIndex].GetAddressOf());
     ctx->PSSetShaderResources(12,1,env[1-probeIndex].GetAddressOf());
     if(trace)trace->mark(ctx.Get(),FrameMarks::Environment);

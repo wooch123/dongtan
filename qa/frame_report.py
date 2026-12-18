@@ -5,6 +5,7 @@ from collections import Counter
 import json
 from pathlib import Path
 import re
+from statistics import median
 import sys
 
 
@@ -24,13 +25,29 @@ def summarize(lines):
     window = None
     environment = None
     transitions = []
+    kinds = {}
+    samples = {}
     for line in lines:
         if " STATE next_id=" in line:
             fields = dict(FIELDS.findall(line))
             state = (fields.get("weather"), fields.get("time"))
             if environment is not None and environment != state:
-                transitions.append(int(fields["next_id"]))
+                frame = int(fields["next_id"])
+                transitions.append(frame)
+                if state[1] == environment[1]:
+                    kinds[frame] = "weather"
+                else:
+                    kinds[frame] = "combined" if state[0] != environment[0] else "light"
             environment = state
+            continue
+        if " GPU_SKY id=" in line:
+            fields = dict(FIELDS.findall(line))
+            frame = int(fields["id"])
+            # Asynchronous queries can arrive after a later change. Match
+            # by frame ID and ignore a repeated sample for the same switch.
+            if frame in kinds:
+                setup, probe, *_ = map(float, fields["passes"].split("/"))
+                samples[frame] = (float(fields["ms"]), setup + probe)
             continue
         stamp = STAMP.match(line)
         if stamp:
@@ -72,7 +89,15 @@ def summarize(lines):
         raise ValueError("No completed FRAME windows")
     if end and any(int(end[k]) != totals[k] for k in ("frames", "over25", "over50")):
         raise ValueError("END does not match FRAME totals")
-    return dict(status=end["status"] if end else "incomplete",
+    sky = {}
+    for kind, count in Counter(kinds.values()).items():
+        points = [v for frame, v in samples.items() if kinds[frame] == kind]
+        sky[kind] = dict(changes=count, samples=len(points))
+        if points:
+            total, lighting = zip(*points)
+            sky[kind].update(gpu_median_ms=median(total),
+                             setup_probe_median_ms=round(median(lighting), 3))
+    return dict(sky=sky, status=end["status"] if end else "incomplete",
                 fps=float(end["fps"]) if end else None, worst_ms=worst, **totals,
                 stages=dict(stages), unclassified=totals["over25"] - len(peaks),
                 late_by_log_minute=dict(sorted(minutes.items())),
@@ -84,6 +109,10 @@ def display(name, result, limit):
     rate = f"{fps:.2f}" if fps is not None else "unavailable"
     print(f"{name}  {result['status']}  {result['frames']:,} frames  {rate} fps  "
           f"max {result['worst_ms']:.2f} ms  >25 ms {result['over25']}  >50 ms {result['over50']}")
+    for kind, info in result["sky"].items():
+        stats = ("  GPU median {gpu_median_ms:.3f} ms  setup+probe median "
+                 "{setup_probe_median_ms:.3f} ms").format(**info) if info["samples"] else ""
+        print(f"  {kind}  first frame samples {info['samples']}/{info['changes']}{stats}")
     if not result["over25"]:
         return
     print("  Largest measured stage of each window peak",

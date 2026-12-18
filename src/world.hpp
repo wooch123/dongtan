@@ -70,6 +70,9 @@ struct Batch {
     P lo{1e6f,1e6f,1e6f},hi{-1e6f,-1e6f,-1e6f};
     uint32_t first=0,count=0;
     std::array<uint32_t,GroupCount+1> ranges{};
+    struct Part {P lo,hi;uint32_t first,end;};
+    vector<Part> parts;
+    std::array<uint32_t,GroupCount+1> boundaries{};
 };
 // Basis vectors can include non-uniform scale. Instance rows are streamed
 // in draw order while the high-resolution mesh stays resident on the GPU.

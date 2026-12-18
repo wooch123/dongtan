@@ -27,6 +27,20 @@ class FrameReportTests(unittest.TestCase):
         ])
         self.assertEqual(result["peaks"][0]["frames_since_change"], 3)
 
+    def test_late_gpu_sample_uses_trigger_id(self):
+        result = summarize([
+            "+0.8s STATE next_id=1 weather=clear time=day",
+            "+1.0s STATE next_id=3 weather=rain time=day",
+            "+1.1s STATE next_id=4 weather=snow time=dusk",
+            "+1.2s GPU_SKY id=3 ms=1.84 passes=0.32/0.19/0.10",
+            "+1.2s GPU_SKY id=3 ms=1.84 passes=0.32/0.19/0.10",
+            "+1.2s GPU_LATE id=3 ms=1.84 passes=0.32/0.19/0.10",
+            "+1.3s FRAME id=1-5 n=5 max=17 over25=0 over50=0",
+        ])
+        self.assertEqual(result["sky"]["weather"], {
+            "changes": 1, "samples": 1, "gpu_median_ms": 1.84, "setup_probe_median_ms": 0.51})
+        self.assertEqual(result["sky"]["combined"], {"changes": 1, "samples": 0})
+
     def test_incomplete_capture(self):
         result = summarize(["+1.00s FRAME id=1-60 n=60 max=17 over25=0 over50=0"])
         self.assertEqual(result["status"], "incomplete")
