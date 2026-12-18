@@ -103,7 +103,8 @@ void louvres(World& w,V p,V u,float width,float bottom,float top){
 
 void upperWalls(World& w,const Feature& f,const Elevation& e,V centre,float y,uint32_t color){
     float ledge=y+e.slab(e.base+1);
-    bool inset=e.base<e.levels&&(e.office||e.hotel);
+    const bool highvill=f.name=="106-6"&&e.office&&e.retail==2&&e.base==2&&e.levels==26;
+    bool inset=!highvill&&e.base<e.levels&&(e.office||e.hotel);
     bool valley=f.name=="107-2"&&e.levels==9&&e.base==9;
     // Scale toward the centre only inside the polygon kernel. This keeps
     // the new tower silhouette on the same lot as its collision footprint.
@@ -147,6 +148,10 @@ void upperWalls(World& w,const Feature& f,const Elevation& e,V centre,float y,ui
             primeUpper(w,f,e,k,p,u,width,y);
         else if(retail>1)w.wallSkin(f.id,p,u,width,e.slab(retail+1)-e.first,y+e.first,
                                retail-1,Facade,color);
+        if(highvill){
+            highvillWall(w,e,p,u,width,y);
+            continue;
+        }
         if(e.deck){
             for(int j=retail+1;j<=e.base;++j){
                 float low=y+e.slab(j),top=y+e.slab(j+1);

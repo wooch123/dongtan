@@ -251,6 +251,22 @@ void valleyWalls(const Feature& f,const places::Elevation& e,float ground){
     }
 }
 
+void highvillWalls(const Feature& f,const places::Elevation& e,float ground){
+    check(e.levels==26&&e.office&&e.base==2&&e.retail==2,"Highvill shop / office boundary");
+    // Every perimeter edge must end at a real mesh row, including the
+    // transition floors. Check the lower and upper edges of all 24 storeys.
+    std::map<int,vector<V>> rows;
+    for(int n=3;n<=27;++n)rows[n]=f.pts;
+    const float start=ground+e.slab(3),pitch=e.slab(4)-e.slab(3);
+    for(const auto& [key,b]:world.batches)for(const auto& a:b.vert){
+        if((a.color>>24)!=Hotel)continue;
+        int n=3+int(roundf((a.p.y-start)/pitch));
+        if(n<3||n>27||fabsf(a.p.y-ground-e.slab(n))>.002f)continue;
+        std::erase_if(rows[n],[&](V p){return (a.p.flat()-p).len()<.002f;});
+    }
+    for(const auto& [floor,missing]:rows)check(missing.empty(),"Highvill office window row");
+}
+
 void surveyedBuildings(){
     const auto& data=places::survey();
     check(!data.rejected&&!data.blocks.empty(),"invalid or missing survey data");
@@ -286,6 +302,7 @@ void surveyedBuildings(){
         if(!b)continue;
         ++linked;
         if(f.name=="107-2")valleyWalls(f,e,y/f.pts.size());
+        if(f.name=="106-6")highvillWalls(f,e,y/f.pts.size());
         check(!b->levels||f.levels==b->levels,"wrong surveyed height");
         check(e.retail>=1&&e.retail<=e.base&&e.base<=f.levels,"podium range");
         for(int n=1;n<=f.levels;++n)check(e.slab(n+1)>e.slab(n)+2.9f,"storey pitch");

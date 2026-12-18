@@ -278,6 +278,7 @@ static void glaze(World& w,const Feature& f){
         if(lobby)places::lobby(w,q,u,floor,front,*b);
         else if(study)places::arcade(w,front,q,u,floor,label,variant,b->form==places::Form::Mixed);
         else if(street&&f.name=="107-2"&&label<0)places::valleyWindow(w,front,q,u,floor,index);
+        else if(street&&f.name=="106-6"&&label<0)places::highvillWindow(w,front,q,u,floor,index);
         else if(south&&!prime)places::southWindow(w,front,q,u,floor,variant);
     });
 }
