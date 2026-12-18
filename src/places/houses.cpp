@@ -178,6 +178,24 @@ vector<places::Door> places::pilotDoors(const World& w){
     return doors;
 }
 
+vector<places::Door> places::southDoors(const World& w){
+    vector<Door> doors;
+    if(w.mask.empty()||w.barriers.empty())return doors;
+    for(const auto& f:w.data){
+        if(f.type!='B'||(f.name!="103-7"&&f.name!="104-6")||
+           buildings::role(f)==buildings::Role::Apartment)continue;
+        // Reuse the very same occupied bays and obstruction test as glaze().
+        // A sign-only window or an inaccessible entry never yields a leaf.
+        planFronts(w,f,true,[&](const ShopBay& s){
+            if(!s.front.width||(s.label!=53&&s.label!=54))return;
+            V v=-s.u.left();
+            doors.push_back({s.q+s.u*s.front.centre+v*leafOffset,v,s.front.width,approachDepth,s.label});
+        });
+    }
+    std::sort(doors.begin(),doors.end(),[](const Door& a,const Door& b){return a.art<b.art;});
+    return doors;
+}
+
 static void glaze(World& w,const Feature& f){
     const auto* b=places::record(f);
     const auto e=places::elevation(f,true);

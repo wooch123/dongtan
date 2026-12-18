@@ -109,6 +109,17 @@ void planting(){
     plant({157.2f,31},false,true);
 }
 void southStreet(){
+    const auto doors=places::southDoors(world),repeat=places::southDoors(world);
+    static World empty;
+    check(places::southDoors(empty).empty(),"south cross-world leak");
+    check(doors.size()==repeat.size(),"unstable south count");
+    size_t linked=0;
+    for(size_t i=0;i<min(doors.size(),repeat.size());++i){
+        const auto& a=doors[i];const auto& b=repeat[i];
+        check((a.centre-b.centre).len()==0&&(a.outward-b.outward).len()==0&&
+              a.art==b.art&&a.width==b.width&&a.depth==b.depth,"unstable south door");
+        check(a.art==53+int(i),"unexpected south door or order");
+    }
     const V start{-14.11f,-10},axis=V{.9f,-40}.unit();
     for(float station:{0.f,11.f,16.4f,22.f,33.f}){
         int trees=0;
@@ -121,10 +132,17 @@ void southStreet(){
     for(const auto& f:world.data){
         if(f.type!='B'||(f.name!="103-7"&&f.name!="104-6"))continue;
         const bool market=f.name=="103-7";
+        ++linked;
+        auto door=std::find_if(doors.begin(),doors.end(),[&](const auto& d){return d.art==(market?53:54);});
+        if(door==doors.end()){check(false,"missing south API door");continue;}
         V normal=market?V{0,1}:V{1,0};
         auto k=places::frontage(world,f,normal);
         if(k==f.pts.size()){check(false,"missing surveyed wall");continue;}
         V start=f.pts[k],end=f.pts[(k+1)%f.pts.size()],u=(end-start).unit(),v=-u.left();
+        V wait=door->centre+door->outward*(market?.76f:1.19f);
+        check((v-door->outward).len()<.0001f&&door->depth>=1.56f&&
+              world.clear(wait,.30f)&&world.validSpawn(wait),"south wait clearance");
+        check(approach(door->centre+v*.56f,v,door->depth-.56f,door->width*.5f),"south approach width");
         vector<std::pair<float,int>> signs;
         vector<float> leaves;
         for(const auto& [key,b]:world.batches)for(size_t i=0;i+3<b.vert.size();++i){
@@ -136,6 +154,8 @@ void southStreet(){
             if((nearest(p,start,end)-p).len()>.45f||dot(d.p.flat()-a.p.flat(),u)<.95f)continue;
             if(material==Shop&&a.uv.z==0&&a.uv.x>.001f&&d.uv.x<.999f){
                 leaves.push_back(dot(p-start,u));
+                check((door->centre-p).len()<.001f&&fabsf((d.p-a.p).len()-door->width)<.001f,
+                      "south API differs from rendered leaf");
                 check(!world.clear(p,.29f),"south door missing collision");
                 check(approach(p+v*.56f,v,1.f,(d.p-a.p).len()*.5f),"south shop approach");
             }
@@ -148,7 +168,9 @@ void southStreet(){
         check(order==(market?vector<int>{53}:vector<int>{55,54,21}),"south photo order");
         check(leaves.size()==1&&!signs.empty()&&
               fabsf(leaves[0]-signs[signs.size()/2].first)<(end-start).len()/6,"south doorway");
+        std::cout<<"south art "<<door->art<<" width "<<door->width<<" depth "<<door->depth<<'\n';
     }
+    check(doors.size()==linked&&(world.localBuildings||linked==1),"south API count");
 }
 bool contains(const Feature& f,V p){
     bool inside=false;
