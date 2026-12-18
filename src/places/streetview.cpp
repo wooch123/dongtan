@@ -28,7 +28,7 @@ void board(World& w,V p,V u,float width,float y,float h,Header art){
     const auto& face=prints[art-Fire];
     V v=-u.left();
     const bool east=art>=Hair&&art<=Art&&v.x>.88f;
-    const bool north=art>=Fish&&art<=Mart;
+    const bool north=art>=Fish&&art<=Parking;
     const bool banded=art==Seafood||art==Pub;
     // Allow about 50 mm above and below the print between the two rails.
     const float printHeight=banded?h-.30f:h;
@@ -40,7 +40,7 @@ void board(World& w,V p,V u,float width,float y,float h,Header art){
     w.box(p-v*.039f,u,width,.078f,y,h,{face.paper,Panels});
     const bool corner=art<=Brunch||art==Number18||(art==Art&&v.z>.88f);
     V c=p+v*(corner||east||north?.022f:.006f);
-    float du=art==Number18?.25f:art==Parking?.104f:banded?.31f:art==Mart?.36f:
+    float du=art==Number18?.25f:art==Parking?.066f:banded?.31f:art==Mart?.36f:
              art==Fire||art==Valley||art==Chicken||art==Hair||art==Grill?.37f:
              art==Brunch||art==Cozy||art==Port?.79f:.57f;
     // The short half-bays shouldn't stretch a full-width line vertically.
@@ -262,12 +262,25 @@ void glass(World& w,Front front,V q,V u,float floor,unsigned params,Header art,b
                 mounted(w,mid+v*.343f,u,width-.028f,.032f,floor+h,.085f,accent);
             mounted(w,mid+v*.171f,u,width-.084f,.089f,floor+.02f,.474f,art==Pub?timber:iron);
             w.select(mid,1);
-            // One surface per card. Its rule lines are ink, not geometry.
+            // Paper on the glass must not inherit the header's night emission.
+            // Tile the original 38 x 54 pattern edge to edge, with no decals.
             for(int i=-1;i<=1;++i){
                 V sheet=mid+u*((width*.5f-.67f)+i*.309f)+v*.231f;
-                V a=sheet-u*.138f,b=sheet+u*.138f;
-                w.quad({a,floor+1.22f},{b,floor+1.22f},{b,floor+1.615f},{a,floor+1.615f},
-                       {uint32_t(art),Sign},38/896.f,54/256.f,(108+64*i)/896.f,196/256.f);
+                auto patch=[&](int x,int y,int right,int bottom,uint32_t color){
+                    V a=sheet+u*((x-19)*(.276f/38)),b=sheet+u*((right-19)*(.276f/38));
+                    float lo=floor+1.615f-bottom*(.395f/54),hi=floor+1.615f-y*(.395f/54);
+                    w.quad({a,lo},{b,lo},{b,hi},{a,hi},{color,Plain});
+                };
+                constexpr uint32_t paper=0xfff1cf;
+                patch(0,0,38,8,art==Seafood?0xbd392e:0x633129);
+                patch(0,8,38,18,paper);
+                for(int j=0;j<3;++j){
+                    int row=18+j*9,end=(i+j)%3?32:25;
+                    patch(0,row,6,row+3,paper);
+                    patch(6,row,end,row+3,0x433631);
+                    patch(end,row,38,row+3,paper);
+                    patch(0,row+3,38,j==2?54:row+9,paper);
+                }
             }
         }
     }else if(art==Noodles){
@@ -293,7 +306,7 @@ void waterSigns(World& w,V q,V u,float bay,float y){
     w.box(post+v*.197f,u,.667f,.156f,y+.588f,2.475f,iron);
     board(w,post+v*.311f,u,.606f,y+2.292f,.709f,Parking);
     for(int i=0;i<3;++i)
-        parkingPrint(w,post+v*.286f,u,.486f,y+1.762f-i*.529f,.472f,539+72*i,58);
+        parkingPrint(w,post+v*.297f,u,.486f,y+1.762f-i*.529f,.472f,539+72*i,58);
     w.select(q,1);
     for(float s:{-1.f,1.f}){
         w.box(q+u*(s*bay*.38f)+v*.218f,u,.032f,.035f,y+3.244f,1.403f,trim);
@@ -356,6 +369,8 @@ void streetHeaders(Canvas& c){
                 wchar_t glyph[]={name[i],0};
                 c.text(glyph,x+448+(2*i-3)*37,y+3,51,item.ink,true,800);
             }
+        }else if(tile==Valley||tile==Parking){
+            c.text(item.text,x+(tile==Valley?450:447),y,42,item.ink,true,780);
         }else c.text(item.text,x+448,y+4,47,item.ink,true,780);
         if(tile==Gyodae){
             // Outside the 2F fascia crop, above the directory strip.
@@ -364,26 +379,16 @@ void streetHeaders(Canvas& c){
         }else if(tile==Fish){
             tankPrint(c,x+6,y,0);
             tankPrint(c,x+718,y,1);
-        }else if(tile==Seafood||tile==Pub){
-            // Unused gutter of the existing header. No business names
-            // or prices on these abstract window cards.
-            for(int i=-1;i<=1;++i){
-                int left=x+108+64*i;
-                c.rect(left-4,y+2,46,62,0xfff1cf);
-                c.rect(left-4,y+2,46,12,tile==Seafood?0xbd392e:0x633129);
-                for(int j=0;j<3;++j)
-                    c.rect(left+6,y+24+j*9,(i+j)%3?26:19,3,0x433631);
-            }
         }else if(tile==Parking){
             const wchar_t* label=L"주차장";
             for(int i=0;i<3;++i){
                 wchar_t glyph[]={label[i],0};
-                c.text(glyph,x+568+72*i,y+5,46,item.ink,true,800);
+                c.text(glyph,x+568+72*i,y,42,item.ink,true,800);
             }
             c.rect(x+4,y,374,66,0x282435);
-            c.text(L"코인노래연습장",x+151,y+7,40,0xffefd0,true,750);
-            c.text(L"2F",x+335,y+6,42,0xffb24f,true,850);
-            c.text(L"8",x+822,y+4,48,0xffffff,true,820);
+            c.text(L"코인노래연습장",x+153,y+3,38,0xffefd0,true,750);
+            c.text(L"2F",x+329,y+3,40,0xffb24f,true,850);
+            c.text(L"8",x+822,y,42,0xffffff,true,820);
         }
     }
 }
@@ -413,7 +418,7 @@ bool streetBay(World& w,const Feature& f,const Block& b,const Front& front,V q,V
             w.select(q);
             float width=min(bay-.41f,6.18f);
             w.box(q+v*.307f,u,width,.191f,y+6.705f,.991f,iron);
-            parkingPrint(w,q+v*.418f,u,width-.061f,y+6.734f,.933f,12,358);
+            parkingPrint(w,q+v*.4245f,u,width-.104f,y+6.755f,.891f,12,358);
         }else if(j==4)waterSigns(w,q,u,bay,y);
         else return false;
         return true;
@@ -496,7 +501,7 @@ void streetLobby(World& w,const Feature& f,V q,V u,float y,const Front& front){
         board(w,p+v*.456f,u,span*.937f,y+3.36f,.804f,Valley);
         V number=q+u*(front.left-.46f);
         w.box(number+v*.269f,u,.454f,.1f,y+2.52f,.451f,iron);
-        parkingPrint(w,number+v*.33f,u,.402f,y+2.55f,.391f,796,52);
+        parkingPrint(w,number+v*.341f,u,.35f,y+2.55f,.391f,796,52);
     }else if(f.name=="104-6"){
         board(w,p+v*.461f,u,span*.942f,y+3.307f,.601f,Gyodae);
         board(w,p+v*.46f,u,span*.941f,y+3.954f,.553f,Cozy);
