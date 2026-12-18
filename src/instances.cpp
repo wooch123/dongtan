@@ -5,7 +5,7 @@ namespace village {
 void Renderer::companions(const World& w,V camera,int pass,const XMFLOAT4* planes){
     const bool shadowPass=pass==1||pass==2||pass==4||pass==5;
     // CPU culling runs per tree, but draw calls are batched per species and LOD.
-    constexpr int maxModels=32;
+    constexpr int maxModels=44;
     std::array<vector<Pose>,maxModels> queue;
     auto inside=[&](P p,float radius){
         for(int k=0;k<6;k++){
@@ -38,7 +38,20 @@ void Renderer::companions(const World& w,V camera,int pass,const XMFLOAT4* plane
         if(w.live)for(auto& c:w.fleet){
             if(c.hidden||(c.center()-camera).len()>(pass?106.f:economy?131.f:192.f))continue;
             bool distant=(c.center()-camera).len()>(economy?34.f:67.f);
-            if(inside(c.pose.p+P{0,.81f,0},2.96f))queue[4+c.model+(distant?16:0)].push_back(c.pose);
+            if(!inside(c.pose.p+P{0,.81f,0},3.16f))continue;
+            const auto& shop=w.crowd->aisle.shopper;
+            if(shop.id==c.id&&shop.pose.angle>.001f&&!distant){
+                // Use the same basis in the colour, reflection and depth passes.
+                // Rotate about the actual front hinge in the car's banked frame.
+                int cabin=mobility::cabinMesh(c.model);
+                queue[cabin].push_back(c.pose);
+                Pose m=c.pose;
+                float co=cosf(shop.pose.angle),si=sinf(shop.pose.angle);
+                m.x=c.pose.x*co-c.pose.z*si;
+                m.z=c.pose.x*si+c.pose.z*co;
+                m.p=m.p+(c.pose.x-m.x)*mobility::hinge.x+(c.pose.z-m.z)*mobility::hinge.z;
+                queue[cabin+1].push_back(m);
+            }else queue[4+c.model+(distant?16:0)].push_back(c.pose);
         }
     }
     size_t count=0;
@@ -58,9 +71,10 @@ void Renderer::companions(const World& w,V camera,int pass,const XMFLOAT4* plane
     ctx->IASetInputLayout(instances.Get());
     ctx->VSSetShader(shadowPass?instanceShadow.Get():instanceVS.Get(),nullptr,0);
     for(int i=0;i<maxModels;i++)if(!queue[i].empty()){
-        const auto& mesh=w.batches.at(templatesBase+i%16);
-        if(!shadowPass)bindMaterial(i%16<4?Plants:Objects,pass==0);
-        bool reduced=i>=16&&mesh.coarseCount;
+        int model=i>=32?i:i%16;
+        const auto& mesh=w.batches.at(templatesBase+model);
+        if(!shadowPass)bindMaterial(model<4?Plants:Objects,pass==0);
+        bool reduced=i>=16&&i<32&&mesh.coarseCount;
         ctx->DrawIndexedInstanced(reduced?mesh.coarseCount:mesh.count,UINT(queue[i].size()),
                                   reduced?mesh.coarseFirst:mesh.first,0,first);
         first+=UINT(queue[i].size());
