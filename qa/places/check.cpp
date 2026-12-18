@@ -1,6 +1,7 @@
 #include "../../src/places/elevations.hpp"
 #include "../../src/places/doors.hpp"
 #include "../../src/places/south.hpp"
+#include "../../src/places/trim.hpp"
 #include "../../src/buildings.hpp"
 #include <set>
 #include "../../src/mobility/streets.hpp"
@@ -268,6 +269,75 @@ void highvillWalls(const Feature& f,const places::Elevation& e,float ground){
     for(const auto& [floor,missing]:rows)check(missing.empty(),"Highvill office window row");
 }
 
+void trimFaces(){
+    using namespace places;
+    Batch solid;
+    auto saved=world.active;
+    world.active=&solid;
+    V p={1.3f,-.7f},u=V{3,4}.unit();
+    Paint finish(0x646464,Steel);
+    world.box(p,u,1.7f,.1f,.34f,1.23f,finish);
+    auto compare=[&](Fit fit,vector<int> faces){
+        Batch trim;
+        world.active=&trim;
+        mounted(world,p,u,1.7f,.1f,.34f,1.23f,finish,fit);
+        check(trim.vert.size()==4*faces.size()&&trim.idx.size()==6*faces.size(),"trim face budget");
+        if(trim.idx.size()!=6*faces.size())return;
+        for(size_t i=0;i<trim.idx.size();++i){
+            const Vertex& a=solid.vert.at(solid.idx.at(faces[i/6]*6+i%6));
+            const Vertex& b=trim.vert.at(trim.idx[i]);
+            check((a.p-b.p).len()<1e-5f&&(a.n-b.n).len()<1e-5f&&
+                  (a.uv-b.uv).len()<1e-5f&&a.color==b.color,"changed exposed trim face");
+        }
+    };
+    compare(Fit::Backed,{0,1,3,4,5});
+    compare(Fit::OnSill,{0,1,3,4});
+    compare(Fit::BetweenPosts,{0,4,5});
+    compare(Fit::BetweenRails,{0,1,3});
+    world.active=saved;
+}
+
+void valleyFront(const Feature& f,const vector<V>& glass){
+    using namespace places;
+    size_t k=frontage(world,f);
+    if(k==f.pts.size()){check(false,"missing Water Valley north frontage");return;}
+    V a=f.pts[k],b=f.pts[(k+1)%f.pts.size()],u=(b-a).unit(),v=-u.left();
+    float bay=(b-a).len()/5;
+    V q=b-u*(bay*.5f);
+    check(v.z>.88f&&bay>=6.5f,"Water Valley frontage orientation");
+    float eye=world.ground(q)+1.62f;
+    check(clearView({q-v*2.92f,v,bay*.64f,4.41f,-1},eye),"portal filled by wall");
+    check(!clearView({q-v*3.6f,v,bay*.64f,4.41f,-1},eye),"open back of portal");
+    check(!clearView({q-v*.81f,v,bay*.64f,1.41f,-1},eye-.62f),"missing stationary gate");
+    for(int j=0;j<5;++j){
+        V centre=a+u*(bay*(j+.5f));
+        check(!world.clear(centre,.29f),"north collision shell gap");
+        check(approach(centre+v*.64f,v,.92f,.96f),"north sidewalk obstruction");
+    }
+    int leaves=0;
+    for(V p:glass)if((p-nearest(p,a,b)).len()<.28f){
+        ++leaves;
+        float station=dot(p-a,u)/bay;
+        check(station>1&&station<2,"unverified shop door on Water Valley north");
+        check(approach(p+v*.56f,v,1.f,.85f),"Water Valley common door approach");
+    }
+    check(leaves==1,"expected one common entrance on Water Valley north");
+    int tanks=0,upper=0,glyphs=0,number=0;
+    for(const auto& [key,batch]:world.batches)for(size_t i=0;i+3<batch.vert.size();++i){
+        const auto& l=batch.vert[i];const auto& r=batch.vert[i+1];
+        if((l.color>>24)!=Sign||l.uv.z!=195/256.f||l.uv.z!=r.uv.z||l.uv.x>=r.uv.x)continue;
+        V mid=(l.p.flat()+r.p.flat())*.5f;
+        float x=dot(mid-a,u)/bay,d=dot(mid-a,v),h=l.p.y-world.ground(mid);
+        check(dot((r.p.flat()-l.p.flat()).unit(),u)>.999f&&d>0&&d<.5f,"Water Valley print direction");
+        if(l.color==Paint(Fish,Sign).code()&&x>3&&x<4&&d<=.219f&&h<.7f)++tanks;
+        if(l.color!=Paint(Parking,Sign).code())continue;
+        if(x>3&&x<4&&h>5&&h<7.4f)++upper;
+        if(x>4&&x<5&&h>.5f&&h<2)++glyphs;
+        if(x>1&&x<2&&h>2.3f&&h<3)++number;
+    }
+    check(tanks==3&&upper==1&&glyphs==3&&number==1,"Water Valley display and wayfinding");
+}
+
 // Read the first edge of each generated sign, independent of the layout
 // function. Test order along the observed facade, not registry/atlas order.
 void streetViews(){
@@ -329,7 +399,10 @@ void streetViews(){
                 }
                 check(found,"Highvill signed door missing");
             }
-        }else if(f.name=="107-2")row({0,1},{Mart,Pub,Valley,Seafood,Fish,Valley,Parking});
+        }else if(f.name=="107-2"){
+            row({0,1},{Mart,Pub,Valley,Seafood,Fish,Valley,Parking});
+            valleyFront(f,glass);
+        }
         else row({0,-1},{Gyodae});
     }
 }
@@ -418,6 +491,7 @@ void surveyedBuildings(){
 }
 
 int main(){
+    trimFaces();
     for(int cm=230;cm<=1300;cm+=5)for(int shop:{0,1,2,3,7,21,32,40})
         for(int k=0;k<3;k++)for(bool display:{false,true}){
             auto f=places::layout(cm*.01f,shop,display,k);
@@ -426,6 +500,13 @@ int main(){
         }
     planting();
     world.build();
+    size_t vertices=0,indices=0;
+    for(const auto& [key,batch]:world.batches){
+        vertices+=batch.vert.size();
+        indices+=batch.idx.size();
+    }
+    std::cout<<"mesh vertices "<<vertices<<" indices "<<indices<<" raw bytes "
+             <<vertices*sizeof(Vertex)+indices*sizeof(uint32_t)<<'\n';
     surveyedBuildings();
     pilotEntrances();
     southStreet();

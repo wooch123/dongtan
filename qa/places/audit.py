@@ -97,7 +97,14 @@ def audit():
         seen.add(pair)
         if t["floorStatus"] not in {"listed", "checked"}:
             raise ValueError("Unresolved tenant on directory")
-        if t["key"] == "106-6" and t["display"] in {"entry", "sign"}:
+        if t["key"] == "107-2" and t["display"] in {"entry", "sign"}:
+            confirmed = {"1F:46": ("104", "남광장대박수산"), "1F:47": ("105", "놀부포차")}
+            if (confirmed.get(t["signFloor:tile"]) != (t["unit"], t["tenant"])
+                    or (t["floor"], t["facing"], t["entry"], t["display"]) != ("1", "N", "-", "sign")
+                    or t["floorStatus"] != "checked"
+                    or not {"NV2", "WV" + t["unit"]}.issubset(t["source"].split("+"))):
+                raise ValueError("Unconfirmed Water Valley sign or entrance")
+        elif t["key"] == "106-6" and t["display"] in {"entry", "sign"}:
             # Unit 104 and the doorway below the 4B sign are not assigned.
             fronts = {
                 "1F:32": "109~111", "1F:33": "112", "1F:34": "113·114",

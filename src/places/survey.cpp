@@ -19,6 +19,16 @@ int number(const string& text){
 bool exterior(Listing& shop,const vector<string>& r){
     // The photograph can establish a fascia without establishing a doorway.
     shop.signOnly=r[13]=="sign";
+    if(r[0]=="107-2"){
+        if(!shop.signOnly||shop.floor!=1||r[4]!="N"||r[5]!="-"||r[7]!="checked")return false;
+        if(r[6]=="1F:46"&&r[3]=="104"&&r[1]=="남광장대박수산")shop.art=Seafood;
+        else if(r[6]=="1F:47"&&r[3]=="105"&&r[1]=="놀부포차")shop.art=Pub;
+        else return false;
+        const auto sources="+"+r[8]+"+";
+        if(sources.find("+NV2+")==string::npos||sources.find("+WV"+r[3]+"+")==string::npos)return false;
+        shop.outward={0,1};
+        return true;
+    }
     // These labels only sample the narrow header. Never send a directory
     // tile to wallPanel, or derive an entrance from an upper floor notice.
     if(r[0]=="106-6"&&r[7]=="checked"){
