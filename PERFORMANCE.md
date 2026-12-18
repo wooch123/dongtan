@@ -30,7 +30,7 @@ Start-Process -FilePath .\DongtanPlus.exe -ArgumentList '--diagnose','--compact-
 .\build\motion.exe --gate-play --minutes=1 --test-strip --output-probe
 ```
 
-- `--test-strip`은 포커스를 가져오지 않는 작은 검사 창을 오른쪽 위에 표시합니다. 일반 표시 창으로 검사할 때는 이 옵션을 뺍니다. 검사 중에는 창을 움직이거나 가리지 마세요.
+- `--test-strip`은 포커스를 가져오지 않는 작은 검사 창을 오른쪽 위에 표시합니다. 일반 표시 창으로 검사할 때는 이 옵션을 뺍니다. 다른 창에 가려져 표식 검사에 실패하면 `--test-strip` 대신 `--probe-window`를 `--output-probe`와 함께 사용하세요. 게임과 같은 창 크기를 유지하면서 검사 창만 오른쪽 위에 표시합니다. 검사 중에는 창을 움직이거나 가리지 마세요.
 - [DXGI 표시 통계](https://learn.microsoft.com/en-us/windows/win32/api/dxgi/ns-dxgi-dxgi_frame_statistics)의 `2=`는 표시 번호가 연속인 두 장의 차이가 모니터 갱신 두 번이었던 횟수입니다. 같은 번호를 다시 받은 횟수와 번호가 건너뛴 구간은 별도입니다. 일부 창에서는 통계가 오랫동안 갱신되지 않습니다.
 - `--output-probe`는 검사 때만 게임 화면에 48×1픽셀로 프레임 번호를 표시합니다. 별도 스레드가 [Windows 바탕화면 갱신 시각](https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_2/ns-dxgi1_2-dxgi_outdupl_frame_info)과 게임 창의 표식을 대조합니다. `logs/display-프로세스번호.csv`에 표식 번호, 시각, 초당 틱 수와 합쳐진 갱신 수만 저장합니다. 이미지 저장은 없습니다. 일반 플레이에서는 이 기능을 켜지 않습니다.
 - `Output consecutive`는 연속 번호 사이의 시간입니다. 12.5ms 미만, 12.5ms 이상 20.8ms 미만, 20.8ms 이상의 세 범위와 25ms 초과를 집계합니다. 창 가림이나 누락으로 연속 구간이 제출 수의 90% 미만이면 해당 검사를 실패로 처리합니다. 관측 자체가 GPU 작업을 추가하고 다른 창의 합성도 영향을 줍니다. 게임 처리 시간과 별도로 보며 물리 패널의 발광 시각까지 보증할 수 없습니다.

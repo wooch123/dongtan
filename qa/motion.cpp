@@ -39,7 +39,8 @@ int main(int argc,char** argv){
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
     WNDCLASS wc{};wc.lpfnWndProc=DefWindowProcW;wc.hInstance=GetModuleHandleW(nullptr);wc.lpszClassName=L"DongtanRenderCheck";RegisterClass(&wc);
-    DWORD style=wcsstr(GetCommandLineW(),L"--test-strip")?WS_EX_NOACTIVATE|WS_EX_TOPMOST:0;
+    bool pinned=wcsstr(GetCommandLineW(),L"--test-strip")||wcsstr(GetCommandLineW(),L"--probe-window");
+    DWORD style=pinned?WS_EX_NOACTIVATE|WS_EX_TOPMOST:0;
     auto wnd=CreateWindowEx(style,wc.lpszClassName,L"Dongtan checks",WS_OVERLAPPEDWINDOW,
                             20,20,1230,768,nullptr,nullptr,wc.hInstance,nullptr);
     if(!wnd)return 1;
@@ -58,7 +59,8 @@ int main(int argc,char** argv){
     bool fixed=flag("--fixed-sky"),rapid=flag("--rapid-sky");
     if((fixed&&rapid)||((fixed||rapid)&&!gate))return 2;
     bool parking=flag("--parking-play")||gate||south||startup||driver;
-    if((flag("--output-probe")||flag("--test-strip"))&&(!parking||startup||play||flag("--hidden")))return 2;
+    if(flag("--probe-window")&&(!flag("--output-probe")||flag("--test-strip")))return 2;
+    if((flag("--output-probe")||pinned)&&(!parking||startup||play||flag("--hidden")))return 2;
     if(exercise&&(!fromFirst||!memory||!estates||closeups||play||parking))return 2;
     if((driver&&(gate||south||startup))||(gate&&south)||(startup&&(south||gate)))return 2;
     int minutes=10;

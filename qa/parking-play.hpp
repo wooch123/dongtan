@@ -69,7 +69,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     }
     app.prepareView();
     if(!hidden){
-        if(wcsstr(GetCommandLineW(),L"--test-strip")){
+        if(GetWindowLongPtr(wnd,GWL_EXSTYLE)&WS_EX_TOPMOST){
             SetWindowPos(wnd,HWND_TOPMOST,GetSystemMetrics(SM_CXSCREEN)-app.gpu.width-40,64,0,0,
                          SWP_NOACTIVATE|SWP_NOSIZE);
         }
