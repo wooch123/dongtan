@@ -27,6 +27,14 @@ Start-Process -FilePath .\DongtanPlus.exe -ArgumentList '--diagnose','--compact-
 - 전용 메모리가 8GiB 이상이고 시작 시 여유가 2.5GiB를 넘으면 원거리 정적 그림자를 세 방향으로 미리 계산합니다. 두 장의 추가 비용은 128MiB입니다. 카운터나 할당에 실패하면 한 장을 재사용합니다. `--no-sun-cache`로 한 장만 사용하도록 지정할 수 있습니다.
 - 같은 실행 파일에서 `--sync-lighting --whole-tiles`를 함께 붙여 전환 시 즉시 갱신과 기존 타일 단위 그리기를 비교합니다. 카메라, 텍스처, 화면 크기와 다른 앱의 부하가 비슷한지 확인합니다.
 
+### 같은 단지 경로가 실행할 때마다 달라질 때
+
+`build.cmd motion`으로 이동 검사기를 만든 뒤 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\qa\gate-memory.ps1 -Runs 2`를 실행합니다. 1080p 숨김 창에서 원래 단지 경로 9곳을 경량 텍스처로 반복하며 매번 프로세스를 다시 시작합니다. 검사마다 표본 2,700개의 요약과 그 프로세스의 GPU 메모리 카운터를 실행 폴더 아래 `logs`에 따로 남깁니다. `-NoSunCache`는 원거리 그림자 한 장을 사용하고, `-Strict`는 25ms 초과가 있으면 마지막에 실패로 처리합니다.
+
+`NonLocalMiB`는 Windows의 프로세스별 GPU 메모리 카운터를 약 3초마다 읽은 값입니다. 로딩 중 표본도 포함됩니다. 정상 실행과 느린 실행에서 주행 중 수치가 유지되는지 비교합니다. 카운터만으로 어떤 버퍼가 이동했는지, 지연이 어디서 발생했는지 확정할 수 없습니다. 카운터가 없으면 프로세스 표본 없이 프레임 검사만 계속합니다.
+
+검사기는 `--geometry-memory`를 지정했을 때만 지점별 측정 종료 후 `Geometry` 행을 기록합니다. 정점 버퍼 `vb`와 인덱스 버퍼 `ib`의 용량과 메모리 위치를 보여 줍니다. `video`, `shared`, `evicted`는 [DXGI가 보고하는 위치](https://learn.microsoft.com/en-us/windows/win32/api/dxgi/ne-dxgi-dxgi_residency)이고, `NA`는 확인할 수 없다는 뜻입니다. [조회 시점의 상태](https://learn.microsoft.com/en-us/windows/win32/api/dxgi/nf-dxgi-idxgidevice-queryresourceresidency)는 이동 중 바뀔 수 있습니다.
+
 ## 느려지는 PC에서 로그 받기
 
 1. 기존 **DongtanPlus**를 종료합니다. 최적화 패치의 전체 내용을 기존 게임 폴더에 풀고 덮어씁니다. **`assets` 폴더는 기존 폴더와 병합**하세요. 원래 자료를 지우면 게임이 실행되지 않습니다. `DongtanPlus.exe`와 `assets/scene.hlsl`, `assets/pipeline.bin`을 함께 업데이트해야 합니다.
