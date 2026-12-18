@@ -23,6 +23,9 @@ inline int checkEstates(World& w){
         for(int i=0;i<range*25;i++)from=w.step(from,-u*.04f);
         if(dot(from-p,u)<.29f||!w.clear(from,.288f))fail("fixture collision",from);
     };
+    V front=w.crowd->gate.portal->frontView();
+    if(!w.validSpawn(front)||!w.clear(front,.6f)||!w.pixel(front).path||w.pixel(front).asphalt)
+        fail("front sidewalk",front);
     for(int id:entries){
         auto e=entrance(w,id);
         for(float s:{-1.f,1.f}){

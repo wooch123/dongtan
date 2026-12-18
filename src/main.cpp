@@ -563,6 +563,11 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
             }else if(wcsstr(args,L"--lot2")){
                 app.player.p={-24.65f,-14.72f};
                 app.player.yaw=111*rad;app.player.pitch=-8*rad;
+            }else if(wcsstr(args,L"--gate-front")){
+                const auto& gate=*app.world.crowd->gate.portal;
+                app.player.p=gate.frontView();
+                app.player.yaw=atan2f(gate.road.axis.x,gate.road.axis.z);
+                app.player.pitch=9*rad;
             }else if(wcsstr(args,L"--estate-gate")){
                 app.player.p={-249.6f,-3.24f};
                 app.player.yaw=289*rad;app.player.pitch=-6*rad;
