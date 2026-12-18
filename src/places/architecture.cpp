@@ -1,4 +1,5 @@
 #include "storefront.hpp"
+#include "trim.hpp"
 
 namespace village {
 // Physical spandrels and fins cast contact shadows on the recessed glazing.
@@ -14,7 +15,10 @@ void World::facadeDetail(int id,V p,V u,float w,float y,float h,int rows,int sty
     Paint anodized(hotel?0x484848:commercial?0x8a9499:0xc6c7c0,Steel);
     Paint reveal(0x363d40,Steel);
     auto band=[&](float height,float tall,float out,Paint mat){
-        box(p+v*(out*.5f),u,w,out,height,tall,mat);
+        V centre=p+v*(out*.5f);
+        if(commercial&&height>=y&&height+tall<=y+h)
+            places::mounted(*this,centre,u,w,out,height,tall,mat);
+        else box(centre,u,w,out,height,tall,mat);
     };
     select(p);
     if(metapolis){
@@ -29,7 +33,10 @@ void World::facadeDetail(int id,V p,V u,float w,float y,float h,int rows,int sty
             V q=a+u*(k*pw);
             float width=hotel?.32f:k==0||k==bays?.38f:pw*.088f;
             float depth=id==1?.226f:hotel?.39f:.134f;
-            box(q+v*(depth*.46f),u,width,depth,y,h,shell);
+            V post=q+v*(depth*.46f);
+            // Corner posts can show their back on the adjoining street.
+            if(commercial&&k>0&&k<bays)places::mounted(*this,post,u,width,depth,y,h,shell);
+            else box(post,u,width,depth,y,h,shell);
             if(id==1||hotel||id%4==0){
                 box(q+u*(width*.54f)+v*(depth*.68f),u,.056f,depth*.52f,y,h,reveal);
             }
@@ -65,10 +72,13 @@ void World::facadeDetail(int id,V p,V u,float w,float y,float h,int rows,int sty
             float gl=pw*(commercial?.887f:hotel?.718f:.756f);
             if(close&&i<8){
                 for(float side:{-1.f,1.f}){
-                    box(c+u*(side*(gl*.5f-.025f))+v*.045f,u,.05f,.1f,t0,wh,anodized);
+                    V jamb=c+u*(side*(gl*.5f-.025f))+v*.045f;
+                    if(commercial)places::mounted(*this,jamb,u,.05f,.1f,t0,wh,anodized,places::Fit::OnSill);
+                    else box(jamb,u,.05f,.1f,t0,wh,anodized);
                 }
                 box(c+v*.056f,u,gl,.093f,t0+wh*.74f,.063f,anodized);
-                box(c+v*.064f,u,gl,.133f,t0-.017f,.081f,reveal);
+                if(commercial)places::mounted(*this,c+v*.064f,u,gl,.133f,t0-.017f,.081f,reveal);
+                else box(c+v*.064f,u,gl,.133f,t0-.017f,.081f,reveal);
             }
             if(!commercial&&!hotel&&i<13&&(id+j)%3!=1){
                 box(c+v*.254f,u,gl+.126f,.57f,t0-.231f,.19f,shell);
@@ -81,7 +91,7 @@ void World::facadeDetail(int id,V p,V u,float w,float y,float h,int rows,int sty
                 select(c,2);
                 if(id==1||id==4){
                     Paint cap(id==1?0x896448:0x6a737a,Steel);
-                    box(c+v*.138f,u,gl,.307f,t0-.077f,.083f,cap);
+                    places::mounted(*this,c+v*.138f,u,gl,.307f,t0-.077f,.083f,cap);
                     if((id+j)%2==0)box(c+v*.12f,u,.081f,.186f,t0,wh*.74f,cap);
                 }
                 if((i*7+j*3+id)%5==0){
