@@ -40,6 +40,10 @@ using FrameClock=std::chrono::steady_clock;
 struct FrameMarks {
     enum Pass { Begin, Shadows, Environment, Mirror, Facades, Props, GroundPass, PlantPass, Actors, SkyPass, Scene, Post, HUD, Count };
     FrameClock::time_point cpu[Count]{},afterPresent{};
+    // Extra CPU boundaries only. Keep the original GPU query slots intact.
+    enum Preparation { Setup, Tailoring, Upload, Imprints, FixedDepth, MobileDepth, PrepareCount };
+    FrameClock::time_point prep[PrepareCount]{};
+    void finish(Preparation i){prep[i]=FrameClock::now();}
     ID3D11Query* period=nullptr;
     ID3D11Query* stamp[Count]{};
     bool shadowRefresh=false,hudUpload=false;
@@ -83,7 +87,7 @@ struct Renderer{
     bool sideStep=false;
     void imprints(const World&,const Player&,float);
     size_t walkerVertices=0,walkerIndices=0;
-    void pedestrians(const World&,const Player&,float);
+    void pedestrians(const World&,const Player&,float,FrameMarks*);
     void drawWalkers();
     static constexpr int maxInstances=4096;
     void companions(const World&,V,int,const XMFLOAT4*);

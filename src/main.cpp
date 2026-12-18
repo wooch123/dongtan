@@ -1,6 +1,7 @@
 #include "draw.hpp"
 #include "sound.hpp"
 #include "diagnostics.hpp"
+#include "mobility/crowd.hpp"
 #include <chrono>
 #include <filesystem>
 #include <cmath>
@@ -11,17 +12,68 @@ static PerformanceLog logbook;
 struct Pacer {
     HANDLE timer=CreateWaitableTimerExW(nullptr,nullptr,CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,TIMER_ALL_ACCESS);
     Clock::time_point next=Clock::now();
-    ~Pacer(){if(timer)CloseHandle(timer);}
-    void wait(){
+    // One level above ordinary work while pacing. Never change process
+    // priority, system timer resolution or another thread's settings.
+    bool requestBoost=!wcsstr(GetCommandLineW(),L"--normal-priority");
+    bool raised=false;
+    Pacer()=default;
+    Pacer(const Pacer&)=delete;
+    Pacer& operator=(const Pacer&)=delete;
+    void suspend(){
+        if(raised&&SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_NORMAL)){
+            raised=false;
+            requestBoost=true;
+        }
+    }
+    ~Pacer(){suspend();if(timer)CloseHandle(timer);}
+    int guard=540;
+    PaceSample wait(){
         using namespace std::chrono;
-        next+=nanoseconds(16666667);
-        auto now=Clock::now();
-        if(next<now-milliseconds(17)){next=now;return;}
-        if(timer&&next-now>microseconds(530)){
-            LARGE_INTEGER due{};due.QuadPart=-duration_cast<nanoseconds>(next-now-microseconds(290)).count()/100;
-            if(SetWaitableTimer(timer,&due,0,nullptr,nullptr,FALSE))WaitForSingleObject(timer,22);
-        }else if(!timer&&next-now>milliseconds(2))Sleep(DWORD(duration_cast<milliseconds>(next-now).count()-1));
-        while(Clock::now()<next)YieldProcessor();
+        if(requestBoost){
+            requestBoost=false;
+            if(GetThreadPriority(GetCurrentThread())==THREAD_PRIORITY_NORMAL)
+                raised=SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_ABOVE_NORMAL)!=0;
+        }
+        constexpr auto step=nanoseconds(16666667);
+        auto ms=[](Clock::duration value){return duration<double,std::milli>(value).count();};
+        PaceSample p;
+        next+=step;
+        auto start=Clock::now();
+        auto budget=next-start;
+        if(budget>microseconds(guard+170)){
+            LARGE_INTEGER due{};
+            due.QuadPart=-duration_cast<nanoseconds>(budget-microseconds(guard)).count()/100;
+            if(timer&&SetWaitableTimer(timer,&due,0,nullptr,nullptr,FALSE)){
+                p.requested=-due.QuadPart*.0001;
+                // The timeout protects against a missed signal. Never ask
+                // for a 22 ms backup sleep inside a 16.67 ms frame.
+                p.timeout=unsigned(ceil<milliseconds>(budget).count());
+                DWORD status=WaitForSingleObject(timer,p.timeout);
+                p.result=status==WAIT_FAILED?-4:long(status);
+            }else{
+                p.result=timer?-3:-2;
+                if(budget>milliseconds(2)){
+                    DWORD delay=DWORD(duration_cast<milliseconds>(budget).count()-1);
+                    p.requested=double(delay);Sleep(delay);
+                }
+            }
+        }
+        auto wake=Clock::now();
+        p.elapsed=ms(wake-start);
+        if(p.result==WAIT_OBJECT_0){
+            // Compensate for the observed wake-up tail, then decay back
+            // towards a short spin. No system-wide timer changes.
+            int margin=clamp(int((p.elapsed-p.requested)*1000)+85,470,1080);
+            guard=max(margin,guard-3);
+        }
+        auto now=wake;
+        while(now<next){YieldProcessor();now=Clock::now();}
+        p.spin=ms(now-wake);
+        p.late=ms(now-next);
+        // Do not repay an entire missed refresh in the next input sample.
+        // Preserve phase through ordinary sub-millisecond timer jitter.
+        if(now-next>milliseconds(1))next=now-milliseconds(1);
+        return p;
     }
 };
 // Only sustained load should reduce detail. The first frame after loading,
@@ -147,8 +199,8 @@ struct App {
         // elapses between this view and the real starting pose.
         Player walking=player;
         walking.speed=1.72f;
-        gpu.render(world,walking,0,false,false,true,true,nullptr,0,false);
-        gpu.render(world,player,0,false,false,true,true);
+        gpu.render(world,walking,float(clock),false,false,true,true,nullptr,0,false);
+        gpu.render(world,player,float(clock),false,false,true,true);
         // Present queues work asynchronously. Finish the initial uploads and
         // shadow/probe passes before accepting input, never in the play loop.
         D3D11_QUERY_DESC desc{D3D11_QUERY_EVENT,0};
@@ -219,8 +271,7 @@ static void diagnose(){
             app.keys['W']=app.keys[VK_SHIFT]=!fixed;
             if(!fixed)app.player.yaw=270*rad+.18f*sinf(float(app.clock)*1.6f);
             app.tick(min(dt,.08f));
-            pacer.wait();
-            logbook.end(app.player);
+            logbook.end(app.player,pacer.wait());
         }while(Clock::now()-start<std::chrono::milliseconds(3400));
     }
 }
@@ -446,6 +497,25 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
         app.gpu.init(wnd,app.world,[](Renderer& gpu){logbook.device(gpu);});
         logbook.event("LOAD graphics ready");
         app.player.reset(0);
+        // Advance actual lane traffic to the first handover. The same
+        // starting instant is available for interactive play and QA shots.
+        bool twoBays=wcsstr(args,L"--two-bays")!=nullptr;
+        auto pairStart=[&](){
+            auto& lot=app.world.crowd->aisle;
+            if(lot.shopper.shop.art!=53)return false;
+            app.world.lastTime=-1;
+            for(int i=0;i<1200;i++){
+                float t=i*.5f;
+                app.world.simulate(t,app.player.p);
+                if(lot.second&&lot.staged>=0&&lot.phase==mobility::ParkingPhase::Reverse&&
+                   lot.plan.reverse.length()-lot.s<5.1f){
+                    app.clock=t;
+                    return true;
+                }
+            }
+            app.world.lastTime=-1;
+            return false;
+        };
         if(study){
             std::filesystem::create_directories("previews");
             std::ifstream input("study.txt");
@@ -456,6 +526,12 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
                 wchar_t path[100];swprintf_s(path,L"previews/s-%d.png",id);
                 app.gpu.lastLight=-1;
                 app.gpu.minimal=id>=200;
+                if(twoBays){
+                    if(!pairStart())throw std::runtime_error("No second parking reservation");
+                    time+=float(app.clock);
+                    while(app.world.lastTime+.5f<time)
+                        app.world.simulate(app.world.lastTime+.5f,app.player.p);
+                }
                 app.gpu.render(app.world,app.player,time,false,false,id>=100,id>=100,path,h);
             }
         }
@@ -466,7 +542,16 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
             RAWINPUTDEVICE rid{1,2,0,wnd};
             if(!RegisterRawInputDevices(&rid,1,sizeof rid))throw std::runtime_error("Raw mouse unavailable");
             // This optional start leaves the normal map and traffic clock intact.
-            if(wcsstr(args,L"--lot2")){
+            if(twoBays){
+                app.player.p={-34.24f,-24.08f};
+                app.player.yaw=121*rad;app.player.pitch=-10*rad;
+                if(!pairStart())logbook.event("VIEW two bays unavailable, starting at lot");
+            }else if(wcsstr(args,L"--market-visit")&&app.world.crowd->aisle.shopper.shop.art==53){
+                // Seek through normal traffic to the first visitor.
+                app.player.p=mobility::lot2::visitorView;
+                app.player.yaw=118*rad;app.player.pitch=-11*rad;
+                app.clock=52;
+            }else if(wcsstr(args,L"--lot2")){
                 app.player.p={-24.65f,-14.72f};
                 app.player.yaw=111*rad;app.player.pitch=-8*rad;
             }else if(wcsstr(args,L"--estate-gate")){
@@ -495,7 +580,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
                     if(++messages>=256&&after-pump>std::chrono::milliseconds(3))break;
                 }
                 if(app.quit)break;
-                if(IsIconic(wnd)){logbook.minimized();WaitMessage();first=true;continue;}
+                if(IsIconic(wnd)){cap.suspend();logbook.minimized();WaitMessage();first=true;continue;}
                 auto now=Clock::now();
                 double pumpMs=std::chrono::duration<double,std::milli>(now-pump).count();
                 if(pumpMs>15){
@@ -506,8 +591,8 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
                 }
                 float dt=std::chrono::duration<float>(now-last).count();last=now;
                 app.tick(min(.08f,dt));
-                if(app.paused){Sleep(36);sample=cap.next=Clock::now();frames=0;first=true;continue;}
-                cap.wait();logbook.end(app.player);
+                if(app.paused){cap.suspend();Sleep(36);sample=cap.next=Clock::now();frames=0;first=true;continue;}
+                logbook.end(app.player,cap.wait());
                 if(app.map||first||pumpMs>100){
                     sample=Clock::now();frames=0;first=false;app.adaptive.reset();continue;
                 }

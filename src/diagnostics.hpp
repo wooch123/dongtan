@@ -2,6 +2,13 @@
 #include "draw.hpp"
 
 namespace village {
+struct PaceSample {
+    double requested=0,elapsed=0,spin=0,late=0;
+    // Keep the raw Win32 wait result. Negative values mean skipped,
+    // timer unavailable, or SetWaitableTimer failed, respectively.
+    long result=-1;
+    unsigned timeout=0;
+};
 struct TickSample {
     FrameClock::time_point update,audio;
     FrameMarks render;
@@ -26,7 +33,7 @@ public:
     void minimized();
     void showFolder(HWND);
     TickSample* begin(PlayMode,const Player&);
-    void end(const Player&);
+    void end(const Player&,PaceSample pace={});
     void finish(bool failed=false,HWND reveal=nullptr);
 };
 }

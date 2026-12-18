@@ -64,6 +64,7 @@ V World::step(V p,V delta)const {
     V q=p+delta;
     for(int k=0;k<4;k++){
         bool hit=live&&crowd->gate.portal->push(q);
+        if(live&&crowd->aisle.shopper.push(q))hit=true;
         for(int i:grid[bin(q.z)*bins+bin(q.x)]){
             auto b=barriers[i];V v=q-nearest(q,b.a,b.b);
             float l=v.len(),limit=.29f+b.r;
@@ -86,6 +87,8 @@ V World::step(V p,V delta)const {
     for(int id:nearCars)if(fleet[id].fromBody(q).len()<.29f)return p;
     V check=q;
     if(live&&crowd->gate.portal->push(check)&&(q-check).len()>.001f)return p;
+    const auto& visitor=crowd->aisle.shopper;
+    if(live&&visitor.id>=0&&visitor.pose.separation(q)<-.00001f)return p;
     return clear(q,.288f)&&q.len()<=radius+.001f?q:p;
 }
 void World::load(){
@@ -238,7 +241,10 @@ void World::build(){
     utilities();parkedVehicles();streetFurniture();entranceParking();entranceObjects();
     streetTrees();median();landscape();sidewalks();cameras();speedLimits();
     crowns();motorPool();terraces();parkland();
-    crowd->plan(*this,places::pilotDoors(*this));
+    auto entries=places::pilotDoors(*this);
+    auto south=places::southDoors(*this);
+    entries.insert(entries.end(),south.begin(),south.end());
+    crowd->plan(*this,entries);
     for(auto& [key,b]:batches)for(auto& v:b.vert){
         P p=v.p;b.lo={min(b.lo.x,p.x),min(b.lo.y,p.y),min(b.lo.z,p.z)};
         b.hi={max(b.hi.x,p.x),max(b.hi.y,p.y),max(b.hi.z,p.z)};

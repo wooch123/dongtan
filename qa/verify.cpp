@@ -283,6 +283,7 @@ static bool logging(){
         std::ifstream in(file.path(),std::ios::binary);
         std::string data{std::istreambuf_iterator<char>(in),std::istreambuf_iterator<char>()};
         for(auto token:{"DEVICE selected=", "FRAME id=1-2", "SPIKE worst_id=", "MARK F9 #1 last_id=2",
+                        "CONTEXT trigger=", "NEAR id=2", "PACE count_timeout=", "setup_ms=",
                         "next_id=3 map", "next_id=3 pause", "weather=rain", "hud=mini",
                         "CPU avg_ms", "GPU n=", "END status=ok frames=18 markers=1"}){
             if(data.find(token)==std::string::npos){std::cout<<"Log missing "<<token<<"\n";return false;}

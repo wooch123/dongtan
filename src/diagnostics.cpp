@@ -142,6 +142,8 @@ void passes(std::ostream& out,const PassTimes& times,size_t count){
 struct Sample {
     double frame=0,events=0,sim=0,audio=0,submit=0,present=0,wait=0;
     PassTimes parts{};
+    std::array<double,FrameMarks::PrepareCount> prep{};
+    PaceSample pace;
     int faces=0;
     bool shadows=false,upload=false;
     uint64_t id=0;
@@ -150,7 +152,8 @@ struct Window {
     vector<double> frames,gpu;
     Sample sum,peak;
     PassTimes totalGPU{};
-    int over25=0,over50=0,occluded=0,invalid=0;
+    int over25=0,over50=0,occluded=0,invalid=0,timeout=0,failed=0;
+    double maxLate=0,spin=0;
     uint64_t peakGpuId=0;
     double maxGPU=0;
     void push(const Sample& f){
@@ -159,6 +162,10 @@ struct Window {
         sum.frame+=f.frame;sum.events+=f.events;sum.sim+=f.sim;sum.audio+=f.audio;
         sum.submit+=f.submit;sum.present+=f.present;sum.wait+=f.wait;
         add(sum.parts,f.parts);
+        timeout+=f.pace.result==WAIT_TIMEOUT;
+        failed+=f.pace.result<=-3;
+        maxLate=max(maxLate,f.pace.late);
+        spin+=f.pace.spin;
         over25+=f.frame>25;over50+=f.frame>50;
     }
 };
@@ -218,6 +225,28 @@ struct PerformanceLog::Impl {
     bool timing=false,active=false,known=false;
     Mode mode{};
     Window bucket;
+    // Retain three samples either side of the first slow frame in a
+    // cluster. No heap allocation or file access on the normal hot path.
+    std::array<Sample,7> context{};
+    uint64_t trigger=0;
+    static void detail(std::ostream& out,const Sample& f){
+        auto& p=f.pace;
+        out<<" due="<<p.requested<<" slept="<<p.elapsed<<" timeout_ms="<<p.timeout
+           <<" wait_rc="<<p.result<<" spin="<<p.spin<<" late="<<p.late<<" setup_ms=";
+        for(size_t i=0;i<f.prep.size();i++){if(i)out<<'/';out<<f.prep[i];}
+    }
+    void flushContext(){
+        if(!trigger)return;
+        auto out=line();out<<"CONTEXT trigger="<<trigger;
+        for(uint64_t i=trigger>3?trigger-3:1;i<=id&&i<=trigger+3;i++){
+            auto& f=context[i%context.size()];
+            if(f.id!=i)continue;
+            out<<"\r\n  NEAR id="<<i<<" ms="<<f.frame<<" events="<<f.events<<" sim="<<f.sim
+               <<" audio="<<f.audio<<" submit="<<f.submit<<" present="<<f.present;
+            detail(out,f);
+        }
+        record(out.str());trigger=0;
+    }
     struct Run {
         string label;
         vector<double> frames,gpu;
@@ -261,6 +290,8 @@ struct PerformanceLog::Impl {
         out<<"DEVICE selected=\""<<utf8(r.adapter.c_str())<<"\" selection="<<(r.preferredUsed?"high_performance":"default_fallback")
            <<" preferred_hr=0x"<<std::hex<<unsigned(r.preferredResult)<<" feature_level=0x"<<unsigned(r.device->GetFeatureLevel())
            <<std::dec<<" compact_textures="<<r.compactTextures<<" low_vram_start="<<r.lowMemoryStart<<" msaa="<<r.samples;
+        DXGI_SWAP_CHAIN_DESC sc{};
+        if(SUCCEEDED(r.swap->GetDesc(&sc)))out<<" buffers="<<sc.BufferCount;
         if(r.startupUsage>=0)out<<" adapter_used_start_MiB="<<r.startupUsage/MiB;
         else out<<" adapter_used_start_MiB=NA";
         ComPtr<IDXGIDevice> dx;ComPtr<IDXGIAdapter> card;
@@ -338,6 +369,9 @@ struct PerformanceLog::Impl {
                <<" max="<<b.maxGPU<<" max_id="<<b.peakGpuId<<" passes=";
             passes(out,b.totalGPU,b.gpu.size());
         }else out<<" avg_ms=NA";
+        out<<"\r\n  PACE count_timeout="<<b.timeout<<" errors="<<b.failed<<" max_late="<<b.maxLate
+           <<" avg_spin="<<b.spin/n<<" worst_id="<<peak.id;
+        detail(out,peak);
         if(peak.frame>25){
             out<<"\r\n  SPIKE worst_id="<<peak.id<<" ms="<<peak.frame<<" events="<<peak.events
                <<" sim="<<peak.sim<<" audio="<<peak.audio<<" submit="<<peak.submit
@@ -396,7 +430,7 @@ struct PerformanceLog::Impl {
         current.update=FrameClock::now();
         return &current;
     }
-    void end(const Player& p){
+    void end(const Player& p,PaceSample pace){
         const auto now=FrameClock::now();
         auto& g=current.render;
         Sample f;
@@ -407,6 +441,16 @@ struct PerformanceLog::Impl {
         f.present=ms(g.cpu[FrameMarks::HUD],g.afterPresent);
         f.wait=ms(g.afterPresent,now);
         for(int j=0;j<passCount;++j)f.parts[j]=ms(g.cpu[j],g.cpu[j+1]);
+        f.pace=pace;
+        auto t=g.cpu[0];
+        for(size_t j=0;j<f.prep.size();j++){
+            auto stamp=g.prep[j];
+            if(stamp<t)continue;
+            f.prep[j]=ms(t,stamp);t=stamp;
+        }
+        context[id%context.size()]=f;
+        if(!trigger&&f.frame>20)trigger=id;
+        if(trigger&&id>=trigger+3)flushContext();
         f.shadows=g.shadowRefresh;f.faces=g.cubeFaces;f.upload=g.hudUpload;
         if(g.presented==DXGI_STATUS_OCCLUDED)++bucket.occluded;
         bucket.push(f);
@@ -429,6 +473,8 @@ bool PerformanceLog::open(const char* mode) noexcept{
         out<<"DongtanPlus diagnostics v2 | "<<mode<<" | build "<<__DATE__<<" "<<__TIME__
            <<"\r\n  프레임 시간 단위는 ms입니다. 목표는 16.67ms이며 일시정지와 지도 화면은 통계에서 제외합니다."
            <<"\r\n  passes = shadows+setup / environment / rain_mirror / walls / objects / streets / foliage / instances+people / sky / particles / post / HUD"
+           <<"\r\n  setup_ms = bindings / pedestrian mesh / upload / tracks / static shadows / dynamic shadows"
+           <<"\r\n  PACE worst frame: wait_rc 0 signalled, 258 timeout, -1 skipped, -2 sleep, -3 timer error, -4 wait error"
            <<"\r\n  CPU submit includes driver stalls. GPU timestamps may overlap CPU work. Do not add CPU and GPU."
            <<"\r\n  F9 = MARK, SPIKE = worst frame over 25ms per window. All coordinates are in-game metres."
            <<"\r\n  CPU=\""<<model()<<"\" logical="<<GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)
@@ -479,9 +525,10 @@ void PerformanceLog::showFolder(HWND owner){
 TickSample* PerformanceLog::begin(PlayMode mode,const Player& p){
     return log&&log->renderer?log->begin(mode,p):nullptr;
 }
-void PerformanceLog::end(const Player& p){if(log&&log->active)log->end(p);}
+void PerformanceLog::end(const Player& p,PaceSample pace){if(log&&log->active)log->end(p,pace);}
 void PerformanceLog::finish(bool failed,HWND reveal){
     if(!log)return;
+    log->flushContext();
     if(!failed){log->report();log->results();}
     auto out=line();
     out<<"END status="<<(failed?"error":"ok")<<" frames="<<log->id<<" markers="<<log->markers;

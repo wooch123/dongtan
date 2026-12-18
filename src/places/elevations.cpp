@@ -1,4 +1,5 @@
 #include "elevations.hpp"
+#include "south.hpp"
 #include "../buildings.hpp"
 
 namespace village::places {
@@ -102,15 +103,39 @@ void louvres(World& w,V p,V u,float width,float bottom,float top){
 
 void upperWalls(World& w,const Feature& f,const Elevation& e,V centre,float y,uint32_t color){
     float ledge=y+e.slab(e.base+1);
-    bool inset=e.base<e.levels&&(e.office||e.hotel);
+    const bool highvill=f.name=="106-6"&&e.office&&e.retail==2&&e.base==2&&e.levels==26;
+    bool inset=!highvill&&e.base<e.levels&&(e.office||e.hotel);
+    bool valley=f.name=="107-2"&&e.levels==9&&e.base==9;
     // Scale toward the centre only inside the polygon kernel. This keeps
     // the new tower silhouette on the same lot as its collision footprint.
     V prev=f.pts.back();
     for(V p:f.pts){
-        if(cross(p-prev,centre-prev)<=0)inset=false;
+        if(cross(p-prev,centre-prev)<=0){inset=false;valley=false;}
         prev=p;
     }
     vector<V> upper=f.pts;
+    if(valley){
+        // WB reports equal areas on floors 2..5, then three smaller plates.
+        // Setbacks change no ground footprint, collision, or floor heights.
+        struct Tier {int lo,hi;uint32_t colour;};
+        for(Tier t: {Tier{2,5,0x88776c},Tier{6,7,0x566470},Tier{8,8,0x73685e},Tier{9,9,0x595b60}}){
+            for(size_t j=0;j<upper.size();++j)
+                upper[j]=centre+(f.pts[j]-centre)*valleyScale(t.lo);
+            float low=y+e.slab(t.lo),top=y+e.slab(t.hi+1);
+            for(size_t j=0;j<upper.size();++j){
+                V a=upper[j],b=upper[(j+1)%upper.size()],p=(a+b)*.5f;
+                w.select(p);
+                w.wallSkin(f.id,p,(b-a).unit(),(b-a).len(),top-low,low,t.hi-t.lo+1,Facade,t.colour);
+                valleyStep(w,a,b,top,t.hi==9);
+            }
+            w.select(centre);
+            roof(w,upper,top);
+        }
+        Feature cap=f;
+        cap.pts=std::move(upper);
+        roofPlant(w,cap,centre,ledge);
+        return;
+    }
     if(inset)for(auto& p:upper)p=centre+(p-centre)*(e.hotel?.74f:.83f);
     for(size_t k=0;k<f.pts.size();++k){
         size_t next=(k+1)%f.pts.size();
@@ -119,8 +144,14 @@ void upperWalls(World& w,const Feature& f,const Elevation& e,V centre,float y,ui
         if(width<.02f)continue;
         w.select(p);
         int retail=max(1,e.retail);
-        if(retail>1)w.wallSkin(f.id,p,u,width,e.slab(retail+1)-e.first,y+e.first,
+        if(f.name=="104-6"&&e.base==9&&e.levels==9)
+            primeUpper(w,f,e,k,p,u,width,y);
+        else if(retail>1)w.wallSkin(f.id,p,u,width,e.slab(retail+1)-e.first,y+e.first,
                                retail-1,Facade,color);
+        if(highvill){
+            highvillWall(w,e,p,u,width,y);
+            continue;
+        }
         if(e.deck){
             for(int j=retail+1;j<=e.base;++j){
                 float low=y+e.slab(j),top=y+e.slab(j+1);
@@ -131,6 +162,7 @@ void upperWalls(World& w,const Feature& f,const Elevation& e,V centre,float y,ui
             float low=y+e.slab(retail+1);
             w.wallSkin(f.id,p,u,width,ledge-low,low,e.base-retail,e.retail?Hotel:Tower,color);
         }
+        w.select(p);
         if(width>3)w.box(p,u,width,.31f,ledge-.27f,.63f,{0x9c9f9c,Steel});
         if(!(e.office||e.hotel)||e.levels<=e.base)continue;
         V l=upper[k],r=upper[next],q=(l+r)*.5f,v=-u.left();

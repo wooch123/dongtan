@@ -23,12 +23,14 @@ inline constexpr int lane=4;
 inline constexpr float walkX=-22.77f;
 inline constexpr float inZ=-17.35f,outZ=-21.52f;
 inline constexpr float stallX=-37.4f+3.5f*2.66f;
+inline constexpr float spareX=stallX-2.66f;
+inline constexpr V visitorView{stallX-3.526f,-25.597f};
 inline constexpr float wheelStop=-29.9f+.78f;
 inline constexpr float secondPit=16.4f;
 }
 struct ParkingPlan {
     Path enter,reverse,depart;
-    void build(const Lane&);
+    void build(const Lane&,float stallX=lot2::stallX);
 };
 // Signed separation along the best separating axis of two full bodies.
 // Positive values are a lower bound on free space, zero is contact.

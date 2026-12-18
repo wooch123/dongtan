@@ -18,6 +18,12 @@ int number(const string& text){
 bool exterior(Listing& shop,const vector<string>& r){
     // The photograph can establish a fascia without establishing a doorway.
     shop.signOnly=r[13]=="sign";
+    if(shop.floor==2&&shop.signOnly&&r[0]=="104-6"&&r[3]=="202"&&r[4]=="E"&&
+       r[5]=="-"&&r[6]=="2F:55.7"&&r[7]=="checked"&&r[8].find("+V27")!=string::npos){
+        shop.art=55; // Product strip cell 7, distinct from the first-floor header.
+        shop.outward={1,0};
+        return true;
+    }
     if(shop.floor!=1||r[7]!="checked"||(r[5]=="-")!=shop.signOnly||r[8].find("+V")==string::npos||
        !r[6].starts_with("1F:"))return false;
     int tile=number(r[6].substr(3));
@@ -93,7 +99,17 @@ Survey readSurvey(){
         string caption=r[2];
         if(through!=floor)caption+="~"+r[14];
         caption+="F   "+r[1];
-        if(r[3]!="-"&&r[3].find('/')==string::npos&&r[3].size()<=12)caption+="  "+r[3];
+        // Count visible characters for long south-street unit lists.
+        // The separators in 206-1·206-2·207 occupy two UTF-8 bytes each.
+        auto fits=[&]{
+            if(r[3].size()<=12)return true;
+            if(!b.south)return false;
+            auto glyphs=[](const string& s){
+                return std::count_if(s.begin(),s.end(),[](unsigned char c){return (c&0xc0)!=0x80;});
+            };
+            return glyphs(r[3])<=15&&glyphs(caption)+2+glyphs(r[3])<=29;
+        };
+        if(r[3]!="-"&&r[3].find('/')==string::npos&&fits())caption+="  "+r[3];
         shop.label=add(caption);
         b.directory.push_back(shop);
         return true;

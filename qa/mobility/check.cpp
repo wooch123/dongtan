@@ -4,6 +4,7 @@
 #include "estate.hpp"
 #include "pilot.hpp"
 #include "encounters.hpp"
+#include "shopping.hpp"
 #include "gate-walk.hpp"
 #include <iostream>
 
@@ -37,6 +38,11 @@ bool traverse(World& w,const mobility::Crossing& c,float sign,bool run,mobility:
 int main(int argc,char** argv){
     auto& w=app.world;
     w.build();
+    if(argc>=3&&std::string(argv[1])=="--shopper-encounters"){
+        int count=atoi(argv[2]),start=argc>=4?atoi(argv[3]):0;
+        if(count<1||count>1000000||start<0||start>1000000)return 2;
+        return mobility::parkingQA::visitorTrials(w,count,start)?0:1;
+    }
     if(argc>=2&&std::string(argv[1])=="--gate-cycle"){
         int hz=argc>=3?atoi(argv[2]):30,seconds=argc>=4?atoi(argv[3]):7200;
         if(hz<24||hz>120||seconds<480||seconds>7200)return 2;
@@ -147,10 +153,18 @@ int main(int argc,char** argv){
     for(const auto& door:places::pilotDoors(w))if(door.art==0||door.art==1)expected++;
     bool ok=audit.report()&&audit.visits==expected&&axleError<.02f&&failed==0&&lip<.01f&&!blocked&&!walkHits&&!red&&stops>0&&gap>=1.5f;
     ok&=parking.report();
+    ok&=mobility::parkingQA::shopping(w);
+    if(w.crowd->aisle.shopper.shop.art==53){
+        ok&=mobility::parkingQA::pairedTrips(w);
+        // Previously could deadlock in the strip behind the bumper.
+        ok&=mobility::parkingQA::visitorTrials(w,5,10);
+        ok&=mobility::parkingQA::visitorTrials(w,5,60);
+    }
     ok&=gate.report();
     ok&=mobility::parkingQA::testArms(w);
     ok&=mobility::parkingQA::sweep(w,true);
     ok&=mobility::parkingQA::sweep(w);
+    ok&=mobility::parkingQA::sweep(w,false,true);
     ok&=mobility::parkingQA::obstruction(w);
     ok&=mobility::parkingQA::obstruction(w,true);
     ok&=mobility::parkingQA::encounters(w);

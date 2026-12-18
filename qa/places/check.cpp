@@ -108,7 +108,46 @@ void planting(){
     plant({130,20},true,true);
     plant({157.2f,31},false,true);
 }
+// Horizontal rays through the opening at eye level catch visual obstacles
+// even when a fitting has no collision body. Stop just short of the glass.
+bool clearView(const places::Door& door,float height){
+    const V u=door.outward.left();
+    for(const auto& [key,b]:world.batches){
+        for(size_t i=0;i+2<b.idx.size();i+=3){
+            auto point=[&](size_t k){return b.vert[b.idx[i+k]].p;};
+            P p=point(0),q=point(1),r=point(2);
+            if((p.y<height&&q.y<height&&r.y<height)||(p.y>height&&q.y>height&&r.y>height))continue;
+            if((p.flat()-door.centre).len()>door.depth+(p-q).len()+(p-r).len()+door.width)continue;
+            V cuts[2];int n=0;
+            auto cut=[&](P a,P z){
+                if((a.y>height)==(z.y>height))return;
+                cuts[n++]=(a+(z-a)*((height-a.y)/(z.y-a.y))).flat()-door.centre;
+            };
+            cut(p,q);cut(q,r);cut(r,p);
+            if(n!=2)continue;
+            float a=dot(cuts[0],u),z=dot(cuts[1],u);
+            for(float side:{-.27f,.27f}){
+                float x=side*door.width;
+                if((a>x)==(z>x))continue;
+                float d=dot(cuts[0]+(cuts[1]-cuts[0])*((x-a)/(z-a)),door.outward);
+                if(d>.073f&&d<door.depth)return false;
+            }
+        }
+    }
+    return true;
+}
 void southStreet(){
+    const auto doors=places::southDoors(world),repeat=places::southDoors(world);
+    static World empty;
+    check(places::southDoors(empty).empty(),"south cross-world leak");
+    check(doors.size()==repeat.size(),"unstable south count");
+    size_t linked=0;
+    for(size_t i=0;i<min(doors.size(),repeat.size());++i){
+        const auto& a=doors[i];const auto& b=repeat[i];
+        check((a.centre-b.centre).len()==0&&(a.outward-b.outward).len()==0&&
+              a.art==b.art&&a.width==b.width&&a.depth==b.depth,"unstable south door");
+        check(a.art==53+int(i),"unexpected south door or order");
+    }
     const V start{-14.11f,-10},axis=V{.9f,-40}.unit();
     for(float station:{0.f,11.f,16.4f,22.f,33.f}){
         int trees=0;
@@ -121,12 +160,20 @@ void southStreet(){
     for(const auto& f:world.data){
         if(f.type!='B'||(f.name!="103-7"&&f.name!="104-6"))continue;
         const bool market=f.name=="103-7";
+        ++linked;
+        auto door=std::find_if(doors.begin(),doors.end(),[&](const auto& d){return d.art==(market?53:54);});
+        if(door==doors.end()){check(false,"missing south API door");continue;}
         V normal=market?V{0,1}:V{1,0};
         auto k=places::frontage(world,f,normal);
         if(k==f.pts.size()){check(false,"missing surveyed wall");continue;}
         V start=f.pts[k],end=f.pts[(k+1)%f.pts.size()],u=(end-start).unit(),v=-u.left();
+        V wait=door->centre+door->outward*(market?.76f:1.19f);
+        check((v-door->outward).len()<.0001f&&door->depth>=1.56f&&
+              world.clear(wait,.30f)&&world.validSpawn(wait),"south wait clearance");
+        check(approach(door->centre+v*.56f,v,door->depth-.56f,door->width*.5f),"south approach width");
         vector<std::pair<float,int>> signs;
         vector<float> leaves;
+        bool upper=false;
         for(const auto& [key,b]:world.batches)for(size_t i=0;i+3<b.vert.size();++i){
             const auto& a=b.vert[i];const auto& d=b.vert[i+1];
             if(a.color!=d.color||a.uv.z!=d.uv.z||a.uv.x>=d.uv.x)continue;
@@ -135,10 +182,15 @@ void southStreet(){
             V p=(a.p.flat()+d.p.flat())*.5f;
             if((nearest(p,start,end)-p).len()>.45f||dot(d.p.flat()-a.p.flat(),u)<.95f)continue;
             if(material==Shop&&a.uv.z==0&&a.uv.x>.001f&&d.uv.x<.999f){
+                check(clearView(*door,a.p.y+1.59f),"south visual obstruction");
                 leaves.push_back(dot(p-start,u));
+                check((door->centre-p).len()<.001f&&fabsf((d.p-a.p).len()-door->width)<.001f,
+                      "south API differs from rendered leaf");
                 check(!world.clear(p,.29f),"south door missing collision");
                 check(approach(p+v*.56f,v,1.f,(d.p-a.p).len()*.5f),"south shop approach");
             }
+            if(material==Sign&&(a.color&0xffffff)==55&&a.uv.x>.75f&&d.uv.x>.99f&&
+               a.p.y-world.ground(p)>6.5f&&a.p.y-world.ground(p)<8.6f)upper=true;
             if(material==Sign&&a.uv.x<.015f&&d.uv.x>.985f)
                 signs.emplace_back(dot(p-start,u),int(a.color&0xffffff));
         }
@@ -146,9 +198,12 @@ void southStreet(){
         vector<int> order;
         for(auto [x,art]:signs)order.push_back(art);
         check(order==(market?vector<int>{53}:vector<int>{55,54,21}),"south photo order");
+        check(upper==!market,"second-floor fascia missing or wrong location");
         check(leaves.size()==1&&!signs.empty()&&
               fabsf(leaves[0]-signs[signs.size()/2].first)<(end-start).len()/6,"south doorway");
+        std::cout<<"south art "<<door->art<<" width "<<door->width<<" depth "<<door->depth<<'\n';
     }
+    check(doors.size()==linked&&(world.localBuildings||linked==1),"south API count");
 }
 bool contains(const Feature& f,V p){
     bool inside=false;
@@ -172,6 +227,44 @@ bool overlaps(const Feature& f,const Feature& g){
         a=b;
     }
     return false;
+}
+
+void valleyWalls(const Feature& f,const places::Elevation& e,float ground){
+    check(e.levels==9&&e.base==9,"Water Valley storeys");
+    V centre{};
+    for(V p:f.pts)centre=centre+p;
+    centre=centre*(1.f/f.pts.size());
+    // Verify the actual bottom edge of every stepped plate, not just the
+    // area helper. A single full-height curtain wall fails this check.
+    for(auto [floor,area]:std::map<int,float>{{2,1426.5f},{6,1238.3f},{8,1073.7f},{9,910.f}}){
+        float y=ground+e.slab(floor);
+        vector<V> expected;
+        for(V p:f.pts)expected.push_back(centre+(p-centre)*sqrtf(area/1426.5f));
+        for(const auto& [key,b]:world.batches){
+            if(expected.empty())break;
+            for(auto& a:b.vert){
+                if((a.color>>24)!=Facade||fabsf(a.p.y-y)>.002f)continue;
+                std::erase_if(expected,[&](V p){return (a.p.flat()-p).len()<.002f;});
+            }
+        }
+        check(expected.empty(),"Water Valley tier corners");
+    }
+}
+
+void highvillWalls(const Feature& f,const places::Elevation& e,float ground){
+    check(e.levels==26&&e.office&&e.base==2&&e.retail==2,"Highvill shop / office boundary");
+    // Every perimeter edge must end at a real mesh row, including the
+    // transition floors. Check the lower and upper edges of all 24 storeys.
+    std::map<int,vector<V>> rows;
+    for(int n=3;n<=27;++n)rows[n]=f.pts;
+    const float start=ground+e.slab(3),pitch=e.slab(4)-e.slab(3);
+    for(const auto& [key,b]:world.batches)for(const auto& a:b.vert){
+        if((a.color>>24)!=Hotel)continue;
+        int n=3+int(roundf((a.p.y-start)/pitch));
+        if(n<3||n>27||fabsf(a.p.y-ground-e.slab(n))>.002f)continue;
+        std::erase_if(rows[n],[&](V p){return (a.p.flat()-p).len()<.002f;});
+    }
+    for(const auto& [floor,missing]:rows)check(missing.empty(),"Highvill office window row");
 }
 
 void surveyedBuildings(){
@@ -208,6 +301,8 @@ void surveyedBuildings(){
             std::cout<<"podium "<<f.id<<" floors "<<e.base<<" top "<<y/f.pts.size()+e.slab(e.base+1)<<'\n';
         if(!b)continue;
         ++linked;
+        if(f.name=="107-2")valleyWalls(f,e,y/f.pts.size());
+        if(f.name=="106-6")highvillWalls(f,e,y/f.pts.size());
         check(!b->levels||f.levels==b->levels,"wrong surveyed height");
         check(e.retail>=1&&e.retail<=e.base&&e.base<=f.levels,"podium range");
         for(int n=1;n<=f.levels;++n)check(e.slab(n+1)>e.slab(n)+2.9f,"storey pitch");

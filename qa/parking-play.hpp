@@ -1,5 +1,6 @@
 #pragma once
 #include "south-walk.hpp"
+#include "presentation.hpp"
 
 namespace village {
 // One process per trial. Include the first input and the walk-to-run
@@ -21,7 +22,7 @@ inline bool startupPlay(){
         app.keys['W']=true;
         app.keys[VK_SHIFT]=i>=60;
         app.tick(1.f/60);
-        cap.wait();logbook.end(p);
+        logbook.end(p,cap.wait());
         auto now=Clock::now();
         double gap=std::chrono::duration<double,std::milli>(now-prev).count();
         if(i==0)first=gap;
@@ -36,7 +37,7 @@ inline bool startupPlay(){
 
 // Exercise the same App::tick, presentation, diagnostics and 60 Hz timer
 // as play. No cursor capture or injected desktop input.
-inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthWalk* south){
+inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthWalk* south,bool firstSouth=false,bool driver=false,bool audio=false){
     using namespace mobility;
     using Phase=ParkingPhase;
     auto& p=app.player; auto& w=app.world; auto& aisle=residential?w.crowd->gate:w.crowd->aisle;
@@ -46,7 +47,8 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         RECT r{0,0,width,width*9/16};
         AdjustWindowRect(&r,WS_OVERLAPPEDWINDOW,FALSE);
         SetWindowPos(wnd,nullptr,20,20,r.right-r.left,r.bottom-r.top,SWP_NOACTIVATE|SWP_NOZORDER);
-        SetWindowTextW(wnd,residential?L"Dongtan Plus   /   Estate gate   /   Walking test":
+        SetWindowTextW(wnd,driver?L"Dongtan Plus   /   Market visit   /   Walking test":
+                           residential?L"Dongtan Plus   /   Estate gate   /   Walking test":
                            south?L"Dongtan Plus   /   South shops   /   Walking test":
                                  L"Dongtan Plus   /   Lot 2   /   Walking test");
         app.gpu.resize(width,width*9/16);
@@ -55,11 +57,20 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     p.reset(0);p.p={lot2::walkX,-10.27f};p.yaw=pi;p.pitch=-.14f;
     if(residential){p.p=walk.route[0];p.yaw=.26f;}
     if(south)p.p=south->route.front().p;
+    if(driver){
+        if(aisle.shopper.shop.art!=53)return false;
+        // Audit from time zero, including the first apartment arrival.
+        p.p=lot2::visitorView;p.yaw=118*rad;p.pitch=-11*rad;
+    }
+    if(audio){
+        if(!app.sound.start())return false;
+        app.gpu.silent=app.muted=false;
+    }
     app.prepareView();
     if(!hidden)ShowWindow(wnd,SW_SHOWNOACTIVATE);
-    std::cout<<(residential?"Estate gate ":south?"South shops ":"Lot 2 ")<<(hidden?"hidden":"visible")<<" "<<app.gpu.width<<"x"<<app.gpu.height
-             <<" minutes "<<minutes<<" auto quality, muted"<<std::endl;
-    logbook.beginCase(residential?"Estate gate walk":south?"South shops walk":"Lot 2 walk");
+    std::cout<<(driver?"Market visit ":residential?"Estate gate ":south?"South shops ":"Lot 2 ")<<(hidden?"hidden":"visible")<<" "<<app.gpu.width<<"x"<<app.gpu.height
+             <<" minutes "<<minutes<<" auto quality, "<<(audio?"sound on":"muted")<<std::endl;
+    logbook.beginCase(driver?"Market visit":residential?"Estate gate walk":south?"South shops walk":"Lot 2 walk");
     parkingQA::FleetAudit fleet;
     parkingQA::Audit audit,other;
     audit.residential=residential;other.residential=!residential;
@@ -73,16 +84,24 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
                      {-29.3f,-14.22f},{-25.23f,-14.66f},{-18.14f,-14.74f},
                      {lot2::walkX,-14.74f}};
     int frames=0,minute=0,late=0;
+    Presentation display;
     double worst=0,slowest=1000;
     Pacer cap;
     auto start=Clock::now(),last=start,sample=start,since=start;
     size_t first=0;
-    while(last-start<std::chrono::minutes(minutes)){
+    // Measure the QA-only work separately. Slow desktop messages,
+    // collision checks and display counters are outside the renderer.
+    struct LateFrame {size_t frame;double lead,pump,steer,audit,display,log;};
+    vector<LateFrame> context;context.reserve(128);
+    auto ms=[](auto elapsed){return std::chrono::duration<double,std::milli>(elapsed).count();};
+    while(firstSouth?gaps.size()<120:last-start<std::chrono::minutes(minutes)){
+        auto pumping=Clock::now();
         MSG msg;
         while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){
             TranslateMessage(&msg);DispatchMessageW(&msg);
         }
         if(!IsWindow(wnd)||(!hidden&&(!IsWindowVisible(wnd)||IsIconic(wnd))))return false;
+        auto input=Clock::now();
         float elapsed=std::chrono::duration<float>(last-start).count();
         int scene=int(elapsed/20.f);
         if(scene!=sky){
@@ -91,7 +110,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
             sky=scene;
         }
         float dt=clamp(float(gaps.empty()?1./60:gaps.back()*.001),.0001f,.08f);
-        if(!residential&&!south&&(route[stage]-p.p).len()<.29f){
+        if(!driver&&!residential&&!south&&(route[stage]-p.p).len()<.29f){
             if(stage==0){++trips;++stage;}
             else if(stage==1)++stage;
             else if(stage==2&&aisle.phase==Phase::Enter&&aisle.s>10)++stage;
@@ -102,22 +121,53 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         }
         V look=aisle.owner>=0?w.fleet[aisle.owner].center():residential?V{-257,-9}:V{-12,-17};
         V goal=residential?walk.target(w,p.p):south?south->target(w,p.p,dt,look):route[stage];
+        if(driver){
+            auto& s=aisle.shopper;
+            goal=lot2::visitorView;
+            if(s.id>=0){
+                const auto& pose=s.pose;
+                look=pose.visible()?pose.p:s.car;
+                float progress=clamp((pose.metres-.25f)/2.f,0.f,1.f);
+                if(s.time>s.arrival()+s.dwell)
+                    progress=clamp((s.duration()-s.time-Shopper::transfer-.45f)/1.9f,0.f,1.f);
+                goal.z-=progress*2.68f;
+            }else if(aisle.phase==Phase::Free)look=s.shop.centre;
+            trips=audit.boarded;
+        }
         V d=goal-p.p;
         if(residential)trips=walk.trips;
         if(south)trips=south->trips;
         p.pitch=south&&d.len()<.155f&&south->stage>1?.31f:-.139f+.062f*sinf(elapsed*.93f);
-        app.keys['W']=parkingQA::steer(p,d,look,dt,south?.155f:.29f);
+        app.keys['W']=!driver&&parkingQA::steer(p,d,look,dt,south?.155f:.29f);
         app.keys[VK_SHIFT]=south?(d.len()>3&&trips%2):d.len()>2.5f&&(residential||stage>1||trips%2);
+        if(driver){
+            // Strafe along the free side of the bay while keeping the
+            // visitor in view. No direct writes to the player position.
+            parkingQA::steer(p,{},look,dt);
+            p.pitch=-.184f+.046f*sinf(elapsed*.71f);
+            float a=dot(p.forward(),d),b=dot(-p.forward().left(),d);
+            app.keys['W']=a>.097f;app.keys['S']=a<-.097f;
+            app.keys['D']=b>.097f;app.keys['A']=b<-.097f;
+            app.keys[VK_SHIFT]=false;
+        }
         auto prev=p.p;
+        auto update=Clock::now();
         app.tick(dt);
+        auto inspect=Clock::now();
         distance+=(p.p-prev).len();
         audit.inspect(w,dt);other.inspect(w,dt);
         fleet.inspect(w,p.p,dt);
-        cap.wait();
-        logbook.end(p);
+        auto counters=Clock::now();
+        if(!hidden)display.observe(app.gpu,w,p);
+        auto pace=Clock::now();
+        auto result=cap.wait();
+        auto logging=Clock::now();
+        logbook.end(p,result);
         auto now=Clock::now();
         double gap=std::chrono::duration<double,std::milli>(now-last).count();
         gaps.push_back(gap);
+        if(gap>20&&context.size()<128)context.push_back({gaps.size(),ms(pumping-last),ms(input-pumping),
+            ms(update-input),ms(counters-inspect),ms(pace-counters),ms(now-logging)});
         worst=max(gap,worst);
         if(gap>25){++late;if(gaps.size()==1||gaps[gaps.size()-2]<=25)app.action(VK_F9);}
         ++frames;
@@ -140,15 +190,25 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         last=now;
     }
     double total=std::chrono::duration<double>(last-start).count();
-    std::cout<<"First input frame "<<gaps.front()<<" ms, min minute fps "<<slowest
+    for(auto& f:context)std::cout<<"Timing frame "<<f.frame<<" pre="<<f.lead<<" pump="<<f.pump
+        <<" steer="<<f.steer<<" audit="<<f.audit<<" display="<<f.display<<" log="<<f.log<<"\n";
+    std::cout<<"First input frame "<<gaps.front()<<" ms, min minute fps "<<(minute?slowest:0)
              <<", weather changes "<<sky<<", light changes "<<sky/3<<std::endl;
     std::sort(gaps.begin(),gaps.end());
     std::cout<<gaps.size()<<" frames over "<<total<<" s, fps "<<gaps.size()/total
              <<", p95 "<<gaps[gaps.size()*95/100-1]<<" ms, p99 "<<gaps[gaps.size()*99/100-1]
              <<" ms, max "<<gaps.back()<<" ms, over 25ms "<<late<<std::endl;
+    // Keep rare delays visible even when the 99th percentile is stable.
+    auto above=[&](double ms){return gaps.end()-std::upper_bound(gaps.begin(),gaps.end(),ms);};
+    std::cout<<"Tail p99.9 "<<gaps[(gaps.size()*999-1)/1000]<<" ms, over20 "<<above(20.)
+             <<", over33.33 "<<above(100./3)<<std::endl;
+    std::cout<<"Pacing thread raised "<<cap.raised<<std::endl;
+    if(!hidden)display.report();
+    if(firstSouth)return gaps.size()==120&&!late&&!changes&&!audit.errors&&!other.errors;
     bool ok=minutes<8?!audit.errors:audit.report();
     ok&=minutes<8?!other.errors:other.report();
     if(south)ok&=south->report(minutes);
+    if(driver)ok&=audit.boarded>=max(1,minutes/3)&&audit.visits>=audit.boarded;
     int required=residential?minutes/3:minutes/2;
     return fleet.report()&&ok&&audit.rejoined>=required&&(south||trips>=max(residential?0:1,minutes/3));
 }

@@ -107,7 +107,7 @@ struct ShopBay {
     bool lobby,lit;
     unsigned variant;
     int index,count;
-    bool market;
+    bool market,street;
 };
 
 // The collision shell exists before street fittings are placed. Choose the
@@ -159,7 +159,7 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
                 front.automatic=true;
             }
             positionDoor(w,q,u,front,label>=0);
-            visit(ShopBay{q,u,bay,front,label,lobby,!display||j%2==0,variant,j,n,market});
+            visit(ShopBay{q,u,bay,front,label,lobby,!display||j%2==0,variant,j,n,market,k==entrance});
         }
     }
 }
@@ -178,12 +178,30 @@ vector<places::Door> places::pilotDoors(const World& w){
     return doors;
 }
 
+vector<places::Door> places::southDoors(const World& w){
+    vector<Door> doors;
+    if(w.mask.empty()||w.barriers.empty())return doors;
+    for(const auto& f:w.data){
+        if(f.type!='B'||(f.name!="103-7"&&f.name!="104-6")||
+           buildings::role(f)==buildings::Role::Apartment)continue;
+        // Reuse the very same occupied bays and obstruction test as glaze().
+        // A sign-only window or an inaccessible entry never yields a leaf.
+        planFronts(w,f,true,[&](const ShopBay& s){
+            if(!s.front.width||(s.label!=53&&s.label!=54))return;
+            V v=-s.u.left();
+            doors.push_back({s.q+s.u*s.front.centre+v*leafOffset,v,s.front.width,approachDepth,s.label});
+        });
+    }
+    std::sort(doors.begin(),doors.end(),[](const Door& a,const Door& b){return a.art<b.art;});
+    return doors;
+}
+
 static void glaze(World& w,const Feature& f){
     const auto* b=places::record(f);
     const auto e=places::elevation(f,true);
     const bool study=pilot(f);
     planFronts(w,f,false,[&](const ShopBay& s){
-        const auto& [q,u,bay,front,label,lobby,lit,variant,index,count,market]=s;
+        const auto& [q,u,bay,front,label,lobby,lit,variant,index,count,market,street]=s;
         const bool south=b&&b->south;
         const bool prime=south&&label>=0&&!market;
         V v=-u.left();
@@ -259,6 +277,8 @@ static void glaze(World& w,const Feature& f){
         places::storefront(w,front,q,u,floor,label,params,trim,false,0,awning,false);
         if(lobby)places::lobby(w,q,u,floor,front,*b);
         else if(study)places::arcade(w,front,q,u,floor,label,variant,b->form==places::Form::Mixed);
+        else if(street&&f.name=="107-2"&&label<0)places::valleyWindow(w,front,q,u,floor,index);
+        else if(street&&f.name=="106-6"&&label<0)places::highvillWindow(w,front,q,u,floor,index);
         else if(south&&!prime)places::southWindow(w,front,q,u,floor,variant);
     });
 }
