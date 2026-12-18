@@ -36,6 +36,12 @@ inline int checkEstates(World& w){
             lane("drive",e.at(5,s*2.23f),e.at(e.length-1,s*2.23f),1.02f);
             arm.angle=saved;
             lane("path",e.at(10,s*5.35f),e.at(e.length-2,s*5.35f),.4f);
+            if(id==Portal::id){
+                V pier=e.at(14.55f,s*6.82f);
+                if(w.validSpawn(pier))fail("arch interior",pier);
+                solid(pier,e.axis.left()*-s,1.47f);
+                lane("arch path",e.at(12,s*5.37f),e.at(16,s*5.37f),.58f);
+            }
             solid(e.at(21),e.axis.left()*s,2.23f);
             solid(e.at(21.3f,s*4.31f),e.axis.left()*s,1.25f);
         }
