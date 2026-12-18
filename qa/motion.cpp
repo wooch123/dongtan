@@ -4,6 +4,7 @@
 #include "parking-play.hpp"
 using namespace village;
 int main(int argc,char** argv){
+    if(!checkPresentation()){std::cerr<<"Presentation counters failed\n";return 1;}
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
     WNDCLASS wc{};wc.lpfnWndProc=DefWindowProcW;wc.hInstance=GetModuleHandleW(nullptr);wc.lpszClassName=L"DongtanRenderCheck";RegisterClass(&wc);
