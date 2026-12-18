@@ -1,15 +1,17 @@
 #pragma once
-#include "manoeuvre.hpp"
+#include "portal.hpp"
+#include <optional>
 #include "walk.hpp"
 
 namespace village::mobility {
 enum class ParkingPhase { Free, Approach, Enter, Shift, Reverse, Parked, Depart };
-enum class Hold { None, Walker, Player, Traffic, Gear, Stay };
+enum class Hold { None, Walker, Player, Traffic, Gear, Stay, Access };
 
 // One reservation covers the pedestrian strip, the stall and the lane
 // merge. Both users of the strip are advanced by the traffic substep.
 struct Aisle {
     ParkingPlan plan;
+    std::optional<Portal> portal;
     int owner=-1;
     ParkingPhase phase=ParkingPhase::Free;
     Hold hold=Hold::None;
@@ -18,7 +20,8 @@ struct Aisle {
     bool committed=false,waiting=false;
     void reset(const World&);
     void advance(World&,float dt,V observer);
-    bool controls(int id)const{return owner==id&&phase!=ParkingPhase::Approach;}
+    int controlledDriver()const{return phase==ParkingPhase::Approach?-1:owner;}
+    bool controls(int id)const{return id>=0&&controlledDriver()==id;}
     bool onRoad(int id)const;
     void constrain(const Driver&,float& speed,float& remaining)const;
     Step pedestrian()const;

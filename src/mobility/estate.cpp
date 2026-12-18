@@ -1,5 +1,6 @@
 #include "estate.hpp"
 #include "streets.hpp"
+#include "portal.hpp"
 
 namespace village::mobility {
 namespace {
@@ -81,7 +82,7 @@ void clearPreviewDrives(World& w,const vector<Link>& links){
     }
 }
 constexpr Paint zinc(0x898e90,Steel),ink(0x303735,Steel),stone(0x81796e,Granite);
-void portal(World& w,Entrance e){
+void portal(World& w,Entrance e,bool automated){
     auto at=[&](float x,float z){return e.at(z,x);};
     const V u=e.axis.left(),v=e.axis;
     const float y=w.ground(at(0,21));
@@ -112,8 +113,27 @@ void portal(World& w,Entrance e){
         w.box(p,v,.51f,.39f,y+1.18f,.124f,ink);
         w.box(p+u*(.2f*s),v,.305f,.044f,y+.68f,.32f,ink);
         w.box(p+u*(.226f*s),v,.217f,.025f,y+.81f,.137f,{0x87c1be,Illuminated});
-        for(int k=0;k<10;k++)w.box(p+u*(s*.09f),v,.113f,.076f,y+1.3f+.27f*k,.27f,
-                                    {k%2?0xe7e5deu:0xc03c2bu,CarPaint});
+        if(automated){
+            // The moving arm is instanced at the pivot. A detector loop
+            // and card reader face the driver beside each stop bar.
+            V pivot=p+u*(s*.09f);
+            w.box(pivot,v,.236f,.196f,y+1.098f,.221f,ink);
+            w.pole({pivot-v*.146f,y+1.21f},{pivot+v*.146f,y+1.21f},.085f,zinc,10);
+            V centre=at(s*2.23f,z+s*3.47f);
+            for(float side:{-1.f,1.f}){
+                V b=centre+u*(side*.818f);
+                w.marking(b-v*.65f,b+v*.65f,.033f,0x363436);
+                b=centre+v*(side*.65f);
+                w.marking(b-u*.818f,b+u*.818f,.033f,0x363436);
+            }
+            V sensor=at(s*3.93f,z);
+            float ground=w.ground(sensor);
+            w.pole({sensor,ground},{sensor,ground+.74f},.054f,ink);
+            w.box(sensor,v,.123f,.126f,ground+.5f,.166f,{0xf1b043,CarPaint});
+            w.box(sensor-u*(s*.065f),v,.08f,.013f,ground+.534f,.084f,{0x36302e,Glass});
+            w.block(sensor,sensor,.074f);
+        }else for(int k=0;k<10;k++)w.box(p+u*(s*.09f),v,.113f,.076f,y+1.3f+.27f*k,.27f,
+                                         {k%2?0xe7e5deu:0xc03c2bu,CarPaint});
         V eye=p+v*(s*.75f);
         w.pole({eye,y+.155f},{eye,y+1.37f},.046f,ink);
         w.box(eye,v,.436f,.209f,y+1.32f,.182f,zinc);
@@ -131,7 +151,8 @@ void portal(World& w,Entrance e){
         for(float side:{-1.f,1.f}){
             V q=at(s*2.25f,21.3f+side*1.77f);
             w.box(q,u,.82f,.115f,y+3.97f,.36f,ink);
-            w.box(q+v*(side*.066f),u,.53f,.037f,y+4.11f,.069f,{s==side?0x62dc94u:0xff5c46u,Illuminated});
+            if(!automated||s!=side)
+                w.box(q+v*(side*.066f),u,.53f,.037f,y+4.11f,.069f,{s==side?0x62dc94u:0xff5c46u,Illuminated});
         }
         arrow(w,at(s*2.23f,21+s*6.f),v*(-s),0,true,.61f);
         w.marking(at(s*.89f,21+4.6f*s),at(s*3.78f,21+4.6f*s),.225f);
@@ -151,6 +172,12 @@ void prepareEstates(World& w){
     levelPark(w);
     const auto links=drives(w);
     if(!w.localBuildings)clearPreviewDrives(w,links);
+    // Round the northwest corner at the first residential parking row.
+    // The straight masks alone leave a notch under the inside rear tyre.
+    const auto& inner=links[3];
+    V west=(links[5].b-inner.b).unit();
+    V approach=(inner.a-inner.b).unit();
+    w.roadMask(inner.b+approach*5,inner.b+west*5,2.77f,0,.39f);
     for(size_t i=0;i<links.size();i++){
         auto [a,b]=links[i];
         float radius=i<3?3.92f:3.18f;
@@ -162,7 +189,8 @@ void prepareEstates(World& w){
     }
 }
 void estateGates(World& w){
-    for(int id:entries)portal(w,entrance(w,id));
+    for(int id:entries)portal(w,entrance(w,id),id==Portal::id);
+    boomMesh(w);
 }
 
 void gardenEdges(World& w){

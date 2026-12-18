@@ -142,6 +142,12 @@ struct App {
     }
     void prepareView(){
         logbook.event("LOAD first view");
+        // Preload the movement HUD and the second dynamic upload while
+        // loading. No presentation, player motion or simulation time
+        // elapses between this view and the real starting pose.
+        Player walking=player;
+        walking.speed=1.72f;
+        gpu.render(world,walking,0,false,false,true,true,nullptr,0,false);
         gpu.render(world,player,0,false,false,true,true);
         // Present queues work asynchronously. Finish the initial uploads and
         // shadow/probe passes before accepting input, never in the play loop.
@@ -463,6 +469,9 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
             if(wcsstr(args,L"--lot2")){
                 app.player.p={-24.65f,-14.72f};
                 app.player.yaw=111*rad;app.player.pitch=-8*rad;
+            }else if(wcsstr(args,L"--estate-gate")){
+                app.player.p={-249.6f,-3.24f};
+                app.player.yaw=289*rad;app.player.pitch=-6*rad;
             }
             app.prepareView();
             logbook.event(app.sound.start()?"LOAD audio ready":"LOAD audio unavailable");

@@ -32,9 +32,10 @@ inline constexpr Walk walks[]={
     {{-407.66f,-4},{-407.5f,-50},1.39f,58,25},
     {{-175.8f,-114.44f},{-191.4f,-115.55f},1.31f,3,26},
     {{122.14f,16.5f},{122.14f,30.9f},1.18f,18,27},
-    {{lot2::walkX,-9.15f},{lot2::walkX,-28.02f},1.04f,0,28}
+    {{lot2::walkX,-9.15f},{lot2::walkX,-28.02f},1.04f,0,28},
+    {{-259.29f,-3.013f},{-250.32f,-2.949f},1.08f,0,29}
 };
-inline constexpr size_t aisleWalker=std::size(walks)-1;
+inline constexpr size_t aisleWalker=std::size(walks)-2,gateWalker=aisleWalker+1;
 
 struct Step {
     V p,dir;
