@@ -66,6 +66,36 @@ inline bool positionProbe(const Pacer& cap,int us){
     return true;
 }
 
+// QA only. Reproduce a late return to the game thread without changing
+// the system clock or delaying the game executable. Leave 139 ordinary
+// frames between trials. Rotate the second pass along the walking route.
+struct WakeTrial {
+    static constexpr int delays[]={2400,3900,4200,4450,4850,5250,5565,5700,6000,6500,7000,13500};
+    static constexpr size_t n=std::size(delays);
+    static constexpr size_t frame(size_t i){return 180+140*i;}
+    static constexpr int target(size_t i){return delays[(i+(i<n?0:5))%n];}
+    double actual[2*n]{};
+    size_t count=0;
+    bool advance(size_t id,Pacer& cap,PaceSample& sample){
+        if(count>=std::size(actual)||id!=frame(count))return true;
+        // If wait already moved the target, the trial would pay twice.
+        if(sample.late>1.||cap.timing.refreshes!=2||!cap.sampled||cap.acquire)return false;
+        const auto release=cap.next+std::chrono::microseconds(target(count));
+        auto now=Clock::now();
+        while(now<release){YieldProcessor();now=Clock::now();}
+        double elapsed=std::chrono::duration<double,std::milli>(now-cap.next).count();
+        sample.spin+=elapsed-sample.late;
+        sample.late=actual[count++]=elapsed;
+        cap.finishWait(now);
+        return true;
+    }
+    bool report()const{
+        for(size_t i=0;i<count;++i)
+            printf("Forced after=%zu late_ms=%.6f target_us=%d\n",frame(i),actual[i],target(i));
+        return count==std::size(actual);
+    }
+};
+
 // Exercise the same App::tick, presentation, diagnostics and 60 Hz timer
 // as play. No cursor capture or injected desktop input.
 inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthWalk* south,bool firstOnly=false,
@@ -139,6 +169,9 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     uint64_t triangles=0,culled=0;
     double worst=0,slowest=1000;
     const bool simulate=wcsstr(GetCommandLineW(),L"--simulate-clock-miss")!=nullptr;
+    const bool forceLate=wcsstr(GetCommandLineW(),L"--simulate-late-wake")!=nullptr;
+    WakeTrial trial;
+    if(forceLate)logbook.event("QA synthetic late wake");
     Pacer cap(hidden?nullptr:&app.gpu,simulate?skipOpeningClock:DwmGetCompositionTimingInfo);
     if(wcsstr(GetCommandLineW(),L"--gradual-phase"))cap.quickPhase=false;
     // Delay only the retry in the control. Leave HUD and rendering identical.
@@ -259,6 +292,10 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         if(!hidden)display.observe(app.gpu,w,p);
         auto pace=Clock::now();
         auto result=cap.wait();
+        if(forceLate&&!trial.advance(gaps.size()+1,cap,result)){
+            std::cerr<<"Late wake trial needs stable 120 Hz timing and an undelayed sample\n";
+            return false;
+        }
         if(!firstTrim&&cap.sampled)firstTrim=gaps.size()+1;
         lates.push_back(result.late);spinTotal+=result.spin;
         auto logging=Clock::now();
@@ -350,6 +387,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
              <<" mean_spin "<<spinTotal/lates.size()<<"\n";
     if(!hidden)display.report();
     if(monitor&&!probe.report())return false;
+    if(forceLate&&(!trial.report()||synced!=gaps.size()||changes))return false;
     if(probePhase&&(firstTrim!=1||synced!=120||cap.timing.refreshes!=2)){
         std::cerr<<"A phase trial needs uninterrupted display timing for all 120 frames\n";
         return false;

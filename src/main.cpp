@@ -48,10 +48,22 @@ struct DisplayTiming {
         const bool acquiring=remaining&&refreshes==2&&!previous;
         double limit=acquiring?250000.:150000.;
         // At a large positive offset, a slow approach can straddle the
-        // composition deadline for several frames. Only advance the target
+        // composition deadline for several frames. Only delay the target
         // by up to 1 ms on the first two corrections, never on a sign flip.
         if(acquiring&&remaining>acquisitionFrames-2&&openingMs>2.6&&error>0)limit=1e6;
         return Ns(llround(clamp(error,-limit,limit)));
+    }
+    // Offset from the *actual* wake time to the next frame's time base.
+    // A fixed 1 ms repayment can leave the new base right on a vblank
+    // for dozens of frames. Keep the target on the same side of that
+    // boundary as the wake and limit the change to one input interval.
+    Ns wakeOffset(Ns late,bool locked)const{
+        if(late<=Ns(1000000))return -late;
+        if(!locked||refreshes!=2)return Ns(-1000000);
+        const double tick=period.count()/2.;
+        double offset=-std::fmod(double(late.count()),tick);
+        if(offset<-(1.-phase(false))*tick)offset+=tick;
+        return Ns(llround(clamp(offset,-2000000.,1000000.)));
     }
 };
 static bool previousPacing(){
@@ -123,6 +135,7 @@ struct Pacer {
     const bool quickRetry=fastStart&&!wcsstr(GetCommandLineW(),L"--phase8")&&
                           !wcsstr(GetCommandLineW(),L"--phase9");
     bool quickPhase=quickRetry&&!wcsstr(GetCommandLineW(),L"--phase10");
+    const bool recoverWake=quickPhase&&!wcsstr(GetCommandLineW(),L"--phase11");
     explicit Pacer(Renderer* r=nullptr,QueryClock query=DwmGetCompositionTimingInfo):queryClock(query){
         SYSTEM_POWER_STATUS power{};
         guard.start(!previous&&timer&&GetSystemPowerStatus(&power)&&
@@ -192,6 +205,13 @@ struct Pacer {
         }
     }
     ~Pacer(){suspend();if(timer)CloseHandle(timer);}
+    void finishWait(Clock::time_point now){
+        // Preserve the absolute target through ordinary timer jitter.
+        if(now-next>std::chrono::milliseconds(1)){
+            auto late=std::chrono::duration_cast<DisplayTiming::Ns>(now-next);
+            next=now+timing.wakeOffset(late,recoverWake&&sampled&&!acquire);
+        }
+    }
     PaceSample wait(){
         using namespace std::chrono;
         if(requestBoost){
@@ -243,9 +263,7 @@ struct Pacer {
         while(now<next){YieldProcessor();now=Clock::now();}
         p.spin=ms(now-wake);
         p.late=ms(now-next);
-        // Do not repay an entire missed refresh in the next input sample.
-        // Preserve phase through ordinary sub-millisecond timer jitter.
-        if(now-next>milliseconds(1))next=now-milliseconds(1);
+        finishWait(now);
         return p;
     }
 };

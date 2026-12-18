@@ -18,6 +18,23 @@ static bool checkDisplay(){
     if(cold.interval(true)!=30||cold.interval(true)!=30||
        unsupported.interval(false)!=30||unsupported.interval(true)!=30)return false;
     auto primary=DisplayTiming::choose(8341700.);
+    using Ns=DisplayTiming::Ns;
+    // Test both sides of the refresh boundary, whole missed refreshes
+    // and bounded recovery after stalls much longer than a game frame.
+    if(primary.wakeOffset(Ns(900000),true)!=Ns(-900000)||
+       primary.wakeOffset(Ns(1000001),false)!=Ns(-1000000)||
+       primary.wakeOffset(Ns(5565000),true)!=Ns(-2000000)||
+       primary.wakeOffset(Ns(5630647),true)!=Ns(-2000000)||
+       primary.wakeOffset(Ns(5630648),true)!=Ns(1000000)||
+       primary.wakeOffset(Ns(8341700),true)!=Ns(0)||
+       primary.wakeOffset(Ns(8341700*2+350000),true)!=Ns(-350000))return false;
+    for(double hz:{60.,144.,180.,240.})
+        if(DisplayTiming::choose(1e9/hz).wakeOffset(Ns(5565000),true)!=Ns(-1000000))return false;
+    for(int i=0;i<=100000000;i+=1000){
+        auto offset=primary.wakeOffset(Ns(i),true).count();
+        if(offset < -2000000||offset>1000000||offset < -i)return false;
+        if(i<=2000000&&offset != -i)return false;
+    }
     if(primary.largeOffset(2085425.)||!primary.largeOffset(-2085426.)||
        !primary.largeOffset(2085426.)||DisplayTiming::choose(1e9/60).largeOffset(6000000.))return false;
     // Sweep initial offsets through a full refresh, including the wrap.
@@ -110,6 +127,8 @@ int main(int argc,char** argv){
     int minutes=10;
     for(int i=1;i<argc;i++)if(std::string(argv[i]).starts_with("--minutes="))minutes=atoi(argv[i]+10);
     if(minutes<1||minutes>480)return 2;
+    if(flag("--simulate-late-wake")&&(!gate||!fixed||minutes!=1||firstGate||flag("--fixed-60")||
+        !flag("--probe-window")||play||flag("--parking-play")))return 2;
     if(firstGate)minutes=1;
     const char* test=driver?"driver-play":startup?"startup-play":gate?"gate-play":south?"south-play":parking?"parking-play":"corner-play";
     if((play||parking)&&!logbook.open(test))return 1;
