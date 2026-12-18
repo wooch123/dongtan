@@ -2,6 +2,7 @@
 #include "portal.hpp"
 #include <optional>
 #include "walk.hpp"
+#include "shopper.hpp"
 
 namespace village::mobility {
 enum class ParkingPhase { Free, Approach, Enter, Shift, Reverse, Parked, Depart };
@@ -11,6 +12,7 @@ enum class Hold { None, Walker, Player, Traffic, Gear, Stay, Access };
 // merge. Both users of the strip are advanced by the traffic substep.
 struct Aisle {
     ParkingPlan plan;
+    Shopper shopper;
     std::optional<Portal> portal;
     int owner=-1;
     ParkingPhase phase=ParkingPhase::Free;

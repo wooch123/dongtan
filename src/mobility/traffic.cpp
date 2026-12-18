@@ -43,6 +43,7 @@ void World::motorPool(){
     for(int i:{0,1,2,5}){
         active=&batches[templatesBase+4+i];active->detail=10;
         vehicle({},{0,1},i,4.69f,1.92f,mobility::cars[i].height,0xffffff,true);
+        mobility::splitDoor(*this,i);
     }
     auto road=[&](vector<V> path,bool eastWest,vector<V> stop,float velocity,float gap,V anchor){
         int route=int(lanes.size());

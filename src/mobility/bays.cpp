@@ -304,7 +304,8 @@ void parkingDetails(World& w){
     // Keep the blue transfer aisle and the delivery vehicle clear.
     parked(w,{-30.62f,-10.68f},north,2,3);
     parked(w,{-20.11f,-10.68f},north,6,5);
-    parked(w,{-30.74f,-27.21f},-north,9,1);
+    // Leave space for the driver's door and the walk to the market.
+    parked(w,{-33.40f,-27.21f},-north,9,1);
     parked(w,{-20.11f,-27.17f},-north,8,0);
 }
 

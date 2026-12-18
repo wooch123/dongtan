@@ -58,7 +58,9 @@ V Visit::point(float s)const{
 void Crowd::plan(const World& w,const vector<places::Door>& doors){
     visits={};last=-1;
     gate.reset(w);
+    aisle.shopper.shop={};
     for(const auto& door:doors){
+        if(door.art==53){aisle.shopper.shop=door;continue;}
         // Two existing east-side walkers visit the corner stores. Never
         // infer a shop from proximity, or route to a missing address.
         if(door.art!=0&&door.art!=1)continue;

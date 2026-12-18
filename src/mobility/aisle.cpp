@@ -41,6 +41,7 @@ void Aisle::reset(const World& w){
         else plan.build(w.lanes[lot2::lane]);
     }
     if(portal)portal->reset();
+    shopper.reset();
     phase=Phase::Free;owner=-1;hold=Hold::None;
     s=wait=0;clock=0;committed=waiting=false;
 }
@@ -113,9 +114,11 @@ void Aisle::advance(World& w,float dt,V observer){
         phase=Phase::Enter;s=0;
     }
     if(phase==Phase::Shift||phase==Phase::Parked){
-        wait=max(0.f,wait-dt);
+        if(shopper.id>=0)shopper.advance(dt,observer);
+        else wait=max(0.f,wait-dt);
         hold=phase==Phase::Shift?Hold::Gear:Hold::Stay;
         brake(car,0,dt);
+        if(shopper.blocked)hold=Hold::Player;
         if(parked())car.brake=0;
         lamps(car);
         if(wait>0)return;
@@ -164,6 +167,7 @@ void Aisle::advance(World& w,float dt,V observer){
     if(nearby)yield(playerLimit(path,s,rear,walkerPos,car.speed),Hold::Walker);
     yield(playerLimit(path,s,rear,observer,car.speed),Hold::Player);
     float cruise=backing?1.24f:entering?turningSpeed:2.38f;
+    if(backing&&!portal)cruise-=.037f*((car.id*11)%5);
     if(portal&&!backing){
         // Open up on the access road, easing off at the row and booth.
         float room=entering?min(s-28,plan.enter.length()-37-s):
@@ -196,7 +200,16 @@ void Aisle::advance(World& w,float dt,V observer){
         committed=false;owner=-1;phase=Phase::Free;hold=Hold::None;
     }else{
         phase=entering?Phase::Shift:Phase::Parked;
-        wait=entering?1.25f:8.75f;car.speed=0;
+        car.speed=0;
+        wait=entering?1.25f:8.75f;
+        if(!portal){
+            // Stable variation on repeat plays, independent of frame rate.
+            if(entering)wait=1.08f+.065f*((car.id*5+6)%7);
+            else{
+                shopper.begin(w,car);
+                if(shopper.id>=0)wait=1.34f+.077f*(car.id%6);
+            }
+        }
     }
 }
 }

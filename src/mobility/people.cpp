@@ -12,6 +12,8 @@ struct Tailor {
     const World& world;
     V origin,acrossPath,forward;
     float scale;
+    const mobility::ShopperPose* driver=nullptr;
+    float lift=0;
     void surface(std::initializer_list<Sweep> rows,Paint fabric,P across=right,P facing=front,int segments=0,float crease=0){
         int m=segments?segments:sides;
         auto& v=mesh.vert;
@@ -97,11 +99,11 @@ struct Tailor {
         surface({{q-up*.023f,.055f,.173f},{q,.049f,.165f},{q+up*.001f,.001f,.001f}},leather,right,front,10);
     }
     void person(int id,float cycle,float moving,int weather,float time,float glance,float lookUp){
-        bool coat=weather==2,umbrella=weather==1||(!weather&&id%12==9);
+        bool coat=weather==2,umbrella=!driver&&(weather==1||(!weather&&id%12==9));
         bool slim=(id%5==0||id%5==3);
         bool formal=!coat&&(id%6==1||id%6==5),tee=!weather&&id%6==2;
         bool hood=!coat&&!formal&&!tee&&id%3==0;
-        bool phoneOn=!umbrella&&id%5==2,shopping=id%6==3||id%7==5;
+        bool phoneOn=!driver&&!umbrella&&id%5==2,shopping=!driver&&(id%6==3||id%7==5);
         float width=(slim?.914f:1.013f)+.024f*(id%4-1);
         float idle=sinf(time*1.63f+id*4.31f);
         const uint32_t fabric[]={0xd6d0c2,0x414b58,0xa68b60,0xd8a5a4,0x61706a,0x262d35,0xf1eaea,
@@ -116,6 +118,8 @@ struct Tailor {
         float sway=.019f*sinf(phase)*moving+.019f*(1-moving)*(id%2?1:-1);
         float bounce=(-.024f*cosf(2*phase))*moving;
         P hip{sway,.891f+bounce+.042f*(1-moving),.013f};
+        float sitting=driver?driver->seat:0,duck=driver?driver->duck:0;
+        hip.y-=(.476f-lift)*sitting+.037f*duck;
         for(float sign:{1.f,-1.f}){
             float t=cycle+(sign<0?.5f:0);t-=floorf(t);
             float swing=clamp((t-.565f)/.435f,0.f,1.f);
@@ -123,6 +127,11 @@ struct Tailor {
             float local=t<=.565f?(.338f-t*1.305f):(-.032f-.368f*cosf(pi*swing));
             P a=hip+right*(.091f*sign)+front*(sign*.022f*cosf(phase)*moving);
             P ankle{sign*(.096f+.023f*(1-moving)),.092f+moving*lift*(.1f+.04f*cosf(pi*swing)),local*moving+.052f*sign*(1-moving)};
+            if(driver){
+                float fold=clamp(sitting-duck*(sign<0?.69f:.16f),0.f,1.f);
+                ankle.z+=.326f*fold+.097f*duck;
+                ankle.y+=(.264f+lift)*fold+.102f*duck;
+            }
             // Ground the supporting leg before solving the knee, including on
             // sloped walkways. Keep the hips at the path's centre height.
             V soleAt=origin+(acrossPath*ankle.x+forward*(ankle.z+.047f))*scale;
@@ -147,6 +156,8 @@ struct Tailor {
             if(close)for(int j=0;j<3;j++)
                 pipe(ankle+front*(.065f+.014f*j)-right*.032f-up*(.012f*j),ankle+front*(.064f+.014f*j)+right*.032f-up*(.012f*j),.0033f,sole);
         }
+        // Tip the torso forward under the door rail as the outside foot lands.
+        auto topStart=mesh.vert.size();
         P chest=hip+P{sway*.44f,.402f+.004f*idle,.025f+.019f*moving};
         P neck=chest+P{0,.129f,.029f};
         float w=width*(coat?1.13f:1.f);
@@ -186,7 +197,7 @@ struct Tailor {
             pipe(hip+P{0,.193f,.145f},chest+front*.136f,.004f,line);
             pipe(chest+front*.136f,neck+front*.074f,.004f,line);
         }
-        bool packOn=!formal&&(id%3==1||id%7==3);
+        bool packOn=!driver&&!formal&&(id%3==1||id%7==3);
         if(packOn){
             P bag=chest-P{0,.079f,.174f};
             surface({{bag-up*.229f,.125f,.051f},{bag-up*.188f,.164f,.085f},
@@ -215,6 +226,21 @@ struct Tailor {
             if(rain){
                 elbow=shoulder+P{.054f,-.268f,.047f};
                 wrist=chest+P{.183f,-.045f+.007f*idle,.234f+.018f*gait};
+            }
+            if(driver){
+                // Reach for the inside pull when seated and the outer latch
+                // after stepping out. Solve the elbow between the two links.
+                P rest=shoulder+P{.025f*sign,-.237f,.386f};
+                wrist=wrist+(rest-wrist)*sitting;
+                float mix=sign<0?sitting:1-sitting;
+                V handle=driver->edge+(driver->hinge-driver->edge)*(.14f+.36f*sitting)-origin;
+                P target{dot(handle,acrossPath)/scale,.856f+lift,dot(handle,forward)/scale};
+                wrist=wrist+(target-wrist)*(driver->reach*mix);
+                P d=wrist-shoulder;
+                if(d.len()>.552f)wrist=shoulder+d.unit()*.552f;
+                d=wrist-shoulder;
+                P bend=cross(cross(d,P{.39f*sign,-1,-.71f}),d).unit();
+                elbow=(shoulder+wrist)*.5f+bend*sqrtf(max(.0001f,.28f*.28f-.25f*d.len()*d.len()));
             }
             P arm=elbow-shoulder,lower=wrist-elbow;
             if(tee){
@@ -317,6 +343,14 @@ struct Tailor {
             oval(neck,.114f,.08f,.104f,cover,14);
             oval(hip+P{.064f,.384f,.165f},.047f,.182f,.028f,cover,10);
         }
+        if(duck>.001f){
+            float c=cosf(duck*.54f),s=sinf(duck*.54f);
+            auto lean=[&](P v){return P{v.x,c*v.y-s*v.z,s*v.y+c*v.z};};
+            for(size_t j=topStart;j<mesh.vert.size();j++){
+                auto& v=mesh.vert[j];
+                v.p=hip+lean(v.p-hip);v.n=lean(v.n);
+            }
+        }
     }
 };
 }
@@ -326,20 +360,30 @@ void Renderer::pedestrians(const World& w,const Player& pl,float time){
     std::fill_n(frame.feet,16,XMFLOAT4{});
     int shoe=0;
     if(!w.live)return;
-    for(size_t i=0;i<w.crowd->count;i++){
-        auto& path=mobility::walks[i];
-        const auto& person=w.crowd->people[i];
+    auto& shopper=w.crowd->aisle.shopper;
+    auto& pose=shopper.pose;
+    for(size_t i=0;i<=w.crowd->count;i++){
+        bool driving=i==w.crowd->count;
+        if(driving&&(shopper.id<0||!pose.visible()||w.fleet[shopper.id].hidden))continue;
+        int id=driving?40+shopper.id:mobility::walks[i].id;
+        auto person=driving?mobility::Pedestrian{pose.p,pose.dir,pose.metres,pose.motion,pose.glance,pose.lookUp}
+                           :w.crowd->people[i];
         V p=person.p,dir=person.dir;
         float d=(p-pl.p).len();
         if(d>(economy?61:94))continue;
         V across=-dir.left();
-        float size=.92f+((path.id*19+7)%14)*.009f;
+        float size=driving?.936f+((id*7)%8)*.008f:.92f+((id*19+7)%14)*.009f;
         float cycles=person.distance/(1.305f*size);
         auto start=walkerMesh.vert.size();
         Tailor tailor{walkerMesh,d<13?14:d<38?9:6,d<14,{},w,p,across,dir,size};
-        tailor.person(path.id,cycles-floorf(cycles),person.motion,pl.weather,time,person.glance,person.lookUp);
+        if(driving){
+            tailor.driver=&pose;
+            tailor.lift=w.fleet[shopper.id].model>=2?.102f:0;
+        }
+        tailor.person(id,cycles-floorf(cycles),person.motion,pl.weather,time,person.glance,person.lookUp);
         float base=w.foot(p)+.002f;
         if(d<26&&shoe<16)for(P foot:tailor.heels){
+            if(shoe>=16||(driving&&pose.seat>.18f))break;
             V q=p+(across*foot.x+dir*foot.z)*size;
             if(foot.y<.114f&&pl.weather==2)steps.push_back({q,dir,1});
             frame.feet[shoe++]={q.x,q.z,clamp(1-(foot.y-.09f)*6.8f,.14f,1.f),(26-d)*.19f};

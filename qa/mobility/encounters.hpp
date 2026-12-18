@@ -60,6 +60,7 @@ inline bool encounter(World& w,int trial,float& gap,int& frames,bool residential
             V test=p.p;
             if(portal.push(test)&&(test-p.p).len()>.001f)good=false;
         }
+        if(a.shopper.id>=0&&a.shopper.pose.separation(p.p)<-.001f)good=false;
         if(a.owner>=0){
             auto& c=w.fleet[a.owner];
             gap=min(gap,personGap(c,p.p));

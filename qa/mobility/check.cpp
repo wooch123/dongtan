@@ -4,6 +4,7 @@
 #include "estate.hpp"
 #include "pilot.hpp"
 #include "encounters.hpp"
+#include "shopping.hpp"
 #include "gate-walk.hpp"
 #include <iostream>
 
@@ -147,6 +148,7 @@ int main(int argc,char** argv){
     for(const auto& door:places::pilotDoors(w))if(door.art==0||door.art==1)expected++;
     bool ok=audit.report()&&audit.visits==expected&&axleError<.02f&&failed==0&&lip<.01f&&!blocked&&!walkHits&&!red&&stops>0&&gap>=1.5f;
     ok&=parking.report();
+    ok&=mobility::parkingQA::shopping(w);
     ok&=gate.report();
     ok&=mobility::parkingQA::testArms(w);
     ok&=mobility::parkingQA::sweep(w,true);
