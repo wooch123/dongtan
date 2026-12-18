@@ -25,6 +25,19 @@ int bayCount(const Feature& f,float width){
     // intact, use narrower modules on the pilot's long shop windows.
     return max(1,int(width/(pilot(f)&&width>=14.f?5.65f:6.5f)));
 }
+bool highvillEntry(const Feature& f,int n){
+    if(f.name!="106-6"||n!=7)return false;
+    const auto* b=places::record(f);
+    return b&&b->south;
+}
+places::Front lobbyLayout(float bay){
+    auto front=places::layout(bay,-1,false,0);
+    front.left+=1.52f;
+    front.centre=(front.left+front.right)*.5f;
+    front.width=min(2.32f,front.right-front.left-.48f);
+    front.automatic=true;
+    return front;
+}
 bool shopfronts(const Feature& f,V c){
     if(places::record(f)||buildings::role(f)==buildings::Role::Mixed)return true;
     return f.id==3||(f.levels>2&&f.levels<16&&c.x<104&&c.x>-164&&c.z>-270);
@@ -62,7 +75,7 @@ void World::house(const Feature& f){
     const bool mixed=buildings::role(f)==buildings::Role::Mixed;
     const bool shops=shopfronts(f,c);
     const auto* blockData=places::record(f);
-    const auto portal=blockData&&blockData->south&&f.name=="107-2"?
+    const auto portal=blockData&&blockData->south&&(f.name=="107-2"||f.name=="106-6")?
         places::frontage(*this,f):pts.size();
     const auto e=places::elevation(f,shops);
     const float top=y+e.slab(e.base+1);
@@ -80,18 +93,32 @@ void World::house(const Feature& f){
         V a=pts[k],end=pts[(k+1)%pts.size()],u=(end-a).unit(),p=(a+end)*.5f,v=-u.left();
         float width=(a-end).len();
         if(width<.02f)continue;
-        select(p);block(a,end,.065f);roadMask(a,end,.25f,2,1.62f);
-        // Keep the full collision line above and the regular pier barriers
-        // below. Only the west bay of the surveyed north wall is recessed.
-        float omit=k==portal&&bayCount(f,width)==5?width/5:0.f;
-        face(p-u*(omit*.5f),u,width-omit,bottom-1.3f,y+e.first-bottom+1.3f,{color,id==1?BrickGrey:Panels});
-        if(omit)places::valleyPortal(*this,a+u*(width-omit*.5f),u,omit,bottom-1.3f,y+e.first);
+        select(p);roadMask(a,end,.25f,2,1.62f);
+        const int n=bayCount(f,width);
+        const float bay=width/n;
+        const bool recess=k==portal&&highvillEntry(f,n);
+        const Paint stone(color,id==1?BrickGrey:Panels);
+        if(recess){
+            // Split only the ground-floor wall at the existing common bay.
+            // Its directory stays street-side. Keep the upper footprint.
+            auto front=lobbyLayout(bay);
+            V left=p+u*front.left,right=p+u*front.right;
+            for(auto [l,r]:{std::pair{a,left},std::pair{right,end}}){
+                face((l+r)*.5f,u,(r-l).len(),bottom-1.3f,y+e.first-bottom+1.3f,stone);
+                block(l,r,.065f);
+            }
+            places::highvillReveal(*this,p,u,front,bottom-1.3f,y+e.first);
+        }else{
+            // Water Valley's stationary gate keeps its full collision line.
+            block(a,end,.065f);
+            float omit=k==portal&&f.name=="107-2"&&n==5?bay:0.f;
+            face(p-u*(omit*.5f),u,width-omit,bottom-1.3f,y+e.first-bottom+1.3f,stone);
+            if(omit)places::valleyPortal(*this,a+u*(width-omit*.5f),u,omit,bottom-1.3f,y+e.first);
+        }
         if(!shops||width<2.3f){
             if(width>5)wallSkin(id,p+v*.02f,u,width-.42f,2.7f,y+.54f,1,Tower,0xadb0b2);
             continue;
         }
-        const int n=bayCount(f,width);
-        const float bay=width/n;
         for(int j=0;j<n;++j){
             V q=a+u*((j+.5f)*bay);
             float floor=ground(q)+.036f;
@@ -100,7 +127,12 @@ void World::house(const Feature& f){
             else places::mounted(*this,pier,u,.32f,.44f,floor-.31f,4.92f,{color,Granite});
             block(pier,pier+v*.06f,.16f);
             V glass=q+v*.126f;
-            block(glass-u*(bay*.5f-.29f),glass+u*(bay*.5f-.12f),.093f);
+            if(recess&&j==n/2){
+                auto front=lobbyLayout(bay);
+                block(glass-u*(bay*.5f-.29f),glass+u*front.left,.093f);
+                glass=glass-v*places::highvillDepth;
+                block(glass+u*front.left,glass+u*front.right,.093f);
+            }else block(glass-u*(bay*.5f-.29f),glass+u*(bay*.5f-.12f),.093f);
         }
     }
     rng=saved;
@@ -163,13 +195,9 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
             unsigned variant=uint32_t(id)*713u+j*127u+uint32_t(k)*31u;
             auto front=places::layout(bay,market?3:label,display,variant);
             if(label==54)front.centre=0;
-            if(lobby){
-                front.left+=1.52f;
-                front.centre=(front.left+front.right)*.5f;
-                front.width=min(2.32f,front.right-front.left-.48f);
-                front.automatic=true;
-            }
-            positionDoor(w,q,u,front,label>=0);
+            if(lobby)front=lobbyLayout(bay);
+            float inset=lobby&&highvillEntry(f,n)?places::highvillDepth:0.f;
+            positionDoor(w,q-v*inset,u,front,label>=0);
             visit(ShopBay{q,u,bay,front,label,lobby,!display||j%2==0,variant,j,n,market,k==entrance});
         }
     }
@@ -287,7 +315,9 @@ static void glaze(World& w,const Feature& f){
                   label==0?P{.22f,.76f,1}:P{1,.712f,.47f});
         // Surveyed south awnings are part of their fascia, never a second canopy.
         bool awning=!study&&!south&&label<0&&!lobby&&!e.hotel&&bay>4.6f&&variant%7==0;
-        places::storefront(w,front,q,u,floor,label,params,trim,false,0,awning,false);
+        const bool recessed=lobby&&highvillEntry(f,count);
+        V glazing=recessed?q-v*places::highvillDepth:q;
+        places::storefront(w,front,glazing,u,floor,label,params,trim,false,0,awning,recessed);
         if(lobby){
             places::lobby(w,q,u,floor,front,*b);
             if(south)places::streetLobby(w,f,q,u,floor,front);

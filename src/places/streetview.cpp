@@ -25,13 +25,14 @@ constexpr Paint iron(0x262929,Steel),chrome(0xb0ada5,Steel),timber(0x78492e,Wood
 
 void board(World& w,V p,V u,float width,float y,float h,Header art){
     const auto& face=prints[art-Fire];
-    float factor=art==Number18||art==Parking?1.27f:art==Seafood||art==Pub?4.3f:8.8f;
+    float factor=art==Number18?2.48f:art==Parking?1.27f:art==Seafood||art==Pub?4.3f:8.8f;
     float text=min(width-.032f,h*factor);
     if(text<.1f)return;
     V v=-u.left(),side=u*(text*.5f);
     w.box(p-v*.039f,u,width,.078f,y,h,{face.paper,Panels});
-    V c=p+v*.006f;
-    float du=art==Number18||art==Parking?.104f:art==Seafood||art==Pub?.31f:
+    const bool corner=art<=Brunch||art==Number18||(art==Art&&v.z>.88f);
+    V c=p+v*(corner?.022f:.006f);
+    float du=art==Number18?.25f:art==Parking?.104f:art==Seafood||art==Pub?.31f:
              art==Fire||art==Valley||art==Chicken||art==Hair||art==Grill?.37f:
              art==Brunch||art==Cozy||art==Port?.79f:.57f;
     w.quad({c-side,y},{c+side,y},{c+side,y+h},{c-side,y+h},{uint32_t(art),Sign},
@@ -60,14 +61,55 @@ void shade(World& w,V q,V u,float span,float y,uint32_t rgb,bool stripes=false){
     }
 }
 
-// Treads are a shallow visual return on the wall side of the collision line.
-// They never jut out into the crosswalk, parking approach or the door strip.
-void deck(World& w,V p,V u,float span,float y){
-    V v=-u.left();
+// Fold the visible surface instead of putting dozens of narrow boxes
+// over a flat wall. The troughs end inside the backing at either end.
+void boards(World& w,V p,V u,float span,float y,float height,bool wood){
+    const V v=-u.left();
+    const int count=max(2,int(roundf(span/.21f)));
+    Paint seam=wood?Paint(0x482d22,Wood):iron;
+    auto sheet=[&](V a,V b,Paint m){
+        w.quad({a,y},{b,y},{b,y+height},{a,y+height},m);
+    };
+    for(int i=0;i<count;++i){
+        V a=p+u*(span*(float(i)/count-.5f)),b=p+u*(span*(float(i+1)/count-.5f));
+        V l=a+u*.018f+v*.024f,r=b-u*.018f+v*.024f;
+        sheet(a,l,seam);
+        sheet(l,r,wood?Paint(i%3?0x875437:0x774932,Wood):Paint(0x45433e,Steel));
+        sheet(r,b,seam);
+    }
+}
+
+// NN1 and NW2. Keep the awning profile, hem and side panels together at
+// all distances. Neither the piping nor the sign sits on the cloth.
+void cornerShade(World& w,V q,V u,float span,float y,bool wood){
+    const V v=-u.left(),root=q+v*.26f,lip=q+v*1.104f,s=u*(span*.5f);
+    Paint cloth(wood?0x694534:0x242725,Cloth),hem(wood?0xa37a55:0x575952,Cloth);
+    w.quad({lip-s,y+2.81f},{lip+s,y+2.81f},{root+s,y+3.19f},{root-s,y+3.19f},cloth);
+    w.face(lip,u,span,y+2.664f,.146f,cloth);
+    w.face(lip,u,span,y+2.626f,.038f,hem);
+    for(float side:{-1.f,1.f}){
+        V a=root+s*side,b=lip+s*side;
+        w.tri({a,y+3.19f},{b,y+2.81f},{a,y+2.81f},cloth);
+        w.box((a+b)*.5f-u*(side*.059f),u,.042f,.844f,y+2.746f,.064f,iron);
+    }
+}
+
+// The platform continues around the corner. Limit the shallow stepped
+// profile to the existing entrances and retain the old 27 cm envelope.
+void deck(World& w,V p,V u,float span,float y,float offset=0,float door=0){
+    const V v=-u.left();
+    auto rail=[&](float l,float r){
+        if(r-l<.04f)return;
+        V mid=p+u*((l+r)*.5f);
+        w.box(mid+v*.171f,u,r-l,.169f,y-.047f,.23f,timber);
+        w.box(mid+v*.185f,u,r-l,.168f,y+.183f,.044f,{0xa57650,Wood});
+    };
+    if(!door){rail(-span*.5f,span*.5f);return;}
+    rail(-span*.5f,offset-door*.5f);
+    rail(offset+door*.5f,span*.5f);
     for(int i=0;i<3;++i){
-        V q=p+v*(.245f-.042f*i);
-        w.box(q,u,span,.049f,y+.068f*i,.067f,timber);
-        w.face(q+v*.026f,u,span,y+.058f+.068f*i,.009f,trim);
+        V step=p+u*offset+v*(.237f-.064f*i);
+        w.box(step,u,door,.064f,y+.075f*i,.075f,i==1?timber:Paint(0x986747,Wood));
     }
 }
 
@@ -99,27 +141,22 @@ void glass(World& w,Front front,V q,V u,float floor,unsigned params,Header art,b
         w.face(base+v*.225f,u,.13f,floor+4.43f,.024f,gold);
     }
     if(art==Fire||art==Grill){
-        shade(w,mid,u,width,floor,art==Fire?0x624332:0x202420);
-        deck(w,mid,u,width,floor);
+        w.select(q);
+        cornerShade(w,mid,u,width,floor,art==Fire);
+        deck(w,mid,u,width,floor,front.centre-(front.left+front.right)*.5f,front.width);
         for(float side:{-1.f,1.f}){
             V at=mid+u*(side*(width*.5f-.193f));
             w.box(at+v*.155f,u,.328f,.193f,floor+.04f,3.061f,art==Fire?timber:iron);
-            for(int i=-2;i<=2;++i)
-                w.box(at+u*(i*.061f)+v*.254f,u,.024f,.017f,floor+.201f,2.871f,
-                      art==Fire?Paint(0x513326,Wood):Paint(0x504942,Steel));
+            boards(w,at+v*.239f,u,.328f,floor+.227f,2.838f,art==Fire);
         }
         if(art==Fire){
-            // Four white squares wrap around the timber corner.
-            int count=max(3,int(width/.162f));
-            for(int i=0;i<count;++i)
-                w.box(mid+u*(width*((i+.5f)/count-.5f))+v*.269f,u,.024f,.067f,
-                      floor+3.119f,1.377f,{0x563728,Wood});
+            boards(w,mid+v*.25f,u,width,floor+3.119f,1.377f,true);
             if(door){
                 float pitch=min(.89f,width*.215f);
                 for(int i=0;i<4;++i){
                     V point=mid+u*((i-1.5f)*pitch)+v*.38f;
                     w.box(point,u,pitch*.947f,.079f,floor+3.324f,.953f,{0xf5eee1,Panels});
-                    V s=u*(pitch*.45f),c=point+v*.046f;
+                    V s=u*(pitch*.45f),c=point+v*.062f;
                     w.quad({c-s,floor+3.46f},{c+s,floor+3.46f},{c+s,floor+4.15f},{c-s,floor+4.15f},
                            {uint32_t(Fire),Sign},60/896.f,58/256.f,(448+(i-1.5f)*74-30)/896.f,194/256.f);
                 }
@@ -144,8 +181,8 @@ void glass(World& w,Front front,V q,V u,float floor,unsigned params,Header art,b
             int n=max(1,int((r-l)/.43f));
             for(int i=0;i<n;++i)for(int row=0;row<3;++row){
                 V c=q+u*(l+(r-l)*(i+.5f)/n)+v*.214f;
-                w.face(c,u,.34f,floor+.68f+.31f*row,.271f,{0xe9e7d6,Plain});
-                w.face(c+v*.003f,u,.34f,floor+.87f+.31f*row,.075f,{row==1?0xb35139u:0x285d96u,Plain});
+                w.face(c,u,.34f,floor+.68f+.31f*row,.19f,{0xe9e7d6,Plain});
+                w.face(c,u,.34f,floor+.87f+.31f*row,.081f,{row==1?0xb35139u:0x285d96u,Plain});
             }
         }
     }else if(art==Port||art==Puff||art==Fish||art==Seafood||art==Pub){
@@ -245,7 +282,12 @@ void streetHeaders(Canvas& c){
         const auto& item=prints[tile-Fire];
         int x=tile%4*896,y=tile/4*256;
         c.rect(x,y,896,66,item.paper);
-        if(tile==Fire){
+        if(tile==Number18){
+            c.rect(x+338,y+6,220,54,item.ink);
+            c.rect(x+341,y+9,214,48,item.paper);
+            c.text(L"동탄중심상가1길",x+419,y+19,19,item.ink,true,700);
+            c.text(L"18",x+521,y+9,39,item.ink,true,850);
+        }else if(tile==Fire){
             const wchar_t* name=L"후대화로";
             for(int i=0;i<4;++i){
                 wchar_t glyph[]={name[i],0};
@@ -310,6 +352,9 @@ bool streetBay(World& w,const Feature& f,const Block& b,const Front& front,V q,V
             // exterior door or navigation target is assigned to the school.
             w.select(q);
             storefront(w,front,q,u,y,-1,params,0x475055,false,0,false,false);
+            // The glass helper ends on close fittings. Keep the 4B fascia
+            // with the opening and the adjacent address at every distance.
+            w.select(q);
             w.box(q+v*.131f,u,bay-.23f,.203f,y+3.12f,1.58f,iron);
             board(w,q+v*.354f,u,bay-.36f,y+3.337f,.98f,Art);
             return true;
@@ -326,10 +371,9 @@ bool streetBay(World& w,const Feature& f,const Block& b,const Front& front,V q,V
         if(!listed(b,Fire)||!listed(b,Agency)||!listed(b,Grill))return false;
         if(turn==0){
             w.box(q+v*.122f,u,bay-.04f,.21f,y-.08f,4.8f,timber);
-            shade(w,q,u,bay-.085f,y,0x624332);
+            cornerShade(w,q,u,bay-.085f,y,true);
             deck(w,q,u,bay-.085f,y);
-            for(int i=0;i<12;++i)
-                w.box(q+u*((i-5.5f)*bay/12)+v*.233f,u,.037f,.055f,y+.163f,4.56f,{0x4f3324,Wood});
+            boards(w,q+v*.223f,u,bay-.085f,y+.227f,4.49f,true);
         }
         else if(turn==1&&n==4){
             if(j==0)draw(Fire);
@@ -373,7 +417,7 @@ void streetLobby(World& w,const Feature& f,V q,V u,float y,const Front& front){
     w.select(q);
     // Sign return in front of the lobby's existing stone surround.
     if(f.name=="106-6"){
-        board(w,q+u*(front.left-.46f)+v*.353f,u,.614f,y+2.57f,.446f,Number18);
+        board(w,q+u*(front.left-.78f)+v*.312f,u,1.26f,y+2.534f,.494f,Number18);
     }else if(f.name=="107-2"){
         board(w,p+v*.456f,u,span*.937f,y+3.36f,.804f,Valley);
         V number=q+u*(front.left-.46f);
