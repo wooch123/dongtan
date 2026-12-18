@@ -51,6 +51,15 @@ Start-Process -FilePath .\DongtanPlus.exe -ArgumentList '--diagnose','--compact-
 - 정문에서 `build\motion.exe --gate-play --minutes=1 --probe-window --output-probe`를 `--phase9` 추가, 기본, 기본, `--phase9` 추가 순으로 반복해 봅니다. 실행 직후 출력된 `HUD file`과 `Output file`의 경로를 차례로 `python -B qa/hud_report.py --require-complete` 뒤에 넣으세요. 프로세스 번호가 재사용되기 전에 결과를 보관하세요. 단위 검사는 `python -B qa/test_hud_report.py`로 실행합니다.
 - 같은 제출 번호와 시각을 대조해 갱신한 프레임(`updated`)과 이전 표시를 재사용한 프레임(`reused`)을 나눕니다. CSV에는 전송한 줄 수와 그리기·전송 호출에 걸린 CPU 측 경과 시간(µs), 표식 삽입 전후와 입력 시작 시각을 기록합니다. 보고서의 시간 단위는 ms입니다. `transfer`에는 GPU 작업 완료까지 걸리는 시간이 전부 포함되지는 않습니다. `tag`는 검사 표식을 넣는 비용입니다. 표시 간격은 연속 번호 두 장 중 뒤쪽 프레임에 집계하며 누락된 표식을 건너뛰어 계산하지 않습니다. `--require-complete`는 양 끝을 포함해 표시 번호가 한 장이라도 빠지면 실패합니다.
 
+### 11차 시작 시차와 첫 문자 표시
+
+- 날씨·조명·방향·보행에 쓰는 문자를 첫 화면 준비 중에 미리 그립니다. 실제 첫 화면을 그릴 때 준비용 글자는 지워집니다. 로그의 `LOAD HUD labels ms`는 이 호출에 걸린 시간입니다. 준비 전후를 비교할 때는 `LOAD first view`부터 `LOAD first view ready`까지의 시간도 같이 확인합니다.
+- 약 120Hz의 주 모니터에서 첫 화면 주기를 바로 읽고 첫 제출 직후 측정한 시차가 +2.6ms를 넘으면, 처음 두 번에 한해 다음 프레임의 목표를 한 번에 최대 1ms 늦춥니다. 이때 게임의 첫 두 간격이 약 17.68ms까지 늘어날 수 있습니다. 음의 보정에는 기존 상한을 적용합니다. 나머지 초기 보정은 최대 0.25ms, 안정된 뒤에는 4프레임마다 최대 0.15ms입니다.
+- `--phase10`은 문자 준비와 처음 두 번의 보정을 10차 방식으로 되돌립니다. 검사 프로그램에만 있는 `--gradual-phase`는 문자 준비를 유지하고 보정 상한만 이전 방식으로 되돌립니다.
+- 특정 시차를 비교할 때는 `build\motion.exe --startup-gate --probe-window --output-probe --probe-phase-us=3500`을 실행합니다. 같은 명령에 `--gradual-phase`를 붙인 경우와 순서를 바꿔 반복하세요. 마이크로초 단위 정수 −4100부터 4100까지 지정할 수 있습니다. `Target phase us`와 실제 관측한 `Initial phase error`(ms)를 대조합니다.
+- 이 옵션을 지정한 경우에만 검사 프로그램이 첫 입력 **전**에 한 화면 주기 이내로 시작 시각을 맞춥니다. 첫 입력 이후에는 120장을 모두 측정합니다. 시차를 맞춘 실행과 자연스러운 첫 실행은 따로 기록합니다. 첫 실행 판정이나 `--simulate-clock-miss`에는 이 옵션을 사용하지 않습니다.
+- `build\motion.exe --gate-play --minutes=1 --probe-window --output-probe --rapid-sky`에서 2초마다 날씨를, 6초마다 조명도 함께 바꿉니다. 첫 동시 전환은 약 361번째 프레임입니다. 일반 속도에서 처음 두 동시 전환을 관측하려면 `--rapid-sky`를 빼고 `--minutes=3`으로 실행합니다.
+
 ## 단지 입구와 날씨 전환 비교
 
 - `qa\motion.cmd --gate-play --minutes=2 --rapid-sky`로 2분 동안 같은 길을 걸으며 날씨와 조명을 자주 전환합니다. `--rapid-sky` 대신 `--fixed-sky`를 넣으면 두 조건을 고정합니다. 전환 직후 12프레임 중 가장 긴 간격과 25ms 초과 횟수를 함께 확인합니다.

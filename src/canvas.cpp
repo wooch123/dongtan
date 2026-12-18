@@ -28,6 +28,13 @@ void Canvas::text(const wchar_t* txt,int x,int y,int size,int c,bool centered,in
     SetTextColor(dc,rgb(c));SetTextAlign(dc,centered?TA_CENTER:TA_LEFT);
     TextOutW(dc,x,y,txt,lstrlenW(txt));SelectObject(dc,save);DeleteObject(f);
 }
+// Populate the first-use glyphs for weather, lighting, pace and heading
+// while the initial view is loading. The first full HUD clears this DIB.
+void Canvas::prepareLabels(){
+    text(L"맑음 비 눈 낮 해 질 녘 초저녁 0123456789 FPS",8,8,16,0xffffff);
+    text(L"걷기 달리기 북동남서 0123456789° · 중심에서 m",8,32,14,0xffffff);
+    GdiFlush();
+}
 void Canvas::hud(const World& world,const Player& pl,bool map,bool paused,bool help,bool silent,HudUpdate update){
     if(map||paused||h<=topRows+bottomRows)update=HudUpdate::Full;
     auto visibleRows=[&](auto visit){

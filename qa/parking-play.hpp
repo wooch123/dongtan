@@ -1,4 +1,5 @@
 #pragma once
+#include <optional>
 #include "south-walk.hpp"
 #include "presentation.hpp"
 
@@ -43,9 +44,32 @@ inline HRESULT WINAPI skipOpeningClock(HWND wnd,DWM_TIMING_INFO* data){
     return DwmGetCompositionTimingInfo(wnd,data);
 }
 
+// QA-only. Start within one refresh of the requested offset, before
+// timing the first input. Keep the real DWM samples and all 120 frames.
+inline bool positionProbe(const Pacer& cap,int us){
+    if(cap.timing.refreshes!=2)return false;
+    std::cout<<"Target phase us "<<us<<std::endl;
+    DWM_TIMING_INFO f{};f.cbSize=sizeof f;
+    LARGE_INTEGER hz{},q{};
+    if(FAILED(DwmGetCompositionTimingInfo(nullptr,&f))||!f.qpcVBlank||
+       !QueryPerformanceFrequency(&hz)||hz.QuadPart<=0||!QueryPerformanceCounter(&q))return false;
+    auto tick=static_cast<LONGLONG>(f.qpcRefreshPeriod);
+    auto delta=static_cast<LONGLONG>(f.qpcVBlank)-q.QuadPart;
+    if(DisplayTiming::choose(tick*1e9/hz.QuadPart).refreshes!=2||
+       std::abs(delta)>hz.QuadPart/10)return false;
+    auto ahead=delta+llround(tick*cap.timing.phase(cap.previous)-us*1e-6*hz.QuadPart);
+    auto target=q.QuadPart+(ahead%tick+tick)%tick;
+    while(q.QuadPart<target){
+        YieldProcessor();
+        if(!QueryPerformanceCounter(&q))return false;
+    }
+    return true;
+}
+
 // Exercise the same App::tick, presentation, diagnostics and 60 Hz timer
 // as play. No cursor capture or injected desktop input.
-inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthWalk* south,bool firstOnly=false,bool driver=false,bool audio=false,int interval=20){
+inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthWalk* south,bool firstOnly=false,
+                        bool driver=false,bool audio=false,int interval=20,std::optional<int> probePhase={}){
     using namespace mobility;
     using Phase=ParkingPhase;
     auto& p=app.player; auto& w=app.world; auto& aisle=residential?w.crowd->gate:w.crowd->aisle;
@@ -116,6 +140,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     double worst=0,slowest=1000;
     const bool simulate=wcsstr(GetCommandLineW(),L"--simulate-clock-miss")!=nullptr;
     Pacer cap(hidden?nullptr:&app.gpu,simulate?skipOpeningClock:DwmGetCompositionTimingInfo);
+    if(wcsstr(GetCommandLineW(),L"--gradual-phase"))cap.quickPhase=false;
     // Delay only the retry in the control. Leave HUD and rendering identical.
     const bool delayRetry=simulate&&wcsstr(GetCommandLineW(),L"--delay-retry");
     if(delayRetry)cap.retry.remaining=0;
@@ -123,6 +148,10 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     bool lastSync=false;
     char target[160]{};cap.describe(target);logbook.event(target);
     std::cout<<target<<std::endl;
+    if(probePhase&&!positionProbe(cap,*probePhase)){
+        std::cerr<<"A phase trial needs the primary display running at about 120 Hz\n";
+        return false;
+    }
     cap.next=Clock::now();
     vector<double> lates;lates.reserve(size_t(minutes)*3650);
     double spinTotal=0;
@@ -321,6 +350,10 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
              <<" mean_spin "<<spinTotal/lates.size()<<"\n";
     if(!hidden)display.report();
     if(monitor&&!probe.report())return false;
+    if(probePhase&&(firstTrim!=1||synced!=120||cap.timing.refreshes!=2)){
+        std::cerr<<"A phase trial needs uninterrupted display timing for all 120 frames\n";
+        return false;
+    }
     if(simulate){
         const size_t expected=cap.quickRetry&&!delayRetry?3:32;
         if(cap.opening!=Pacer::ClockRead::Missing||forcedMisses!=2||firstSync!=expected||firstTrim+1!=firstSync||

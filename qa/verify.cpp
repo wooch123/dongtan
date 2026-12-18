@@ -202,6 +202,7 @@ static bool hudUpdates(int w,int h){
     const bool silent=gpu.silent,live=app.world.live;
     app.world.live=false;
     Canvas full(gpu.canvas->w,gpu.canvas->h);
+    if(gpu.reuseHelp&&!wcsstr(GetCommandLineW(),L"--phase10"))gpu.canvas->prepareLabels();
     int count=0,errors=0;
     float t=20;
     auto draw=[&](bool bands,bool map=false,bool paused=false,bool help=false,bool retained=false){
@@ -245,6 +246,12 @@ static bool hudUpdates(int w,int h){
     if(gpu.work.hudRows)++errors;
     draw(true);
     draw(true,false,false,false,true);
+    // Compare all weather and light labels with a fresh full repaint.
+    for(int sky=0;sky<9;++sky){
+        p.weather=sky%3;p.seasonLight=sky/3;
+        p.yaw=sky*.8f;p.fps=sky%2?59.94f:0.f;
+        draw(true,false,false,false,true);
+    }
     gpu.silent=silent;app.world.live=live;app.world.lastTime=-1;
     std::cout<<"HUD pixels "<<w<<"x"<<h<<" compared "<<count<<" errors "<<errors<<"\n";
     return !errors;

@@ -24,6 +24,7 @@ struct Canvas {
     void text(const wchar_t* txt,int x,int y,int size,int c,bool centered=false,int weight=600);
     void signs();
     void chart(const World&);
+    void prepareLabels();
     // The walking overlay ends at y=132; help starts at h-82. Include room
     // for glyphs and decorations. Keep the same row limits for GPU copies.
     static constexpr int topRows=160,bottomRows=100;

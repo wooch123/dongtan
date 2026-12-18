@@ -40,11 +40,18 @@ struct DisplayTiming {
         // the target, keep the normal gradual corrections from frame 1.
         return refreshes==2&&std::abs(errorNs)>period.count()/8.;
     }
-    Ns trim(double delta,bool previous=false,bool acquiring=false)const{
+    static constexpr unsigned acquisitionFrames=18;
+    Ns trim(double delta,bool previous=false,unsigned remaining=0,double openingMs=0.)const{
         // A half-refresh of initial error at 120 Hz takes up to 112 frames
         // to correct at 150 us every fourth frame. Shorten only acquisition.
-        double limit=acquiring&&refreshes==2&&!previous?250000.:150000.;
-        return Ns(llround(clamp(phaseError(delta,previous),-limit,limit)));
+        double error=phaseError(delta,previous);
+        const bool acquiring=remaining&&refreshes==2&&!previous;
+        double limit=acquiring?250000.:150000.;
+        // At a large positive offset, a slow approach can straddle the
+        // composition deadline for several frames. Only advance the target
+        // by up to 1 ms on the first two corrections, never on a sign flip.
+        if(acquiring&&remaining>acquisitionFrames-2&&openingMs>2.6&&error>0)limit=1e6;
+        return Ns(llround(clamp(error,-limit,limit)));
     }
 };
 static bool previousPacing(){
@@ -115,6 +122,7 @@ struct Pacer {
     ClockRead opening=ClockRead::Skipped;
     const bool quickRetry=fastStart&&!wcsstr(GetCommandLineW(),L"--phase8")&&
                           !wcsstr(GetCommandLineW(),L"--phase9");
+    bool quickPhase=quickRetry&&!wcsstr(GetCommandLineW(),L"--phase10");
     explicit Pacer(Renderer* r=nullptr,QueryClock query=DwmGetCompositionTimingInfo):queryClock(query){
         SYSTEM_POWER_STATUS power{};
         guard.start(!previous&&timer&&GetSystemPowerStatus(&power)&&
@@ -159,10 +167,10 @@ struct Pacer {
                 if(!sampled){
                     auto error=timing.phaseError(delta,previous);
                     initialErrorMs=error*1e-6;
-                    if(fastStart&&timing.largeOffset(error))acquire=18;
+                    if(fastStart&&timing.largeOffset(error))acquire=DisplayTiming::acquisitionFrames;
                     sampled=true;
                 }
-                next+=timing.trim(delta,previous,acquire!=0);
+                next+=timing.trim(delta,previous,acquire,quickPhase?initialErrorMs:0.);
             }
         }
         return status;
@@ -176,6 +184,7 @@ struct Pacer {
     Pacer& operator=(const Pacer&)=delete;
     void suspend(){
         poll=0;
+        quickPhase=false;
         if(output)output->syncInterval=0;
         if(raised&&SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_NORMAL)){
             raised=false;
@@ -191,7 +200,9 @@ struct Pacer {
                 raised=SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_ABOVE_NORMAL)!=0;
         }
         if(output&&!poll){
+            if(opening!=ClockRead::Ready)quickPhase=false;
             const bool missing=alignDisplay()==ClockRead::Missing;
+            if(!sampled)quickPhase=false;
             if(acquire&&timing.refreshes==2){
                 --acquire;
                 poll=acquire?1:4;
@@ -366,6 +377,13 @@ struct App {
     }
     void prepareView(){
         logbook.event("LOAD first view");
+        if(gpu.uiKey<0&&gpu.reuseHelp&&!wcsstr(GetCommandLineW(),L"--phase10")){
+            const auto start=Clock::now();
+            gpu.canvas->prepareLabels();
+            char line[80];
+            sprintf_s(line,"LOAD HUD labels ms=%.3f",std::chrono::duration<double,std::milli>(Clock::now()-start).count());
+            logbook.event(line);
+        }
         // Preload the movement HUD and the second dynamic upload while
         // loading. No presentation, player motion or simulation time
         // elapses between this view and the real starting pose.
