@@ -96,10 +96,15 @@ struct WakeTrial {
     }
 };
 
+struct ProbeOptions {
+    bool monitor=false,afterShow=false,forceLate=false;
+    std::optional<int> phase;
+};
+
 // Exercise the same App::tick, presentation, diagnostics and 60 Hz timer
 // as play. No cursor capture or injected desktop input.
 inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthWalk* south,bool firstOnly=false,
-                        bool driver=false,bool audio=false,int interval=20,std::optional<int> probePhase={}){
+                        bool driver=false,bool audio=false,int interval=20,ProbeOptions options={}){
     using namespace mobility;
     using Phase=ParkingPhase;
     auto& p=app.player; auto& w=app.world; auto& aisle=residential?w.crowd->gate:w.crowd->aisle;
@@ -129,6 +134,12 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         if(!app.sound.start())return false;
         app.gpu.silent=app.muted=false;
     }
+    const auto& [monitor,afterShow,forceLate,probePhase]=options;
+    OutputProbe probe;
+    if(monitor&&!afterShow){
+        auto hr=probe.prepare(app.gpu);
+        if(FAILED(hr)){std::cerr<<"Probe preparation failed "<<std::hex<<hr<<"\n";return false;}
+    }
     app.prepareView();
     if(!hidden){
         if(GetWindowLongPtr(wnd,GWL_EXSTYLE)&WS_EX_TOPMOST){
@@ -136,6 +147,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
                          SWP_NOACTIVATE|SWP_NOSIZE);
         }
         showPlayWindow(wnd,SW_SHOWNOACTIVATE);
+        if(monitor)QueryPerformanceCounter(&probe.shown);
     }
     std::cout<<(driver?"Market visit ":residential?"Estate gate ":south?"South shops ":"Lot 2 ")<<(hidden?"hidden":"visible")<<" "<<app.gpu.width<<"x"<<app.gpu.height
              <<(firstOnly?" frames ":" minutes ")<<(firstOnly?120:minutes)<<" auto quality, "<<(audio?"sound on":"muted")<<std::endl;
@@ -154,8 +166,6 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
                      {lot2::walkX,-14.74f}};
     int frames=0,minute=0,late=0;
     Presentation display;
-    OutputProbe probe;
-    bool monitor=!hidden&&wcsstr(GetCommandLineW(),L"--output-probe");
     if(monitor){
         auto hr=probe.open(app.gpu,minutes);
         if(FAILED(hr)){std::cerr<<"Probe setup failed "<<std::hex<<hr<<"\n";return false;}
@@ -169,7 +179,6 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     uint64_t triangles=0,culled=0;
     double worst=0,slowest=1000;
     const bool simulate=wcsstr(GetCommandLineW(),L"--simulate-clock-miss")!=nullptr;
-    const bool forceLate=wcsstr(GetCommandLineW(),L"--simulate-late-wake")!=nullptr;
     WakeTrial trial;
     if(forceLate)logbook.event("QA synthetic late wake");
     Pacer cap(hidden?nullptr:&app.gpu,simulate?skipOpeningClock:DwmGetCompositionTimingInfo);
@@ -386,7 +395,10 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
              <<" over1 "<<lates.end()-std::upper_bound(lates.begin(),lates.end(),1.)
              <<" mean_spin "<<spinTotal/lates.size()<<"\n";
     if(!hidden)display.report();
-    if(monitor&&!probe.report())return false;
+    if(monitor){
+        std::cout<<"Output preparation "<<(afterShow?"after-show":"before-view")<<"\n";
+        if(!probe.report(firstOnly))return false;
+    }
     if(forceLate&&(!trial.report()||synced!=gaps.size()||changes))return false;
     if(probePhase&&(firstTrim!=1||synced!=120||cap.timing.refreshes!=2)){
         std::cerr<<"A phase trial needs uninterrupted display timing for all 120 frames\n";

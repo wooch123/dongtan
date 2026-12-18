@@ -27,6 +27,7 @@ struct OutputProbe {
     UINT obscured=0,invalid=0,updates=0,repeats=0;
     Renderer* owner=nullptr;
     HWND window{};
+    LARGE_INTEGER shown{};
     POINT at{};
     DXGI_OUTPUT_DESC screen{};
     ComPtr<ID3D11Device> dev;
@@ -68,6 +69,24 @@ struct OutputProbe {
         encode(0,pixels);
         return !decode(pixels,id);
     }
+    // Creating a second device and starting duplication just before the
+    // first input can disturb composition. Allocate during loading, but
+    // don't read any pixels until our window owns the entire tag.
+    HRESULT prepare(Renderer& r){
+        ComPtr<IDXGIOutput> monitor;
+        ComPtr<IDXGIOutput1> source;
+        ComPtr<IDXGIAdapter> card;
+        HRESULT hr=r.swap->GetContainingOutput(&monitor);
+        if(FAILED(hr)||FAILED(hr=monitor->GetDesc(&screen))||FAILED(hr=monitor.As(&source))||
+           FAILED(hr=monitor->GetParent(IID_PPV_ARGS(&card))))return hr;
+        if(screen.Rotation!=DXGI_MODE_ROTATION_IDENTITY)return DXGI_ERROR_UNSUPPORTED;
+        if(FAILED(hr=D3D11CreateDevice(card.Get(),D3D_DRIVER_TYPE_UNKNOWN,nullptr,0,nullptr,0,D3D11_SDK_VERSION,
+                  &dev,nullptr,&ctx)))return hr;
+        if(FAILED(hr=source->DuplicateOutput(dev.Get(),&output)))return hr;
+        D3D11_TEXTURE2D_DESC d{};d.Width=N;d.Height=d.MipLevels=d.ArraySize=d.SampleDesc.Count=1;
+        d.Format=DXGI_FORMAT_B8G8R8A8_UNORM;d.CPUAccessFlags=D3D11_CPU_ACCESS_READ;d.Usage=D3D11_USAGE_STAGING;
+        return dev->CreateTexture2D(&d,nullptr,&tag);
+    }
     HRESULT open(Renderer& r,int minutes){
         window=r.window;
         for(int row=0;row<5;row++){
@@ -81,20 +100,13 @@ struct OutputProbe {
         }
         at={X,Y};
         if(X<0||Y<0||X+N>r.width||Y>=r.height||!ClientToScreen(window,&at)||!ownsTag())return DXGI_ERROR_NOT_CURRENTLY_AVAILABLE;
-        ComPtr<IDXGIOutput> monitor;
-        ComPtr<IDXGIOutput1> source;
-        ComPtr<IDXGIAdapter> card;
-        HRESULT hr=r.swap->GetContainingOutput(&monitor);
-        if(FAILED(hr)||FAILED(hr=monitor->GetDesc(&screen))||FAILED(hr=monitor.As(&source))||
-           FAILED(hr=monitor->GetParent(IID_PPV_ARGS(&card))))return hr;
-        if(screen.Rotation!=DXGI_MODE_ROTATION_IDENTITY||!PtInRect(&screen.DesktopCoordinates,at)||
-           at.x+N>screen.DesktopCoordinates.right)return DXGI_ERROR_UNSUPPORTED;
-        if(FAILED(hr=D3D11CreateDevice(card.Get(),D3D_DRIVER_TYPE_UNKNOWN,nullptr,0,nullptr,0,D3D11_SDK_VERSION,
-                  &dev,nullptr,&ctx)))return hr;
-        if(FAILED(hr=source->DuplicateOutput(dev.Get(),&output)))return hr;
-        D3D11_TEXTURE2D_DESC d{};d.Width=N;d.Height=d.MipLevels=d.ArraySize=d.SampleDesc.Count=1;
-        d.Format=DXGI_FORMAT_B8G8R8A8_UNORM;d.CPUAccessFlags=D3D11_CPU_ACCESS_READ;d.Usage=D3D11_USAGE_STAGING;
-        if(FAILED(hr=dev->CreateTexture2D(&d,nullptr,&tag)))return hr;
+        if(!output){
+            auto hr=prepare(r);
+            if(FAILED(hr))return hr;
+        }
+        if(!shown.QuadPart||MonitorFromWindow(window,MONITOR_DEFAULTTONULL)!=screen.Monitor||
+           !PtInRect(&screen.DesktopCoordinates,at)||at.x+N>screen.DesktopCoordinates.right)
+            return DXGI_ERROR_NOT_CURRENTLY_AVAILABLE;
         samples.reserve(size_t(minutes)*3650);input.reserve(size_t(minutes)*3650);
         submit.clear();submit.reserve(size_t(minutes)*3650);
         painting.clear();painting.reserve(size_t(minutes)*3650);
@@ -111,7 +123,8 @@ struct OutputProbe {
             HRESULT hr=output->AcquireNextFrame(12,&info,&frame);
             if(hr==DXGI_ERROR_WAIT_TIMEOUT)continue;
             if(FAILED(hr)){error=hr;break;}
-            if(info.LastPresentTime.QuadPart){
+            // A queued desktop update may predate this visible window.
+            if(info.LastPresentTime.QuadPart>shown.QuadPart){
                 ++updates;
                 ComPtr<ID3D11Texture2D> image;
                 if(!ownsTag())++obscured;
@@ -134,7 +147,7 @@ struct OutputProbe {
     }
     void join(){stop=true;if(observer.joinable())observer.join();}
     ~OutputProbe(){if(owner)owner->frameTag=nullptr;join();}
-    bool report(){
+    bool report(bool startup){
         owner->frameTag=nullptr;
         Sleep(48);join();
         LARGE_INTEGER hz{};QueryPerformanceFrequency(&hz);
@@ -142,6 +155,7 @@ struct OutputProbe {
         std::ofstream trace(path);
         std::cout<<"Output file "<<path<<"\n";
         if(painting.size()!=issued||input.size()!=issued||submit.size()!=issued)return false;
+        if(!input.empty())std::cout<<"Output show to input "<<1000.*(input.front()-shown.QuadPart)/hz.QuadPart<<" ms\n";
         auto hudPath="logs/hud-"+std::to_string(GetCurrentProcessId())+".csv";
         std::ofstream hud(hudPath);
         hud<<"id,rows,paint_us,transfer_us,tag_start_qpc,submit_qpc,input_qpc,frequency\n";
@@ -182,6 +196,13 @@ struct OutputProbe {
                  <<" same "<<repeats<<" obscured "<<obscured<<" invalid "<<invalid<<" coalesced "<<coalesced
                  <<" backwards "<<backwards<<" error "<<std::hex<<error<<std::dec<<"\n";
         trace.flush();
+        if(samples.size()>=2&&samples[0].id==1&&samples[1].id==2)
+            std::cout<<"Output first pair "<<1000.*(samples[1].time-samples[0].time)/hz.QuadPart<<" ms\n";
+        else std::cout<<"Output first pair unavailable\n";
+        if(startup&&(issued!=120||samples.size()!=issued||samples.front().id!=1||lost)){
+            std::cerr<<"Incomplete startup output. All 120 markers are required.\n";
+            return false;
+        }
         if(intervals.empty()||latency.empty())return false;
         auto delay=[](const char* label,vector<double>& times){
             std::sort(times.begin(),times.end());

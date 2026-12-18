@@ -94,7 +94,9 @@ int main(int argc,char** argv){
     bool play=flag("--corner-play"),estates=flag("--estates"),closeups=flag("--closeups");
     bool gate=flag("--gate-play"),south=flag("--south-play"),startup=flag("--startup-play");
     bool firstSouth=flag("--startup-south"),firstGate=flag("--startup-gate"),driver=flag("--driver-play");
-    std::optional<int> probePhase;
+    ProbeOptions probeOptions{flag("--output-probe"),flag("--probe-after-show"),flag("--simulate-late-wake"),{}};
+    if(probeOptions.afterShow&&!probeOptions.monitor)return 2;
+    auto& probePhase=probeOptions.phase;
     for(int i=1;i<argc;++i){
         std::string_view arg=argv[i];
         constexpr std::string_view option="--probe-phase-us=";
@@ -120,14 +122,14 @@ int main(int argc,char** argv){
     bool fixed=flag("--fixed-sky"),rapid=flag("--rapid-sky");
     if((fixed&&rapid)||((fixed||rapid)&&!gate))return 2;
     bool parking=flag("--parking-play")||gate||south||startup||driver;
-    if(flag("--probe-window")&&(!flag("--output-probe")||flag("--test-strip")))return 2;
-    if((flag("--output-probe")||pinned)&&(!parking||startup||play||flag("--hidden")))return 2;
+    if(flag("--probe-window")&&(!probeOptions.monitor||flag("--test-strip")))return 2;
+    if((probeOptions.monitor||pinned)&&(!parking||startup||play||flag("--hidden")))return 2;
     if(exercise&&(!fromFirst||!memory||!estates||closeups||play||parking))return 2;
     if((driver&&(gate||south||startup))||(gate&&south)||(startup&&(south||gate)))return 2;
     int minutes=10;
     for(int i=1;i<argc;i++)if(std::string(argv[i]).starts_with("--minutes="))minutes=atoi(argv[i]+10);
     if(minutes<1||minutes>480)return 2;
-    if(flag("--simulate-late-wake")&&(!gate||!fixed||minutes!=1||firstGate||flag("--fixed-60")||
+    if(probeOptions.forceLate&&(!gate||!fixed||minutes!=1||firstGate||flag("--fixed-60")||
         !flag("--probe-window")||play||flag("--parking-play")))return 2;
     if(firstGate)minutes=1;
     const char* test=driver?"driver-play":startup?"startup-play":gate?"gate-play":south?"south-play":parking?"parking-play":"corner-play";
@@ -147,7 +149,7 @@ int main(int argc,char** argv){
              <<(app.gpu.startupUsage<0?-1:app.gpu.startupUsage/1048576)<<"\n";
     if(play||parking){
         bool success=startup?startupPlay():parking?
-            parkingPlay(wnd,minutes,flag("--hidden"),gate,south?&shops:nullptr,firstSouth||firstGate,driver,flag("--sound"),fixed?0:rapid?2:20,probePhase):cornerPlay(wnd);
+            parkingPlay(wnd,minutes,flag("--hidden"),gate,south?&shops:nullptr,firstSouth||firstGate,driver,flag("--sound"),fixed?0:rapid?2:20,probeOptions):cornerPlay(wnd);
         app.sound.close();logbook.finish(!success);
         if(IsWindow(wnd))DestroyWindow(wnd);
         CoUninitialize();

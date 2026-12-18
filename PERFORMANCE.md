@@ -51,6 +51,13 @@ Start-Process -FilePath .\DongtanPlus.exe -ArgumentList '--diagnose','--compact-
 - 정문에서 `build\motion.exe --gate-play --minutes=1 --probe-window --output-probe`를 `--phase9` 추가, 기본, 기본, `--phase9` 추가 순으로 반복해 봅니다. 실행 직후 출력된 `HUD file`과 `Output file`의 경로를 차례로 `python -B qa/hud_report.py --require-complete` 뒤에 넣으세요. 프로세스 번호가 재사용되기 전에 결과를 보관하세요. 단위 검사는 `python -B qa/test_hud_report.py`로 실행합니다.
 - 같은 제출 번호와 시각을 대조해 갱신한 프레임(`updated`)과 이전 표시를 재사용한 프레임(`reused`)을 나눕니다. CSV에는 전송한 줄 수와 그리기·전송 호출에 걸린 CPU 측 경과 시간(µs), 표식 삽입 전후와 입력 시작 시각을 기록합니다. 보고서의 시간 단위는 ms입니다. `transfer`에는 GPU 작업 완료까지 걸리는 시간이 전부 포함되지는 않습니다. `tag`는 검사 표식을 넣는 비용입니다. 표시 간격은 연속 번호 두 장 중 뒤쪽 프레임에 집계하며 누락된 표식을 건너뛰어 계산하지 않습니다. `--require-complete`는 양 끝을 포함해 표시 번호가 한 장이라도 빠지면 실패합니다.
 
+### 첫 두 화면에서 계측 영향 확인
+
+- `--output-probe`는 검사 전용 그래픽 장치와 바탕화면 복제 기능을 첫 장면을 그리기 전에 준비합니다. 측정 스레드는 창이 보이고 표식 위치가 확인된 다음에 시작합니다. 창이 보이기 전의 갱신은 읽지 않습니다. 게임 실행 파일에는 이 측정 기능이 없습니다.
+- 같은 명령에 `--probe-after-show`를 추가하면 기존처럼 창을 연 다음에 측정 장치를 준비합니다. 두 조건을 번갈아 실행해 `Output preparation`의 `before-view`와 `after-show`를 따로 집계합니다. 두 조건 모두 첫 입력부터 기록하며, 게임과 검사에 추가 대기나 준비용 입력을 넣지 않습니다.
+- `Output show to input`은 창 표시 함수가 끝난 시각부터 첫 자동 입력까지, `Output first pair`는 표식 1번에서 2번까지의 바탕화면 표시 간격입니다. 단위는 ms입니다. 시작 시각을 지정한 경우 첫 값에는 그 시각을 맞추는 시간도 포함됩니다. `--startup-gate`와 `--startup-south`의 표식 검사에서는 120개 번호가 모두 있어야 통과합니다.
+- 계측 준비 순서에 따라 첫 표시 간격이 달라질 수 있습니다. 이 차이만으로 게임 실행 파일의 성능이 달라졌다고 판단할 수 없습니다. 첫 간격과 이후 118개 간격을 나눠 확인합니다.
+
 ### 11차 시작 시차와 첫 문자 표시
 
 - 날씨·조명·방향·보행에 쓰는 문자를 첫 화면 준비 중에 미리 그립니다. 실제 첫 화면을 그릴 때 준비용 글자는 지워집니다. 로그의 `LOAD HUD labels ms`는 이 호출에 걸린 시간입니다. 준비 전후를 비교할 때는 `LOAD first view`부터 `LOAD first view ready`까지의 시간도 같이 확인합니다.
