@@ -200,7 +200,7 @@ void upperWalls(World& w,const Feature& f,const Elevation& e,V centre,float y,ui
     }else if(buildings::role(f)!=buildings::Role::Mixed)roofPlant(w,f,centre,ledge);
 }
 
-void lobby(World& w,V q,V u,float floor,const Front& front,const Block& b){
+void lobby(World& w,V q,V u,float floor,const Front& front,const Block& b,bool valley){
     V v=-u.left();
     const Paint brass(b.form==Form::Office?0x96a9b1u:0xb59870u,Steel);
     const Paint ink(b.form==Form::Hotel?0x433a36u:0x242a30u,Steel);
@@ -213,8 +213,11 @@ void lobby(World& w,V q,V u,float floor,const Front& front,const Block& b){
     w.box(pier+v*.24f,u,1.40f,.08f,floor+.54f,1.94f,ink);
     w.box(centre+v*.57f,u,span,.94f,floor+3.05f,.13f,ink);
     w.box(centre+v*1.04f,u,span,.038f,floor+3.05f,.125f,brass);
-    w.box(centre+v*.37f,u,span*.95f,.08f,floor+3.41f,.70f,ink);
-    plaque(w,centre+v*.417f,u,span*.925f,floor+3.43f,.66f,b.title);
+    // Water Valley's gold fascia in streetLobby replaces this title.
+    if(!valley){
+        w.box(centre+v*.37f,u,span*.95f,.08f,floor+3.41f,.70f,ink);
+        plaque(w,centre+v*.417f,u,span*.925f,floor+3.43f,.66f,b.title);
+    }
     w.select(q,1);
     for(float side:{-1.f,1.f}){
         w.box(pier+v*.28f+u*(side*.697f),u,.027f,.052f,floor+.54f,1.94f,brass);
@@ -239,9 +242,11 @@ void lobby(World& w,V q,V u,float floor,const Front& front,const Block& b){
     w.box(pier+v*.29f,u,1.32f,.03f,floor+2.404f,.021f,{0xffca88,Illuminated});
     // A two-sided building marker, not a claim about a tenant's sign position.
     V blade=pier+v*1.03f;
+    if(valley)w.select(q);
     w.box(blade,v,1.32f,.115f,floor+3.52f,.39f,ink);
     for(float side:{-1.f,1.f})
-        plaque(w,blade+u*(side*.062f),-v*side,1.26f,floor+3.55f,.33f,b.title);
+        plaque(w,blade+u*(side*(valley?.0795f:.062f)),-v*side,valley?1.216f:1.26f,
+               floor+3.55f,.33f,b.title);
     for(float y:{3.58f,3.84f})w.box(pier+v*.23f,v,.55f,.08f,floor+y,.041f,brass);
 }
 }

@@ -27,7 +27,8 @@ struct Canvas {
     // The walking overlay ends at y=132; help starts at h-82. Include room
     // for glyphs and decorations. Keep the same row limits for GPU copies.
     static constexpr int topRows=160,bottomRows=100;
-    void hud(const World&,const Player&,bool map,bool paused,bool help,bool silent,bool bands=false);
+    enum class HudUpdate { Full, BothEdges, Top };
+    void hud(const World&,const Player&,bool map,bool paused,bool help,bool silent,HudUpdate update=HudUpdate::Full);
 };
 struct Frame {
     XMMATRIX view,localLight,farLight,mobileLight;
@@ -120,7 +121,7 @@ struct Renderer{
     ComPtr<ID3D11ShaderResourceView> ambient;
     void daylight(const World&);
     std::unique_ptr<Canvas> canvas;
-    bool fullHudUpload=false;
+    bool fullHudUpload=false,reuseHelp=true;
     int width=0,height=0,samples=4,scale=1,fullSamples=4;
     int renderWidth=0,renderHeight=0,percent=100;
     // Pixel scaling by itself does not reduce instance or vertex work.

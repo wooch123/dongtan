@@ -140,6 +140,7 @@ void Renderer::resize(int w,int h){
     const auto args=GetCommandLineW();
     fullHudUpload=wcsstr(args,L"--phase8")||wcsstr(args,L"--phase7")||
                   wcsstr(args,L"--phase6")||wcsstr(args,L"--fixed-60");
+    reuseHelp=!fullHudUpload&&!wcsstr(args,L"--phase9");
     t.BindFlags=D3D11_BIND_SHADER_RESOURCE;
     t.Usage=fullHudUpload?D3D11_USAGE_DYNAMIC:D3D11_USAGE_DEFAULT;
     t.CPUAccessFlags=fullHudUpload?D3D11_CPU_ACCESS_WRITE:0;
@@ -707,9 +708,14 @@ void Renderer::render(World& w,const Player& player,float time,bool map,bool pau
             // the middle too. The two low key bits identify those screens.
             const bool bands=!fullHudUpload&&uiKey>=0&&!(uiKey&3)&&!paused&&!map&&
                              canvas->h>Canvas::topRows+Canvas::bottomRows;
+            // The lower strip depends only on the canvas size and help bit.
+            // Resize invalidates uiKey. A hidden overlay keeps its last key.
+            using Update=Canvas::HudUpdate;
+            const bool keepHelp=reuseHelp&&((uiKey^key)&4)==0;
+            const auto update=!bands?Update::Full:keepHelp?Update::Top:Update::BothEdges;
             uiKey=key;uiTime=time;
             auto begin=FrameClock::now();
-            canvas->hud(w,player,map,paused,help,silent,bands);
+            canvas->hud(w,player,map,paused,help,silent,update);
             auto painted=FrameClock::now();
             const UINT pitch=canvas->w*4;
             if(fullHudUpload){
@@ -717,15 +723,15 @@ void Renderer::render(World& w,const Player& player,float time,bool map,bool pau
                 for(int i=0;i<canvas->h;i++)memcpy((char*)dst.pData+i*dst.RowPitch,canvas->pixels+i*canvas->w,pitch);
                 ctx->Unmap(dynamic.Get(),0);
             }else if(bands){
-                auto update=[&](UINT first,UINT count){
+                auto uploadRows=[&](UINT first,UINT count){
                     D3D11_BOX box={0,first,0,UINT(canvas->w),first+count,1};
                     ctx->UpdateSubresource(dynamic.Get(),0,&box,canvas->pixels+first*canvas->w,pitch,0);
                 };
-                update(0,Canvas::topRows);
-                update(canvas->h-Canvas::bottomRows,Canvas::bottomRows);
+                uploadRows(0,Canvas::topRows);
+                if(update==Update::BothEdges)uploadRows(canvas->h-Canvas::bottomRows,Canvas::bottomRows);
             }else ctx->UpdateSubresource(dynamic.Get(),0,nullptr,canvas->pixels,pitch,0);
             using namespace std::chrono;
-            work.hudRows=bands?Canvas::topRows+Canvas::bottomRows:canvas->h;
+            work.hudRows=!bands?canvas->h:Canvas::topRows+(keepHelp?0:Canvas::bottomRows);
             work.hudPaintUs=duration_cast<microseconds>(painted-begin).count();
             work.hudTransferUs=duration_cast<microseconds>(FrameClock::now()-painted).count();
         }

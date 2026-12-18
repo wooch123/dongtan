@@ -79,6 +79,19 @@ struct WakeGuard {
         else us=max(us-3,clamp(late+85,470,1080));
     }
 };
+// When the first composition samples are unavailable, use the next frame
+// for another try. Never block here or poll an unsupported display faster.
+struct StartupRetry {
+    unsigned remaining=8;
+    unsigned interval(bool temporary){
+        if(temporary&&remaining){
+            --remaining;
+            return 1;
+        }
+        remaining=0;
+        return 30;
+    }
+};
 struct Pacer {
     HANDLE timer=CreateWaitableTimerExW(nullptr,nullptr,CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,TIMER_ALL_ACCESS);
     Clock::time_point next=Clock::now();
@@ -95,18 +108,26 @@ struct Pacer {
     const bool fastStart=!previous&&!wcsstr(GetCommandLineW(),L"--phase7");
     bool sampled=false;
     double initialErrorMs=0.;
-    explicit Pacer(Renderer* r=nullptr){
+    using QueryClock=decltype(&DwmGetCompositionTimingInfo);
+    QueryClock queryClock;
+    StartupRetry retry;
+    enum class ClockRead { Skipped, Missing, Unsupported, Ready };
+    ClockRead opening=ClockRead::Skipped;
+    const bool quickRetry=fastStart&&!wcsstr(GetCommandLineW(),L"--phase8")&&
+                          !wcsstr(GetCommandLineW(),L"--phase9");
+    explicit Pacer(Renderer* r=nullptr,QueryClock query=DwmGetCompositionTimingInfo):queryClock(query){
         SYSTEM_POWER_STATUS power{};
         guard.start(!previous&&timer&&GetSystemPowerStatus(&power)&&
                     power.ACLineStatus==1&&power.SystemStatusFlag==0);
         if(r&&!wcsstr(GetCommandLineW(),L"--fixed-60")){
             output=r;
-            alignDisplay(false);
+            opening=alignDisplay(false);
             next=Clock::now();
         }
     }
-    void alignDisplay(bool trim=true){
-        if(!output)return;
+    ClockRead alignDisplay(bool trim=true){
+        if(!output)return ClockRead::Skipped;
+        ClockRead status=ClockRead::Skipped;
         MONITORINFO m{};m.cbSize=sizeof m;
         RECT bounds{};
         auto wnd=output->window;
@@ -118,10 +139,13 @@ struct Pacer {
            IsWindowVisible(wnd)&&!IsIconic(wnd)&&GetClientRect(wnd,&bounds)){
             MapWindowPoints(wnd,nullptr,reinterpret_cast<POINT*>(&bounds),2);
             RECT overlap{};
-            if(IntersectRect(&overlap,&bounds,&m.rcMonitor)&&EqualRect(&overlap,&bounds)&&
-               SUCCEEDED(DwmGetCompositionTimingInfo(nullptr,&f))&&f.qpcVBlank&&
-               QueryPerformanceFrequency(&hz)&&hz.QuadPart>0)
-                fresh=DisplayTiming::choose(double(f.qpcRefreshPeriod)*1e9/hz.QuadPart);
+            if(IntersectRect(&overlap,&bounds,&m.rcMonitor)&&EqualRect(&overlap,&bounds)){
+                if(SUCCEEDED(queryClock(nullptr,&f))&&f.qpcVBlank&&f.qpcRefreshPeriod&&
+                   QueryPerformanceFrequency(&hz)&&hz.QuadPart>0){
+                    fresh=DisplayTiming::choose(double(f.qpcRefreshPeriod)*1e9/hz.QuadPart);
+                    status=fresh.refreshes?ClockRead::Ready:ClockRead::Unsupported;
+                }else status=ClockRead::Missing;
+            }
         }
         timing=fresh;
         // Present on the next refresh. The timer spaces frames; requesting
@@ -141,6 +165,7 @@ struct Pacer {
                 next+=timing.trim(delta,previous,acquire!=0);
             }
         }
+        return status;
     }
     void describe(char (&line)[160])const{
         sprintf_s(line,"PLAY target_fps=%.4f refreshes=%u present_sync=%u timer=%s phase=%.3f wake_us=%d",
@@ -166,13 +191,13 @@ struct Pacer {
                 raised=SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_ABOVE_NORMAL)!=0;
         }
         if(output&&!poll){
-            alignDisplay();
+            const bool missing=alignDisplay()==ClockRead::Missing;
             if(acquire&&timing.refreshes==2){
                 --acquire;
                 poll=acquire?1:4;
             }else{
                 acquire=0;
-                poll=timing.refreshes?4:30;
+                poll=timing.refreshes?4:retry.interval(quickRetry&&!sampled&&missing);
             }
         }
         if(poll)--poll;
