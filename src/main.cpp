@@ -142,6 +142,12 @@ struct App {
     }
     void prepareView(){
         logbook.event("LOAD first view");
+        // Preload the movement HUD and the second dynamic upload while
+        // loading. No presentation, player motion or simulation time
+        // elapses between this view and the real starting pose.
+        Player walking=player;
+        walking.speed=1.72f;
+        gpu.render(world,walking,0,false,false,true,true,nullptr,0,false);
         gpu.render(world,player,0,false,false,true,true);
         // Present queues work asynchronously. Finish the initial uploads and
         // shadow/probe passes before accepting input, never in the play loop.

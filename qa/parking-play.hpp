@@ -2,6 +2,38 @@
 #include "south-walk.hpp"
 
 namespace village {
+// One process per trial. Include the first input and the walk-to-run
+// transition in the 120 presented frames, with no discarded samples.
+inline bool startupPlay(){
+    app.gpu.minimal=false;app.paused=false;app.muted=app.gpu.silent=true;
+    auto& p=app.player;
+    p.reset(0);p.p={mobility::lot2::walkX,-10.27f};p.yaw=pi;p.pitch=-.14f;
+    V origin=p.p;
+    auto ready=Clock::now();
+    app.prepareView();
+    if((p.p-origin).len()>.001f||p.speed!=0||app.clock!=0||app.world.lastTime!=0)return false;
+    logbook.beginCase("First movement");
+    Pacer cap;
+    auto begin=Clock::now(),prev=begin;
+    int late=0;
+    double maximum=0,first=0;
+    for(int i=0;i<120;i++){
+        app.keys['W']=true;
+        app.keys[VK_SHIFT]=i>=60;
+        app.tick(1.f/60);
+        cap.wait();logbook.end(p);
+        auto now=Clock::now();
+        double gap=std::chrono::duration<double,std::milli>(now-prev).count();
+        if(i==0)first=gap;
+        if(gap>25)++late;
+        maximum=max(maximum,gap);
+        prev=now;
+    }
+    std::cout<<"Start "<<GetCurrentProcessId()<<" ready "<<std::chrono::duration<double,std::milli>(begin-ready).count()
+             <<" ms, first "<<first<<" ms, max "<<maximum<<" ms, over25 "<<late<<"\n";
+    return !late&&(p.p-origin).len()>6;
+}
+
 // Exercise the same App::tick, presentation, diagnostics and 60 Hz timer
 // as play. No cursor capture or injected desktop input.
 inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthWalk* south){

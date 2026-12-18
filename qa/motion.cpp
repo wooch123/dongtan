@@ -15,13 +15,13 @@ int main(int argc,char** argv){
         return false;
     };
     bool play=flag("--corner-play"),estates=flag("--estates"),closeups=flag("--closeups");
-    bool gate=flag("--gate-play"),south=flag("--south-play");
-    bool parking=flag("--parking-play")||gate||south;
-    if(gate&&south)return 2;
+    bool gate=flag("--gate-play"),south=flag("--south-play"),startup=flag("--startup-play");
+    bool parking=flag("--parking-play")||gate||south||startup;
+    if((gate&&south)||(startup&&(south||gate)))return 2;
     int minutes=10;
     for(int i=1;i<argc;i++)if(std::string(argv[i]).starts_with("--minutes="))minutes=atoi(argv[i]+10);
     if(minutes<1||minutes>480)return 2;
-    const char* test=gate?"gate-play":south?"south-play":parking?"parking-play":"corner-play";
+    const char* test=startup?"startup-play":gate?"gate-play":south?"south-play":parking?"parking-play":"corner-play";
     if((play||parking)&&!logbook.open(test))return 1;
     app.world.build();
     SouthWalk shops;
@@ -37,7 +37,8 @@ int main(int argc,char** argv){
              <<", MSAA "<<app.gpu.samples<<"x, adapter_used_start_MiB "
              <<(app.gpu.startupUsage<0?-1:app.gpu.startupUsage/1048576)<<"\n";
     if(play||parking){
-        bool success=parking?parkingPlay(wnd,minutes,flag("--hidden"),gate,south?&shops:nullptr):cornerPlay(wnd);
+        bool success=startup?startupPlay():parking?
+            parkingPlay(wnd,minutes,flag("--hidden"),gate,south?&shops:nullptr):cornerPlay(wnd);
         logbook.finish(!success);
         if(IsWindow(wnd))DestroyWindow(wnd);
         CoUninitialize();
