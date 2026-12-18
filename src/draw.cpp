@@ -277,11 +277,6 @@ void Renderer::init(HWND wnd,World& world,void (*onDevice)(Renderer&)){
     stream.ByteWidth=maxInstances*sizeof(Pose);stream.BindFlags=D3D11_BIND_VERTEX_BUFFER;
     stream.Usage=D3D11_USAGE_DYNAMIC;stream.CPUAccessFlags=D3D11_CPU_ACCESS_WRITE;
     check(device->CreateBuffer(&stream,nullptr,&transforms));
-    auto make=[&](UINT flags,UINT bytes,void* data,ComPtr<ID3D11Buffer>& dst){
-        D3D11_BUFFER_DESC b{};b.ByteWidth=bytes;b.BindFlags=flags;
-        D3D11_SUBRESOURCE_DATA init{data,0,0};
-        check(device->CreateBuffer(&b,data?&init:nullptr,&dst));
-    };
     bool split=!wcsstr(GetCommandLineW(),L"--whole-tiles");
     size_t nv=0,ni=0;
     for(auto& [id,b]:world.batches){nv+=b.vert.size();ni+=b.idx.size();}
@@ -337,9 +332,9 @@ void Renderer::init(HWND wnd,World& world,void (*onDevice)(Renderer&)){
         vector<Vertex>().swap(b.vert);vector<uint32_t>().swap(b.idx);
     }
     triangles=ni/3;
-    make(D3D11_BIND_VERTEX_BUFFER,UINT(vertices.size()*sizeof(Vertex)),vertices.data(),vb);
-    make(D3D11_BIND_INDEX_BUFFER,UINT(indices.size()*4),indices.data(),ib);
-    make(D3D11_BIND_CONSTANT_BUFFER,sizeof(Frame),nullptr,constants);
+    D3D11_BUFFER_DESC uniform{};
+    uniform.BindFlags=D3D11_BIND_CONSTANT_BUFFER;uniform.ByteWidth=sizeof(Frame);
+    check(device->CreateBuffer(&uniform,nullptr,&constants));
     D3D11_RASTERIZER_DESC rs{};rs.FillMode=D3D11_FILL_SOLID;rs.CullMode=D3D11_CULL_NONE;rs.DepthClipEnable=TRUE;rs.MultisampleEnable=TRUE;
     check(device->CreateRasterizerState(&rs,&raster));
     D3D11_DEPTH_STENCIL_DESC ds{};ds.DepthEnable=false;ds.DepthFunc=D3D11_COMPARISON_ALWAYS;
@@ -410,6 +405,8 @@ void Renderer::init(HWND wnd,World& world,void (*onDevice)(Renderer&)){
     vector<uint8_t> random(512*512);for(auto& x:random)x=world.rng()%256;
     texture(noise,512,512,DXGI_FORMAT_R8_UNORM,random.data(),512);
     RECT rect;GetClientRect(window,&rect);resize(rect.right,rect.bottom);
+    // Allocate the permanent mesh after the large temporary texture uploads.
+    geometry.upload(device.Get(),ctx.Get(),vertices,indices);
 }
 void Renderer::bindMaterial(int group,bool mainView){
     ctx->PSSetShader(group==Streets&&economy?streetLite.Get():material[group].Get(),nullptr,0);
@@ -437,8 +434,8 @@ void Renderer::draw(const World& w,V center,int pass,FrameMarks* trace){
         if(!pass&&((b.detail==1&&d>(economy?154:246))||(b.detail==2&&d>111)))continue;
         if(!inside(b.lo,b.hi))continue;
         if(lit)visibleTiles.emplace_back(d,&b);
-        else if(b.parked&&b.coarseCount&&d>50)ctx->DrawIndexed(b.coarseCount,b.coarseFirst,0);
-        else ctx->DrawIndexed(b.count,b.first,0);
+        else if(b.parked&&b.coarseCount&&d>50)geometry.draw(ctx.Get(),b.coarseCount,b.coarseFirst);
+        else geometry.draw(ctx.Get(),b.count,b.first);
     }
     if(lit){
         std::sort(visibleTiles.begin(),visibleTiles.end(),[](auto& a,auto& b){return a.first<b.first;});
@@ -448,7 +445,7 @@ void Renderer::draw(const World& w,V center,int pass,FrameMarks* trace){
                 auto& batch=*tile.second;
                 if(batch.parked&&batch.coarseCount&&tile.first>(economy?36.f:72.f)){
                     if(group==Objects){
-                        ctx->DrawIndexed(batch.coarseCount,batch.coarseFirst,0);
+                        geometry.draw(ctx.Get(),batch.coarseCount,batch.coarseFirst);
                         if(!pass)work.staticTriangles+=batch.coarseCount/3;
                     }
                     continue;
@@ -459,11 +456,11 @@ void Renderer::draw(const World& w,V center,int pass,FrameMarks* trace){
                 for(auto i=batch.boundaries[group];i<batch.boundaries[group+1];i++){
                     auto& part=batch.parts[i];
                     if(inside(part.lo,part.hi))continue;
-                    if(part.first>first)ctx->DrawIndexed(part.first-first,first,0);
+                    if(part.first>first)geometry.draw(ctx.Get(),part.first-first,first);
                     first=part.end;
                     if(!pass)work.culledTriangles+=(part.end-part.first)/3;
                 }
-                if(first<end)ctx->DrawIndexed(end-first,first,0);
+                if(first<end)geometry.draw(ctx.Get(),end-first,first);
             }
             if(trace)trace->mark(ctx.Get(),FrameMarks::Pass(FrameMarks::Facades+group));
         }
@@ -525,11 +522,10 @@ void Renderer::render(World& w,const Player& player,float time,bool map,bool pau
     XMVECTOR sun=direction(tod);
     XMStoreFloat4(&frame.sun,sun);frame.sun.w=float(tod);
     ctx->RSSetState(raster.Get());
-    UINT stride=sizeof(Vertex),offset=0;
+    if(!geometry.transfer.locations.empty())geometry.advance(device.Get(),ctx.Get());
+    geometry.unbind();
     ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     ctx->IASetInputLayout(layout.Get());
-    ctx->IASetVertexBuffers(0,1,vb.GetAddressOf(),&stride,&offset);
-    ctx->IASetIndexBuffer(ib.Get(),DXGI_FORMAT_R32_UINT,0);
     ctx->VSSetConstantBuffers(0,1,constants.GetAddressOf());ctx->PSSetConstantBuffers(0,1,constants.GetAddressOf());
     ctx->OMSetBlendState(nullptr,nullptr,~0u);ctx->OMSetDepthStencilState(nullptr,0);
     auto viewPort=[&](int x,int y){D3D11_VIEWPORT v{0,0,float(x),float(y),0,1};ctx->RSSetViewports(1,&v);};
@@ -715,6 +711,7 @@ void Renderer::render(World& w,const Player& player,float time,bool map,bool pau
     ctx->OMSetRenderTargets(0,nullptr,nullptr);
 
     if(trace)trace->mark(ctx.Get(),FrameMarks::HUD);
+    if(!geometry.checked)geometry.prepare(device.Get(),ctx.Get());
     if(save)shot(save);
     else if(present){
         HRESULT hr=swap->Present(0,0);

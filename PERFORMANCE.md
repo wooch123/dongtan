@@ -33,7 +33,11 @@ Start-Process -FilePath .\DongtanPlus.exe -ArgumentList '--diagnose','--compact-
 
 `NonLocalMiB`는 Windows의 프로세스별 GPU 메모리 카운터를 약 3초마다 읽은 값입니다. 로딩 중 표본도 포함됩니다. 정상 실행과 느린 실행에서 주행 중 수치가 유지되는지 비교합니다. 카운터만으로 어떤 버퍼가 이동했는지, 지연이 어디서 발생했는지 확정할 수 없습니다. 카운터가 없으면 프로세스 표본 없이 프레임 검사만 계속합니다.
 
-검사기는 `--geometry-memory`를 지정했을 때만 지점별 측정 종료 후 `Geometry` 행을 기록합니다. 정점 버퍼 `vb`와 인덱스 버퍼 `ib`의 용량과 메모리 위치를 보여 줍니다. `video`, `shared`, `evicted`는 [DXGI가 보고하는 위치](https://learn.microsoft.com/en-us/windows/win32/api/dxgi/ne-dxgi-dxgi_residency)이고, `NA`는 확인할 수 없다는 뜻입니다. [조회 시점의 상태](https://learn.microsoft.com/en-us/windows/win32/api/dxgi/nf-dxgi-idxgidevice-queryresourceresidency)는 이동 중 바뀔 수 있습니다.
+`-FromFirst`를 붙이면 게임과 같은 첫 화면 준비를 한 번만 거친 뒤 첫 이동 프레임부터 기록합니다. 지점 전환 직후의 날씨와 조명 변경도 측정합니다. 각 `Input` 행에서 첫 프레임 시간, 첫 120장의 최장 시간과 25ms 초과 횟수를 확인합니다. 옵션을 빼면 종전 비교를 위해 지점마다 10장을 먼저 그린 뒤 측정합니다. 숨김 창 검사는 렌더링과 이동에 집중합니다. 실제 창에서 시뮬레이션과 화면 표시 통계를 함께 보려면 `build\motion.exe --gate-play --minutes=10`을 사용합니다.
+
+게임은 시작 로그의 `MESH`에, 검사기는 `--geometry-memory`를 지정했을 때 각 지점의 측정이 끝난 뒤 `Geometry`에 결과를 남깁니다. `pages`는 정점·인덱스 버퍼 쌍의 수입니다. `vb_MiB`와 `ib_MiB`는 종류별 합계이고 `raw_MiB`는 분할 전 용량입니다. `video`, `shared`, `evicted`는 [DXGI가 보고하는 위치](https://learn.microsoft.com/en-us/windows/win32/api/dxgi/ne-dxgi-dxgi_residency)별 버퍼 개수입니다. 조회에 실패하면 `unknown`으로 셉니다. [조회 시점의 상태](https://learn.microsoft.com/en-us/windows/win32/api/dxgi/nf-dxgi-idxgidevice-queryresourceresidency)는 이동 중 바뀔 수 있습니다.
+
+`initial_displaced_MiB`와 `displaced_MiB`는 첫 조회와 최근 조회에서 공유 메모리 또는 디스크로 보고된 합계입니다. `retries`와 `replaced`는 복사 시도와 비디오 메모리 확인 후 교체한 누적 개수입니다. `ready`는 첫 장면의 GPU 완료 신호를 기한 안에 받았는지 나타냅니다. 지속적인 프레임 저하가 감지되면 최대 10초에 한 번 재조회합니다. 이후 메모리 로그에 함께 나오는 `MESH`는 마지막 조회 결과를 다시 표시하므로 `checks`도 함께 확인합니다.
 
 ## 느려지는 PC에서 로그 받기
 

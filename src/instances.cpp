@@ -84,8 +84,7 @@ void Renderer::companions(const World& w,V camera,int pass,const XMFLOAT4* plane
         bool reduced=i>=16&&i<32&&mesh.coarseCount;
         UINT indices=reduced?mesh.coarseCount:mesh.count;
         if(!pass)work.instanceTriangles+=indices/3*UINT(queue[i].size());
-        ctx->DrawIndexedInstanced(indices,UINT(queue[i].size()),
-                                  reduced?mesh.coarseFirst:mesh.first,0,first);
+        geometry.draw(ctx.Get(),indices,reduced?mesh.coarseFirst:mesh.first,UINT(queue[i].size()),first);
         first+=UINT(queue[i].size());
     }
     ctx->IASetInputLayout(layout.Get());

@@ -286,6 +286,12 @@ struct PerformanceLog::Impl {
             }else out<<"NA";
         }
         record(out.str());
+        if(renderer&&renderer->geometry.checked){
+            const auto& mesh=renderer->geometry;
+            if(mesh.checks||mesh.retried){
+                auto item=line();item<<"MESH "<<mesh.report(mesh.settled);record(item.str());
+            }
+        }
     }
     void initGPU(Renderer& r){
         renderer=&r;

@@ -4,25 +4,10 @@
 #include "parking-play.hpp"
 using namespace village;
 // Query between timed routes only. A process-wide nonlocal memory spike
-// cannot tell us whether either of the two large mesh buffers moved.
+// cannot tell us which mesh pages, if any, moved.
 static void geometryMemory(Renderer& gpu,int stop){
-    ComPtr<IDXGIDevice> dx;
-    IUnknown* buffers[]={gpu.vb.Get(),gpu.ib.Get()};
-    DXGI_RESIDENCY where[2]{};
-    D3D11_BUFFER_DESC vb{},ib{};
-    gpu.vb->GetDesc(&vb);gpu.ib->GetDesc(&ib);
-    bool valid=SUCCEEDED(gpu.device.As(&dx))&&SUCCEEDED(dx->QueryResourceResidency(buffers,where,2));
-    auto label=[&](int i){
-        if(valid)switch(where[i]){
-        case DXGI_RESIDENCY_FULLY_RESIDENT:return "video";
-        case DXGI_RESIDENCY_RESIDENT_IN_SHARED_MEMORY:return "shared";
-        case DXGI_RESIDENCY_EVICTED_TO_DISK:return "evicted";
-        default:break;
-        }
-        return "NA";
-    };
-    std::cout<<"Geometry stop="<<stop<<" vb_MiB="<<vb.ByteWidth/1048576.<<" vb="<<label(0)
-             <<" ib_MiB="<<ib.ByteWidth/1048576.<<" ib="<<label(1)<<std::endl;
+    std::cout<<"Geometry stop="<<stop<<" "
+             <<gpu.geometry.report(gpu.geometry.inspect(gpu.device.Get()))<<std::endl;
 }
 int main(int argc,char** argv){
     if(!checkPresentation()){std::cerr<<"Presentation counters failed\n";return 1;}
@@ -76,9 +61,10 @@ int main(int argc,char** argv){
     constexpr float heading[]={322,180,328,225,21,335,52,245,76};
     constexpr V lots[]={{-252,0},{-260,-18},{-254,-42},{-281,-62},{-411,-13},{-181,-116},{-207,-120},{129,13},{145,20}};
     constexpr float lotHeading[]={188,178,176,181,162,253,264,42,34};
-    bool memory=flag("--geometry-memory");
+    bool memory=flag("--geometry-memory"),fromFirst=flag("--from-first");
     const int count=(closeups||estates)?300:600;
-    std::cout<<"1920x1080 hidden window, moving with minimap, 10 warmup frames per stop, "
+    std::cout<<"1920x1080 hidden window, moving with minimap, "
+             <<(fromFirst?"from first input, ":"10 warmup frames per stop, ")
              <<count<<" frames measured per stop, "<<(estates?"estates":closeups?"closeups":"standard")<<"\n";
     std::cout<<"Stop  weather  light  distance_m  fps  p95_ms  p99_ms  max_ms  over_25ms\n";
     double total=0;
@@ -96,7 +82,11 @@ int main(int argc,char** argv){
             app.clock+=1.f/60;
             app.gpu.render(app.world,p,float(app.clock),false,false,true,true);
         };
-        for(int i=0;i<10;i++)draw();
+        // First input uses the same one-time load as the game. Include every
+        // subsequent change of camera, time and weather in the measured run.
+        if(fromFirst){
+            if(!k)app.prepareView();
+        }else for(int i=0;i<10;i++)draw();
         vector<double> gaps;gaps.reserve(count);
         Pacer cap;
         auto start=Clock::now(),prev=start;
@@ -113,6 +103,13 @@ int main(int argc,char** argv){
         }
         double time=std::chrono::duration<double>(prev-start).count();
         total+=time;
+        if(fromFirst){
+            auto first=min(size_t(120),gaps.size());
+            std::cout<<"Input stop="<<k+1<<" first_ms="<<gaps.front()
+                     <<" first120_max="<<*std::max_element(gaps.begin(),gaps.begin()+first)
+                     <<" first120_over25="<<std::count_if(gaps.begin(),gaps.begin()+first,[](double x){return x>25;})
+                     <<std::endl;
+        }
         if(memory)geometryMemory(app.gpu,k+1);
         std::sort(gaps.begin(),gaps.end());
         all.insert(all.end(),gaps.begin(),gaps.end());

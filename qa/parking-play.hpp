@@ -212,6 +212,9 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     double total=std::chrono::duration<double>(last-start).count();
     for(auto& f:context)std::cout<<"Timing frame "<<f.frame<<" pre="<<f.lead<<" pump="<<f.pump
         <<" steer="<<f.steer<<" audit="<<f.audit<<" display="<<f.display<<" log="<<f.log<<"\n";
+    const size_t intro=min(gaps.size(),size_t(120));
+    std::cout<<"First "<<intro<<" frames max "<<*std::max_element(gaps.begin(),gaps.begin()+intro)
+             <<" ms over25 "<<std::count_if(gaps.begin(),gaps.begin()+intro,[](double x){return x>25;})<<std::endl;
     std::cout<<"First input frame "<<gaps.front()<<" ms, min minute fps "<<(minute?slowest:0)
              <<", weather changes "<<sky<<", light changes "<<sky/3<<std::endl;
     std::cout<<"Budget sun_cache "<<app.gpu.cacheSun<<" far_bakes "<<farBakes
@@ -235,12 +238,19 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
                 <<" max "<<windows.back()<<" windows over25 "<<spikes<<"\n";
         }
     }
+    size_t run=0,longest=0;
+    for(double gap:gaps){
+        run=gap>20?run+1:0;
+        longest=max(longest,run);
+    }
     std::sort(gaps.begin(),gaps.end());
     std::cout<<gaps.size()<<" frames over "<<total<<" s, fps "<<gaps.size()/total
              <<", p95 "<<gaps[gaps.size()*95/100-1]<<" ms, p99 "<<gaps[gaps.size()*99/100-1]
              <<" ms, max "<<gaps.back()<<" ms, over 25ms "<<late<<std::endl;
     // Keep rare delays visible even when the 99th percentile is stable.
     auto above=[&](double ms){return gaps.end()-std::upper_bound(gaps.begin(),gaps.end(),ms);};
+    std::cout<<"Pacing over16.67 "<<above(16.67)<<" over17 "<<above(17.)
+             <<" longest consecutive over20 "<<longest<<std::endl;
     std::cout<<"Tail p99.9 "<<gaps[(gaps.size()*999-1)/1000]<<" ms, over20 "<<above(20.)
              <<", over33.33 "<<above(100./3)<<std::endl;
     std::cout<<"Pacing thread raised "<<cap.raised<<std::endl;
