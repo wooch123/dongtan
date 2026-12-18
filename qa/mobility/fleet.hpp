@@ -28,7 +28,9 @@ struct FleetAudit {
             }
         }
         V check=player;
-        if(!w.clear(player,.288f)||w.touchesCar(player)||
+        const auto& visit=w.crowd->aisle.shopper;
+        if((visit.id>=0&&visit.pose.separation(player)<-.001f)||
+           !w.clear(player,.288f)||w.touchesCar(player)||
            (w.crowd->gate.portal->push(check)&&(check-player).len()>.001f)){
             if(contacts++<3)std::cout<<"Player contact "<<w.lastTime<<" s at "<<player.x<<","<<player.z<<"\n";
         }

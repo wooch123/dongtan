@@ -38,6 +38,11 @@ bool traverse(World& w,const mobility::Crossing& c,float sign,bool run,mobility:
 int main(int argc,char** argv){
     auto& w=app.world;
     w.build();
+    if(argc>=3&&std::string(argv[1])=="--shopper-encounters"){
+        int count=atoi(argv[2]),start=argc>=4?atoi(argv[3]):0;
+        if(count<1||count>1000000||start<0||start>1000000)return 2;
+        return mobility::parkingQA::visitorTrials(w,count,start)?0:1;
+    }
     if(argc>=2&&std::string(argv[1])=="--gate-cycle"){
         int hz=argc>=3?atoi(argv[2]):30,seconds=argc>=4?atoi(argv[3]):7200;
         if(hz<24||hz>120||seconds<480||seconds>7200)return 2;

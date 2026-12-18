@@ -103,10 +103,24 @@ ShopperPose Shopper::sample(float seconds)const{
 void Shopper::advance(float dt,V observer){
     if(id<0)return;
     float next=min(duration(),time+dt);
+    // There is room for only one person between the rear bumper and
+    // the glass. Leave a route past the corner even if the other person
+    // turns back towards the stall. Backstep along the checked curve,
+    // never through a wall or the person we are yielding to.
+    bool inApron=observer.z<car.z-1.91f&&observer.z>stop.z-1.18f&&
+                 observer.x>side.x-.63f&&observer.x<stop.x+.91f;
+    float holdLine=transfer+.59f;
+    bool yielding=inApron&&next>=holdLine&&time<arrival();
+    if(yielding)next=time>holdLine?max(holdLine,time-dt*.72f):time;
     auto proposed=sample(next);
     float before=pose.separation(observer),after=proposed.separation(observer);
-    blocked=after<.029f&&after<before;
-    if(blocked)return;
+    blocked=(after<.029f&&after<before)||next==time;
+    if(blocked){
+        pose.motion=max(0.f,pose.motion-5*dt);
+        return;
+    }
+    if(yielding)proposed.motion*=.72f;
+    proposed.motion=min(proposed.motion,pose.motion+dt*5);
     pose=proposed;time=next;
     if(time>=duration())reset();
 }
@@ -117,7 +131,7 @@ bool Shopper::push(V& p)const{
         V delta=p-base;
         float distance=delta.len();
         if(distance>=radius)return;
-        p=base+(distance<.00001f?V{-1,0}:delta.unit())*radius;
+        p=base+(distance<.00001f?V{-1,0}:delta.unit())*(radius+.0005f);
         hit=true;
     };
     if(pose.angle>.001f)resolve(nearest(p,pose.hinge,pose.edge),doorRadius);

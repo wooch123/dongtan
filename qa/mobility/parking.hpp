@@ -113,6 +113,41 @@ struct Audit {
     bool residential=false;
     int lifts=0,closed=0,readers=0;
     float lastIn=0,lastOut=0;
+    int alighted=0,visits=0,boarded=0;
+    float hingeClearance=100,sideClearance=100;
+    V shopperAt;
+    bool seen=false,atDoor=false;
+    void inspectVisit(const World& w,const Aisle& a,const Driver& c,float dt){
+        const auto& s=a.shopper;
+        if(!s.shop.art)return;
+        const auto& p=s.pose;
+        if(s.id<0){
+            if(seen){
+                if(!atDoor||a.phase!=ParkingPhase::Parked)++errors;
+                ++boarded;seen=atDoor=false;
+            }
+            if(a.phase==ParkingPhase::Parked&&phase!=ParkingPhase::Parked)++errors;
+            return;
+        }
+        if(c.id!=s.id||a.phase!=ParkingPhase::Parked||c.speed!=0||c.hidden)++errors;
+        if(seen&&(p.p-shopperAt).len()>1.80f*dt+.006f)++errors;
+        if(!seen)++alighted;
+        seen=true;shopperAt=p.p;
+        if(!atDoor&&p.lookUp>.9f&&(p.p-s.stop).len()<.015f){
+            atDoor=true;++visits;
+        }
+        if(!w.clear(p.p,.33f))++errors;
+        if(p.seat<.001f){
+            sideClearance=min(sideClearance,c.fromBody(p.p).len());
+            if(p.angle>.1f)hingeClearance=min(hingeClearance,(p.p-nearest(p.p,p.hinge,p.edge)).len());
+            if(sideClearance<.34f||hingeClearance<.28f)++errors;
+        }
+        if(p.visible()){
+            for(const auto& person:w.crowd->people)if((person.p-p.p).len()<.82f)++errors;
+            for(const auto& car:w.fleet)if(car.id!=c.id&&!car.hidden&&(p.p-car.center()).len()<5&&
+                (car.fromBody(p.p).len()<.34f||car.fromBody(p.edge).len()<.13f))++errors;
+        }
+    }
     void inspect(const World& w,float dt){
         const auto& a=residential?w.crowd->gate:w.crowd->aisle;
         if(residential){
@@ -143,6 +178,7 @@ struct Audit {
             if(a.owner!=id||(c.center()-prior).len()>dt*9+.012f)errors++;
             if(a.phase==ParkingPhase::Reverse&&dot(c.center()-prior,c.forward())>.0005f)errors++;
         }
+        if(!residential)inspectVisit(w,a,c,dt);
         if(a.phase!=phase){
             if(int(a.phase)!=int(phase)+1)errors++;
             if(a.phase==ParkingPhase::Enter)entered++;
@@ -163,11 +199,14 @@ struct Audit {
         for(const auto& p:w.crowd->people)person=min(person,personGap(c,p.p));
     }
     bool report()const{
+        if(alighted)std::cout<<"Driver visits started "<<alighted<<" reached "<<visits<<" boarded "<<boarded
+            <<" upright min car "<<sideClearance<<" m, panel "<<hingeClearance<<" m\n";
         if(residential)std::cout<<"Boom lifts "<<lifts<<", closed "<<closed<<", reader stops "<<readers<<"\n";
         std::cout<<(residential?"Gate":"Lot")<<" entries "<<entered<<", parked "<<parked<<", rejoined "<<rejoined
                  <<", stopped samples pedestrian "<<walkerStops<<", merge "<<roadStops
                  <<", min car "<<gap<<" m, walker "<<person<<" m, errors "<<errors<<"\n";
         return (!residential||(lifts>=rejoined*2&&closed>=rejoined*2&&readers>0))&&
+               (!alighted||(alighted==parked&&visits>=boarded&&boarded>=rejoined))&&
                rejoined>=3&&parked>=rejoined&&walkerStops>0&&gap>.25f&&person>.65f&&!errors;
     }
 };

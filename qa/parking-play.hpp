@@ -37,7 +37,7 @@ inline bool startupPlay(){
 
 // Exercise the same App::tick, presentation, diagnostics and 60 Hz timer
 // as play. No cursor capture or injected desktop input.
-inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthWalk* south,bool firstSouth=false){
+inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthWalk* south,bool firstSouth=false,bool driver=false,bool audio=false){
     using namespace mobility;
     using Phase=ParkingPhase;
     auto& p=app.player; auto& w=app.world; auto& aisle=residential?w.crowd->gate:w.crowd->aisle;
@@ -47,7 +47,8 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         RECT r{0,0,width,width*9/16};
         AdjustWindowRect(&r,WS_OVERLAPPEDWINDOW,FALSE);
         SetWindowPos(wnd,nullptr,20,20,r.right-r.left,r.bottom-r.top,SWP_NOACTIVATE|SWP_NOZORDER);
-        SetWindowTextW(wnd,residential?L"Dongtan Plus   /   Estate gate   /   Walking test":
+        SetWindowTextW(wnd,driver?L"Dongtan Plus   /   Market visit   /   Walking test":
+                           residential?L"Dongtan Plus   /   Estate gate   /   Walking test":
                            south?L"Dongtan Plus   /   South shops   /   Walking test":
                                  L"Dongtan Plus   /   Lot 2   /   Walking test");
         app.gpu.resize(width,width*9/16);
@@ -56,11 +57,20 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     p.reset(0);p.p={lot2::walkX,-10.27f};p.yaw=pi;p.pitch=-.14f;
     if(residential){p.p=walk.route[0];p.yaw=.26f;}
     if(south)p.p=south->route.front().p;
+    if(driver){
+        if(aisle.shopper.shop.art!=53)return false;
+        p.p=lot2::visitorView;p.yaw=118*rad;p.pitch=-11*rad;
+        // Audit from time zero, including the first apartment arrival.
+    }
+    if(audio){
+        if(!app.sound.start())return false;
+        app.gpu.silent=app.muted=false;
+    }
     app.prepareView();
     if(!hidden)ShowWindow(wnd,SW_SHOWNOACTIVATE);
-    std::cout<<(residential?"Estate gate ":south?"South shops ":"Lot 2 ")<<(hidden?"hidden":"visible")<<" "<<app.gpu.width<<"x"<<app.gpu.height
-             <<" minutes "<<minutes<<" auto quality, muted"<<std::endl;
-    logbook.beginCase(residential?"Estate gate walk":south?"South shops walk":"Lot 2 walk");
+    std::cout<<(driver?"Market visit ":residential?"Estate gate ":south?"South shops ":"Lot 2 ")<<(hidden?"hidden":"visible")<<" "<<app.gpu.width<<"x"<<app.gpu.height
+             <<" minutes "<<minutes<<" auto quality, "<<(audio?"sound on":"muted")<<std::endl;
+    logbook.beginCase(driver?"Market visit":residential?"Estate gate walk":south?"South shops walk":"Lot 2 walk");
     parkingQA::FleetAudit fleet;
     parkingQA::Audit audit,other;
     audit.residential=residential;other.residential=!residential;
@@ -93,7 +103,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
             sky=scene;
         }
         float dt=clamp(float(gaps.empty()?1./60:gaps.back()*.001),.0001f,.08f);
-        if(!residential&&!south&&(route[stage]-p.p).len()<.29f){
+        if(!driver&&!residential&&!south&&(route[stage]-p.p).len()<.29f){
             if(stage==0){++trips;++stage;}
             else if(stage==1)++stage;
             else if(stage==2&&aisle.phase==Phase::Enter&&aisle.s>10)++stage;
@@ -104,12 +114,35 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         }
         V look=aisle.owner>=0?w.fleet[aisle.owner].center():residential?V{-257,-9}:V{-12,-17};
         V goal=residential?walk.target(w,p.p):south?south->target(w,p.p,dt,look):route[stage];
+        if(driver){
+            auto& s=aisle.shopper;
+            goal=lot2::visitorView;
+            if(s.id>=0){
+                const auto& pose=s.pose;
+                look=pose.visible()?pose.p:s.car;
+                float progress=clamp((pose.metres-.25f)/2.f,0.f,1.f);
+                if(s.time>s.arrival()+s.dwell)
+                    progress=clamp((s.duration()-s.time-Shopper::transfer-.45f)/1.9f,0.f,1.f);
+                goal.z-=progress*2.68f;
+            }else if(aisle.phase==Phase::Free)look=s.shop.centre;
+            trips=audit.boarded;
+        }
         V d=goal-p.p;
         if(residential)trips=walk.trips;
         if(south)trips=south->trips;
         p.pitch=south&&d.len()<.155f&&south->stage>1?.31f:-.139f+.062f*sinf(elapsed*.93f);
-        app.keys['W']=parkingQA::steer(p,d,look,dt,south?.155f:.29f);
+        app.keys['W']=!driver&&parkingQA::steer(p,d,look,dt,south?.155f:.29f);
         app.keys[VK_SHIFT]=south?(d.len()>3&&trips%2):d.len()>2.5f&&(residential||stage>1||trips%2);
+        if(driver){
+            // Strafe along the free side of the bay while keeping the
+            // visitor in view. No direct writes to the player position.
+            parkingQA::steer(p,{},look,dt);
+            p.pitch=-.184f+.046f*sinf(elapsed*.71f);
+            float a=dot(p.forward(),d),b=dot(-p.forward().left(),d);
+            app.keys['W']=a>.097f;app.keys['S']=a<-.097f;
+            app.keys['D']=b>.097f;app.keys['A']=b<-.097f;
+            app.keys[VK_SHIFT]=false;
+        }
         auto prev=p.p;
         app.tick(dt);
         distance+=(p.p-prev).len();
@@ -142,7 +175,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         last=now;
     }
     double total=std::chrono::duration<double>(last-start).count();
-    std::cout<<"First input frame "<<gaps.front()<<" ms, min minute fps "<<slowest
+    std::cout<<"First input frame "<<gaps.front()<<" ms, min minute fps "<<(minute?slowest:0)
              <<", weather changes "<<sky<<", light changes "<<sky/3<<std::endl;
     std::sort(gaps.begin(),gaps.end());
     std::cout<<gaps.size()<<" frames over "<<total<<" s, fps "<<gaps.size()/total
@@ -153,6 +186,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     bool ok=minutes<8?!audit.errors:audit.report();
     ok&=minutes<8?!other.errors:other.report();
     if(south)ok&=south->report(minutes);
+    if(driver)ok&=audit.boarded>=max(1,minutes/3)&&audit.visits>=audit.boarded;
     int required=residential?minutes/3:minutes/2;
     return fleet.report()&&ok&&audit.rejoined>=required&&(south||trips>=max(residential?0:1,minutes/3));
 }

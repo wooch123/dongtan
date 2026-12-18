@@ -72,4 +72,59 @@ inline bool shopping(World& w){
              <<", upright gap car "<<minCar<<", panel "<<minDoor<<", errors "<<fail<<"\n";
     return !fail&&(!lot.shopper.shop.art||(events==100&&checks>20000&&maxSpeed<1.8f&&minCar>.34f&&minDoor>.28f));
 }
+// Exercise the actual player controller against the moving panel and
+// the pedestrian. No respawn, input injection or skipped return phase.
+inline bool visitorTrials(World& w,int count,int start){
+    constexpr int rates[]={24,30,60,75,120};
+    auto& a=w.crowd->aisle;
+    if(a.shopper.shop.art!=53)return false;
+    int blocked=0,completed=0,failures=0,frames=0;
+    float margin=100;
+    for(int k=0;k<count;k++){
+        const int trial=k+start;
+        std::mt19937 dice(91651+trial);
+        float dt=1.f/rates[trial%5];
+        Player p;
+        V refuge{lot2::stallX-3.29f,-26.75f};
+        p.p=refuge;
+        w.lastTime=-1;
+        float startTime=58.61f;
+        w.simulate(startTime,p.p);
+        auto& driver=a.shopper;
+        int id=driver.id;
+        if(id<0||a.phase!=ParkingPhase::Parked)return false;
+        const V targets[]={driver.sample(1.7f).edge,driver.side,driver.stop,
+                           driver.side+V{-.06f,-1.26f},driver.car+V{-.9f,.29f}};
+        int choice=(trial/5)%5;
+        float approach=(trial/25)%2?driver.arrival()+driver.dwell-.4f:0;
+        approach+=(dice()%300)*.01f;
+        float leave=approach+3.f+(dice()%650)*.01f;
+        bool stopped=false,ok=true,back=false;
+        V target=targets[choice]+V{(int(dice()%41)-20)*.01f,(int(dice()%51)-25)*.01f};
+        int i=0;
+        for(;i*dt<50;i++){
+            float t=i*dt;
+            V to=t<approach||t>leave?refuge:target;
+            V delta=to-p.p;
+            p.yaw=atan2f(delta.x,delta.z);
+            p.move(w,dt,delta.len()>.12f,0,trial%3!=0);
+            w.simulate(startTime+(i+1)*dt,p.p);++frames;
+            if(!w.clear(p.p,.287f)||w.touchesCar(p.p)||a.owner!=id||w.fleet[id].hidden){ok=false;break;}
+            if(driver.id<0){back=true;break;}
+            auto& pose=driver.pose;
+            margin=min(margin,pose.separation(p.p));
+            stopped|=driver.blocked;
+            if(pose.separation(p.p)<-.001f||w.fleet[id].speed!=0||driver.id!=id){ok=false;break;}
+        }
+        if(!ok||!back){
+            if(failures++<6)std::cout<<"Visitor trial "<<trial<<" at "<<i*dt<<" p "<<p.p.x<<","<<p.p.z
+                <<" visitor "<<driver.time<<" margin "<<driver.pose.separation(p.p)<<" stop "<<driver.blocked<<"\n";
+        }else ++completed;
+        blocked+=stopped;
+        if((k+1)%500==0||k+1==count)std::cout<<"Visitor encounters "<<k+1<<" frames "<<frames
+            <<" yielded "<<blocked<<" reboarded "<<completed<<" min margin "<<margin<<" m, failed "<<failures<<std::endl;
+    }
+    w.lastTime=-1;
+    return !failures;
+}
 }

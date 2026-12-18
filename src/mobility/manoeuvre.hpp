@@ -23,6 +23,7 @@ inline constexpr int lane=4;
 inline constexpr float walkX=-22.77f;
 inline constexpr float inZ=-17.35f,outZ=-21.52f;
 inline constexpr float stallX=-37.4f+3.5f*2.66f;
+inline constexpr V visitorView{stallX-3.526f,-25.597f};
 inline constexpr float wheelStop=-29.9f+.78f;
 inline constexpr float secondPit=16.4f;
 }

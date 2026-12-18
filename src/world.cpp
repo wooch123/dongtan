@@ -88,7 +88,7 @@ V World::step(V p,V delta)const {
     V check=q;
     if(live&&crowd->gate.portal->push(check)&&(q-check).len()>.001f)return p;
     const auto& visitor=crowd->aisle.shopper;
-    if(live&&visitor.id>=0&&visitor.pose.separation(q)<-.001f)return p;
+    if(live&&visitor.id>=0&&visitor.pose.separation(q)<-.00001f)return p;
     return clear(q,.288f)&&q.len()<=radius+.001f?q:p;
 }
 void World::load(){

@@ -1,6 +1,7 @@
 #include "draw.hpp"
 #include "sound.hpp"
 #include "diagnostics.hpp"
+#include "mobility/crowd.hpp"
 #include <chrono>
 #include <filesystem>
 #include <cmath>
@@ -180,8 +181,8 @@ struct App {
         // elapses between this view and the real starting pose.
         Player walking=player;
         walking.speed=1.72f;
-        gpu.render(world,walking,0,false,false,true,true,nullptr,0,false);
-        gpu.render(world,player,0,false,false,true,true);
+        gpu.render(world,walking,float(clock),false,false,true,true,nullptr,0,false);
+        gpu.render(world,player,float(clock),false,false,true,true);
         // Present queues work asynchronously. Finish the initial uploads and
         // shadow/probe passes before accepting input, never in the play loop.
         D3D11_QUERY_DESC desc{D3D11_QUERY_EVENT,0};
@@ -498,7 +499,13 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
             RAWINPUTDEVICE rid{1,2,0,wnd};
             if(!RegisterRawInputDevices(&rid,1,sizeof rid))throw std::runtime_error("Raw mouse unavailable");
             // This optional start leaves the normal map and traffic clock intact.
-            if(wcsstr(args,L"--lot2")){
+            if(wcsstr(args,L"--market-visit")&&app.world.crowd->aisle.shopper.shop.art==53){
+                // Seek through normal traffic. No second car, special
+                // camera path or manual control of the driver.
+                app.player.p=mobility::lot2::visitorView;
+                app.player.yaw=118*rad;app.player.pitch=-11*rad;
+                app.clock=52;
+            }else if(wcsstr(args,L"--lot2")){
                 app.player.p={-24.65f,-14.72f};
                 app.player.yaw=111*rad;app.player.pitch=-8*rad;
             }else if(wcsstr(args,L"--estate-gate")){
