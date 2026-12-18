@@ -137,7 +137,12 @@ void Renderer::resize(int w,int h){
     int ch=clamp(height,640,1050),cw=int(ch*(double(width)/height));
     canvas=std::make_unique<Canvas>(cw,ch);
     t.Width=cw;t.Height=ch;t.SampleDesc.Count=1;t.Format=DXGI_FORMAT_B8G8R8A8_UNORM;
-    t.BindFlags=D3D11_BIND_SHADER_RESOURCE;t.Usage=D3D11_USAGE_DYNAMIC;t.CPUAccessFlags=D3D11_CPU_ACCESS_WRITE;
+    const auto args=GetCommandLineW();
+    fullHudUpload=wcsstr(args,L"--phase8")||wcsstr(args,L"--phase7")||
+                  wcsstr(args,L"--phase6")||wcsstr(args,L"--fixed-60");
+    t.BindFlags=D3D11_BIND_SHADER_RESOURCE;
+    t.Usage=fullHudUpload?D3D11_USAGE_DYNAMIC:D3D11_USAGE_DEFAULT;
+    t.CPUAccessFlags=fullHudUpload?D3D11_CPU_ACCESS_WRITE:0;
     check(device->CreateTexture2D(&t,nullptr,&dynamic));
     check(device->CreateShaderResourceView(dynamic.Get(),nullptr,&ui));
 }
@@ -698,11 +703,31 @@ void Renderer::render(World& w,const Player& player,float time,bool map,bool pau
         int key=map+2*paused+4*help+8*silent+16*tod+64*player.weather+256*(player.speed>.15f)+512*(player.speed>2.1f);
         if(frame.navigation.y<2&&(key!=uiKey||time-uiTime>.124f||time<uiTime||save)){
             if(trace)trace->hudUpload=true;
+            // New textures and transitions out of map/pause must clear
+            // the middle too. The two low key bits identify those screens.
+            const bool bands=!fullHudUpload&&uiKey>=0&&!(uiKey&3)&&!paused&&!map&&
+                             canvas->h>Canvas::topRows+Canvas::bottomRows;
             uiKey=key;uiTime=time;
-            canvas->hud(w,player,map,paused,help,silent);GdiFlush();
-            D3D11_MAPPED_SUBRESOURCE dst{};check(ctx->Map(dynamic.Get(),0,D3D11_MAP_WRITE_DISCARD,0,&dst));
-            for(int i=0;i<canvas->h;i++)memcpy((char*)dst.pData+i*dst.RowPitch,canvas->pixels+i*canvas->w,canvas->w*4);
-            ctx->Unmap(dynamic.Get(),0);
+            auto begin=FrameClock::now();
+            canvas->hud(w,player,map,paused,help,silent,bands);
+            auto painted=FrameClock::now();
+            const UINT pitch=canvas->w*4;
+            if(fullHudUpload){
+                D3D11_MAPPED_SUBRESOURCE dst{};check(ctx->Map(dynamic.Get(),0,D3D11_MAP_WRITE_DISCARD,0,&dst));
+                for(int i=0;i<canvas->h;i++)memcpy((char*)dst.pData+i*dst.RowPitch,canvas->pixels+i*canvas->w,pitch);
+                ctx->Unmap(dynamic.Get(),0);
+            }else if(bands){
+                auto update=[&](UINT first,UINT count){
+                    D3D11_BOX box={0,first,0,UINT(canvas->w),first+count,1};
+                    ctx->UpdateSubresource(dynamic.Get(),0,&box,canvas->pixels+first*canvas->w,pitch,0);
+                };
+                update(0,Canvas::topRows);
+                update(canvas->h-Canvas::bottomRows,Canvas::bottomRows);
+            }else ctx->UpdateSubresource(dynamic.Get(),0,nullptr,canvas->pixels,pitch,0);
+            using namespace std::chrono;
+            work.hudRows=bands?Canvas::topRows+Canvas::bottomRows:canvas->h;
+            work.hudPaintUs=duration_cast<microseconds>(painted-begin).count();
+            work.hudTransferUs=duration_cast<microseconds>(FrameClock::now()-painted).count();
         }
         ctx->PSSetShaderResources(5,1,ui.GetAddressOf());
         ctx->PSSetShaderResources(14,1,mini.GetAddressOf());

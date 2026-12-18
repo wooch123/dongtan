@@ -28,8 +28,14 @@ void Canvas::text(const wchar_t* txt,int x,int y,int size,int c,bool centered,in
     SetTextColor(dc,rgb(c));SetTextAlign(dc,centered?TA_CENTER:TA_LEFT);
     TextOutW(dc,x,y,txt,lstrlenW(txt));SelectObject(dc,save);DeleteObject(f);
 }
-void Canvas::hud(const World& world,const Player& pl,bool map,bool paused,bool help,bool silent){
-    std::fill_n(pixels,w*h,0u);
+void Canvas::hud(const World& world,const Player& pl,bool map,bool paused,bool help,bool silent,bool bands){
+    auto visibleRows=[&](auto visit){
+        if(bands&&!map&&!paused&&h>topRows+bottomRows){
+            visit(pixels,w*topRows);
+            visit(pixels+w*(h-bottomRows),w*bottomRows);
+        }else visit(pixels,w*h);
+    };
+    visibleRows([](uint32_t* p,int n){std::fill_n(p,n,0u);});
     const int dark=0x142427,cream=0xf6f4e8,teal=0x93e6c3;
     wchar_t txt[184]{};
     if(map){
@@ -115,6 +121,8 @@ void Canvas::hud(const World& world,const Player& pl,bool map,bool paused,bool h
         text(L"F9  성능 기록에 표시      F10  로그 폴더 열기",x,y+76,15,cream,true);
     }
     GdiFlush();
-    for(int i=0;i<w*h;i++)if(pixels[i])pixels[i]|=(pixels[i]==dark?0xe0000000:0xff000000);
+    visibleRows([&](uint32_t* p,int n){
+        for(int i=0;i<n;i++)if(p[i])p[i]|=(p[i]==dark?0xe0000000:0xff000000);
+    });
 }
 }

@@ -43,7 +43,9 @@ Windows 10/11 x64와 Direct3D 11 지원 GPU가 필요합니다. 압축을 풀고
 
 화면 좌하단의 **미니맵**은 북쪽이 위입니다. 화살표는 현재 위치와 바라보는 방향을 나타냅니다. 건물, 도로, 횡단보도, 중앙분리대, 정류장을 표시하고 가장자리와 모서리에서 점차 투명해집니다. 반경 500m에 가까워지면 이동할 수 있는 범위가 표시됩니다. M을 누르면 전체 지도가 열리고 이동이 일시 정지됩니다. M 또는 Esc로 닫습니다. 사진은 실행 파일 옆 `captures` 폴더에 PNG로 저장됩니다.
 
-**단지 정문**을 마주 보는 보도에서 시작하려면 `DongtanPlus.exe --gate-front`를 실행합니다. 차단기 옆에서 차량의 진입과 출차를 보려면 `DongtanPlus.exe --estate-gate`를 사용합니다. G로 날씨, T로 시간대를 바꿀 수 있습니다. [네이버 거리뷰 대조 기록](docs/NAVER-STREETVIEW.md)에 현장에서 보이는 구조와 게임에서 조정한 부분을 구분했습니다. [8차 통합 검사](docs/INTEGRATION-FIRST-REFRESH.md)에서 첫 120장의 표시 간격, 노작로 상가와 보도 충돌 검사를 확인할 수 있습니다.
+**단지 정문**을 마주 보는 보도에서 시작하려면 `DongtanPlus.exe --gate-front`를 실행합니다. 차단기 옆에서 차량의 진입과 출차를 보려면 `DongtanPlus.exe --estate-gate`를 사용합니다. G로 날씨, T로 시간대를 바꿀 수 있습니다. [네이버 거리뷰 대조 기록](docs/NAVER-STREETVIEW.md)에 현장에서 보이는 구조와 게임에서 조정한 부분을 구분했습니다. [9차 통합 검사](docs/INTEGRATION-HUD.md)에는 안내 표시 갱신 비용, 시작 직후 남은 끊김, 워터밸리 북측 상가와 두 지도의 충돌 검사 결과를 정리했습니다.
+
+[8차 통합 검사](docs/INTEGRATION-FIRST-REFRESH.md)에서 첫 120장의 표시 간격, 노작로 상가와 보도 충돌 검사를 확인할 수 있습니다.
 
 [7차 통합 검사](docs/INTEGRATION-COMPOSITOR.md)에서는 Windows 화면 갱신과 스레드 복귀 지연, 동일하이빌의 공용문과 상가, 두 지도의 충돌 검사 결과를 비교했습니다. [6차 통합 검사](docs/INTEGRATION-DISPLAY.md)에서 119.88Hz 화면 동기화, 첫 실행과 실제 출력의 차이, 남광장 상가 및 충돌 검사 결과를 볼 수 있습니다. [5차 통합 검사](docs/INTEGRATION-MEMORY.md)에서 첫 입력 전 GPU 버퍼 교체, 정문 10분 주행과 반복 실행, 워터밸리 상가 및 충돌 검사 결과를 확인할 수 있습니다. [4차 측정](docs/INTEGRATION-PACING.md)에는 단지 경로에서 발생했던 간헐적인 급락을 기록했습니다.
 
