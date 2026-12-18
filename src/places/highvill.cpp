@@ -1,10 +1,41 @@
 #include "south.hpp"
 #include "elevations.hpp"
+#include "trim.hpp"
 
 namespace village::places {
 namespace {
 constexpr Paint sash(0x515c60,Steel),lip(0xa2abad,Steel),stone(0x9b9385,Granite);
 constexpr Paint sill(0x363c41,Panels),lamp(0xffda9d,Illuminated);
+}
+
+// NN2: the common opening is behind the address pier. Keep the glazing
+// and its stop at the rear, with continuous returns up to the canopy.
+void highvillReveal(World& w,V q,V u,const Front& f,float bottom,float top){
+    V v=-u.left(),p=q+u*((f.left+f.right)*.5f);
+    const float span=f.right-f.left,y=w.ground(q)+.036f,head=y+3.05f;
+    const float depth=highvillDepth;
+    w.select(q);
+    w.face(p-v*depth,u,span,bottom,top-bottom,sill);
+    w.face(p,u,span,head,top-head,sill);
+    w.box(p-v*(depth*.5f),u,span,depth+.16f,y-.17f,.186f,stone);
+    w.box(p-v*(depth*.5f-.06f),u,span,depth+.12f,head,.09f,sash);
+    for(float side:{-1.f,1.f}){
+        V edge=p+u*(side*span*.5f);
+        w.block(edge+v*.26f,edge-v*depth,.10f);
+        w.face(edge-v*(depth*.5f),v*side,depth,bottom,head-bottom,{0x746e65,Granite});
+        V lining=edge-v*(depth*.5f-.102f);
+        mounted(w,lining,v*side,depth+.204f,.169f,y,.24f,sill);
+        mounted(w,lining+v*.633f,v*side,.314f,.194f,y+.24f,2.81f,sash);
+        w.select(q,1);
+        for(float d:{.32f,.84f})
+            mounted(w,edge-v*d,v*side,.044f,.061f,y+.24f,2.81f,lip);
+        w.select(q);
+    }
+    w.select(q,1);
+    w.box(p-v*.67f,u,span*.61f,.69f,y+.016f,.018f,sill);
+    for(int i=0;i<3;++i)
+        w.box(p-v*(.18f+.395f*i),u,span-.29f,.354f,head-.048f,.05f,{0x684f40,Wood});
+    w.select(q);
 }
 
 // The plan is concave. The register gives areas, not the position of the
@@ -38,11 +69,11 @@ void highvillWall(World& w,const Elevation& e,V p,V u,float width,float ground){
     for(int i=0;i<=pairs;++i){
         V pt=a+u*clamp(i*pitch,.16f,width-.16f);
         w.box(pt+v*.184f,u,.312f,.436f,y(2),y(4)-y(2),stone);
-        w.box(pt+v*.113f,u,.313f,.29f,y(4),y(21)-y(4)-.34f,{0xc3bcb0,Panels});
-        w.box(pt+v*.067f,u,.216f,.19f,y(21),y(27)-y(21),{0xa6a498,Panels});
+        mounted(w,pt+v*.113f,u,.313f,.29f,y(4),y(21)-y(4)-.34f,{0xc3bcb0,Panels});
+        mounted(w,pt+v*.067f,u,.216f,.19f,y(21),y(27)-y(21),{0xa6a498,Panels});
         if(i==pairs)continue;
         V mid=a+u*((i+.5f)*pitch);
-        if(panes>1)w.box(mid+v*.062f,u,.083f,.147f,y(3),y(27)-y(3),sash);
+        if(panes>1)mounted(w,mid+v*.062f,u,.083f,.147f,y(3),y(27)-y(3),sash);
         float offset=pitch*(i%2?.19f:-.19f);
         w.box(mid+u*offset+v*.084f,u,pitch*.36f,.12f,y(3)+.47f,1.97f,{0x414d53,Grate});
     }

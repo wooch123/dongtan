@@ -25,6 +25,10 @@ void valleyTank(World&,V q,V u,float span,float floor);
 void valleyStep(World&,V a,V b,float y,bool top);
 void valleyWindow(World&,const Front&,V q,V u,float floor,int bay);
 void highvillWall(World&,const Elevation&,V p,V u,float width,float ground);
+// NN2 confirms a recess, not its measurement. Use the same model depth
+// for the shell, existing lobby glazing and approach tests.
+inline constexpr float highvillDepth=1.38f;
+void highvillReveal(World&,V q,V u,const Front&,float bottom,float top);
 void highvillWindow(World&,const Front&,V q,V u,float floor,int bay);
 }
 }

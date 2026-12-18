@@ -138,6 +138,25 @@ bool clearView(const places::Door& door,float height){
     }
     return true;
 }
+struct DisplayFace {V p,axis;float half,lo,hi;};
+void printGaps(const char* name,const vector<DisplayFace>& prints,const vector<DisplayFace>& surfaces){
+    float minGap=1.f;
+    for(auto print:prints){
+        V normal=-print.axis.left();
+        float gap=1.f;
+        for(auto s:surfaces){
+            if(s.hi<print.lo||s.lo>print.hi||fabsf(dot(s.axis,print.axis))<.999f)continue;
+            V d=print.p-s.p;
+            if(fabsf(dot(d,print.axis))>=s.half+print.half-.001f)continue;
+            float depth=dot(d,normal);
+            if(depth>=-.001f)gap=min(gap,depth);
+        }
+        check(gap>.016f&&gap<.05f,"south print flush or detached from backing");
+        minGap=min(minGap,gap);
+    }
+    std::cout<<name<<" printed faces "<<prints.size()<<" min backing gap "<<minGap<<'\n';
+}
+
 // Inspect emitted mesh, including the two side faces of the Prime blade.
 // A board must not lose its print with a detail cut, or have a backing
 // within a few millimetres of its print at oblique viewing angles.
@@ -146,8 +165,7 @@ void southDisplays(const Feature& f,bool market){
     if(k==f.pts.size()){check(false,"east display wall missing");return;}
     V a=f.pts[k],b=f.pts[(k+1)%f.pts.size()],u=(b-a).unit(),v=-u.left();
     float width=(b-a).len();
-    struct Face {V p,axis;float half,lo,hi;};
-    vector<Face> surfaces,prints;
+    vector<DisplayFace> surfaces,prints;
     int floors[2]{},letters[2]{},folds=0;
     float canopy=0;
     for(const auto& [key,batch]:world.batches){
@@ -173,7 +191,7 @@ void southDisplays(const Feature& f,bool market){
                 canopy+=dot(span,u);
             }
             if(rise.len()>.001f||span.len()<.035f)continue;
-            Face face{p,span.unit(),span.len()*.5f,l.p.y,top.p.y};
+            DisplayFace face{p,span.unit(),span.len()*.5f,l.p.y,top.p.y};
             if((l.color>>24)!=Sign){surfaces.push_back(face);continue;}
             int tile=l.color&0xffffff;
             if(market){
@@ -200,21 +218,7 @@ void southDisplays(const Feature& f,bool market){
         for(int i=0;i<2;++i)check(floors[i]==1&&letters[i]==5,"Prime projecting sign face");
         check(canopy>width*.25f&&canopy<width*.36f,"Prime awning missing or duplicated");
     }
-    float minGap=1.f;
-    for(auto print:prints){
-        V normal=-print.axis.left();
-        float gap=1.f;
-        for(auto s:surfaces){
-            if(s.hi<print.lo||s.lo>print.hi||fabsf(dot(s.axis,print.axis))<.999f)continue;
-            V d=print.p-s.p;
-            if(fabsf(dot(d,print.axis))>=s.half+print.half-.001f)continue;
-            float depth=dot(d,normal);
-            if(depth>=-.001f)gap=min(gap,depth);
-        }
-        check(gap>.016f&&gap<.05f,"south print flush or detached from backing");
-        minGap=min(minGap,gap);
-    }
-    std::cout<<(market?"market":"Prime")<<" printed faces "<<prints.size()<<" min backing gap "<<minGap<<'\n';
+    printGaps(market?"market":"Prime",prints,surfaces);
 }
 
 void southStreet(){
@@ -420,6 +424,71 @@ void valleyFront(const Feature& f,const vector<V>& glass){
 
 // Read the first edge of each generated sign, independent of the layout
 // function. Test order along the observed facade, not registry/atlas order.
+void highvillEntrance(const Feature& f,const vector<V>& glass){
+    using namespace places;
+    auto k=frontage(world,f);
+    if(k>=f.pts.size()){check(false,"missing Highvill north");return;}
+    V a=f.pts[k],b=f.pts[(k+1)%f.pts.size()],u=(b-a).unit(),v=-u.left(),mid=(a+b)*.5f;
+    float bay=(b-a).len()/7;
+    V leaf{};
+    int common=0,adjacent=0;
+    // Find the built glass, independently of the bay placement code.
+    for(V p:glass){
+        float x=dot(p-mid,u),d=dot(p-mid,v);
+        if(d< -2.f||d>.3f)continue;
+        if(fabsf(x)<bay*.5f){leaf=p;++common;}
+        if(fabsf(x+bay)<bay*.5f&&fabsf(d-leafOffset)<.005f)++adjacent;
+    }
+    check(adjacent==1,"missing independent street-line glazing below 4B");
+    if(common!=1){check(false,"Highvill common leaf missing or duplicated");return;}
+    check(fabsf(dot(mid-leaf,v)-highvillDepth+leafOffset)<.005f,"Highvill door depth");
+    check(approach(leaf+v*.56f,v,1.84f,1.16f),"Highvill common approach width");
+    check(clearView({leaf,v,2.32f,2.4f,-1},world.ground(mid)+1.56f),"Highvill recess filled");
+    V p=leaf+v*2.4f;
+    for(int i=0;i<60;++i)p=world.step(p,-v*.045f);
+    float stop=dot(p-leaf,v);
+    check(stop>.42f&&stop<.56f&&fabsf(dot(p-leaf,u))<.02f,"Highvill approach or rear stop");
+    for(int i=0;i<44;++i)p=world.step(p,v*.045f);
+    check(dot(p-leaf,v)>2.39f,"Highvill exit blocked");
+
+    int panels=0,address=0,shades=0;
+    vector<DisplayFace> surfaces,prints;
+    for(const auto& [key,batch]:world.batches){
+        if((batch.center-mid).len()>110)continue;
+        const auto& ids=batch.idx;
+        for(size_t j=0;j+5<ids.size();j+=3){
+            if(ids[j]!=ids[j+3]||ids[j+2]!=ids[j+4]||ids[j+5]!=ids[j]+3)continue;
+            const auto &l=batch.vert[ids[j]],&r=batch.vert[ids[j+1]],&t=batch.vert[ids[j+5]];
+            if(l.p.y!=r.p.y||t.p.y<=l.p.y)continue;
+            V at=(l.p.flat()+r.p.flat())*.5f,span=r.p.flat()-l.p.flat(),rise=t.p.flat()-l.p.flat();
+            if((at-mid).len()>60||span.len()<.035f)continue;
+            if((l.color==Paint(0x694534,Cloth).code()||l.color==Paint(0x242725,Cloth).code())
+               &&rise.len()>.7f){
+                check(batch.detail==0&&l.p.y-world.ground(at)>2.5f,"Highvill canopy cut or low");
+                ++shades;
+            }
+            if(rise.len()>.001f)continue;
+            DisplayFace face{at,span.unit(),span.len()*.5f,l.p.y,t.p.y};
+            if((l.color>>24)!=Sign){surfaces.push_back(face);continue;}
+            int art=l.color&0xffffff;
+            if(l.uv.z!=194/256.f||art<Fire||(art>Brunch&&art!=Number18&&art!=Art))continue;
+            bool north=dot(face.axis,u)>.99f;
+            if(art==Art&&!north)continue;
+            check(batch.detail==0,"Highvill main print detail cut");
+            if(art==Fire&&north)++panels;
+            if(art==Number18){
+                check(north&&dot(at-mid,u)<0&&dot(at-mid,u)>-bay*.5f&&
+                      l.p.y-world.ground(mid)>2.5f&&face.half>.55f,"18 plate overlaps directory or door");
+                ++address;
+            }
+            prints.push_back(face);
+        }
+    }
+    check(panels==4&&address==1&&shades==4,"Highvill north panels, address or corner shades");
+    printGaps("Highvill",prints,surfaces);
+    std::cout<<"Highvill stop "<<stop<<" panels "<<panels<<" plates "<<address<<" shades "<<shades<<'\n';
+}
+
 void streetViews(){
     using namespace places;
     struct HeaderFace {int art; V p,v; float h;};
@@ -463,6 +532,7 @@ void streetViews(){
             check(distinct==expected,"missing or misplaced Street View frontage");
         };
         if(f.name=="106-6"){
+            highvillEntrance(f,glass);
             row({-1,0},{Fire,Agency,Grill});
             row({-1,0},{Brunch});
             row({1,0},{Hair,Ticket,Chicken,Port,Puff,Noodles});
