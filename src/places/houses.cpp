@@ -123,7 +123,7 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
     std::map<size_t,vector<int>> art;
     bool market=false;
     // Stable first-floor survey rows are in photo order along each wall.
-    if(b)for(const auto& t:b->directory)if(t.floor==1&&t.art>=0){
+    if(b)for(const auto& t:b->directory)if(t.floor==1&&t.art>=0&&(t.art<32||t.art>52)){
         art[places::frontage(w,f,t.outward)].push_back(t.art);
         market|=t.art==53;
     }
@@ -137,7 +137,9 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
         if(width<2.3f)continue;
         const int n=bayCount(f,width);
         const float bay=width/n;
-        const int directory=k==entrance&&bay>=5.6f?n/2:-1;
+        // In the north view, the pub and convenience frontage share the
+        // easternmost structural bay. The dark common entry is next to it.
+        const int directory=k==entrance&&bay>=5.6f?(f.name=="107-2"&&n==5?1:n/2):-1;
         vector<int> slots;
         if(labels!=art.end())slots=places::signSlots(n,directory,labels->second);
         for(int j=0;j<n;++j){
@@ -224,6 +226,7 @@ static void glaze(World& w,const Feature& f){
             places::marketBay(w,*b,front,q,u,bay,floor,index,count,label==53,params);
             return;
         }
+        if(south&&!lobby&&places::streetBay(w,f,*b,front,q,u,bay,floor,index,count,street,params))return;
         V pier=q-u*(bay*.5f-.13f)+v*.055f;
         w.box(q+v*.142f,u,bay,.47f,floor+4.52f,.22f,{0x55595c,Steel});
         if(prime){
@@ -275,7 +278,10 @@ static void glaze(World& w,const Feature& f){
                   label==0?P{.22f,.76f,1}:P{1,.712f,.47f});
         bool awning=label==54||(!study&&!south&&label<0&&!lobby&&!e.hotel&&bay>4.6f&&variant%7==0);
         places::storefront(w,front,q,u,floor,label,params,trim,false,0,awning,false);
-        if(lobby)places::lobby(w,q,u,floor,front,*b);
+        if(lobby){
+            places::lobby(w,q,u,floor,front,*b);
+            if(south)places::streetLobby(w,f,q,u,floor,front);
+        }
         else if(study)places::arcade(w,front,q,u,floor,label,variant,b->form==places::Form::Mixed);
         else if(street&&f.name=="107-2"&&label<0)places::valleyWindow(w,front,q,u,floor,index);
         else if(street&&f.name=="106-6"&&label<0)places::highvillWindow(w,front,q,u,floor,index);

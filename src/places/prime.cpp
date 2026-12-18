@@ -101,6 +101,8 @@ void primeUpper(World& w,const Feature& f,const Elevation& e,size_t edge,V p,V u
     w.wallSkin(f.id,p,u,width,eighth-third,third,5,Facade,0x637789);
     w.wallSkin(f.id,p,u,width,roof-eighth,eighth,2,lodging?Hotel:Facade,0x736d66);
     if(east&&signedSecond&&width>9)secondFloor(w,p,u,width,first,third-first);
+    if(signedSecond&&width>9&&frontage(w,f,{0,-1})==edge)
+        southCorner(w,p,u,width,third);
     w.select(p,1);
     w.box(p+v*.19f,u,width,.146f,eighth-.21f,.35f,granite);
     w.box(p+v*.261f,u,width,.035f,eighth+.045f,.029f,warm);

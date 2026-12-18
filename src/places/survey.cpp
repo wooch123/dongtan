@@ -1,4 +1,5 @@
 #include "survey.hpp"
+#include "south.hpp"
 #include "../buildings.hpp"
 #include <charconv>
 #include <set>
@@ -18,6 +19,23 @@ int number(const string& text){
 bool exterior(Listing& shop,const vector<string>& r){
     // The photograph can establish a fascia without establishing a doorway.
     shop.signOnly=r[13]=="sign";
+    // These labels only sample the narrow header. Never send a directory
+    // tile to wallPanel, or derive an entrance from an upper floor notice.
+    if(r[0]=="106-6"&&r[7]=="checked"){
+        static const std::map<string,Header> fronts={
+            {"1F:32",Fire},{"1F:33",Agency},{"1F:34",Grill},{"2F:35",Brunch},
+            {"1F:36",Hair},{"1F:38",Chicken},{"1F:39",Port},{"1F:40",Puff},
+            {"1F:41",Noodles},{"2F:42",Dance},{"2F:43",Art}};
+        auto it=fronts.find(r[6]);
+        if(it==fronts.end())return false;
+        int tile=it->second;
+        const bool west=tile<=Brunch;
+        if(r[4]!=(west?"W":"E")||shop.floor!=r[6][0]-'0'||shop.signOnly!=(tile>Grill)||
+           (r[5]=="-")!=shop.signOnly||r[8].find(west?"+NW":"+NE")==string::npos)return false;
+        shop.art=tile;
+        shop.outward={west?-1.f:1.f,0};
+        return true;
+    }
     if(shop.floor==2&&shop.signOnly&&r[0]=="104-6"&&r[3]=="202"&&r[4]=="E"&&
        r[5]=="-"&&r[6]=="2F:55.7"&&r[7]=="checked"&&r[8].find("+V27")!=string::npos){
         shop.art=55; // Product strip cell 7, distinct from the first-floor header.

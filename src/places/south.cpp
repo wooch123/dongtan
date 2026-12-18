@@ -115,8 +115,15 @@ void marketBay(World& w,const Block& b,const Front& front,V q,V u,float bay,floa
         if(v.x>.88f){
             w.select(q,1);
             w.box(q+v*.184f,u,bay,.267f,floor-.176f,.24f,{0x625b53,Granite});
+            // Continue the red folded metal trim to both corner returns.
             for(float h:{.83f,3.063f})
                 w.box(q+v*.31f,u,bay,.063f,floor+h,.045f,{0x933619,Steel});
+            for(int i=0;i<3;++i)
+                w.box(q+v*.32f,u,bay,.042f,floor+.22f+i*.245f,.058f,{0xb5361d,Steel});
+            if(!index||index==count-1){
+                V corner=q+u*((index?1.f:-1.f)*(bay*.5f-.047f));
+                w.box(corner+v*.245f,u,.107f,.212f,floor+.065f,4.732f,{0xb73117,Steel});
+            }
             const float pitch=bay/3.f;
             for(int j=0;j<3;++j){
                 V panel=q+u*((j-1)*pitch);
