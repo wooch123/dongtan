@@ -30,6 +30,7 @@ Start-Process -FilePath .\DongtanPlus.exe -ArgumentList '--diagnose','--compact-
 .\build\motion.exe --gate-play --minutes=1 --test-strip --output-probe
 ```
 
+- `build\motion.exe --startup-gate --probe-window --output-probe`는 정문을 걸으며 첫 120장을 검사합니다. `Initial phase error`는 처음 측정한 목표와의 시차(ms)입니다. 검사마다 새 프로세스를 사용하고 `--phase7`을 추가한 조건과 기본 조건을 번갈아 실행하세요. `python -B qa/display_report.py --require-startup <CSV 경로>`는 첫 120장의 번호가 모두 있는지 검사합니다. 첫 120장 중 연속한 두 장의 간격만 모아 `first_120`에 표시합니다. `short`는 12.5ms 미만, `long`은 20.8ms 이상, `over25`는 25ms 초과 횟수입니다.
 - `--test-strip`은 포커스를 가져오지 않는 작은 검사 창을 오른쪽 위에 표시합니다. 일반 표시 창으로 검사할 때는 이 옵션을 뺍니다. 다른 창에 가려져 표식 검사에 실패하면 `--test-strip` 대신 `--probe-window`를 `--output-probe`와 함께 사용하세요. 게임과 같은 창 크기를 유지하면서 검사 창만 오른쪽 위에 표시합니다. 검사 중에는 창을 움직이거나 가리지 마세요.
 - [DXGI 표시 통계](https://learn.microsoft.com/en-us/windows/win32/api/dxgi/ns-dxgi-dxgi_frame_statistics)의 `2=`는 표시 번호가 연속인 두 장의 차이가 모니터 갱신 두 번이었던 횟수입니다. 같은 번호를 다시 받은 횟수와 번호가 건너뛴 구간은 별도입니다. 일부 창에서는 통계가 오랫동안 갱신되지 않습니다.
 - `--output-probe`는 검사 때만 게임 화면에 48×1픽셀로 프레임 번호를 표시합니다. 별도 스레드가 [Windows 바탕화면 갱신 시각](https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_2/ns-dxgi1_2-dxgi_outdupl_frame_info)과 게임 창의 표식을 대조합니다. `logs/display-프로세스번호.csv`에 표식 번호, 시각, 초당 틱 수와 합쳐진 갱신 수만 저장합니다. 이미지 저장은 없습니다. 일반 플레이에서는 이 기능을 켜지 않습니다.
@@ -37,7 +38,7 @@ Start-Process -FilePath .\DongtanPlus.exe -ArgumentList '--diagnose','--compact-
 
 ## 7차 표시 간격과 스레드 복귀 검사
 
-- 주 모니터가 약 120Hz일 때 7차는 다음 프레임을 시작하는 기준점을 갱신 주기의 57.5%에서 32.5%로 옮겼습니다. 약 119.88Hz에서는 그리기와 합성에 약 2.09ms를 더 쓸 수 있습니다. 기준 시각은 한 번에 최대 0.15ms 보정합니다. `--phase6`은 이전 기준점과 타이머를 함께 사용합니다. `--fixed-60`은 기존 고정 60fps 비교용입니다.
+- 주 모니터가 약 120Hz일 때 7차는 다음 프레임을 시작하는 기준점을 갱신 주기의 57.5%에서 32.5%로 옮겼습니다. 약 119.88Hz에서는 그리기와 합성에 약 2.09ms를 더 쓸 수 있습니다. 안정된 상태에서는 4프레임마다 최대 0.15ms씩 보정합니다. 8차는 첫 유효한 갱신 시각과 목표의 차이가 모니터 주기의 1/4을 넘을 때만 약 120Hz에서 처음 18장 동안 프레임마다 최대 0.25ms씩 보정합니다. 대기나 준비 화면을 더 넣지 않고 첫 입력부터 실행합니다. `--phase7`은 시작할 때도 4프레임마다 최대 0.15ms로 제한합니다. `--phase6`은 이전 기준점과 타이머를 함께 사용합니다. `--fixed-60`은 기존 고정 60fps 비교용입니다.
 - 게임을 열 때에만 [창 전환 효과](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwmwindowattribute)를 해당 창에서 잠시 끕니다. 준비한 첫 화면이 보이기 시작하면 설정을 돌려놓습니다. 새 창을 연 뒤 게임 프레임을 버리거나 측정 시작을 늦추는 대기는 넣지 않았습니다.
 - 시작 시 AC 전원, 절전 해제, 고해상도 타이머를 모두 확인하면 [타이머](https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-setwaitabletimer)를 목표보다 0.82~1.75ms 먼저 울리도록 요청합니다. 스레드가 늦게 돌아오면 다음 여유를 늘립니다. 마지막 짧은 대기에는 CPU를 씁니다. 다른 경우에는 기존 0.47~1.08ms 범위를 유지합니다.
 - `PLAY`의 `phase`는 목표 기준점의 비율, `wake_us`는 시작할 때 정한 대기 여유(μs)입니다. 보행 검사의 `Wake`는 마지막 직접 대기를 포함해 프레임 시작 목표를 얼마나 넘겼는지 표시합니다. 이미 렌더링이 늦어 타이머를 쓰지 못한 경우도 포함합니다. `mean_spin`은 프레임당 CPU가 직접 기다린 시간(ms)입니다.

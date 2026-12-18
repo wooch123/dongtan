@@ -21,13 +21,22 @@ def distribution(values):
     }
 
 
+def cadence(intervals):
+    """Use the same boundaries as OutputProbe. Values are desktop gaps in ms."""
+    result = distribution(intervals)
+    if result is not None:
+        result["short"] = sum(v < 12.5 for v in intervals)
+        result["long"] = sum(v >= 20.8 for v in intervals)
+    return result
+
+
 def summarize(lines):
     rows = csv.DictReader(lines)
     columns = ["id", "qpc", "frequency", "accumulated"]
     if rows.fieldnames not in (columns, columns + ["submit_qpc", "input_qpc"]):
         raise ValueError("unexpected display header")
     last = None
-    gaps, single, submitted, inputs = [], [], [], []
+    gaps, single, submitted, inputs, startup = [], [], [], [], []
     missing = total = 0
     for row in rows:
         if None in row or None in row.values():
@@ -44,6 +53,10 @@ def summarize(lines):
             if ident == prev + 1:
                 ms = 1000 * (shown - stamp) / hz
                 gaps.append(ms)
+                # ID 1 has no preceding image. Do not substitute later
+                # samples when a tag in the startup window is missing.
+                if ident <= 120:
+                    startup.append(ms)
                 if updates == count == 1:
                     single.append(ms)
             else:
@@ -60,7 +73,8 @@ def summarize(lines):
         raise ValueError("no consecutive game frames")
     return {
         "first_id": first, "last_id": ident, "tags": total, "missing_between": missing,
-        "interval": distribution(gaps), "uncoalesced": distribution(single),
+        "interval": cadence(gaps), "uncoalesced": cadence(single),
+        "first_120": cadence(startup),
         "submit_to_desktop": distribution(submitted), "input_to_desktop": distribution(inputs),
     }
 
@@ -69,6 +83,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("csv", type=Path, nargs="+")
     parser.add_argument("--require-first", action="store_true", help="fail if tag 1 is missing")
+    parser.add_argument("--require-startup", action="store_true", help="require all tags from 1 to 120")
     failed = False
     args = parser.parse_args()
     for path in args.csv:
@@ -77,6 +92,8 @@ def main():
                 result = summarize(source)
             print(json.dumps(dict(file=path.name, **result), ensure_ascii=False))
             failed |= args.require_first and result["first_id"] != 1
+            if args.require_startup:
+                failed |= not result["first_120"] or result["first_120"]["count"] != 119
         except (ValueError, OSError, csv.Error) as exc:
             print(f"{path.name}  {exc}", file=sys.stderr)
             failed = True

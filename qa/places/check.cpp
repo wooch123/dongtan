@@ -424,6 +424,106 @@ void valleyFront(const Feature& f,const vector<V>& glass){
 
 // Read the first edge of each generated sign, independent of the layout
 // function. Test order along the observed facade, not registry/atlas order.
+// Retain the slope as well as the vertical drop. A ray is evaluated
+// against the actual cloth, independently of trees and passing traffic.
+struct EastPanel {DisplayFace face; V rise; uint32_t color; int detail;};
+void eastDisplays(const vector<std::pair<int,DisplayFace>>& signs,const vector<EastPanel>& panels,
+                  const vector<V>& glass){
+    using namespace places;
+    int counts[Art-Hair+1]{};
+    float minSide=10.f,minGap=1.f;
+    for(auto [art,sign]:signs){
+        ++counts[art-Hair];
+        V u=sign.axis,v=-u.left();
+        const EastPanel* nearestPanel=nullptr;
+        float gap=1.f,margin=0;
+        for(const auto& panel:panels){
+            const auto& s=panel.face;
+            if(panel.rise.len()>.001f||dot(s.axis,u)<.999f||s.hi<sign.lo||s.lo>sign.hi)continue;
+            float side=s.half-fabsf(dot(s.p-sign.p,u))-sign.half;
+            float d=dot(sign.p-s.p,v);
+            if(side<=-2*sign.half||d<-.001f||d>=gap)continue;
+            gap=d;margin=side;nearestPanel=&panel;
+        }
+        if(!nearestPanel){check(false,"east sign backing missing");continue;}
+        check(nearestPanel->detail==0,"east sign backing detail cut");
+        const auto* backing=&nearestPanel->face;
+        check(gap>.020f&&gap<.024f&&margin>.04f&&margin>gap*1.733f,"east print clearance");
+        minGap=min(minGap,gap);minSide=min(minSide,margin);
+        if(art==Dance||art==Art)continue;
+        for(V door:glass)
+            check(fabsf(dot(door-sign.p,u))>backing->half||fabsf(dot(door-sign.p,v))>.5f,
+                  "unverified Highvill east door");
+        if(art!=Port&&art!=Puff&&art!=Noodles)continue;
+        check(approach(sign.p+v*.35f,v,.84f,.61f),"east sidewalk clearance");
+        float floor=backing->lo-3.29f;
+        vector<const EastPanel*> cloth;
+        int sill=0,base=0;
+        for(const auto& panel:panels){
+            const auto& s=panel.face;
+            if(dot(s.axis,u)<.999f||fabsf(dot(s.p-sign.p,u))>backing->half+.015f)continue;
+            float d=dot(s.p-sign.p,v);
+            if(art==Noodles){
+                if(d<-.18f||d>0||s.half<backing->half-.1f)continue;
+                if(s.lo>floor+.7f&&s.hi<floor+.85f&&(panel.color>>24)==Steel)++sill;
+                else if(s.lo<floor+.2f&&s.hi>floor+.7f&&(panel.color>>24)==Panels)++base;
+                else continue;
+                check(panel.detail==0&&d<-.08f,"kiosk distance cut or protrusion");
+            }else if((panel.color>>24)==Cloth&&d>.4f&&d<1.1f){
+                check(panel.detail==0&&s.lo>floor+2.6f,"east canopy detail cut or low edge");
+                cloth.push_back(&panel);
+            }
+        }
+        if(art==Noodles){check(sill==1&&base==1,"kiosk sill or base");continue;}
+        // Pair each roof strip with a matching drop. A single backing
+        // sheet behind the stripes would also fail the coverage check.
+        vector<const EastPanel*> roof,drop;
+        for(auto p:cloth){
+            if(dot(p->rise,v)<-.7f)roof.push_back(p);
+            else if(p->face.hi-p->face.lo>.1f)drop.push_back(p);
+        }
+        auto along=[&](const EastPanel* a,const EastPanel* b){return dot(a->face.p-b->face.p,u)<0;};
+        std::sort(roof.begin(),roof.end(),along);
+        std::sort(drop.begin(),drop.end(),along);
+        if(roof.size()!=drop.size()||roof.empty()){check(false,"east canopy incomplete");continue;}
+        float edge=-backing->half-.0105f;
+        int white=0;
+        for(size_t i=0;i<roof.size();++i){
+            auto a=roof[i]->face,b=drop[i]->face;
+            float x=dot(a.p-sign.p,u);
+            check(fabsf(x-a.half-edge)<.001f,"overlapping or missing awning strip");
+            check((b.p-a.p).len()<.001f&&fabsf(b.hi-a.lo)<.001f&&fabsf(a.half-b.half)<.001f&&
+                  roof[i]->color==drop[i]->color,"broken awning fold");
+            edge=x+a.half;
+            white+=roof[i]->color==Paint(0xf6f0df,Cloth).code();
+        }
+        check(fabsf(edge-backing->half-.0105f)<.001f,"east canopy coverage");
+        check(art==Puff?(white>=2&&white*2==roof.size()):(!white&&roof.size()==1),"east stripe pattern");
+        // Both oblique approaches at eye height. The valance hides the
+        // fascia foot up close, but never the line centre or far foot.
+        auto masked=[&](float side,float distance,float target){
+            float slope=(floor+1.56f-target)/distance;
+            for(auto p:cloth){
+                const auto& s=p->face;
+                float d=dot(s.p-sign.p,v),dz=dot(p->rise,v);
+                float denom=s.hi-s.lo-slope*dz;
+                if(fabsf(denom)<.0001f)continue;
+                float t=(target+slope*d-s.lo)/denom;
+                if(t<0||t>1)continue;
+                float z=d+t*dz,x=dot(s.p-sign.p+p->rise*t,u);
+                if(z>0&&z<distance&&fabsf(side*z-x)<s.half+.0001f)return true;
+            }
+            return false;
+        };
+        for(float side:{-1.f,1.f}){
+            check(masked(side,2.05f,backing->lo+.06f)&&!masked(side,2.05f,(sign.lo+sign.hi)*.5f)
+                  &&!masked(side,5.65f,backing->lo+.06f),"east oblique fascia masking");
+        }
+    }
+    for(int id=Hair;id<=Art;++id)check(counts[id-Hair]==(id>=Dance?2:1),"east print count");
+    std::cout<<"Highvill east prints "<<signs.size()<<" min gap "<<minGap<<" min margin "<<minSide<<'\n';
+}
+
 void highvillEntrance(const Feature& f,const vector<V>& glass){
     using namespace places;
     auto k=frontage(world,f);
@@ -453,6 +553,8 @@ void highvillEntrance(const Feature& f,const vector<V>& glass){
 
     int panels=0,address=0,shades=0;
     vector<DisplayFace> surfaces,prints;
+    vector<std::pair<int,DisplayFace>> east;
+    vector<EastPanel> visible;
     for(const auto& [key,batch]:world.batches){
         if((batch.center-mid).len()>110)continue;
         const auto& ids=batch.idx;
@@ -467,10 +569,16 @@ void highvillEntrance(const Feature& f,const vector<V>& glass){
                 check(batch.detail==0&&l.p.y-world.ground(at)>2.5f,"Highvill canopy cut or low");
                 ++shades;
             }
-            if(rise.len()>.001f)continue;
             DisplayFace face{at,span.unit(),span.len()*.5f,l.p.y,t.p.y};
+            bool nojak=(-face.axis.left()).x>.88f;
+            if(nojak&&(l.color>>24)!=Sign)visible.push_back({face,rise,l.color,batch.detail});
+            if(rise.len()>.001f)continue;
             if((l.color>>24)!=Sign){surfaces.push_back(face);continue;}
             int art=l.color&0xffffff;
+            if(nojak&&l.uv.z==194/256.f&&art>=Hair&&art<=Art){
+                check(batch.detail==0,"Highvill east print detail cut");
+                east.emplace_back(art,face);
+            }
             if(l.uv.z!=194/256.f||art<Fire||(art>Brunch&&art!=Number18&&art!=Art))continue;
             bool north=dot(face.axis,u)>.99f;
             if(art==Art&&!north)continue;
@@ -486,6 +594,7 @@ void highvillEntrance(const Feature& f,const vector<V>& glass){
     }
     check(panels==4&&address==1&&shades==4,"Highvill north panels, address or corner shades");
     printGaps("Highvill",prints,surfaces);
+    eastDisplays(east,visible,glass);
     std::cout<<"Highvill stop "<<stop<<" panels "<<panels<<" plates "<<address<<" shades "<<shades<<'\n';
 }
 
