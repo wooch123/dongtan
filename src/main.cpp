@@ -397,7 +397,7 @@ struct App {
         logbook.event("LOAD first view");
         if(gpu.uiKey<0&&gpu.reuseHelp&&!wcsstr(GetCommandLineW(),L"--phase10")){
             const auto start=Clock::now();
-            gpu.canvas->prepareLabels();
+            gpu.canvas->prepareLabels(gpu.prepareRoads?&world:nullptr);
             char line[80];
             sprintf_s(line,"LOAD HUD labels ms=%.3f",std::chrono::duration<double,std::milli>(Clock::now()-start).count());
             logbook.event(line);

@@ -30,13 +30,57 @@ void Canvas::text(const wchar_t* txt,int x,int y,int size,int c,bool centered,in
 }
 // Populate the first-use glyphs for weather, lighting, pace and heading
 // while the initial view is loading. The first full HUD clears this DIB.
-void Canvas::prepareLabels(){
+void Canvas::prepareLabels(const World* roads){
     text(L"맑음 비 눈 낮 해 질 녘 초저녁 0123456789 FPS",8,8,16,0xffffff);
     text(L"걷기 달리기 북동남서 0123456789° · 중심에서 m",8,32,14,0xffffff);
+    if(roads){
+        // Use the same face and size as the street label. Include place
+        // overrides as well as roads from whichever map is being loaded.
+        std::wstring letters=L"메타폴리스로에코스쿨삼거리동탄남광장반석산";
+        for(auto& f:roads->data)if(f.type=='R'&&f.name!="-"){
+            wchar_t name[64]{};
+            if(!MultiByteToWideChar(CP_UTF8,0,f.name.c_str(),-1,name,64))continue;
+            for(auto c:name)if(c&&!(c>=0xd800&&c<=0xdfff)&&letters.find(c)==std::wstring::npos)
+                letters+=c;
+        }
+        for(size_t i=0;i<letters.size();i+=16)
+            text(letters.substr(i,16).c_str(),8,8,21,0xffffff);
+    }
+    lastHeader={};
     GdiFlush();
 }
-void Canvas::hud(const World& world,const Player& pl,bool map,bool paused,bool help,bool silent,HudUpdate update){
+static Canvas::Header walkingHeader(const World& world,const Player& pl,bool paused,bool silent){
+    Canvas::Header out;
+    int angle=(int(roundf(pl.yaw/rad))%360+360)%360;
+    const wchar_t* dirs[]={L"북",L"북동",L"동",L"남동",L"남",L"남서",L"서",L"북서"};
+    float closest=10000;const char* label="동탄";
+    for(auto& f:world.data)if(f.type=='R'&&f.name!="-"){
+        float d=world.lineDistance(pl.p,f);
+        if(d<closest){closest=d;label=f.name.c_str();}
+    }
+    float radius=pl.p.len();
+    MultiByteToWideChar(CP_UTF8,0,label,-1,out.street,64);
+    if(radius<24)wcscpy_s(out.street,L"메타폴리스로");
+    else if((pl.p-V{77,6}).len()<24)wcscpy_s(out.street,L"에코스쿨삼거리");
+    else if((pl.p-V{-82,-119}).len()<55)wcscpy_s(out.street,L"동탄남광장");
+    else if(closest>48)wcscpy_s(out.street,pl.p.x>105?L"반석산":L"동탄");
+    swprintf_s(out.course,L"%s %03d°   ·   중심에서 %.0f m",dirs[(angle+22)/45%8],angle,radius);
+    const wchar_t* skies[]={L"맑음",L"비",L"눈"}, *times[]={L"낮",L"해 질 녘",L"초저녁"};
+    if(pl.fps>0)swprintf_s(out.sky,L"%s   ·   %s      %.0f FPS",times[pl.seasonLight],skies[pl.weather],pl.fps);
+    else swprintf_s(out.sky,L"%s   ·   %s       G  날씨",times[pl.seasonLight],skies[pl.weather]);
+    out.pace=paused||pl.speed<=.15f?0:pl.speed>2.1f?2:1;
+    out.muted=silent;
+    out.edge=radius>493;
+    return out;
+}
+bool Canvas::hud(const World& world,const Player& pl,bool map,bool paused,bool help,bool silent,HudUpdate update){
     if(map||paused||h<=topRows+bottomRows)update=HudUpdate::Full;
+    if(map)lastHeader={};
+    else{
+        auto head=walkingHeader(world,pl,paused,silent);
+        if(update==HudUpdate::TopIfChanged&&head==lastHeader)return false;
+        lastHeader=head;
+    }
     auto visibleRows=[&](auto visit){
         if(update!=HudUpdate::Full){
             visit(pixels,w*topRows);
@@ -78,34 +122,18 @@ void Canvas::hud(const World& world,const Player& pl,bool map,bool paused,bool h
         POINT arrow[]={l,r,tip};SetDCBrushColor(dc,rgb(0xff774e));Polygon(dc,arrow,3);
         text(L"1 – 9   지점 이동      M   지도 닫기      © OpenStreetMap contributors",x,y+size/2+5,14,cream,true);
     }else{
-        int angle=(int(roundf(pl.yaw/rad))%360+360)%360;
-        const wchar_t* dirs[]={L"북",L"북동",L"동",L"남동",L"남",L"남서",L"서",L"북서"};
-        float closest=10000;const char* label="동탄";
-        for(auto& f:world.data)if(f.type=='R'&&f.name!="-"){
-            float d=world.lineDistance(pl.p,f);
-            if(d<closest){closest=d;label=f.name.c_str();}
-        }
-        wchar_t street[64]{};
-        MultiByteToWideChar(CP_UTF8,0,label,-1,street,64);
-        if(pl.p.len()<24)wcscpy_s(street,L"메타폴리스로");
-        else if((pl.p-V{77,6}).len()<24)wcscpy_s(street,L"에코스쿨삼거리");
-        else if((pl.p-V{-82,-119}).len()<55)wcscpy_s(street,L"동탄남광장");
-        else if(closest>48)wcscpy_s(street,pl.p.x>105?L"반석산":L"동탄");
         rect(24,24,244,71,dark,19);rect(39,39,3,41,teal);
-        text(street,54,34,21,cream);
-        if(pl.speed>.15f&&!paused){
-            bool sprint=pl.speed>2.1f;
+        text(lastHeader.street,54,34,21,cream);
+        if(lastHeader.pace){
+            bool sprint=lastHeader.pace==2;
             rect(190,36,63,24,sprint?0xebbb79:0x8dcab3,10);
             text(sprint?L"달리기":L"걷기",221,38,14,0x182d2b,true);
         }
-        swprintf_s(txt,L"%s %03d°   ·   중심에서 %.0f m",dirs[(angle+22)/45%8],angle,pl.p.len());text(txt,54,65,14,teal);
-        const wchar_t* skies[]={L"맑음",L"비",L"눈"}, *times[]={L"낮",L"해 질 녘",L"초저녁"};
+        text(lastHeader.course,54,65,14,teal);
         rect(w-220,24,196,44,dark,16);
-        if(pl.fps>0)swprintf_s(txt,L"%s   ·   %s      %.0f FPS",times[pl.seasonLight],skies[pl.weather],pl.fps);
-        else swprintf_s(txt,L"%s   ·   %s       G  날씨",times[pl.seasonLight],skies[pl.weather]);
-        text(txt,w-122,34,16,pl.weather?0xb3dbfa:0xffd796,true);
-        if(silent){rect(24,101,86,31,dark,12);text(L"음소거",67,105,15,cream,true);}
-        if(help&&!paused&&update!=HudUpdate::Top){
+        text(lastHeader.sky,w-122,34,16,pl.weather?0xb3dbfa:0xffd796,true);
+        if(lastHeader.muted){rect(24,101,86,31,dark,12);text(L"음소거",67,105,15,cream,true);}
+        if(help&&!paused&&(update==HudUpdate::Full||update==HudUpdate::BothEdges)){
             int start=w-796;
             if(start>int(min(w/1580.f,h/1080.f)*390)){
                 rect(start,h-65,772,40,dark,16);
@@ -116,7 +144,7 @@ void Canvas::hud(const World& world,const Player& pl,bool map,bool paused,bool h
                 text(L"G  날씨      T  시간      N  소리      H  안내      F11  전체 화면",w-257,h-51,14,teal,true);
             }
         }
-        if(pl.p.len()>493){
+        if(lastHeader.edge){
             rect(w/2-104,38,208,40,dark,17);text(L"탐색 경계  ·  반경 500 m",w/2,46,17,0xffcd92,true);
         }
     }
@@ -132,5 +160,6 @@ void Canvas::hud(const World& world,const Player& pl,bool map,bool paused,bool h
     visibleRows([&](uint32_t* p,int n){
         for(int i=0;i<n;i++)if(p[i])p[i]|=(p[i]==dark?0xe0000000:0xff000000);
     });
+    return true;
 }
 }

@@ -202,16 +202,22 @@ static bool hudUpdates(int w,int h){
     const bool silent=gpu.silent,live=app.world.live;
     app.world.live=false;
     Canvas full(gpu.canvas->w,gpu.canvas->h);
-    if(gpu.reuseHelp&&!wcsstr(GetCommandLineW(),L"--phase10"))gpu.canvas->prepareLabels();
-    int count=0,errors=0;
+    if(gpu.reuseHelp&&!wcsstr(GetCommandLineW(),L"--phase10"))
+        gpu.canvas->prepareLabels(gpu.prepareRoads?&app.world:nullptr);
+    int count=0,errors=0,skipped=0;
     float t=20;
-    auto draw=[&](bool bands,bool map=false,bool paused=false,bool help=false,bool retained=false){
+    auto draw=[&](bool bands,bool map=false,bool paused=false,bool help=false,bool retained=false,bool same=false){
         gpu.render(app.world,p,t+=.25f,map,paused,help,true,nullptr,0,false);
         ++count;
         full.hud(app.world,p,map,paused,help,gpu.silent);
         auto texture=readFrame(gpu,gpu.dynamic.Get());
         int rows=bands&&!gpu.fullHudUpload?Canvas::topRows+Canvas::bottomRows:full.h;
         if(retained&&gpu.reuseHelp)rows=Canvas::topRows;
+        if(same&&gpu.reuseHeader){
+            rows=0;
+            if(gpu.work.hudPaintUs||gpu.work.hudTransferUs)++errors;
+            if(!gpu.work.hudRows)++skipped;
+        }
         if(gpu.work.hudRows!=rows||texture.size()!=size_t(full.w)*full.h*4||
            memcmp(texture.data(),full.pixels,texture.size())||
            memcmp(gpu.canvas->pixels,full.pixels,texture.size())){
@@ -227,7 +233,7 @@ static bool hudUpdates(int w,int h){
     gpu.silent=false;p.speed=4;p.p={495,0};p.weather=1;p.seasonLight=1;
     draw(true,false,false,true,true);
     draw(true);
-    draw(true,false,false,false,true);
+    draw(true,false,false,false,true,true);
     p.p={0,0};p.weather=2;p.seasonLight=2;p.speed=0;
     draw(true,false,false,true);
     draw(false,true);
@@ -236,22 +242,37 @@ static bool hudUpdates(int w,int h){
     if(gpu.work.hudRows)++errors;
     gpu.minimal=false;
     draw(false);
-    draw(true,false,false,false,true);
+    draw(true,false,false,false,true,true);
     draw(false,false,true);
     gpu.render(app.world,p,t+=.25f,false,false,false,false,nullptr,0,false);
     if(gpu.work.hudRows)++errors;
     draw(false,false,false,true);
-    draw(true,false,false,true,true);
+    draw(true,false,false,true,true,true);
     gpu.render(app.world,p,t+=.25f,false,false,false,false,nullptr,0,false);
     if(gpu.work.hudRows)++errors;
     draw(true);
-    draw(true,false,false,false,true);
+    draw(true,false,false,false,true,true);
     // Compare all weather and light labels with a fresh full repaint.
     for(int sky=0;sky<9;++sky){
         p.weather=sky%3;p.seasonLight=sky/3;
         p.yaw=sky*.8f;p.fps=sky%2?59.94f:0.f;
         draw(true,false,false,false,true);
     }
+    // Subpixel movement and fractional rates still print the same labels.
+    p.yaw=0;p.speed=1.7f;p.fps=59.94f;
+    draw(true,false,false,false,true);
+    p.p={.12f,0};p.yaw=.1f*rad;p.speed=2.1f;p.fps=60.13f;
+    draw(true,false,false,false,true,true);
+    p.p={.75f,0};draw(true,false,false,false,true);
+    p.yaw=.8f*rad;draw(true,false,false,false,true);
+    p.fps=58;draw(true,false,false,false,true);
+    p.speed=2.11f;draw(true,false,false,false,true);
+    gpu.silent=true;draw(true,false,false,false,true);
+    // Equal rounded distances on opposite sides of the boundary sign.
+    p.p={492.9f,0};draw(true,false,false,false,true);
+    p.p={493.1f,0};draw(true,false,false,false,true);
+    draw(true,false,false,false,true,true);
+    if(skipped!=(gpu.reuseHeader?6:0))++errors;
     gpu.silent=silent;app.world.live=live;app.world.lastTime=-1;
     std::cout<<"HUD pixels "<<w<<"x"<<h<<" compared "<<count<<" errors "<<errors<<"\n";
     return !errors;
