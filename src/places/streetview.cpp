@@ -26,21 +26,26 @@ constexpr Paint iron(0x262929,Steel),chrome(0xb0ada5,Steel),timber(0x78492e,Wood
 
 void board(World& w,V p,V u,float width,float y,float h,Header art){
     const auto& face=prints[art-Fire];
-    float factor=art==Number18?2.48f:art==Parking?1.27f:art==Seafood||art==Pub?4.3f:8.8f;
     V v=-u.left();
     const bool east=art>=Hair&&art<=Art&&v.x>.88f;
+    const bool north=art>=Fish&&art<=Mart;
+    const bool banded=art==Seafood||art==Pub;
+    // Allow about 50 mm above and below the print between the two rails.
+    const float printHeight=banded?h-.30f:h;
+    float factor=art==Number18?2.48f:art==Parking?1.27f:banded?4.8f:8.8f;
     // Leave enough paper on both sides even at a 60 degree approach.
-    float text=min(width-(east?.104f:.032f),h*factor);
+    float text=min(width-(east||north?.104f:.032f),printHeight*factor);
     if(text<.1f)return;
     V side=u*(text*.5f);
     w.box(p-v*.039f,u,width,.078f,y,h,{face.paper,Panels});
     const bool corner=art<=Brunch||art==Number18||(art==Art&&v.z>.88f);
-    V c=p+v*(corner||east?.022f:.006f);
-    float du=art==Number18?.25f:art==Parking?.104f:art==Seafood||art==Pub?.31f:
+    V c=p+v*(corner||east||north?.022f:.006f);
+    float du=art==Number18?.25f:art==Parking?.104f:banded?.31f:art==Mart?.36f:
              art==Fire||art==Valley||art==Chicken||art==Hair||art==Grill?.37f:
              art==Brunch||art==Cozy||art==Port?.79f:.57f;
     // The short half-bays shouldn't stretch a full-width line vertically.
-    float ink=east?min(h-.064f,text*.105f/du):h;
+    float ink=printHeight;
+    if(!banded&&(east||north))ink=min(h-.064f,text*.105f/du);
     y+=(h-ink)*.5f;
     w.quad({c-side,y},{c+side,y},{c+side,y+ink},{c-side,y+ink},{uint32_t(art),Sign},
            du,58/256.f,.5f-du*.5f,194/256.f);
@@ -60,11 +65,16 @@ void shade(World& w,V q,V u,float span,float y,uint32_t rgb){
     }
 }
 
-// NE1/NE2. Each strip turns down at its own leading edge. Adjacent
-// colours meet at identical coordinates, with no second cloth behind.
-void eastShade(World& w,V q,V u,float span,float y,bool striped){
+// NE1/NE2 and NV2. The fabric and hem share a fold, with no second
+// surface behind either. Only the support arms are close-up detail.
+void foldedShade(World& w,V q,V u,float span,float y,Header art){
     const V v=-u.left(),root=q+v*.28f,lip=q+v*1.1245f;
-    const Paint cloth(striped?0x008b87:0x17473b,Cloth);
+    const bool striped=art==Puff;
+    const bool banded=art==Seafood||art==Pub;
+    const Paint cloth(striped?0x008b87:art==Port?0x17473b:art==Pub?0x9a332d:0x164e87,Cloth);
+    const Paint hem(striped?0x23615e:art==Port?0x132e25:art==Fish?0xb69b72:
+                    art==Seafood?0xbd392e:0x633129,Cloth);
+    const float seam=y+(banded?2.684f:2.654f);
     w.select(q);
     const int count=striped?max(2,int(span/.37f)):1;
     V left=u*(-span*.5f);
@@ -72,14 +82,14 @@ void eastShade(World& w,V q,V u,float span,float y,bool striped){
         V right=u*end;
         P a(lip+left,y+2.816f),b(lip+right,y+2.816f);
         w.quad(a,b,{root+right,y+3.19f},{root+left,y+3.19f},m);
-        w.quad({lip+left,y+2.654f},{lip+right,y+2.654f},b,a,m);
+        w.quad({lip+left,seam},{lip+right,seam},b,a,m);
         left=right;
     };
     for(int i=0;i<count;++i){
         if(striped)panel(span*((i+.46f)/count-.5f),{0xf6f0df,Cloth});
         panel(span*((i+1.f)/count-.5f),cloth);
     }
-    w.face(lip,u,span,y+2.626f,.028f,striped?Paint(0x23615e,Cloth):Paint(0x132e25,Cloth));
+    w.face(lip,u,span,y+2.626f,seam-(y+2.626f),hem);
     for(float s:{-1.f,1.f}){
         V edge=u*(span*.5f*s);
         w.tri({root+edge,y+3.19f},{lip+edge,y+2.816f},{root+edge,y+2.816f},cloth);
@@ -242,23 +252,22 @@ void glass(World& w,Front front,V q,V u,float floor,unsigned params,Header art,b
                 w.face(c,u,.34f,floor+.87f+.31f*row,.081f,{row==1?0xb35139u:0x285d96u,Plain});
             }
         }
-    }else if(art==Port||art==Puff){
-        eastShade(w,mid,u,width,floor,art==Puff);
-    }else if(art==Fish||art==Seafood||art==Pub){
-        shade(w,mid,u,width,floor,art==Pub?0x9a332d:0x164e87);
+    }else if(art==Port||art==Puff||art==Fish||art==Seafood||art==Pub){
+        foldedShade(w,mid,u,width,floor,art);
         if(art==Fish)valleyTank(w,mid,u,width,floor);
         if(art==Seafood||art==Pub){
             Paint accent(art==Seafood?0xbd392e:0x633129,Steel);
+            w.select(mid);
             for(float h:{3.305f,4.247f})
-                w.box(mid+v*.343f,u,width-.028f,.032f,floor+h,.085f,accent);
-            w.face(mid+v*1.132f,u,width-.03f,floor+2.676f,.047f,accent);
-            w.box(mid+v*.171f,u,width-.084f,.089f,floor+.02f,.474f,art==Pub?timber:iron);
+                mounted(w,mid+v*.343f,u,width-.028f,.032f,floor+h,.085f,accent);
+            mounted(w,mid+v*.171f,u,width-.084f,.089f,floor+.02f,.474f,art==Pub?timber:iron);
+            w.select(mid,1);
+            // One surface per card. Its rule lines are ink, not geometry.
             for(int i=-1;i<=1;++i){
-                V sheet=mid+u*((width*.5f-.67f)+i*.309f)+v*.213f;
-                w.face(sheet,u,.276f,floor+1.22f,.396f,{0xfff1cf,Plain});
-                w.face(sheet+v*.003f,u,.276f,floor+1.56f,.055f,accent);
-                for(int j=0;j<3;++j)
-                    w.face(sheet+v*.003f,u,.183f,floor+1.31f+j*.06f,.012f,iron);
+                V sheet=mid+u*((width*.5f-.67f)+i*.309f)+v*.231f;
+                V a=sheet-u*.138f,b=sheet+u*.138f;
+                w.quad({a,floor+1.22f},{b,floor+1.22f},{b,floor+1.615f},{a,floor+1.615f},
+                       {uint32_t(art),Sign},38/896.f,54/256.f,(108+64*i)/896.f,196/256.f);
             }
         }
     }else if(art==Noodles){
@@ -355,6 +364,16 @@ void streetHeaders(Canvas& c){
         }else if(tile==Fish){
             tankPrint(c,x+6,y,0);
             tankPrint(c,x+718,y,1);
+        }else if(tile==Seafood||tile==Pub){
+            // Unused gutter of the existing header. No business names
+            // or prices on these abstract window cards.
+            for(int i=-1;i<=1;++i){
+                int left=x+108+64*i;
+                c.rect(left-4,y+2,46,62,0xfff1cf);
+                c.rect(left-4,y+2,46,12,tile==Seafood?0xbd392e:0x633129);
+                for(int j=0;j<3;++j)
+                    c.rect(left+6,y+24+j*9,(i+j)%3?26:19,3,0x433631);
+            }
         }else if(tile==Parking){
             const wchar_t* label=L"주차장";
             for(int i=0;i<3;++i){
@@ -380,7 +399,7 @@ bool streetBay(World& w,const Feature& f,const Block& b,const Front& front,V q,V
         a.right=-.059f;other.left=.059f;
         glass(w,a,q,u,y,params,left,false);
         glass(w,other,q,u,y,params,right,false,right!=Pub||listed(b,right));
-        if(left==Puff||left==Ticket)w.select(q);
+        w.select(q);
         w.box(q+v*.108f,u,.114f,.235f,y,4.67f,iron);
     };
     if(f.name=="107-2"&&street&&n==5){
