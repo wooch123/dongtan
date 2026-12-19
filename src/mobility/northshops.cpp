@@ -62,6 +62,11 @@ float lip(const Lane& lane,V p){
     float s=lane.along(p);
     auto k=lane.section(s);
     if(fabsf(fabsf(lane.across(p)-k.centre)-k.half)>.48f)return .122f;
+    float side=lane.across(p)>k.centre?1.f:-1.f;
+    for(auto c:lane.cuts)if(c.contains(s,side,1.19f)){
+        float d=fabsf(s-c.s)-c.half;
+        return .008f+.114f*clamp((d-.24f)/.95f,0.f,1.f);
+    }
     for(auto c:crossings){
         float gap=fabsf(s-c.station)-c.half;
         if(gap<1.58f)return .008f+.114f*clamp((gap-.45f)/1.13f,0.f,1.f);
@@ -211,20 +216,24 @@ void paint(World& w){
                 bool seam=int(s*2)%10==0;
                 strip(z,min(back,z+.64f),{seam?0x898882u:0xb0aaa3u,BrickGrey},.012f);
             }
-            if(s>70&&s<114&&fabsf(s-crossings[1].station)>.25f)
+            bool drive=std::any_of(lane.cuts.begin(),lane.cuts.end(),[&](const Cut& c){
+                return c.contains(s+.25f,side,.44f);
+            });
+            if(!drive&&s>70&&s<114&&fabsf(s-crossings[1].station)>.25f)
                 strip(1.91f,2.21f,{0xe5b13c,Guide},.023f);
             bool opening=false;
             for(auto c:crossings)if(fabsf(s+.25f-c.station)<c.half+.57f)opening=true;
             if(!opening&&s>17&&s<151){
-                bool breaks=side>0?(s>43&&s<64)||(s>117&&s<131):s>107&&s<140;
+                bool breaks=drive||(side>0?(s>43&&s<64)||(s>117&&s<131):s>107&&s<140);
                 if(!breaks||int(s*2)%4<2)
                     w.marking(lane.kerb(s,side,-.31f),lane.kerb(s+.5f,side,-.31f),.111f,district::amber);
             }
         }
     }
     plaza(w,lane);
+    thresholds(w,lane);
     for(auto c:crossings)crosswalk(w,lane,c);
-    for(float s:{25.67f,38.09f,72.825f,85.245f,107.45f,140.62f})meter(w,lane,s,1);
+    for(float s:{25.67f,31.87f,72.825f,85.245f,107.45f,140.62f})meter(w,lane,s,1);
     for(float s:{26.335f,38.755f,71.425f,83.845f,106.715f,142.825f})meter(w,lane,s,-1);
     for(float s:{40.f,110.f}){
         auto r=lane.frame(s);
@@ -250,6 +259,7 @@ void bays(World& w){
             V p=lane.kerb(s,side,-1.134f);
             V u=(lane.kerb(s+2.9f,side)-lane.kerb(s-2.9f,side)).unit();
             bool free=w.clear(p,1.24f);
+            for(auto c:lane.cuts)if(c.contains(s,side,3.29f))free=false;
             for(auto& d:drives)if(d.blocksBay(p,3.21f))free=false;
             for(float x:{-2.58f,0.f,2.58f})for(float z:{-.98f,.98f}){
                 V q=p+u*x+u.left()*z;
@@ -271,8 +281,8 @@ void bays(World& w){
             w.vehicle(at,u,model,car.length,car.width,car.height,n%4?0xffffff:0x54606f);
         }
     };
-    group(1,22.56f,3,1);
-    group(-1,23.23f,4,5);
+    group(1,22.56f,2,1);
+    group(-1,23.23f,3,5);
     group(1,69.72f,3,9);
     group(-1,68.32f,3,14);
     group(1,104.35f,2,18);

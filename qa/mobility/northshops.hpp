@@ -74,6 +74,44 @@ inline bool inspect(const World& w){
             ++through;
         }
     }
+    int lips=0,points=0,arms=0;
+    for(auto& c:lane.cuts){
+        // Sample both sides of the lowered mouth, including the return
+        // behind the drain. The opposite kerb has its own set of cuts.
+        float stop=c.id==103?c.depth-.23f:c.depth;
+        if(stop<2.52f)fail("short throat",lane.kerb(c.s,c.side));
+        for(int i=0;i<=40;i++){
+            float offset=c.half*(i-20)/20.f;
+            V p=lane.kerb(c.s+offset,c.side);
+            if(lip(lane,p)>.009f)fail("drive lip",p);
+            ++lips;
+        }
+        for(float d=-1.68f;d<stop-1.348f;d+=.056f){
+            auto center=lane.kerb(c.s,c.side,d);
+            if(!w.clear(center,1.05f))fail("blocked approach",center);
+            for(float k:{-1.05f,0.f,1.05f}){
+                V q=lane.kerb(c.s+k,c.side,d);
+                auto mask=w.pixel(q);
+                if(mask.asphalt<128&&mask.path<128)fail("gap in drive",q);
+                ++points;
+            }
+        }
+        if(c.id==103){
+            for(float x:{-1.18f,0.f,1.18f}){
+                V p=lane.kerb(c.s+x,c.side,stop);
+                if(w.clear(p,.22f))fail("raised arm",p);
+                ++arms;
+            }
+        }
+    }
+    for(auto& [id,b]:w.batches)if(b.parked){
+        float s=lane.along(b.center),side=lane.across(b.center)-lane.section(s).centre;
+        if(fabsf(side)>4.64f)continue;
+        for(auto c:lane.cuts)if(c.contains(s,side>0?1.f:-1.f,2.97f))fail("car in entrance",b.center);
+    }
+    if(arms!=3||lips!=369||points<1600)fail("drive coverage",lane.center(66));
+    std::cout<<"North driveways "<<lane.cuts.size()<<" points "<<points<<" kerb "<<lips
+             <<" arm "<<arms<<" errors "<<failed<<"\n";
     std::cout<<"North shops steps "<<steps<<" through "<<through<<" parked "<<parked<<" errors "<<failed<<"\n";
     return !failed;
 }
