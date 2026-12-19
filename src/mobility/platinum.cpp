@@ -337,7 +337,9 @@ struct Base {
         wall(p(west+2.52f,back),p(west,back-2.52f));
         floor(s.axis,west-3.51f,west+1.15f,south+chamfer,back+.52f,tile,.015f);
         floor(s.axis,-33.44f,32.59f,-35.64f,south+.93f,tile,.016f);
-        floor(s.axis,east-.37f,33.88f,south+.93f,back+1.56f,tile,.016f);
+        // Nojak-ro owns the outside footway and cycle track. End the
+        // lobby paving here so it cannot cover the track on the slope.
+        floor(s.axis,east-.37f,east+1.64f,south+.93f,back+1.56f,tile,.015f);
         floor(s.axis,west-3.51f,west+chamfer,south+.93f,south+chamfer,tile,.015f);
         floor(s.axis,east-curve,east-.37f,south+.93f,south+curve,tile,.015f);
         floor(s.axis,centre+half+.52f,28,back+.04f,back+2.16f,tile,.019f);
