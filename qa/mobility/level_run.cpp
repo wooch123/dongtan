@@ -1,6 +1,7 @@
 #include "../../src/main.cpp"
 #include "../../src/mobility/sections.hpp"
 #include <iostream>
+#include "../../src/mobility/crowd.hpp"
 
 using namespace village;
 namespace lv=mobility::levels;
@@ -39,6 +40,74 @@ void photos(){
     shot(low,ramp(115,17),ramp(88,11),-6,2,1);
     shot(low,ramp(32,1.74f),ramp(4,1.74f),7);
     shot(low,ramp(5,1.74f),ramp(-10,1.74f),4);
+}
+void operation(bool timed){
+    using namespace lv;
+    auto& w=app.world;auto& p=app.player;auto& g=w.crowd->garage;
+    int photo=0,view=-1;
+    auto watch=[&](int index){
+        p.reset(0);view=index;
+        p.layer=viewpoint(w,index,p.p,p.yaw,p.pitch);
+        if(p.layer==Layer::street)require(w.validSpawn(p.p),"garage street camera");
+        else require(!g.obstructs(w,p.p),"garage indoor camera");
+    };
+    watch(0);
+    p.seasonLight=2;p.weather=1;
+    if(timed)app.prepareView();
+    Pacer cap;
+    vector<double> gaps;gaps.reserve(5400);
+    double total=0;
+    auto last=Clock::now();
+    int frames=0,paid=0;
+    for(int i=0;i<5400;i++){
+        int index=i<16*60?0:i<60*60?1:2;
+        if(index!=view)watch(index);
+        float time=float(i)/60;
+        p.simulate(w,time);
+        if(g.out.screen==Display::Price)paid++;
+        if(timed){
+            app.gpu.render(w,p,time,false,false,true,true);cap.wait();
+            auto now=Clock::now();
+            double ms=std::chrono::duration<double,std::milli>(now-last).count();
+            gaps.push_back(ms);total+=ms;last=now;
+        }else{
+            auto shot=[&](float x,float z,float tx,float tz,float pitch,int light=0,int weather=0){
+                auto cam=p;
+                if(x!=0){
+                    cam.layer=x>0?Layer::garage:Layer::street;
+                    cam.p=ramp(x,z);V d=ramp(tx,tz)-cam.p;
+                    cam.yaw=atan2f(d.x,d.z);cam.pitch=pitch*rad;
+                }
+                cam.seasonLight=light;cam.weather=weather;
+                wchar_t path[72];swprintf_s(path,L"local/garage-%02d.png",++photo);
+                app.gpu.lastLight=-1;
+                app.gpu.render(w,cam,time,false,false,false,false,path,0,false);
+            };
+            if(i==420)shot(0,0,0,0,0);
+            if(i==690)shot(-.58f,-2.99f,5,-1,-11);
+            if(i==805)shot(0,0,0,0,0);
+            if(i==1090)shot(24,2.83f,9,-2,5);
+            if(i==1790)shot(0,0,0,0,0);
+            if(i==2180)shot(0,0,0,0,0);
+            if(i==2330)shot(57,1,50,4,-7);
+            if(i==2720)shot(49.9f,-2.89f,49.9f,5,-8);
+            if(i==3260)shot(0,0,0,0,0);
+            if(i==4060)shot(0,0,0,0,0);
+            if(i==4170)shot(4.39f,1.37f,7.25f,0,-10);
+            if(i==4340)shot(0,0,0,0,0,2,1);
+            if(i==4955)shot(-2.7f,-3.03f,4,1,0,2,1);
+            if(i==5120)shot(0,0,0,0,0);
+        }
+        ++frames;
+    }
+    std::cout<<"Garage trips "<<g.visit<<" entries "<<g.issued<<" paid "<<g.settled<<" fee frames "<<paid<<" photos "<<photo<<std::endl;
+    require(g.visit==1&&g.issued==1&&g.settled==1&&paid>130,"full ticket cycle");
+    if(timed){
+        double first=gaps[0];std::sort(gaps.begin(),gaps.end());
+        std::cout<<"Payment frames "<<frames<<" first "<<first<<" fps "<<frames*1000/total
+                 <<" p99 "<<gaps[frames*99/100-1]<<" max "<<gaps.back()
+                 <<" over25 "<<gaps.end()-std::upper_bound(gaps.begin(),gaps.end(),25.)<<std::endl;
+    }
 }
 void trip(bool high,bool render){
     using namespace lv;
@@ -91,12 +160,12 @@ void trip(bool high,bool render){
         go(stair(-1,0),mode,1);
         go(approach(true),Layer::street,-25);
     }else{
-        go(ramp(31,-1.7f),mode,-10);
+        go(ramp(31,-2.99f),mode,-10);
         go(ramp(121,-1.7f),mode,-3);
         go(ramp(121,16),mode,-4);
         go(ramp(33,16),mode,-4);
-        go(ramp(33,1.7f),mode,-3);
-        go(ramp(-1.92f,1.7f),Layer::street,8);
+        go(ramp(33,2.99f),mode,-3);
+        go(ramp(-1.92f,2.99f),Layer::street,8);
     }
     require(changes==(high?4:2),"street transitions");
     require(maxStep<.09f,"floor discontinuity");
@@ -123,12 +192,14 @@ int main(int argc,char** argv){
     if(!wnd)return 1;
     app.window=wnd;
     app.world.build();
-    if(move||photo){
+    bool cycle=argc>1&&!strcmp(argv[1],"--operation");
+    bool garage=argc>1&&!strcmp(argv[1],"--garage-photos");
+    if(move||photo||cycle||garage){
         app.gpu.init(wnd,app.world,[](Renderer& r){logbook.device(r);});
         app.gpu.resize(1920,1080);app.gpu.minimal=true;
         std::cout<<"local "<<app.world.localBuildings<<" compact "<<app.gpu.compactTextures<<" samples "<<app.gpu.samples<<std::endl;
     }
-    if(photo)photos();else{trip(true,move);trip(false,move);}
+    if(cycle||garage)operation(cycle);else if(photo)photos();else{trip(true,move);trip(false,move);}
     DestroyWindow(wnd);CoUninitialize();
     return errors?1:0;
 }
