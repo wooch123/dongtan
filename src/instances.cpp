@@ -32,6 +32,7 @@ void Renderer::companions(const World& w,V camera,int pass,const XMFLOAT4* plane
     }
     if(pass==5||(!shadowPass&&frame.pass.x!=1.f)){
         using mobility::Portal;
+        w.crowd->garage.render(w,camera,queue.data());
         const auto& gate=*w.crowd->gate.portal;
         for(const auto* arm:{&gate.in,&gate.out}){
             if((arm->base-camera).len()>140)continue;

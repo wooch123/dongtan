@@ -327,6 +327,7 @@ struct App {
     Sound sound;
     bool muted=false;
     Player player;
+    int garageView=0;
     // Preserve elapsed time over multi-hour walks. Round only at the frame boundary.
     double clock=0;
     void capture(bool on){
@@ -372,7 +373,13 @@ struct App {
         if(paused&&key=='Q'){quit=true;return;}
         if(paused&&(key==VK_RETURN||key=='W'||key=='A'||key=='S'||key=='D'))pause(false);
         if(key=='M'){if(paused)pause(false);map=!map;}
+        if(key=='J'){
+            player.reset(0);
+            player.layer=mobility::levels::viewpoint(world,garageView,player.p,player.yaw,player.pitch);
+            garageView=(garageView+1)%3;map=false;pause(false);return;
+        }
         if(key=='B'||key=='U'){
+            garageView=0;
             player.approach(key=='B');map=false;pause(false);return;
         }
         if(key=='R'||(key>='1'&&key<='9')){
@@ -448,7 +455,7 @@ struct App {
     void tick(float dt){
         auto* t=logbook.begin({paused,map,full,show,world.live,!muted&&sound.device},player);
         update(dt);
-        world.simulate(float(clock),player.observer());
+        player.simulate(world,float(clock));
         if(t)t->audio=Clock::now();
         sound.stream(world,player,!paused&&!map&&!muted);
         gpu.silent=muted||!sound.device;
@@ -579,7 +586,7 @@ void App::tour(bool audioOnly,bool storyboard){
         float pan=ease((s-.12f)/5.21f);
         player.yaw=rad*(shot.from+(shot.to-shot.from)*pan);
         player.pitch=rad*(shot.pitch+(shot.tilt-shot.pitch)*ease((s-.36f)/4.7f));
-        int16_t samples[1600];world.simulate(t,player.observer());
+        int16_t samples[1600];player.simulate(world,t);
         sound.mix(world,player,true,samples,800);
         audio.write((char*)samples,sizeof(samples));
         if(i%30==0)trace<<i<<"  "<<player.p.x<<"  "<<player.p.z<<"   "<<player.speed<<'\n';

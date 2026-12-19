@@ -1,4 +1,5 @@
 #include "draw.hpp"
+#include "mobility/crowd.hpp"
 #include <wincodec.h>
 #include <dxgi1_6.h>
 #include <pdh.h>
@@ -520,7 +521,7 @@ void Renderer::render(World& w,const Player& player,float time,bool map,bool pau
     work={};
     if(trace)trace->mark(ctx.Get(),FrameMarks::Begin);
     const auto& p=player.p;
-    w.simulate(time,player.observer());
+    player.simulate(w,time);
     bool sheltered=mobility::levels::covered(player.layer,p);
     int tod=player.seasonLight;
     float fit=min(height/1080.f,width/1580.f);
@@ -601,6 +602,8 @@ void Renderer::render(World& w,const Player& player,float time,bool map,bool pau
         std::fill_n(frame.lampsInMotion,16,XMFLOAT4{});
         vector<std::pair<float,int>> nearby;
         if(w.live)for(const auto& c:w.fleet){
+            if(w.crowd->garage.underground(c.id)!=(player.layer==mobility::levels::Layer::garage)
+               &&mobility::levels::garageLocal(p).x>8.f)continue;
             float dist=(p-c.center()).len();
             if(dist<66&&!c.hidden)nearby.emplace_back(dist,c.id);
         }

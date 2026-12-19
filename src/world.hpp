@@ -212,7 +212,7 @@ struct World {
 struct Player {
     V p,velocity;
     mobility::levels::Layer layer=mobility::levels::Layer::street;
-    V observer()const{return mobility::levels::observer(layer,p);}
+    void simulate(World& w,float time)const{mobility::levels::follow(w,time,layer,p);}
     float feet(const World& w)const{return mobility::levels::floor(w,layer,p);}
     void approach(bool bridge){
         reset(0);
