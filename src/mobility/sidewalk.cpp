@@ -1,9 +1,12 @@
 #include "streets.hpp"
 #include "district.hpp"
+#include "boulevard.hpp"
 #include "estate.hpp"
 namespace village {
 void World::sidewalks(){
     mobility::district::walks(*this);
+    mobility::boulevard::Row shops(*this);
+    mobility::boulevard::pave(*this);
     const V E{1,0},N{0,1};
     auto tiles=[&](V start,V direction,int count,int width,bool path,bool check=true){
         V u=direction.unit(),v=u.left();
@@ -70,7 +73,14 @@ void World::sidewalks(){
         connection({58.1f,s>0?18.35f:-5.98f},{s>0?61.4f:61.34f,s>0?18.35f:-5.98f});
         if(s>0)connection({61.4f,18.35f},{61.4f,22.1f});
         else connection({61.34f,-5.98f},{61.34f,-10.9f});
-        tiles({-157,7.9f+s*12.34f},{1,-.006f},441,1,true);
+        if(s<0&&shops.end>shops.start){
+            // Tie the old approach into the new line without painting
+            // a second guide through the two driveways.
+            V a{-157,-4.44f},b{-24.7f,-5.234f};
+            V p=shops.kerb.at(shops.end,shops.guide),q=shops.kerb.at(shops.start,shops.guide);
+            tiles(a,p-a,int(roundf((p-a).len()/.3f)),1,true);
+            tiles(q,b-q,int(roundf((b-q).len()/.3f)),1,true);
+        }else tiles({-157,7.9f+s*12.34f},{1,-.006f},441,1,true);
         tiles({-10+s*11.37f,23},N,103,1,true);
         tiles({-10+s*11.37f,54},{.145f,1},203,1,true);
         tiles({77+s*15.66f,-15},-N,212,1,true);
@@ -135,6 +145,8 @@ void World::sidewalks(){
 }
 
 void World::speedLimits(){
+    mobility::boulevard::Row shops(*this);
+    mobility::boulevard::pave(*this);
     const V E{1,0},N{0,1};
     // Oval speed stencils, stretched along each lane for recognition at eye level.
     auto limit=[&](V p,V u){
