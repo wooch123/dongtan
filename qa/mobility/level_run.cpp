@@ -105,11 +105,11 @@ void operation(bool timed){
             if(i==3410)shot(44,-2.90f,60,1.35f,-4);
             if(i==3545)shot(74,-2.9f,61,1.8f,-4);
             if(i==3710)shot(24,-2.97f,38,.6f,-5);
-            if(i==4140)shot(0,0,0,0,0);
-            if(i==4170)shot(4.39f,1.37f,7.25f,0,-10);
-            if(i==4340)shot(0,0,0,0,0,2,1);
-            if(i==4955)shot(-2.7f,-3.03f,4,1,0,2,1);
-            if(i==5120)shot(0,0,0,0,0);
+            if(paid==26&&g.out.screen==Display::Price)shot(0,0,0,0,0);
+            if(paid==54&&g.out.screen==Display::Price)shot(4.39f,1.37f,7.25f,0,-10);
+            if(paid==102&&g.out.screen==Display::Price)shot(0,0,0,0,0,2,1);
+            if(i==5110)shot(-2.7f,-3.03f,4,1,0,2,1);
+            if(i==5260)shot(0,0,0,0,0);
             if(i==5830)shot(92,-2.92f,106,.9f,-4);
             if(i==6040)shot(97,-2.84f,105,1.12f,-4,2,1);
             if(i==6540)shot(102.9f,-2.8f,102.9f,5,-6);
