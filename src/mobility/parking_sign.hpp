@@ -165,6 +165,22 @@ struct Letter {
         case L'구':
             line(1.41f,.94f,8.16f,.94f);line(8.16f,.94f,8.16f,5.17f);
             line(.45f,5.76f,9.53f,5.76f);line(5,5.76f,5,9.5f);break;
+        case L'하':
+            line(2.26f,1.15f,4.02f,1.15f);line(.55f,3.13f,5.9f,3.13f);
+            ring(3.25f,6.69f,2.29f,2.48f);vowel(9.6f);break;
+        case L'천':
+            line(2.1f,.53f,4.17f,.53f);jieut(.74f,2.1f,4.84f,3.35f);
+            line(5.74f,3.69f,8.3f,3.69f);line(8.3f,.49f,8.3f,6.69f);
+            line(2.2f,6.78f,2.2f,9.28f);line(2.2f,9.28f,8.46f,9.28f);break;
+        case L'년':
+            line(1,.66f,1,5.31f);line(1,5.31f,6,5.19f);
+            for(float y:{1.85f,3.71f})line(5.18f,y,8.21f,y);line(8.21f,.37f,8.21f,6.42f);
+            line(2.28f,6.77f,2.28f,9.26f);line(2.28f,9.26f,8.58f,9.26f);break;
+        case L'프':
+            for(float y:{1.19f,6.52f})line(1.17f,y,8.83f,y);
+            for(float x:{3.29f,6.71f})line(x,1.19f,x,6.52f);
+            line(.49f,9.09f,9.51f,9.09f);break;
+        case L'자':jieut(.74f,1.62f,5.17f,6.58f);vowel(9.56f);break;
         case L'타':
             for(float y:{1.56f,4.82f,8.29f})line(.8f,y,5.28f,y);
             line(.8f,1.56f,.8f,8.29f);vowel(9.5f);break;

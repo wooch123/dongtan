@@ -42,7 +42,11 @@ constexpr Opening observed[]={
     {15,2,1593,.09f,3.8f,Style::HyperionWest},
     {22,2,1593,.84f,7.0f,Style::Gwell},
     {40,1,1586,.14f,7.0f,Style::City},
-    {25,6,1596,.50f,4.2f,Style::Bandal}
+    {25,6,1596,.50f,4.2f,Style::Bandal},
+    {5,2,1597,.12f,3.8f,Style::Boulevard},
+    {11,2,1597,.89f,3.8f,Style::Boulevard},
+    {19,2,1597,.11f,3.8f,Style::Boulevard},
+    {26,2,1597,.14f,3.76f,Style::Boulevard}
 };
 // Low modular black-and-yellow threshold, across the driveway only.
 // The public road and the pedestrian strip remain at grade.
@@ -406,6 +410,7 @@ void alleyCrossing(World& w,const Drive& d){
 void pave(World& w,const vector<Drive>& sites){
     for(auto& d:sites){
         if(d.style==Style::Bandal){bandal(w,d);continue;}
+        if(d.style==Style::Boulevard){boulevardMouth(w,d);continue;}
         if(northSide(d.style)){
             northApproach(w,d);
             continue;
