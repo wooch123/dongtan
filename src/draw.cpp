@@ -429,6 +429,7 @@ void Renderer::bindMaterial(int group,bool mainView){
 }
 void Renderer::draw(const World& w,V center,int pass,FrameMarks* trace){
     bool lit=pass==0||pass==3;
+    bool garage=!lit||mobility::levels::garageVisible(w,center,frame.eye.y);
     vector<std::pair<float,const Batch*>> visibleTiles;
     if(lit)visibleTiles.reserve(256);
     // Test each mesh's actual 3D bounds against all six planes, including shadow and mirror views.
@@ -442,6 +443,7 @@ void Renderer::draw(const World& w,V center,int pass,FrameMarks* trace){
     };
     if(pass!=5)for(auto& [id,b]:w.batches){
         if(!b.count||id>=templatesBase)continue;
+        if(!garage&&id>=mobility::levels::garageBegin&&id<mobility::levels::garageEnd)continue;
         float d=(center-b.center).len();
         if(pass==1&&(b.detail<0||(b.detail>0&&d>193)))continue;
         if(pass==2&&b.detail>0)continue;
