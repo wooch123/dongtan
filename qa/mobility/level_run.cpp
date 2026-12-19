@@ -44,6 +44,7 @@ void photos(){
 void operation(bool timed){
     using namespace lv;
     auto& w=app.world;auto& p=app.player;auto& g=w.crowd->garage;
+    if(!timed)CreateDirectoryW(L"local",nullptr);
     int photo=0,view=-1;
     auto watch=[&](int index){
         p.reset(0);view=index;
@@ -92,7 +93,7 @@ void operation(bool timed){
             if(i==2330)shot(57,1,50,4,-7);
             if(i==2720)shot(49.9f,-2.89f,49.9f,5,-8);
             if(i==3260)shot(0,0,0,0,0);
-            if(i==4060)shot(0,0,0,0,0);
+            if(i==4140)shot(0,0,0,0,0);
             if(i==4170)shot(4.39f,1.37f,7.25f,0,-10);
             if(i==4340)shot(0,0,0,0,0,2,1);
             if(i==4955)shot(-2.7f,-3.03f,4,1,0,2,1);
