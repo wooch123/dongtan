@@ -31,7 +31,11 @@ static void addPreviewBuildings(World& w){
     rect(122,53,-274,-53,29,30);
     rect(159,43,-344,-60,32,32);
     for(int i=0;i<3;++i)rect(3000+i,6+i,-149.f+26*i,-40,22,31);
-    for(int i=0;i<4;++i)rect(3010+i,7,-142.f+30*i,-156,25,16);
+    // Follow the bend of R1081 without moving the north shop row.
+    for(int i=0;i<4;++i){
+        float setback=i==3?5.f:i==2?1.5f:0.f;
+        rect(3010+i,7,-142.f+30*i,-156+setback,25,16-setback);
+    }
 
     // In the distance, place simple blocks only on open lots. Keep the
     // playable centre, the east park and the foreground landmarks clear.
