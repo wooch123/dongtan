@@ -103,7 +103,12 @@ void plazaBays(World& w){
     }
     // The short row behind Mirae starts beyond the return, leaving
     // the side street and the next building's driveway open.
-    if(lane.active)row(-1,14.49f,3);
+    if(lane.active){
+        row(-1,14.49f,3);
+        // Continue the north row behind number 34. Terminate before
+        // the green covered driveway at the east end of Wonyoung.
+        row(-1,79.2f,2);
+    }
     for(float d:{20.f,52.f,79.f})arrow(w,south.at(d),south.u,0,true,.81f);
     for(float d:{33.f,75.f,105.f,136.f}){
         bool end=lane.active&&d==136.f;

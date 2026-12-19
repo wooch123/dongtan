@@ -72,7 +72,8 @@ void World::roads(){
         }
         for(auto& site:aprons){
             using mobility::frontage::Style;
-            if(site.style!=Style::Star&&site.style!=Style::Stay&&!mobility::frontage::northSide(site.style))continue;
+            if(site.style!=Style::Star&&site.style!=Style::Stay&&
+               site.style!=Style::Boulevard&&!mobility::frontage::northSide(site.style))continue;
             V p=site.at(0,0);
             float cosine=dot(u,site.u);
             if(fabsf(cosine)<.96f||fabsf(cross(p-a,u))>1.45f)continue;

@@ -20,7 +20,7 @@
 namespace village::mobility::frontage {
 inline bool inspect(const World& w,bool vehicle){
     auto drives=locate(w);
-    bool ok=int(drives.size())==(w.localBuildings?30:0);
+    bool ok=int(drives.size())==(w.localBuildings?34:0);
     ok&=culture::inspect(w);
     ok&=boulevard::inspect(w);
     ok&=northshops::inspect(w);
@@ -36,6 +36,27 @@ inline bool inspect(const World& w,bool vehicle){
     ok&=hanbitarch::inspect(w);
     ok&=platinum::inspect(w);
     market::Lane lane(w);
+    if(lane.active){
+        int failures=0,samples=0,meters=0;
+        auto point=[&](float s,float t){
+            return lane.center(s)-lane.base.u.left()*(market::Lane::half+t);
+        };
+        // Test in both directions along the inner edge of the tree row.
+        for(float t:{2.04f,2.42f,2.80f})for(float dir:{1.f,-1.f}){
+            V prev=point(78.4f-dir*13,t);
+            for(int j=1;j<=520;++j){
+                V p=point(78.4f+dir*(.05f*j-13),t);
+                if(!w.validSpawn(p)||w.pixel(p).asphalt>127||(w.step(prev,p-prev)-p).len()>.003f)++failures;
+                ++samples;
+                prev=p;
+            }
+        }
+        for(float s:{67.36f,76.22f,85.48f})
+            if(!w.clear(point(s,.68f),.058f))++meters;
+        if(meters<2)++failures;
+        std::cout<<"South shop walk "<<samples<<" meters "<<meters<<" errors "<<failures<<"\n";
+        ok&=!failures;
+    }
     if(lane.active){
         auto zebra=lane.walk();
         int failures=0;
@@ -95,6 +116,23 @@ inline bool inspect(const World& w,bool vehicle){
                                <<" setback "<<dot(q-d.door,d.out)<<" clear "<<w.clear(q,.29f)<<"\n";
             ++failed;
         };
+        if(d.style==Style::Boulevard){
+            if(w.clear(d.door,.09f)||d.depth<4.82f||d.depth>6.74f)++failed;
+            for(float lane:{-.42f,0.f,.42f}){
+                for(float z=1.09f;z<d.depth+1.36f;z+=.065f){
+                    V p=d.door+d.u*lane+d.out*z;
+                    if(!w.clear(p,1.02f))++obstacles;
+                }
+            }
+            for(float z:{2.95f,3.43f,3.89f})for(float dir:{1.f,-1.f}){
+                V p=d.at(-5.5f*dir,z);
+                for(int i=1;i<=220;++i){
+                    V q=d.at((.05f*i-5.5f)*dir,z);
+                    walk(p,q);
+                    p=q;
+                }
+            }
+        }
         if(d.style==Style::Bandal){
             if(w.clear(d.door,.09f))++failed;
             float rise=w.ground(d.door+d.out*4.11f)-w.ground(d.door);
