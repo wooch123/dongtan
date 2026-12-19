@@ -13,6 +13,8 @@ V observer(Layer, V p);
 bool covered(Layer, V);
 V approach(bool bridge);
 V direction(bool bridge);
+constexpr int garageBegin=610000,garageEnd=garageBegin+9;
+bool garageVisible(const World&,V eye,float height);
 void buildGarage(World&);
 }
 }

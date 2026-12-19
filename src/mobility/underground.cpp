@@ -172,7 +172,7 @@ void hall(World& w){
     const float y=slab(w),m=(room+back)*.5f,z=(farWall-half)*.5f;
     auto section=[&](float x){
         int k=clamp(int((x-run)/12),0,8);
-        auto& b=w.batches[610000+k];
+        auto& b=w.batches[garageBegin+k];
         b.detail=1;b.center=ramp(run+6+12.f*k,z);w.active=&b;
     };
     section(run);
