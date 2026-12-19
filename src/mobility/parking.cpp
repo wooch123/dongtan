@@ -15,8 +15,11 @@ void World::parkedVehicles(){
     for(int j=0;j<6;j++)mobility::parkCar(*this,{12.5f+j*6.3f,13.83f-.05f*j},-east,row[j]);
     mobility::parkCar(*this,{-32.7f,.49f},east,0);
     for(int j=0;j<5;j++)mobility::parkCar(*this,{-38.f-j*6.8f,14.76f},-east,(3*j+4)%5);
-    mobility::parkCar(*this,{-44.1f,1.19f},east,1);mobility::parkCar(*this,{-56.6f,.61f},east,3);
-    mobility::parkCar(*this,{-68.f,1.31f},east,4);mobility::parkCar(*this,{-75.f,1.39f},east,3);
+    // Keep the red shoulder and the adjoining vehicle entrances clear.
+    if(!localBuildings){
+        mobility::parkCar(*this,{-44.1f,1.19f},east,1);mobility::parkCar(*this,{-56.6f,.61f},east,3);
+        mobility::parkCar(*this,{-68.f,1.31f},east,4);mobility::parkCar(*this,{-75.f,1.39f},east,3);
+    }
     mobility::parkCar(*this,{-2.92f,27.9f},north,1);mobility::parkCar(*this,{-2.93f,33.81f},north,0);mobility::parkCar(*this,{-2.88f,39.41f},north,3);
     mobility::parkCar(*this,{-16.82f,32},-north,1);
     // Keep the original preview positions but free the Spes turning path.
@@ -162,7 +165,7 @@ void World::parkedVehicles(){
         mobility::parkCar(*this,{-161.f+.14f*j,-16.f-j*6.4f},north,(j+2)%6);
     }
     for(int j=0;j<5;j++){
-        mobility::parkCar(*this,{-92.f-j*12.4f,1.48f},east,(j+2)%6);
+        if(!localBuildings)mobility::parkCar(*this,{-92.f-j*12.4f,1.48f},east,(j+2)%6);
         mobility::parkCar(*this,{-108.f-j*9.21f,14.68f},-east,(j+3)%6);
         mobility::parkCar(*this,{j==2?-268.f:-208.f-j*25,1.87f+.158f*j},east,j);
         mobility::parkCar(*this,{-2.97f+j*1.16f,67.f+j*8.16f},north,j);

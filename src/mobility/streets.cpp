@@ -4,6 +4,7 @@
 #include "frontage.hpp"
 #include "market.hpp"
 #include "culture.hpp"
+#include "boulevard.hpp"
 #include "daeun.hpp"
 #include "district.hpp"
 namespace village {
@@ -29,9 +30,18 @@ void World::roads(){
     mobility::culture::align(*this);
     mobility::curbs(*this);
     auto aprons=mobility::frontage::locate(*this);
+    mobility::boulevard::Row shops(*this);
     auto edgeLine=[&](V a,V b,float width){
         V u=(b-a).unit();float d=0,length=(b-a).len();
         vector<std::pair<float,float>> cuts;
+        // The pair of narrow parking drives shares one broken yellow
+        // edge line. Keep the double line on the opposite carriageway.
+        if(shops.end>shops.start&&dot(shops.kerb.u,u)<-.98f&&
+           fabsf(shops.across(a))<.87f&&fabsf(shops.across(b))<.87f){
+            float mid=shops.along(a),rate=-dot(u,shops.kerb.u);
+            float start=(mid-shops.resume)/rate,end=(mid-shops.breakAt)/rate;
+            if(end>0&&start<length)cuts.emplace_back(max(0.f,start),min(length,end));
+        }
         for(int id:mobility::entries){
             auto e=mobility::entrance(*this,id);
             float t=dot(e.start-a,u);
