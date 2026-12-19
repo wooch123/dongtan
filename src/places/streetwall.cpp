@@ -76,6 +76,19 @@ Skin laneSkin(const World& w,const Feature& f,V v){
         if(!j&&dot(v,north)>.85f)return Skin::Bars;
         return dot(v,across)<-.91f?eastSide[j]:Skin::Generic;
     }
+    // Only the return at street level is identified beside the grey shop.
+    // The upper stone projection does not fit the single-storey outline.
+    if(f.use==1001&&f.levels==1&&f.pts.size()==8&&v.x>.84f)
+        return Skin::BrickBase;
+    // The detached end house faces the wooded turnaround. Do not carry
+    // its circular relief onto the rounded corner across the road.
+    if(f.use==1003&&f.levels==3&&f.pts.size()==4&&
+       std::none_of(row.begin(),row.end(),[&](Member m){
+           return m.building!=&f&&(m.c-centroid(f)).len()<32;
+       })){
+        if(v.x>.93f)return Skin::Roundels;
+        if(v.z<-.93f)return Skin::LongGallery;
+    }
     // Distinguish the chamfer at the bend from the straight brick face.
     // Keep these appearances anonymous, including the return of the awning.
     if(f.levels==3&&f.use==1001){
@@ -278,6 +291,53 @@ void literature(const Wall& a,const Feature& f){
             float b=min(.77f,(w-spine)*.46f/n);
             a.sheet(x,b+.11f,second+.56f,top-.87f,frame,west?.173f:.036f);
             a.sheet(x,b,second+.65f,top-.95f,{0x33474d,CarPaint},west?.195f:.058f);
+        }
+    }
+}
+
+// East end of the forest lane. The stepped screen above the windows
+// is a parapet, not evidence of a fourth occupied floor.
+void roundels(const Wall& a,const Elevation& e,bool east){
+    float w=a.span,y=a.lo,base=y+e.first;
+    Paint pale(0xe3dfda,Panels),dark(0x4e4947,Granite);
+    a.sheet(0,w,y,base,dark,.022f);
+    a.sheet(0,w,base,a.hi,pale,.022f);
+    if(!east){
+        for(int j=-2;j<=2;++j){
+            float x=w*j*.185f;
+            a.sheet(x,w*.096f,base+.86f,base+2.35f,{0x4e6766,CarPaint});
+            a.trim(x,w*.109f,base+.75f,base+.86f,nickel);
+        }
+        float top=y+e.slab(3);
+        a.sheet(0,w-.22f,top+.32f,a.hi-.37f,{0x2b454c,CarPaint});
+        a.grid(14,0,w-.22f,top+.32f,a.hi-.37f,nickel);
+        a.trim(0,w-.22f,top+1.94f,top+2.03f,nickel,.13f);
+        return;
+    }
+    a.window(-.119f*w,w*.69f,y+2.74f,2);
+    a.grid(4,-.119f*w,w*.69f,y+.15f,y+2.74f,frame);
+    canopy(a,-.119f*w,w*.72f,y+2.94f,{0x383333,Sunshade});
+    a.sheet(w*.36f,w*.125f,y+.12f,y+2.71f,{0xaeb9bb,CarPaint});
+    a.trim(w*.36f,.074f,y+.12f,y+2.71f,frame);
+    a.trim(w*.16f,w*.68f,a.hi+.36f,a.hi+1.88f,pale,.23f);
+    a.trim(w*.16f,w*.69f,a.hi+1.88f,a.hi+1.96f,frame,.28f);
+    for(int row=0;row<3;++row){
+        float h=row==2?a.hi+1.08f:y+e.slab(2+row)+1.68f;
+        for(int j=-1;j<=1;++j){
+            V c=a.p+a.u*(w*(-.302f+.213f*row+.107f*j))+a.v*(row==2?.26f:.061f);
+            auto rim=[&](int i){return P{c+a.u*(w*.048f*cosf(i*pi/8)),h+w*.048f*sinf(i*pi/8)};};
+            for(int k=0;k<16;++k)a.w.tri({c,h},rim(k+1),rim(k),{0x686365,Grate});
+        }
+        if(row==2)break;
+        for(float x:{row?-.36f:.055f,.354f}){
+            float middle=x*w,span=w*(x<0?.142f:.191f);
+            a.sheet(middle,span,h-.71f,h+.71f,{0x4f696e,CarPaint},.057f);
+            a.trim(middle,.058f,h-.71f,h+.71f,nickel);
+            for(float dy:{-.8f,.71f})a.trim(middle,span+.18f,h+dy,h+dy+.09f,frame,.145f);
+            if(!row){
+                a.trim(middle,span+.115f,h-.22f,h-.16f,nickel,.21f);
+                for(int j=-3;j<=3;++j)a.sheet(middle+j*span/6,.034f,h-.73f,h-.22f,nickel,.185f);
+            }
         }
     }
 }
@@ -490,6 +550,96 @@ void parkWing(const Wall& a,const Feature& f,bool north){
 }
 }
 
+// One vaulted cover in the pedestrian plaza. Use the two short ends of
+// the actual outline so the crown follows the skewed parapets. Preserve
+// the old perimeter for collision until the parking layer owns the slope.
+bool plazaVault(World& w,const Feature& f,V centre,float y,float bottom){
+    if(!w.localBuildings||!f.name.empty()||f.use!=16001||f.levels!=1||
+       f.pts.size()!=4||centre.z<=300||fabsf(centre.x)>=100)return false;
+    const auto& p=f.pts;
+    int start=0;
+    for(int i=1;i<4;++i)if((p[(i+1)%4]-p[i]).len()<(p[(start+1)%4]-p[start]).len())start=i;
+    auto at=[&](int i){return p[(start+i)%4];};
+    if((at(1)-at(0)).len()*1.8f>(at(2)-at(1)).len())return false;
+    float eave=y+2.66f;
+    constexpr int facets=16;
+    auto arch=[&](int end,int j){
+        float x=2.f*j/facets-1;
+        V l=at(end?3:0),r=at(end?2:1);
+        return P{(l+r)*.5f+(r-l)*(.5f*x),eave+1.68f*(1-x*x)};
+    };
+    w.select(centre);
+    for(int j=0;j<facets;++j){
+        P l=arch(0,j),r=arch(0,j+1),s=arch(1,j+1),t=arch(1,j);
+        w.quad(l,t,s,r,{0x90999d,Steel});
+        for(int k=0;k<=10;++k){
+            float u=k*.1f;
+            if(k==0||k==10)w.pole(l+(t-l)*u,r+(s-r)*u,.083f,nickel,5);
+            else{
+                P d{0,.034f,0};
+                P a=l+(t-l)*u+d,b=r+(s-r)*u+d;
+                P strip=(t-l).unit()*.044f;
+                w.quad(a-strip,a+strip,b+strip,b-strip,nickel);
+            }
+        }
+        for(auto [a,b]:{std::pair{l,r},std::pair{s,t}}){
+            P down{0,.23f,0};
+            w.quad(a,b,b-down,a-down,{0x534942,Cladding});
+            w.pole(a-down,b-down,.044f,nickel,5);
+        }
+    }
+    for(int k=0;k<4;++k){
+        V a=at(k),b=at(k+1),q=(a+b)*.5f,u=(b-a).unit(),v=-u.left();
+        float span=(b-a).len();
+        w.select(q);
+        // The collision and mask arrays must retain the input edge order.
+        w.roadMask(p[k],p[(k+1)%4],.25f,2,1.62f);
+        w.block(p[k],p[(k+1)%4],.065f);
+        if(k%2==0)continue;
+        w.face(q,u,span,bottom-1.3f,y-bottom+1.54f,{0x534c46,Granite});
+        w.box(q,u,span,.14f,eave-.15f,.17f,frame);
+        w.box(q,u,span,.09f,y+1.15f,.09f,{0x503f36,Steel});
+        for(int j=0;j<=10;++j)
+            w.box(a+u*(j*span*.1f),u,.13f,.13f,y+.23f,2.3f,nickel);
+        for(int j=0;j<10;++j)for(int h=1;h<8;++h)
+            w.face(a+u*((j+h*.125f)*span*.1f)+v*.026f,u,.054f,y+.24f,.91f,frame);
+    }
+    // Dark returns mask the closed simulation boundary without a false
+    // storefront, duplicate gate equipment or an invented access route.
+    for(int k:{0,2}){
+        V a=at(k),b=at(k+1),u=(b-a).unit(),inner=u.left();
+        const float inset=3.1f;
+        // The inner split canopy is visible from the southeast only.
+        // It carries neither a barrier arm nor a parking trigger.
+        if((-inner).x>.45f){
+            V mid=(a+b)*.5f;
+            w.box(mid+inner*1.64f,u,.18f,.18f,y-.21f,3.13f,nickel);
+            for(float sign:{-1.f,1.f}){
+                V c=mid+u*(1.52f*sign);
+                auto rib=[&](int i){
+                    float t=i*.25f-1;
+                    return P{c+u*(1.52f*t)+inner*.11f,y+2.83f+.43f*(1-t*t)};
+                };
+                for(int i=0;i<8;++i){
+                    P l=rib(i),r=rib(i+1),d{inner*2.92f,0};
+                    w.quad(l,l+d,r+d,r,{0x4f6662,Steel});
+                    w.pole(l,r,.041f,nickel,5);
+                }
+                w.pole({mid+inner*1.64f,y+2.02f},{c+inner*1.64f,y+3.24f},.048f,nickel,5);
+                V side=mid+u*(sign*((b-a).len()*.5f-1.22f));
+                w.box(side+inner*1.55f,inner,inset,.12f,y-.12f,1.27f,{0x65584e,Panels});
+                w.box(side+inner*1.55f,inner,inset,.16f,y+1.15f,.059f,nickel);
+            }
+        }
+        w.face((a+b)*.5f+inner*inset,u,(a-b).len(),bottom-1.3f,eave+3.f-bottom,{0x212324,Plain});
+        for(int i=0;i<2;++i)
+            w.face((i?b:a)+inner*(inset*.5f),i?inner:-inner,inset,bottom-1.3f,
+                   eave-bottom+1.3f,{0x634e3e,Panels});
+    }
+    w.select(centre);
+    return true;
+}
+
 bool streetWall(World& w,const Feature& f,V centre,V p,V u,float width,float y,const Elevation& e){
     V v=-u.left();
     auto skin=streetSkin(w,f,centre,v,width);
@@ -511,6 +661,11 @@ bool streetWall(World& w,const Feature& f,V centre,V p,V u,float width,float y,c
         for(float d:{.24f,.41f})a.trim(width*.5f-d,.06f,a.lo+.33f,a.hi,frame,.128f);
         break;
     case Skin::Court: case Skin::WestShops: case Skin::EastShops: arcadeWall(a,skin);break;
+    case Skin::BrickBase:
+        a.sheet(0,width,a.lo,a.hi,{0xa97959,Brick});
+        a.trim(0,width,a.hi-.42f,a.hi-.29f,{0x726f68,Granite});
+        break;
+    case Skin::Roundels: case Skin::LongGallery: roundels(a,e,skin==Skin::Roundels);break;
     case Skin::Generic:return false;
     default: lane(a,skin,e);break;
     }

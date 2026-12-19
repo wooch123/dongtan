@@ -1,5 +1,6 @@
 #include "../../src/places/elevations.hpp"
 #include "../../src/places/doors.hpp"
+#include "../../src/places/portals.hpp"
 #include "../../src/places/streetwall.hpp"
 #include "../../src/places/south.hpp"
 #include "../../src/places/trim.hpp"
@@ -140,6 +141,48 @@ bool clearView(const places::Door& door,float height){
     }
     return true;
 }
+void portalCheck(){
+    using namespace places;
+    int mouths=0,reveals=0;
+    for(auto& f:world.data)if(f.type=='B'&&record(f)){
+        V a=f.pts.back();
+        for(auto b:f.pts){
+            V u=(b-a).unit(),v=-u.left();
+            float span=(b-a).len();
+            auto m=mouth(world,f,u,span);
+            V p=a+u*(m.fraction*span);
+            a=b;
+            if(!m.width)continue;
+            ++mouths;
+            for(auto& t:world.grove){
+                V d=t.pose.p.flat()-p;
+                if(dot(v,d)<0||dot(v,d)>m.approach+.66f)continue;
+                check(fabsf(dot(u,d))>m.width*.5f+.66f,"tree pit across vehicle approach");
+            }
+            if(m.bay<0)continue;
+            ++reveals;
+            float eye=world.ground(p)+1.64f;
+            check(!world.clear(p,.1f),"visual parking reveal opened an unmodelled route");
+            check(clearView({p-v*3.14f,v,m.width,4.05f,-1},eye),"front or return through portal");
+            check(!clearView({p-v*3.55f,v,m.width,4.12f,-1},eye),"missing portal end");
+            for(float side:{-1.f,1.f}){
+                float edge=m.width*.5f;
+                V inside=p+u*(side*(edge-.12f)),outside=p+u*(side*(edge+.13f));
+                check(clearView({inside-v*1.76f,v,.2f,2.47f,-1},eye),"jamb too wide");
+                check(!clearView({outside-v*.4f,v,.2f,1.2f,-1},eye),"missing jamb");
+            }
+            int blocked=0;
+            for(float x=.16f-m.width*.5f;x<m.width*.5f-.1f;x+=.12f)
+                for(float d=1.1f;d<m.approach;d+=.12f)
+                    if(!world.clear(p+u*x+v*d,.09f))++blocked;
+            std::cout<<f.name<<" approach obstructions "<<blocked<<'\n';
+            check(!blocked,"blocked storefront approach");
+        }
+    }
+    check(mouths==(world.localBuildings?3:0)&&reveals==(world.localBuildings?2:0),
+          "wrong number of linked approaches / portals");
+}
+
 struct DisplayFace {V p,axis;float half,lo,hi;};
 void printGaps(const char* name,const vector<DisplayFace>& prints,const vector<DisplayFace>& surfaces){
     float minGap=1.f;
@@ -984,8 +1027,12 @@ void surveyedBuildings(){
             if(t.art>=0)check(places::frontage(world,f,t.outward)<f.pts.size(),"missing corner");
         }
     }
+    int vault=0,discs=0,baseBrick=0;
     int gables=0,transoms=0,vents=0,barred=0,brick=0,bend=0;
     for(auto& [key,b]:world.batches)for(auto& v:b.vert){
+        baseBrick+=v.color==Paint(0xa97959,Brick).code();
+        vault+=v.color==Paint(0x90999d,Steel).code();
+        discs+=v.color==Paint(0x686365,Grate).code();
         gables+=v.color==Paint(0xddae52,Panels).code();
         transoms+=v.color==Paint(0x46797b,CarPaint).code();
         vents+=v.color==Paint(0x34383a,Grate).code();
@@ -1018,6 +1065,11 @@ void surveyedBuildings(){
             corners.push_back(v.p);
         }
     }
+    std::cout<<"alley base vertices "<<baseBrick<<'\n';
+    check(baseBrick==(world.localBuildings?4:0),"east brick base missing or misplaced");
+    std::cout<<"vault and roundel vertices "<<vault<<' '<<discs<<'\n';
+    check(vault==(world.localBuildings?16*4:0),"plaza vault must span exactly one outline");
+    check(discs==(world.localBuildings?9*16*3:0),"forest lane roundels missing or duplicated");
     std::cout<<"frontage vertices "<<gables<<' '<<transoms<<' '<<vents<<' '<<barred<<' '<<brick<<' '<<bend<<'\n';
     if(world.localBuildings){
         check(gables==6&&barred==8,"gable pair or barred north windows");
@@ -1091,6 +1143,7 @@ int main(int argc,char** argv){
         }
     planting();
     world.build();
+    portalCheck();
     // Count actual coarse geometry, including the dry/rain shared canopy.
     // A preview building with a matching shape must not acquire these rows.
     std::map<int,int> planted;
