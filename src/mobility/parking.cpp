@@ -4,6 +4,7 @@
 #include "daeun.hpp"
 #include "trim.hpp"
 #include "northshops.hpp"
+#include "nojak.hpp"
 #include "hanbitlot.hpp"
 #include "hanbitarch.hpp"
 namespace village {
@@ -187,6 +188,7 @@ void World::entranceParking(){
     mobility::district::artsParking(*this);
     mobility::district::plazaBays(*this);
     mobility::northshops::bays(*this);
+    mobility::nojak::cycles(*this);
     mobility::hanbitlot::park(*this);
     mobility::hanbitarch::furnish(*this);
 }

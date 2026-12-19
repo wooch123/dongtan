@@ -211,3 +211,17 @@
 | [삼현빌딩 동쪽 끝](https://map.naver.com/p?p=q7LMDk7jCnafWXlFOpTxHg,23,-7,80,Float) | 이디야 옆의 검은 개구와 노란 점선 앞으로 진입하는 곳은 양쪽 배수구 사이에 단차를 줄였다. 월드프라자 쪽과의 정확한 경계, 해당 개구부 소유 건물, 안쪽 동선은 미확인이다. |
 
 이번 다섯 곳은 외부 접근부다. 케이엠타워와 금정프라자는 건물 외벽이 열릴 때 [중심과 폭](../../src/mobility/jiseong.hpp)을 다시 대조한다. 입구가 확인된 통합 진입부 29곳에 중복해 더하지 않았다.
+
+## 노작로 북쪽 상가 앞 자전거길과 보행 구분
+
+2026년 8월 네이버 거리뷰의 상가 쪽과 차로 쪽 사진을 비교했다. 버스와 화물차에 가린 곳은 2026년 9월 카카오맵 로드뷰와 인접 촬영 지점으로 보완했다. 거리뷰에는 건물 사이 보행 통로, 서비스용 후면 출입로, 도로변 정류장이 서로 다른 높이와 깊이로 나타난다. 건물 앞을 모두 차로로 연결하면 큰길 보도가 끊긴다.
+
+| 구간 | 보도와 차도에서 관찰한 특징 |
+|---|---|
+| [플래티넘 동쪽](https://map.naver.com/p?p=DKJVnkN3axiBLgjLvYYNGA,-61,-7,80,Float) | [카카오 9월](https://map.kakao.com/?panoid=1214615810&pan=299&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)에도 검은 기둥에 은색 곡선 세 줄이 보인다. 횡단보도 앞은 열어 놓고 분홍색 모서리에서 상가 쪽으로 보도 폭을 바꿨다. |
+| [노작로 193 삼성프라자](https://map.naver.com/p?p=rvYdzqBPDPiKITWSaUKbMw,-68,-7,80,Float) | [옆면](https://map.naver.com/p?p=WADRKyORPLs1ItMWrOXi6g,-51,-7,80,Float)에서 흰 자전거 그림과 바랜 붉은 포장을 읽었다. 연석과 자전거길 사이에는 가로수 보호틀이 들어갈 띠가 있다. 차량 접근부는 서쪽 골목과 따로 확인한다. |
+| [노작로 195](https://map.naver.com/p?p=-fjsKNaiEDqiFnP-4dc8iw,-64,-7,80,Float) | [카카오 로드뷰](https://map.kakao.com/?panoid=1214615798&pan=296&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)에서 뒤로 물러난 점포 앞 바닥과 나무 사이 간격을 대조했다. 보도와 자전거길을 나란히 이어 주었다. |
+| [노작로 197 데이즈호텔](https://map.naver.com/p?p=pi7GUU95Xz1FGMx4T2ffHg,-61,-7,80,Float) | [카카오 북쪽](https://map.kakao.com/?panoid=1214615793&pan=301&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)에서 녹색 거치대, [네이버 북쪽](https://map.naver.com/p?p=nQK26HG3obsf4YcH50fmdw,-59,-7,80,Float)에서 대여 자전거와 건물 옆 통로를 확인했다. 자전거를 통행 띠 바깥에 세웠다. |
+| [노작로 199](https://map.naver.com/p?p=90UhhSx9wDrrJxF24yBBCQ,-59,-7,80,Float) | [커피 매장 앞](https://map.naver.com/p?p=79ZqskYs_0PuhL8HOv6zxA,-55,-7,80,Float), [라마다 표지 옆](https://map.naver.com/p?p=HqynWoRQ3PkNbJKnMlshfw,-62,-7,80,Float), [검은 기둥이 다시 시작되는 곳](https://map.naver.com/p?p=wjg5o5Zu1WJHSTZL3ln2Rg,-60,-7,80,Float)을 구분했다. 현재 정류장 구조의 뒤쪽으로 자전거길을 굽혔다. 쉘터 중심과 가로수 자체의 재배치는 B 대조가 남았다. |
+
+[유턴과 직진 표시](https://map.naver.com/p?p=L6oDz6iG-ASHvFpGRk86Hw,115,-7,80,Float), [횡단 예고 마름모](https://map.naver.com/p?p=L6oDz6iG-ASHvFpGRk86Hw,206,-7,80,Float), [중앙 녹지](https://map.naver.com/p?p=nQK26HG3obsf4YcH50fmdw,117,-7,80,Float), [정류장 쪽 주황색 유도봉](https://map.naver.com/p?p=90UhhSx9wDrrJxF24yBBCQ,119,-7,80,Float)도 대조했다. 길이·폭과 주차 자전거 수는 장면 재현을 위한 추정치다. 거치된 자전거는 고정 차량이다. [검사](../../qa/mobility/nojak.hpp)는 걷는 사람과 자전거 폭의 연속 통행, 정류장과 횡단보도로 가는 경로, 큰길 세 차로를 대상으로 한다.
