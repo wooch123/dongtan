@@ -1,0 +1,291 @@
+#include "jiseong.hpp"
+#include "streets.hpp"
+#include "parking_sign.hpp"
+
+namespace village::mobility::jiseong {
+namespace {
+constexpr float start=14,end=150;
+constexpr float wide=8.76f,narrow=6.33f;
+constexpr float breaks[]={start,27,78,97,140,end};
+}
+Street::Street(const World& w){
+    auto& main=w.find(1018).pts;
+    auto& east=w.find(1344).pts;
+    for(int i=0;i<4;i++){
+        V a=main[i],b=i<3?main[i+1]:east[1];
+        part[i]=district::line(a,b);
+        join[i+1]=join[i]+(b-a).len();
+    }
+}
+V Street::at(float s,float offset)const{
+    // The sides of the two sections meet on the same mitre, even with
+    // the asymmetric widening in front of the fire service.
+    auto normal=[&](int j){
+        V u=part[max(0,j-1)].u,v=part[min(3,j)].u;
+        return (u+v).left()*(1/(1+dot(u,v)));
+    };
+    int i=0;
+    while(i<3&&s>join[i+1])++i;
+    float k=(s-join[i])/(join[i+1]-join[i]);
+    return part[i].at(s-join[i])+(normal(i)*(1-k)+normal(i+1)*k)*offset;
+}
+float Street::along(V p)const{
+    int i=0;
+    while(i<3&&dot(p-part[i+1].p,part[i].u+part[i+1].u)>0)++i;
+    float s=join[i]+dot(p-part[i].p,part[i].u);
+    // Correct the small longitudinal shift at the section joints.
+    float d=cross(part[i].u,p-part[i].p);
+    return s+dot(p-at(s,d),part[i].u);
+}
+float Street::width(float s)const{
+    if(s<27)return 5+(wide-5)*clamp((s-start)/13,0.f,1.f);
+    if(s<97)return wide+(narrow-wide)*clamp((s-78)/19,0.f,1.f);
+    return narrow+(5-narrow)*clamp((s-140)/10,0.f,1.f);
+}
+float Street::lip(V p)const{
+    float s=along(p);
+    if(s<start||s>end||(p-edge(s)).len()>.38f)return .122f;
+    for(auto c:entries){
+        float d=fabsf(s-c.center)-c.half;
+        if(d<1.14f)return .008f+.114f*clamp((d-.28f)/.86f,0.f,1.f);
+    }
+    return .122f;
+}
+void fit(World& w){
+    if(!w.localBuildings)return;
+    Street st(w);
+    auto f=std::find_if(w.data.begin(),w.data.end(),[](const auto& road){return road.id==1592&&road.type=='C';});
+    if(f==w.data.end())return;
+    auto& curb=f->pts;
+    // Keep the corner returns on both crossings, the bus stop opposite
+    // and the entire south side of the plaza street unmodified.
+    auto curbPoint=[&](V p){
+        float s=st.along(p);
+        return s>=start&&s<=end&&(p-st.at(s,5)).len()<.4f;
+    };
+    auto first=std::find_if(curb.begin(),curb.end(),curbPoint);
+    if(first==curb.end())return;
+    auto last=std::find_if_not(first,curb.end(),curbPoint);
+    vector<float> stations(std::begin(breaks),std::end(breaks));
+    for(int i=1;i<=2;i++)stations.push_back(st.join[i]);
+    std::sort(stations.begin(),stations.end());
+    vector<V> edge;
+    for(float s:stations)edge.push_back(st.edge(s));
+    auto at=curb.erase(first,last);
+    curb.insert(at,edge.begin(),edge.end());
+
+    constexpr float scale=maskN/1280.f;
+    auto px=[](float v){return clamp(int((v+640)*(maskN/1280.f)),0,maskN-1);};
+    V a=st.at(start),b=st.at(end);
+    for(int j=px(b.z);j<=px(a.z+29);j++)for(int i=px(a.x-2);i<=px(b.x+11);i++){
+        V p={(i+.5f)/scale-640,(j+.5f)/scale-640};
+        float s=st.along(p);
+        if(s<start||s>end)continue;
+        V v=st.at(s,1)-st.at(s);
+        float z=dot(p-st.at(s),v)/dot(v,v);
+        // Reserve the complete paved approach before the world seeds
+        // vegetation. The fire engines cross a much deeper forecourt.
+        float back=st.width(s)+4.99f;
+        for(auto c:entries)if(fabsf(s-c.center)<c.half+.42f)back=max(back,c.back);
+        if(z<4.4f||z>back)continue;
+        auto& mask=w.mask[j*maskN+i];
+        float d=st.width(s)-z;
+        mask.asphalt=uint8_t(255*clamp(.5f+scale*d,0.f,1.f));
+        mask.path=d<.2f?255:0;
+    }
+}
+namespace {
+using district::amber;
+using district::ivory;
+void carriageway(World& w,const Street& st){
+    auto line=[&](float a,float b,float z,float other,float size,uint32_t color,float gap=0){
+        w.marking(st.at(a,z),st.at(b,other),size,color,gap);
+    };
+    // The outside through lane continues. The left-turn pocket ends at
+    // the pedestrian crossing and tapers out towards the bus stop.
+    for(float s:{-1.f,1.f}){
+        line(start,st.join[1],s*.14f,s*.14f,.112f,amber);
+        line(st.join[1],115,s*.14f,s*.14f,.112f,amber);
+        line(115,119,s*.14f,.36f+s*.73f,.112f,amber);
+        line(119,st.join[2],.36f+s*.73f,.36f+s*.73f,.112f,amber);
+        line(st.join[2],147,.36f+s*.73f,.36f+s*.73f,.112f,amber);
+        line(147,end,.36f+s*.73f,s*.14f,.112f,amber);
+    }
+    for(float s=115;s<=117.5f;s+=1.17f)
+        line(s,s+1.02f,-.096f,.26f+(s-115)*.18f,.118f,amber);
+    for(auto [a,b]:{std::pair{start,st.join[1]},std::pair{st.join[1],st.join[2]},std::pair{st.join[2],end}}){
+        line(a,b,-2.45f,-2.45f,.13f,ivory,5.86f);
+        if(b<=st.join[1])line(a,70.06f,-4.69f,-4.69f,.11f,amber);
+        line(max(a,84.f),b,-4.69f,-4.69f,.11f,amber);
+    }
+    for(float z:{2.92f,5.84f}){
+        line(14,27,z*.583f,z,.126f,ivory,5.76f);
+        line(27,77,z,z,.126f,ivory,5.76f);
+    }
+    line(77,94,2.92f,.36f,.125f,ivory,5.76f);
+    line(77,st.join[1],5.84f,3.91f,.125f,ivory,5.76f);
+    line(st.join[1],97,3.91f,3.15f,.125f,ivory,5.76f);
+    line(97,118,3.15f,3.61f,.125f,ivory,5.76f);
+    line(118,st.join[2],3.61f,3.61f,.125f,ivory,5.76f);
+    line(st.join[2],end,3.61f,2.55f,.125f,ivory,5.76f);
+    for(float s:{24.f,65.f})for(int i=0;i<3;i++)
+        arrow(w,st.at(s,1.48f+2.89f*i),-st.part[0].u,i==0?-1:i==2?1:0,i!=0,.81f);
+    for(float z:{1.66f,4.57f})for(float sign:{-1.f,1.f})for(float t:{-1.f,1.f})
+        line(106,106+t*1.69f,z+sign*.57f,z,.136f,ivory);
+    // West of the World Plaza crossing the divider opens into a narrow
+    // service island. No divider across the fire station exit.
+    district::railing(w,st.at(65),st.at(st.join[1]));
+    district::railing(w,st.at(st.join[1]),st.at(118,-.09f));
+    for(int j=0;j<28;j++){
+        float s=118.5f+j;
+        V p=st.at(s,.36f),u=(st.at(s+.5f)-st.at(s-.5f)).unit();
+        w.select(p,1);
+        float y=w.ground(p);
+        w.box(p,u,1.01f,1.17f,y-.027f,.164f,{0xaaaba4,Granite});
+        w.box(p,u,1.01f,.91f,y+.127f,.026f,{0x877457});
+    }
+    w.block(st.at(118.57f,.36f),st.at(145.43f,.36f),.555f);
+    district::railing(w,st.at(118,-.09f),st.at(146,-.09f));
+    for(float s:{122.96f,126.18f,133.31f,140.27f,143.32f}){
+        V p=st.at(s,.496f),u=(st.at(s+.5f)-st.at(s-.5f)).unit();
+        w.select(p,1);
+        float y=w.ground(p);
+        w.box(p,u,1.63f,.69f,y+.13f,1.16f,{0xa69c8a,Metal});
+        w.box(p,u,1.72f,.73f,y+1.29f,.049f,{0xc2bcab,Metal});
+        for(int j=0;j<4;j++)
+            w.box(p+u.left()*.351f,u,1.44f,.018f,y+.3f+j*.051f,.023f,{0x464949,Steel});
+        w.box(p+u.left()*.354f,u,.025f,.018f,y+.19f,1.06f,{0x575852,Steel});
+    }
+    // The next block has a narrow hatched buffer and a low open rail.
+    for(float side:{-1.f,1.f}){
+        line(172,226,side*.44f,side*.44f,.102f,amber);
+        line(172,226,side*2.59f,side*2.59f,.124f,ivory,5.86f);
+        line(172,226,side*4.68f,side*4.68f,.115f,amber);
+    }
+    for(float s=172;s<225;s+=2.18f)
+        line(s,s+.86f,-.36f,.36f,.128f,amber);
+    district::railing(w,st.at(175),st.at(224));
+}
+void drain(World& w,const Street& st,float s,float half,float z,float width){
+    for(float x=s-half;x<s+half-.01f;x+=.48f){
+        float stop=min(s+half,x+.48f);
+        auto at=[&](float t,float d,float y){
+            V p=st.at(t,z+d*width);
+            return P{p,w.ground(p)+y};
+        };
+        w.select(st.at(x,z),1);
+        w.quad(at(x,0,.029f),at(stop,0,.029f),at(stop,1,.029f),at(x,1,.029f),{0x494743,Steel});
+        w.select(st.at(x,z),2);
+        for(int j=0;j<6;j++){
+            float a=x+j*(stop-x)/6,b=a+(stop-x)*.06f;
+            w.quad(at(a,0,.033f),at(b,0,.033f),at(b,1,.033f),at(a,1,.033f),{0x8d8980,Steel});
+        }
+    }
+}
+void fireExit(World& w,const Street& st){
+    auto exit=entries[0];
+    float a=exit.center-exit.half,b=exit.center+exit.half;
+    for(float x:{a,b})w.marking(st.edge(x,.31f),st.at(x,26.8f),.131f,ivory);
+    w.marking(st.edge(a+.26f,.36f),st.edge(b-.26f,.36f),.136f,ivory,1.56f);
+    w.marking(st.edge(a,3.19f),st.edge(b,3.19f),.124f,ivory);
+    drain(w,st,exit.center,exit.half,wide+3.38f,.335f);
+    // The glyphs read vertically for a westbound driver.
+    V u=st.part[0].u;
+    int index=0;
+    for(auto c:std::wstring_view(L"소방차출동로")){
+        V p=st.edge(a+1.64f+index++*2.99f,1.79f);
+        w.select(p,1);
+        parking_sign::Letter{w,p,u.left(),.032f,1.38f,{0xf6ca56,RoadPaint},u*1.69f}.glyph(c);
+    }
+    index=0;
+    for(auto c:std::wstring_view(L"주정차금지")){
+        V p=st.edge(a+2.4f+index++*3.19f,-.934f);
+        w.select(p,1);
+        parking_sign::Letter{w,p,u.left(),.032f,1.24f,{0xf5c33b,RoadPaint},u*2.10f}.glyph(c);
+    }
+    for(float x:{31.31f,37.68f,44.73f})for(float sign:{-1.f,1.f}){
+        float s=x+sign*1.49f;
+        w.marking(st.at(s,21.08f),st.at(s,26.71f),.105f,amber);
+    }
+}
+void pavement(World& w,const Street& st){
+    for(float s=start;s<end;s+=.5f){
+        const float mid=s+.25f;
+        const Approach* drive=nullptr;
+        bool border=false;
+        for(auto& c:entries){
+            float d=fabsf(mid-c.center)-c.half;
+            if(d<=0)drive=&c;
+            if(d>0&&d<.66f)border=true;
+        }
+        bool fire=drive&&drive->building==86;
+        auto slab=[&](float left,float right,float y,Paint mat){
+            auto v=[&](float x,float d){
+                V p=st.edge(x,d);
+                return P{p,w.ground(p)+y};
+            };
+            w.select(st.edge(mid,(left+right)*.5f),1);
+            w.quad(v(s,left),v(s+.5f,left),v(s+.5f,right),v(s,right),
+                   mat,.5f,right-left,s,left);
+        };
+        slab(.095f,.325f,.014f,{0x99948a,Granite});
+        float back=drive?drive->back-st.width(mid):min(14.13f-st.width(mid),7.29f);
+        for(float d=.325f;d<back;d+=.65f){
+            float next=min(back,d+.65f);
+            bool joint=int(s*2)%9==0||fabsf(d-3.58f)<.03f;
+            uint32_t paving=joint?0x999489:0xb9b4ae;
+            if(d<1.5f&&!drive)paving=0x938c83;
+            if(drive&&drive->building==77)paving=joint?0x987158:0xb4917a;
+            if(fire)paving=d>3.5f?0x777276:0x878383;
+            slab(d,next,.013f,{paving,fire?RoadPaint:BrickGrey});
+        }
+        if(drive)continue;
+        slab(1.95f,2.25f,.026f,{0xe6b641,border?Tactile:Guide});
+        if(border)slab(.74f,1.95f,.026f,{0xe9b643,Tactile});
+    }
+    for(float s=start;s<end;s+=.5f){
+        if(s>=28&&s<48.5f)continue;
+        bool red=(s>=23&&s<28)||(s>=48.5f&&s<53)||(s>=79&&s<94);
+        bool dashed=(s>57&&s<79)||(s>93&&s<100)||(s>120&&s<130);
+        if(!dashed||int(s*2)%4<2)
+            w.marking(st.edge(s,-.31f),st.edge(s+.5f,-.31f),red?.158f:.114f,red?0xcd4230:amber);
+    }
+    fireExit(w,st);
+    for(auto c:entries)if(c.building!=86){
+        // Leave the shared walk flush. The drain is on the building side.
+        drain(w,st,c.center,c.half-.27f,c.back-.55f,.19f);
+        if(c.building==79||c.building==72){
+            float z=st.width(c.center)+.165f;
+            for(float side:{-1.f,1.f})drain(w,st,c.center+side*(c.half-.43f),.384f,z,.257f);
+        }
+    }
+    // Closely spaced black balusters in front of the pharmacy, open
+    // at the pedestrian passage. Follow the bend along the actual kerb.
+    for(auto [a,b]:{std::pair{79.53f,93.68f},std::pair{99.52f,121.06f}}){
+        int n=int(ceilf((b-a)/2.4f));
+        for(int i=0;i<n;i++){
+            V p=st.edge(a+(b-a)*i/n,.49f),q=st.edge(a+(b-a)*(i+1)/n,.49f);
+            w.select(p,1);
+            V u=(q-p).unit();
+            float length=(q-p).len();
+            Paint frame{0x332f2e,Steel};
+            for(float height:{.16f,.914f})w.pole({p,w.ground(p)+height},{q,w.ground(q)+height},.034f,frame,5);
+            w.block(p,q,.049f);
+            w.select(p,2);
+            for(int j=0;j<=12;j++){
+                if(i&&j==0)continue;
+                V v=p+u*(length*j/12);
+                bool post=j==0||j==12;
+                w.box(v,u,post?.082f:.025f,.046f,w.ground(v)+(post?0:.16f),post?.96f:.76f,frame);
+            }
+        }
+    }
+}
+}
+void paint(World& w){
+    if(!w.localBuildings)return;
+    Street st(w);
+    carriageway(w,st);
+    pavement(w,st);
+}
+}

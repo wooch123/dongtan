@@ -24,9 +24,9 @@
 | 조사 대상 | 거리뷰 시점 | 관찰과 추가 확인할 내용 |
 |---|---|---|
 | 동탄지성로 12 월드프라자 | [남쪽 상가](https://map.naver.com/p?p=MRjah4yQ0_kNdyKJgdrbdA,20,-7,80,Float), [모서리](https://map.naver.com/p?p=EJUKRO5v8KxGo23ebZ56Ww,-25,-7,80,Float), [동쪽 측면](https://map.naver.com/p?p=EsMySDDbLOToDdgi-LHCfQ,-69,-7,80,Float) | 흰 벽 모서리 앞 횡단 표시, 노란 점자블록과 나무를 확인했다. 골목 쪽 어두운 개구의 소속을 더 확인해야 한다. |
-| 동탄지성로 14 삼현빌딩 | [남면](https://map.naver.com/p?p=xpvoA4OuorrVML63qcdwPw,18,-7,80,Float) | 검은 난간과 길가 차량 뒤의 점포가 보인다. 틈에 세운 차만으로 지하 진입 여부는 확정할 수 없다. |
+| 동탄지성로 14 삼현빌딩 | [남면](https://map.naver.com/p?p=xpvoA4OuorrVML63qcdwPw,18,-7,80,Float) | [정관장 옆 통로](https://map.naver.com/p?p=79mjNnumZWNMTZ1O_9JWQQ,20,-7,80,Float)에서 검은 난간이 끊긴다. [동쪽 점선](https://map.naver.com/p?p=q7LMDk7jCnafWXlFOpTxHg,23,-7,80,Float) 안쪽으로 어두운 진입부가 보인다. 지하 진입 여부와 소속은 미확인이다. |
 | 동탄지성로 18 금정프라자 | [남면](https://map.naver.com/p?p=-H_s2ocSeCIZXS9FzSCMCQ,22,-7,80,Float) | 주차장 표기 옆에 차로가 있고 양쪽에 점자블록이 꺾여 있다. 보도와 차로의 경계에 원형 덮개와 빗물받이가 보인다. |
-| 동탄지성로 20 케이엠타워 | [소방시설 쪽](https://map.naver.com/p?p=Sm3JKD91TWwDqW41TUKgmg,20,-7,80,Float) | 119 표기가 있는 건물 옆으로 타이어 점포의 개방된 작업장이 있다. 일반 지하 차고로 분류하지 않는다. |
+| 동탄지성로 20 케이엠타워 | [소방시설 쪽](https://map.naver.com/p?p=Sm3JKD91TWwDqW41TUKgmg,20,-7,80,Float) | [정면](https://map.naver.com/p?p=2GcXHd1UgA55n9g8581UAw,28,-7,80,Float)에서 베스트아이들병원 간판 아래 주차 표지, 차단기, 경계 양쪽으로 접히는 점자블록이 보인다. 서쪽의 [소방차출동로](https://map.naver.com/p?p=KolgblTNjAJcJgEOtcS5Zw,28,-7,80,Float)와 떨어져 있다. |
 | 동탄중심상가2길 16 | [CU 모서리](https://map.naver.com/p?p=CKtl5fQEgxKURXm4TSVVqQ,-67,-7,80,Float), [동면](https://map.naver.com/p?p=L7wwnb5nSbQye-CzYxoFxQ,-110,-7,80,Float), [북면](https://map.naver.com/p?p=SihS3m01TIJ0xXZvAf878A,-156,-7,80,Float) | 동면은 노상 구획과 보도다. [옆 차로와 함께 본 북면](https://map.kakao.com/?panoid=1214773854&pan=207&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)에서 좁은 진입로와 노란 단차를 확인했다. |
 | 동탄중심상가2길 12 씨엘호텔 | [북면](https://map.naver.com/p?p=qi4v6u3xTTeiMlz9WrgLLQ,-156,-7,80,Float) | [P 표지와 주차장](https://map.naver.com/p?p=XKvOg6du1qHfvik9fic77A,-125,-8,70,Float) 앞의 붉은 포장과 단차를 확인했다. 6월과 9월의 옆 매장 간판이 다르다. |
 | 동탄중심상가2길 8 로하스애비뉴 | [북면](https://map.naver.com/p?p=F7YWXuTPoY0ElpsV2joGUQ,-155,-7,80,Float) | [건물 서쪽](https://map.kakao.com/?panoid=1214773829&pan=207&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)에서 지하주차장 표기와 앞쪽 노란 점선을 확인했다. |

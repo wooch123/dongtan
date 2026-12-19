@@ -5,6 +5,7 @@
 #include "culture.hpp"
 #include "boulevard.hpp"
 #include "northshops.hpp"
+#include "jiseong.hpp"
 #include "hanbit.hpp"
 #include "hanbitlot.hpp"
 #include "hanbitarch.hpp"
@@ -17,6 +18,7 @@ inline bool inspect(const World& w,bool vehicle){
     ok&=culture::inspect(w);
     ok&=boulevard::inspect(w);
     ok&=northshops::inspect(w);
+    ok&=jiseong::inspect(w);
     ok&=hanbit::inspect(w);
     ok&=hanbitlot::inspect(w);
     ok&=hanbitarch::inspect(w);

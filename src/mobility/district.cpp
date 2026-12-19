@@ -226,7 +226,8 @@ void routes(World& w){
     nojakMedian(w);
     busway(w);
     for(int id:{1115,1066,1397,1418,1408,1407})stripeRoad(w,id,true);
-    for(int id:{1069,1345,1343,1312,1124,1018,1344})stripeRoad(w,id,false);
+    for(int id:{1069,1345,1343,1312,1124})stripeRoad(w,id,false);
+    if(!w.localBuildings)for(int id:{1018,1344})stripeRoad(w,id,false);
     // Lane markings at both ends of Changjo Bridge.
     for(float s:{-1.f,1.f})for(int j=0;j<3;j++)
         fifty(w,{creative.at(s<0?62.f:9.f,-s*(1.69f+j*3.06f)),creative.u*s});
@@ -242,7 +243,7 @@ void routes(World& w){
     railing(w,culture.at(47),culture.at(103));
     railing(w,culture.at(157),culture.at(266));
     railing(w,culture.at(333),culture.at(392));
-    railing(w,{-22,346.5f},{30,326.1f});
+    if(!w.localBuildings)railing(w,{-22,346.5f},{30,326.1f});
     railing(w,{93,-161},{105,-209});
     turnSet(w,{culture.at(271),culture.u});
     turnSet(w,{culture.at(326),-culture.u});

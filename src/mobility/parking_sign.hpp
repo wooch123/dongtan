@@ -10,10 +10,16 @@ struct Letter {
     V p,right;
     float top,size;
     Paint color;
+    V down{}; // Optional pavement direction, including the vertical stretch.
     void line(float x,float y,float xx,float yy){
         V a{x,y},b{xx,yy},d=(b-a).unit(),r=d.left()*.49f;
         a=a-d*.32f;b=b+d*.32f;
-        auto pt=[&](V q){return P{p+right*((q.x-5)*size*.1f),top-q.z*size*.1f};};
+        auto pt=[&](V q){
+            V pos=p+right*((q.x-5)*size*.1f);
+            if(dot(down,down)==0)return P{pos,top-q.z*size*.1f};
+            pos=pos+down*(q.z*size*.1f);
+            return P{pos,w.ground(pos)+top};
+        };
         w.quad(pt(a-r),pt(b-r),pt(b+r),pt(a+r),color);
     }
     void ring(float x,float y,float rx,float ry){
@@ -29,6 +35,34 @@ struct Letter {
             line(x+width*.36f,y+h*.35f,x+width,y+h);
         };
         switch(c){
+        case L'정':
+            jieut(.8f,.9f,4.63f,4.29f);line(5.59f,2.81f,8.49f,2.81f);
+            line(8.49f,.49f,8.49f,5.9f);ring(5,7.9f,3.02f,1.56f);break;
+        case L'금':
+            line(1.45f,.73f,8.27f,.73f);line(8.27f,.73f,8.27f,3.84f);
+            line(.32f,4.51f,9.68f,4.51f);
+            for(float x:{1.78f,8.22f})line(x,6.23f,x,9.39f);
+            for(float y:{6.23f,9.39f})line(1.78f,y,8.22f,y);break;
+        case L'지':jieut(.55f,1.36f,5.98f,6.53f);line(8.75f,.46f,8.75f,9.49f);break;
+        case L'소':
+            for(float x:{.96f,9.04f})line(5,.68f,x,5.19f);
+            line(5,5.39f,5,8.83f);line(.55f,8.83f,9.45f,8.83f);break;
+        case L'방':
+            for(float x:{1.f,5.f})line(x,.7f,x,5.17f);
+            for(float y:{2.79f,5.17f})line(1,y,5,y);
+            vowel(5.8f);ring(5,7.9f,3.06f,1.61f);break;
+        case L'출':
+            line(3.5f,.32f,6.5f,.32f);jieut(1,1.67f,8,1.95f);line(.44f,4.73f,9.56f,4.73f);
+            line(5,4.73f,5,6);line(2,6.1f,8,6.1f);line(8,6.1f,8,7.69f);
+            line(2,7.69f,8,7.69f);line(2,7.69f,2,9.44f);line(2,9.44f,8,9.44f);break;
+        case L'동':
+            line(1.8f,.55f,8.2f,.55f);line(1.8f,.55f,1.8f,3.18f);
+            line(1.8f,3.18f,8.2f,3.18f);line(5,3.18f,5,5.03f);
+            line(.44f,5.03f,9.56f,5.03f);ring(5,7.89f,3.04f,1.64f);break;
+        case L'로':
+            for(float y:{.7f,3.28f,5.86f})line(1.71f,y,8.29f,y);
+            line(8.29f,.7f,8.29f,3.28f);line(1.71f,3.28f,1.71f,5.86f);
+            line(5,5.86f,5,9.19f);line(.44f,9.19f,9.56f,9.19f);break;
         case L'신':line(3.1f,.75f,2.6f,3.4f);line(2.6f,3.4f,.56f,5.7f);line(2.8f,2.87f,5.7f,5.4f);
             line(8.18f,.42f,8.18f,6.44f);line(2,6.9f,2,9.25f);line(2,9.25f,8.53f,9.25f);break;
         case L'용':ring(5,1.86f,2.74f,1.43f);for(float x:{3.22f,6.78f})line(x,3,x,5.13f);
