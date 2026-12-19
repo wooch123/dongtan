@@ -27,5 +27,6 @@ struct Lane {
     bool blocks(V p,float reach)const;
 };
 void adjust(World&);
+void safetyMark(World&,Axis);
 void landings(World&,const Lane&);
 }

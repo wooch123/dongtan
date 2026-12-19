@@ -105,8 +105,9 @@ void corner(World& w,const Lane& lane){
     }
 }
 
-// The yellow box by Enterprime carries the white pavement legend
-// 여성안심. Draw the four syllables facing westbound drivers.
+}
+
+// Yellow box and white pavement legend, read in the direction of travel.
 void safetyMark(World& w,Axis r){
     auto at=[&](float x,float y){return r.at(y,-x);};
     auto stroke=[&](float x,float y,float a,float b){
@@ -135,7 +136,6 @@ void safetyMark(World& w,Axis r){
     stroke(1.032f,.74f,1.032f,.01f);
     for(float x:{.672f,1.028f})stroke(x,-.151f,x,-.684f);
     for(float y:{-.151f,-.684f})stroke(.672f,y,1.028f,y);
-}
 }
 
 // A grey and cream tiled passage with a yellow guidance strip. Flexible

@@ -3,11 +3,13 @@
 #include "sections.hpp"
 #include "frontage.hpp"
 #include "market.hpp"
+#include "northshops.hpp"
 
 namespace village::mobility {
 void curbs(World& w){
     auto drives=frontage::locate(w);
     market::Lane market(w);
+    northshops::Lane north(w);
     vector<Entrance> gates;
     for(int id:entries)gates.push_back(entrance(w,id));
     // Split at slab joints, not every texture repeat. The upper bevel follows
@@ -19,7 +21,9 @@ void curbs(World& w){
         bool passage=market.active&&(f.id==1596||f.id==1597)
             &&((nearest(market.walk().r.p,a,b)-market.walk().r.p).len()<6||
                (nearest(market.exit().r.p,a,b)-market.exit().r.p).len()<6);
-        bool portals=passage||std::any_of(drives.begin(),drives.end(),[&](const auto& d){
+        bool plaza=w.localBuildings&&(f.id==1585||f.id==1592)
+            &&fabsf(north.across(a))<7&&fabsf(north.across(b))<7;
+        bool portals=plaza||passage||std::any_of(drives.begin(),drives.end(),[&](const auto& d){
             if(d.style==frontage::Style::Blue){
                 V q=d.at(frontage::blueSide,0);
                 if((nearest(q,a,b)-q).len()<5.f)return true;
@@ -39,6 +43,7 @@ void curbs(World& w){
                        district::lip(p)<.122f||district::lip(q)<.122f;
             float hp=close?curbHeight(p):.122f,hq=close?curbHeight(q):.122f;
             hp=min(hp,levels::apron(p));hq=min(hq,levels::apron(q));
+            if(plaza){hp=min(hp,northshops::lip(north,p));hq=min(hq,northshops::lip(north,q));}
             if(passage){hp=min(hp,market.lip(p));hq=min(hq,market.lip(q));}
             if(portals)for(auto& d:drives){hp=min(hp,d.lip(p));hq=min(hq,d.lip(q));}
             bool cut=min(hp,hq)<.121f;

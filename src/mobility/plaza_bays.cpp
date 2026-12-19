@@ -5,7 +5,6 @@
 #include "market.hpp"
 
 namespace village::mobility::district {
-namespace {
 // Two lines of white road lettering, 읽는 순서 일방 / 통행.
 void oneWay(World& w,Axis a){
     auto glyph=[&](char letter,float along,float left){
@@ -41,7 +40,6 @@ void oneWay(World& w,Axis a){
     };
     glyph('I',1.04f,.57f);glyph('B',1.04f,-.57f);
     glyph('T',-1.04f,.57f);glyph('H',-1.04f,-.57f);
-}
 }
 // Preserve driveway gaps and sight lines near the two ends of the plaza.
 // Work from the existing road polylines so the storefront layer can change.
