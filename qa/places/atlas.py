@@ -1,5 +1,4 @@
 """Stress the real GDI sign texture and mesh without touching installed data."""
-import csv
 import shutil
 import subprocess
 import tempfile
@@ -14,8 +13,7 @@ def fixture(folder, count):
     for name in ("blocks.tsv", "tenants.tsv"):
         shutil.copyfile(ROOT / "assets/places" / name, target / name)
     path = target / "tenants.tsv"
-    with path.open(encoding="utf-8-sig") as source:
-        used = 136 + 7 + sum(t["display"] != "-" for t in csv.DictReader(source, delimiter="\t"))
+    used = int(subprocess.check_output([ROOT / "build/places-check.exe", "--atlas-used"], cwd=ROOT))
     with path.open("a", encoding="utf8", newline="") as stream:
         if not path.read_bytes().endswith(b"\n"):
             stream.write("\n")
@@ -25,11 +23,12 @@ def fixture(folder, count):
             row = [key, f"검증{slot}", "1", "-", "-", "-", "-", "listed",
                    "QA", "-", "-", "1", "QA", "index", "-"]
             stream.write("\t".join(row) + "\n")
+    return max(used, count)
 
 
 if __name__ == "__main__":
     exe = ROOT / "build/places-check.exe"
     with tempfile.TemporaryDirectory(dir=exe.parent) as tmp:
         for n in (505, 536, 537, 568, 569, 600, 601, 632, 633):
-            fixture(Path(tmp), n)
+            n = fixture(Path(tmp), n)
             subprocess.run([exe, "--atlas", str(n)], cwd=tmp, check=True)

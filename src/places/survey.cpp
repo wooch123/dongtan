@@ -1,5 +1,6 @@
 #include "survey.hpp"
 #include "streetwall.hpp"
+#include "portals.hpp"
 #include "south.hpp"
 #include "../buildings.hpp"
 #include <charconv>
@@ -97,6 +98,7 @@ Survey readSurvey(){
         if(data.labels.size()!=firstCaption)return;
         data.streetText=firstCaption;
         for(auto name:streetNames)data.labels.emplace_back(name);
+        for(auto name:portalNames)data.labels.emplace_back(name);
     };
     auto add=[&](const string& text){
         captions();

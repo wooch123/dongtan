@@ -179,7 +179,7 @@ void portalCheck(){
             check(!blocked,"blocked storefront approach");
         }
     }
-    check(mouths==(world.localBuildings?3:0)&&reveals==(world.localBuildings?2:0),
+    check(mouths==(world.localBuildings?7:0)&&reveals==(world.localBuildings?6:0),
           "wrong number of linked approaches / portals");
 }
 
@@ -548,7 +548,7 @@ void valleyFront(const Feature& f,const vector<V>& glass,bool closeDetails=true)
     if(k==f.pts.size()){check(false,"missing Water Valley north frontage");return;}
     V a=f.pts[k],b=f.pts[(k+1)%f.pts.size()],u=(b-a).unit(),v=-u.left();
     float bay=(b-a).len()/5;
-    V q=b-u*(bay*.5f);
+    V q=world.localBuildings?a+u*((b-a).len()*.89f):b-u*(bay*.5f);
     check(v.z>.88f&&bay>=6.5f,"Water Valley frontage orientation");
     float eye=world.ground(q)+1.62f;
     check(clearView({q-v*2.92f,v,bay*.64f,4.41f,-1},eye),"portal filled by wall");
@@ -571,7 +571,7 @@ void valleyFront(const Feature& f,const vector<V>& glass,bool closeDetails=true)
     vector<DisplayFace> prints,tanks;
     PortalRun ceiling,returns[2],beam,posts[2];
     struct Notices {int headers=0,lines=0;float area=0;} cards[2];
-    float floor=world.ground(q)+.036f,half=bay*.665f*.5f;
+    float floor=world.ground(q)+.036f,half=world.localBuildings?2.8f:bay*.665f*.5f;
     ShopPrints signs;
     vector<ShopPanel> panels;
     for(const auto& [key,batch]:world.batches){
@@ -950,7 +950,8 @@ int atlasTest(int requested){
         int j=id-legacyLabels;
         constexpr int tiles[]={60,56,59,27};
         check(r.tile==tiles[j/32]&&r.x==224*(j%4)&&r.y==8+30*(j%32/4),"bank layout");
-        check(data.labels[id]=="1F   검증"+std::to_string(id+1),"appended text order");
+        if(j<int(std::size(portalNames)))check(data.labels[id]==portalNames[j],"parking caption order");
+        else check(data.labels[id]=="1F   검증"+std::to_string(id+1),"appended text order");
         int x=r.tile%4*896+r.x,y=r.tile/4*256+r.y;
         int ink=0,bleed=0;
         for(int dy=0;dy<30;dy++)for(int dx=0;dx<224;dx++){
@@ -1054,11 +1055,15 @@ void surveyedBuildings(){
                        :(int(tile)-32)*places::labelsPerTile;
         int label=first+(y-top)/places::labelHeight*4+x/places::labelWidth;
         auto cell=places::labelRect(label);
-        check(label>=0&&label<int(data.labels.size())&&cell.tile==int(tile)&&
-              (x-cell.x==4||x-cell.x==places::labelWidth-4)&&
+        bool stacked=label==places::DreamTitle;
+        int crop=(x-cell.x-35)%32;
+        bool validX=stacked?(x>=cell.x+35&&x<=cell.x+189&&(crop==0||crop==26)):
+                   (x==cell.x+4||x==cell.x+places::labelWidth-4);
+        check(label>=0&&label<int(data.labels.size())&&cell.tile==int(tile)&&validX&&
               (y-cell.y==2||y-cell.y==places::labelHeight-2),"directory crop or full-tile alias");
         seen.insert(label);
-        if(expected.count(label)||(label>=data.streetText&&label<places::legacyLabels)){
+        if(expected.count(label)||(label>=data.streetText&&
+           label<places::legacyLabels+int(std::size(places::portalNames)))){
             // Row vertices must stay on the reserved masonry strip, away
             // from the first-floor windows above and the address plate below.
             auto& corners=directoryPanels[label];
@@ -1112,6 +1117,17 @@ void surveyedBuildings(){
         }
         check(matched==1,"street caption detached from facade");
     }
+    for(int i=0;i<int(std::size(places::portalNames));++i){
+        int label=places::legacyLabels+i;
+        auto& p=directoryPanels[label];
+        bool stacked=label==places::DreamTitle;
+        check(p.size()==(world.localBuildings?(stacked?20:4):0),"missing or duplicate portal text");
+        for(size_t j=0;j+3<p.size();j+=4){
+            V v=-(p[j+1]-p[j]).flat().unit().left();
+            check(v.z*(label==places::CentreTitle?1:-1)>.94f&&p[j+2].y>p[j].y,"portal text facing");
+            if(stacked&&j)check(p[j+2].y<p[j-4].y,"portal text overlaps");
+        }
+    }
     std::cout<<"street captions "<<named<<'\n';
     for(int label:expected){
         check(seen.count(label)==1,"missing directory row");
@@ -1133,6 +1149,10 @@ void surveyedBuildings(){
 }
 
 int main(int argc,char** argv){
+    if(argc==2&&std::string(argv[1])=="--atlas-used"){
+        std::cout<<places::survey().labels.size()<<'\n';
+        return 0;
+    }
     if(argc==3&&std::string(argv[1])=="--atlas")return atlasTest(std::stoi(argv[2]));
     trimFaces();
     for(int cm=230;cm<=1300;cm+=5)for(int shop:{0,1,2,3,7,21,32,40})
