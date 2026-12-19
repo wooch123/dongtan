@@ -3,6 +3,7 @@
 #include "streets.hpp"
 #include "daeun.hpp"
 #include "trim.hpp"
+#include "northshops.hpp"
 namespace village {
 void mobility::parkCar(World& w,V p,V u,int i){
     auto a=cars[i];
@@ -183,5 +184,6 @@ void World::entranceParking(){
     mobility::daeun::furnish(*this);
     mobility::district::artsParking(*this);
     mobility::district::plazaBays(*this);
+    mobility::northshops::bays(*this);
 }
 }

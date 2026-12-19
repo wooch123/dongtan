@@ -112,6 +112,7 @@ void surface(World&,V,V,float width,uint32_t rgb,float y=.012f);
 void railing(World&,V,V,bool mesh=false);
 void routes(World&);
 void bridges(World&);
+void oneWay(World&,Axis);
 void plazaBays(World&);
 void walks(World&);
 }

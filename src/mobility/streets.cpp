@@ -5,6 +5,7 @@
 #include "market.hpp"
 #include "culture.hpp"
 #include "boulevard.hpp"
+#include "northshops.hpp"
 #include "daeun.hpp"
 #include "district.hpp"
 namespace village {
@@ -28,6 +29,7 @@ void World::roads(){
     mobility::market::adjust(*this);
     mobility::frontage::serviceCorner(*this);
     mobility::culture::align(*this);
+    mobility::northshops::fit(*this);
     mobility::curbs(*this);
     auto aprons=mobility::frontage::locate(*this);
     mobility::boulevard::Row shops(*this);
