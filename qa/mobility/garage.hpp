@@ -19,7 +19,7 @@ inline int garageTrial(World& w,int hz,int seconds){
     g.reset(w);
     int errors=0,samples=0;
     auto expect=[&](bool ok,const char* message){
-        if(!ok&&++errors<=6)std::cout<<"Garage failure "<<message<<" visit "<<g.visit<<" s "<<g.s<<"\n";
+        if(!ok&&++errors<=6)std::cout<<"Garage failure "<<message<<" visit "<<g.visit<<" reservations "<<g.bookings<<"\n";
     };
     float fixed=100,parked=100,slip=0;
     for(auto& trip:g.plans){
@@ -78,92 +78,129 @@ inline int garageTrial(World& w,int hz,int seconds){
         at=ramp(gate->x+gate->side*1.5f,gate->side*2.99f);
         expect((step(w,low,at,travel)-at-travel).len()<.003f,"outer walking strip");
     }
-    auto phase=ParkingPhase::Free;
+    using Phase=ParkingPhase;
+    Phase last[Garage::capacity]{};
+    V before[Garage::capacity]{};
     int arrivals=0,backs=0,quotes=0,stops=0;
-    float road=999,wall=999,h=0,step=0;
-    bool amount=false;
-    int fee=0;
+    int active=0,moving=0,overlap=0,entries=0,exits=0,reverse=0,stays=0;
+    float road=999,parallel=999,wall=999,h=0,step=0;
+    int price=0,lastQuote=0,ticks=0;
     w.lastTime=-1;
-    int ticks=0;
-    // Finish the last reservation so the entry and payment counts can
-    // be compared exactly even when a turn straddles the time limit.
-    for(int k=0;k<=(seconds+155)*hz;k++){
-        if(k>seconds*hz&&g.owner<0)break;
+    for(int k=0;k<=(seconds+300)*hz;k++){
+        if(k>seconds*hz){
+            g.accepting=false;
+            if(g.bookings==g.visit)break;
+        }
         ticks=k;
-        auto before=g.owner<0?V{}:w.fleet[g.owner].center();
-        int id=g.owner;
         w.simulate(float(k)/hz,{800,800});
-        expect(g.issued>=g.settled&&g.settled>=g.visit&&g.issued<=g.visit+1,"ticket ordering");
-        if(g.phase!=phase){
-            if(g.phase==ParkingPhase::Reverse)++backs;
-            if(g.phase==ParkingPhase::Parked)++arrivals;
-            if(g.phase==ParkingPhase::Free)expect(g.settled==g.visit&&g.out.passed,"departed without paying");
-            phase=g.phase;
+        expect(g.bookings>=g.issued&&g.issued>=g.settled&&g.settled>=g.visit&&
+               g.bookings-g.visit<=Garage::capacity,"ticket ordering");
+        int num=0,rolling=0,enter=0,depart=0,backing=0,park=0,paid=0,tickets=0,reserved=0;
+        for(int i=0;i<Garage::capacity;i++){
+            auto& r=g.slots[i];
+            if(r.phase!=last[i]){
+                if(r.phase==Phase::Reverse)++backs;
+                if(r.phase==Phase::Parked)++arrivals;
+                last[i]=r.phase;
+            }
+            if(r.owner<0)continue;
+            ++reserved;
+            tickets+=r.ticket;paid+=r.paid;
+            expect(g.find(r.owner)==&r&&(!r.paid||r.ticket),"duplicate driver or stale payment");
+            if(!r.controlled())continue;
+            auto& c=w.fleet[r.owner];
+            ++num;
+            rolling+=c.speed>.05f;
+            enter+=r.phase==Phase::Enter;
+            depart+=r.phase==Phase::Depart;
+            backing+=r.phase==Phase::Reverse;
+            park+=r.phase==Phase::Parked;
+            if(r.s>.4f||r.phase!=Phase::Enter)step=max(step,(c.center()-before[i]).len()*hz);
+            before[i]=c.center();
+            if(g.out.driver==c.id&&g.out.screen==Display::Price){
+                if(lastQuote!=r.number){++quotes;lastQuote=r.number;price=r.fee;}
+                expect(c.speed<.09f&&price==g.fee&&price==r.fee&&price>=500&&price<=9500&&
+                       price%500==0&&g.out.arm.angle==0&&!r.paid,"price interlock");
+            }
+            if(r.hold==Hold::Traffic&&c.speed<.1f)stops++;
+            auto a=cars[c.model];V loc=garageLocal(c.center());
+            if(r.below)expect(!w.touchesCar(c.center())||loc.x<10,"phantom surface car");
+            for(float z:{a.front,-a.rear})for(float x:{a.track,-a.track}){
+                P tyre=c.pose.p+c.pose.x*x+c.pose.z*z;
+                V q=garageLocal(tyre.flat());
+                float roadY=q.x<=0?w.ground(tyre.flat()):q.x<run?rampHeight(w,q.x,q.z):slab(w);
+                h=max(h,fabsf(tyre.y+.004f-roadY));
+            }
+            for(auto& other:w.fleet){
+                if(other.id==c.id||other.hidden)continue;
+                bool garage=g.controls(other.id);
+                if(!garage&&r.below)continue;
+                float gap=bodyGap(c.center(),c.forward(),other.center(),other.forward());
+                if(garage)parallel=min(parallel,gap);
+                else road=min(road,gap);
+            }
+            for(auto gate:{&g.in,&g.out})if(fabsf(loc.x-gate->x)<2.42f&&loc.z*gate->side>.25f){
+                expect(gate->driver==c.id&&gate->accepted&&gate->arm.angle>.998f,"boom intersects vehicle");
+            }
+            // Only the roof portion inside the header is beneath concrete.
+            // Clip the two longitudinal roof rails at the leading edge. The
+            // high rear of a descending car is still outside until it passes.
+            if(loc.x>=cut-3.6f&&loc.x<back)for(float side:{-.96f,.96f}){
+                P centre=c.pose.p+c.pose.y*a.height+c.pose.x*side;
+                P a0=centre-c.pose.z*2.345f,b0=centre+c.pose.z*2.345f;
+                float x=garageLocal(a0.flat()).x,y=garageLocal(b0.flat()).x;
+                constexpr float edge=cut-.235f;
+                if(max(x,y)<edge)continue;
+                if(x<edge)a0=a0+(b0-a0)*((edge-x)/(y-x));
+                if(y<edge)b0=b0+(a0-b0)*((edge-y)/(x-y));
+                float ceiling=slab(w)+(max(x,y)<room?3.06f:2.68f);
+                wall=min(wall,ceiling-max(a0.y,b0.y));
+            }
         }
-        if(g.owner<0)continue;
-        auto& c=w.fleet[g.owner];
-        if(c.id==id)step=max(step,(c.center()-before).len()*hz);
-        if(g.out.screen==Display::Price){
-            if(!amount){++quotes;fee=g.fee;amount=true;}
-            expect(c.speed<.09f&&fee==g.fee&&fee>=500&&fee<=9500&&fee%500==0&&g.out.arm.angle==0,"price interlock");
-        }else amount=false;
-        if(g.hold==Hold::Traffic&&c.speed<.1f)stops++;
-        if(g.controlled()<0)continue;
-        auto a=cars[c.model];V loc=garageLocal(c.center());
-        if(g.below)expect(!w.touchesCar(c.center())||loc.x<10,"phantom surface car");
-        for(float z:{a.front,-a.rear})for(float x:{a.track,-a.track}){
-            P tyre=c.pose.p+c.pose.x*x+c.pose.z*z;
-            V q=garageLocal(tyre.flat());
-            float roadY=q.x<=0?w.ground(tyre.flat()):q.x<run?rampHeight(w,q.x,q.z):slab(w);
-            h=max(h,fabsf(tyre.y+.004f-roadY));
-        }
-        if(!g.below)for(auto& other:w.fleet){
-            if(other.id==c.id||other.hidden)continue;
-            road=min(road,bodyGap(c.center(),c.forward(),other.center(),other.forward()));
-        }
-        for(auto gate:{&g.in,&g.out})if(fabsf(loc.x-gate->x)<2.42f&&loc.z*gate->side>.25f){
-            expect(gate->accepted&&gate->arm.angle>.998f,"boom intersects vehicle");
-        }
-        // Only the roof portion inside the header is beneath concrete.
-        // Clip the two longitudinal roof rails at the leading edge. The
-        // high rear of a descending car is still outside until it passes.
-        if(loc.x>=cut-3.6f&&loc.x<back)for(float side:{-.96f,.96f}){
-            P centre=c.pose.p+c.pose.y*a.height+c.pose.x*side;
-            P a0=centre-c.pose.z*2.345f,b0=centre+c.pose.z*2.345f;
-            float x=garageLocal(a0.flat()).x,y=garageLocal(b0.flat()).x;
-            constexpr float edge=cut-.235f;
-            if(max(x,y)<edge)continue;
-            if(x<edge)a0=a0+(b0-a0)*((edge-x)/(y-x));
-            if(y<edge)b0=b0+(a0-b0)*((edge-y)/(x-y));
-            float ceiling=slab(w)+(max(x,y)<room?3.06f:2.68f);
-            wall=min(wall,ceiling-max(a0.y,b0.y));
-        }
+        expect(g.bookings-g.visit==reserved&&g.issued-g.visit==tickets&&g.settled-g.visit==paid,"slot accounting");
+        active=max(active,num); moving=max(moving,rolling);
+        overlap+=enter&&depart&&backing;
+        entries=max(entries,enter);exits=max(exits,depart);
+        reverse=max(reverse,backing);stays=max(stays,park);
     }
-    expect(g.owner<0&&g.issued==g.visit&&g.settled==g.visit&&backs==g.visit&&quotes==g.visit,"outstanding ticket");
-    expect(g.visit>=seconds/156&&arrivals>=g.visit&&backs>=arrivals&&quotes>=g.visit,"incomplete cycles");
-    expect(step<8.6f&&road>.1f&&h<.02f&&wall>.12f,"traffic or headroom");
+    expect(g.bookings==g.visit&&g.issued==g.visit&&g.settled==g.visit&&backs==g.visit&&
+           quotes==g.visit&&arrivals==g.visit,"outstanding ticket");
+    expect(g.visit>=seconds/60&&overlap>hz&&active==Garage::capacity&&moving>=3&&
+           entries>=2&&exits>=2&&stays>=2,"concurrent operations");
+    expect(step<8.6f&&road>.1f&&parallel>.1f&&h<.02f&&wall>.12f,"traffic or headroom");
     std::cout<<"Garage "<<hz<<" Hz "<<float(ticks)/hz<<" s, tickets "<<g.issued<<" reversed "<<backs
              <<" parked "<<arrivals<<" prices "<<quotes<<" paid "<<g.settled<<" rejoined "<<g.visit
-             <<" merge holds "<<stops<<" gap "<<road<<" m, headroom "<<wall<<" m, tyre "<<h*1000
-             <<" mm, peak "<<step<<" m/s, errors "<<errors<<"\n";
+             <<" traffic holds "<<stops<<" gap "<<road<<" m, headroom "<<wall<<" m, tyre "<<h*1000
+             <<" mm, peak "<<step<<" m/s, errors "<<errors<<"\n"
+             <<"Parallel active/moving "<<active<<"/"<<moving<<" in/reverse/stay/out "<<entries<<"/"<<reverse
+             <<"/"<<stays<<"/"<<exits<<" simultaneous "<<float(overlap)/hz<<" s, minimum "<<parallel<<" m\n";
     int yields=0;
-    // Stop the descending car, then the reversing car, then the ascending
-    // car. Release the pedestrian and require the original driver to finish.
+    // Hold the first car on each leg and require that same booking to
+    // finish. Other drivers may overtake at the stalls and pay first.
     for(V target:{ramp(18,-1.55f),ramp(49.9f,5.5f),ramp(18,1.55f)}){
         w.lastTime=-1;
         int held=0;
-        float gap=100;
-        for(int i=0;i<150*hz;i++){
-            bool active=held<hz*2;
+        float gap=100,separation=100;
+        bool done=false;
+        for(int i=0;i<240*hz;i++){
+            bool active=held<hz*6;
             follow(w,float(i)/hz,active?Layer::garage:Layer::street,active?target:V{800,800});
-            if(g.visit)break;
-            if(!active||g.controlled()<0)continue;
-            auto& car=w.fleet[g.owner];
-            gap=min(gap,car.fromBody(target).len());
-            if(g.hold==Hold::Player&&car.speed<.04f)++held;
+            auto& first=g.slots[0];
+            if(g.bookings&&first.number!=1){done=true;break;}
+            for(auto& r:g.slots)if(r.controlled()){
+                auto& car=w.fleet[r.owner];
+                if(active){
+                    gap=min(gap,car.fromBody(target).len());
+                    if(r.number==1&&r.hold==Hold::Player&&car.speed<.04f)++held;
+                }
+                for(auto& j:g.slots)if(j.controlled()&&j.owner>r.owner){
+                    auto& other=w.fleet[j.owner];
+                    separation=min(separation,bodyGap(car.center(),car.forward(),other.center(),other.forward()));
+                }
+            }
         }
-        expect(held>=2*hz&&g.visit==1&&gap>.29f,"yield and resume");
-        if(held>=2*hz)++yields;
+        expect(held>=6*hz&&done&&gap>.29f&&separation>.1f,"yield and resume");
+        if(held>=6*hz&&done)++yields;
     }
     std::cout<<"Garage pedestrian holds "<<yields<<"/3, errors "<<errors<<"\n";
     return errors;

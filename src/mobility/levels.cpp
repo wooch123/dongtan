@@ -107,7 +107,7 @@ V approach(bool bridge){return bridge?stair(-1,bottom+1.76f):ramp(-.58f,-2.99f);
 Layer viewpoint(const World& w,int index,V& p,float& yaw,float& pitch){
     const auto& garage=w.crowd->garage;
     V target;
-    float stall=39.3f+Garage::bays[garage.visit%std::size(Garage::bays)]*2.65f;
+    float stall=Garage::stall(garage.focus());
     switch(index%3){
     case 0:p=ramp(-2.48f,4.35f);target=ramp(3.9f,-1);pitch=-9*rad;break;
     case 1:p=ramp(stall-6.25f,-2.96f);target=ramp(stall+.4f,3.5f);pitch=-5*rad;break;

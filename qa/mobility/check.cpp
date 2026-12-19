@@ -107,7 +107,7 @@ int main(int argc,char** argv){
                 for(float z:{-a.rear,a.front})for(float x:{-a.track,a.track}){
                     P q=c.pose.p+c.pose.x*x+c.pose.z*z;
                     float floor=w.ground(q.flat());
-                    if(c.id==crowd.garage.controlled()){
+                    if(crowd.garage.controls(c.id)){
                         using namespace mobility::levels;
                         V a=garageLocal(q.flat());
                         if(a.x>0)floor=a.x<run?rampHeight(w,a.x,a.z):slab(w);
