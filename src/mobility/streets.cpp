@@ -12,6 +12,7 @@
 #include "jiseong.hpp"
 #include "nojak.hpp"
 #include "metagate.hpp"
+#include "mallramp.hpp"
 #include "daeun.hpp"
 #include "district.hpp"
 namespace village {
@@ -42,6 +43,7 @@ void World::roads(){
     mobility::jiseong::fit(*this);
     mobility::nojak::prepare(*this);
     mobility::metagate::fit(*this);
+    mobility::mallramp::fit(*this);
     mobility::curbs(*this);
     auto aprons=mobility::frontage::locate(*this);
     mobility::boulevard::Row shops(*this);
@@ -98,7 +100,21 @@ void World::roads(){
             }
         }
     };
-    avenue({-465,9.8f},{-191,8.1f},7.56f,.18f,2);
+    if(localBuildings){
+        V a{-465,9.8f},b{-191,8.1f},u=(b-a).unit();
+        V p=nearest(find(1105).pts.front(),a,b);
+        avenue(a,p-u*21.47f,7.56f,.18f,2);
+        avenue(p+u*16.44f,b,7.56f,.18f,2);
+        // Keep the two yellow edge stripes right up to the returns,
+        // but leave the opposed driveways and turning box unpainted.
+        for(float d:{7.56f,7.35f}){
+            float width=d>7.4f?.116f:.077f;
+            marking(p-u*21.47f+u.left()*d,p-u*8.31f+u.left()*d,width,yellow);
+            marking(p+u*8.31f+u.left()*d,p+u*16.44f+u.left()*d,width,yellow);
+            marking(p-u*12.67f-u.left()*d,p+u*16.44f-u.left()*d,width,yellow);
+        }
+        marking(p+u*15.8f+u.left()*.38f,p+u*15.8f+u.left()*7.12f,.34f,white);
+    }else avenue({-465,9.8f},{-191,8.1f},7.56f,.18f,2);
     avenue({-153,7.9f},{-132,7.68f},8.48f,.19f,2);
     avenue({-130,7.68f},{-30,7.1f},8.48f,1.78f,2);
     avenue({7.83f,6.79f},{54,6.2f},8.44f,.17f,2);
