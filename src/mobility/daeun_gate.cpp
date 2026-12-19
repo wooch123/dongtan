@@ -1,63 +1,13 @@
 #include "daeun.hpp"
 #include "streets.hpp"
-#include <string_view>
+#include "parking_sign.hpp"
 
 namespace village::mobility::daeun {
 namespace {
 constexpr Paint dark{0x20232a},metal{0x81847f,Steel},silver{0xbcc1bd,Steel},
                 gold{0xffc337,CarPaint},white{0xf5f6ef},glass{0x2e4147,Glass};
 
-// Small vector lettering on the two real signs. It has no font dependency
-// and leaves the shared shop atlas and its directory numbers untouched.
-struct Letter {
-    World& w;
-    V p,right;
-    float top,size;
-    Paint color;
-    void line(float x,float y,float xx,float yy){
-        V a{x,y},b{xx,yy},d=(b-a).unit(),r=d.left()*.49f;
-        a=a-d*.32f;b=b+d*.32f;
-        auto pt=[&](V q){return P{p+right*((q.x-5)*size*.1f),top-q.z*size*.1f};};
-        w.quad(pt(a-r),pt(b-r),pt(b+r),pt(a+r),color);
-    }
-    void ring(float x,float y,float rx,float ry){
-        for(int i=0;i<12;i++){
-            float a=pi*i/6,b=pi*(i+1)/6;
-            line(x+rx*cosf(a),y+ry*sinf(a),x+rx*cosf(b),y+ry*sinf(b));
-        }
-    }
-    void glyph(wchar_t c){
-        auto vowel=[&](float h){line(7.6f,.4f,7.6f,h);line(7.6f,h*.51f,9.4f,h*.51f);};
-        auto jieut=[&](float x,float y,float width,float h){
-            line(x,y,x+width,y);line(x+width*.54f,y,x,y+h);
-            line(x+width*.36f,y+h*.35f,x+width,y+h);
-        };
-        switch(c){
-        case L'다':line(1,1,5.4f,1);line(1,1,1,8);line(1,8,5.5f,8);vowel(9.6f);break;
-        case L'은':ring(5,2.2f,2.94f,1.68f);line(.6f,5.45f,9.4f,5.45f);line(2,7,2,9.4f);line(2,9.4f,8.6f,9.4f);break;
-        case L'공':line(1.7f,.6f,8,.6f);line(8,.6f,7.8f,3.4f);line(4.5f,2.3f,4.5f,4.7f);
-            line(.5f,4.7f,9.5f,4.7f);ring(5,7.93f,2.98f,1.61f);break;
-        case L'영':ring(2.85f,2.95f,2.14f,2.28f);line(8.4f,.4f,8.4f,5.86f);
-            for(float y:{1.7f,4.1f})line(6.2f,y,8.4f,y);ring(5.2f,7.97f,3.02f,1.65f);break;
-        case L'주':jieut(1.4f,.94f,7.2f,3.3f);line(.5f,6,9.5f,6);line(5,6,5,9.7f);break;
-        case L'차':line(2,.8f,4,.8f);jieut(.7f,2.6f,4.93f,5.56f);vowel(9.6f);break;
-        case L'장':jieut(.7f,.9f,4.95f,4.35f);vowel(5.7f);ring(5,8,3.05f,1.62f);break;
-        case L'제':jieut(.3f,1.46f,4.25f,6.4f);line(4.6f,4.1f,6.3f,4.1f);
-            line(6.3f,.91f,6.3f,8.7f);line(9,.25f,9,9.5f);break;
-        case L'한':line(2,.5f,4,.5f);line(.4f,2,5.65f,2);ring(3,4.47f,1.95f,1.44f);
-            vowel(7);line(2,7.3f,2,9.35f);line(2,9.35f,8.5f,9.35f);break;
-        case L'높':line(2,.36f,2,2.56f);line(2,2.56f,8,2.56f);line(5,2.56f,5,4.58f);
-            line(.45f,4.58f,9.55f,4.58f);for(float y:{6.46f,9.4f})line(1.55f,y,8.45f,y);
-            for(float x:{3.29f,6.71f})line(x,6.46f,x,9.4f);break;
-        case L'이':ring(3.55f,4.6f,2.43f,3.62f);line(8.65f,.33f,8.65f,9.63f);break;
-        case L'2':line(2,2.3f,3,1);line(3,1,7,1);line(7,1,8,3.7f);line(8,3.7f,2,9);line(2,9,8,9);break;
-        case L'.':line(4.5f,8.9f,5.5f,8.9f);break;
-        case L'4':line(7,1,1,6.5f);line(1,6.5f,8.85f,6.5f);line(7,1,7,9.45f);break;
-        case L'M':line(1,9,1,1);line(1,1,5,6);line(5,6,9,1);line(9,1,9,9);break;
-        case L'P':line(2,9,2,1);line(2,1,7,1);line(7,1,8,2);line(8,2,8,4.5f);line(8,4.5f,7,5.5f);line(7,5.5f,2,5.5f);break;
-        }
-    }
-};
+using parking_sign::Letter;
 
 void pylon(World& w){
     V p=at(-8.45f,gate-4.71f);

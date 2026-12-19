@@ -72,7 +72,10 @@ void zebra(World& w,const Arm& a,Zebra c){
             float h=z+side*(.6f+.6f*j);
             tile(w,a.road,s-.16f,s+.16f,h-.3f,h+.3f,.033f,{0xe4ac33,Guide});
         }
-        for(float k:{-1.f,1.f})bollard(w,a.at(s+k*(c.half+.14f),side,.66f));
+        // The posts on the west landing of the north zebra are
+        // close to the curb, leaving a through route behind them.
+        float post=c.arm==2&&side>0?.437f:.66f;
+        for(float k:{-1.f,1.f})bollard(w,a.at(s+k*(c.half+.14f),side,post));
     }
 }
 // The public walking strip is narrower than the distance to the

@@ -135,7 +135,7 @@ void alleys(World& w){
             if(f.id==1081&&(j<=4||j+1==f.pts.size()))continue;
             // The surveyed streets already carry their own edge lines,
             // with breaks reserved for hotel drives and the booth.
-            if(w.localBuildings&&((f.id==1022&&j>=3)||(f.id==1082&&j<=2)||f.id==1294))continue;
+            if(w.localBuildings&&((f.id==1022&&j>=3)||(f.id==1082&&j<=2)||f.id==1190||f.id==1294))continue;
             if(nearest({},a,b).len()>365)continue;
             float length=(b-a).len();
             for(float s:{-1.f,1.f}){

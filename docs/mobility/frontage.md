@@ -148,3 +148,11 @@
 - 2026년 6월 네이버 거리뷰 [남쪽에서 본 일방통행](https://map.naver.com/p?p=Wb9K2-tQMhyQyDkd6G9N0g,12,-8,75,Float), [도로에서 본 주차 열](https://map.naver.com/p?p=KlyhcqrHfvY_MWJfDfRL6g,-54,-9,82,Float), [북단에서 본 주차 열](https://map.naver.com/p?p=Ixcj6dvZYS4krahL--ZOtQ,-127,-9,80,Float)을 대조했다. 주차장 내부 두 줄과 도로를 향한 외곽 한 줄, 일방통행 및 노상주차장 표시, 둥글게 돌아오는 흰 선을 구분했다.
 - [서쪽의 초록 이중 지붕](https://map.naver.com/p?p=MhR1sCUQEigwER1XkPP41Q,143,-8,80,Float)과 [화단 사이 보행로](https://map.naver.com/p?p=PAV13GqjeSVVFuthCbtKCg,128,-9,80,Float), [동쪽 보행부](https://map.naver.com/p?p=W52nudysuZJ0OiynOAl4Ig,-63,-8,79,Float), [상가 사이 통로](https://map.naver.com/p?p=W52nudysuZJ0OiynOAl4Ig,117,-9,78,Float)를 따라 차량 통로와 보행 통로를 분리했다. 이 주차장은 정적 배치이며 정산소의 차단기는 내려져 있다. 실제 동시 주차와 정산 동작은 남광장 지하 시설에서 검증한다.
 - [삼성프라자 쪽](https://map.naver.com/p?p=Wb9K2-tQMhyQyDkd6G9N0g,93,-8,79,Float), [스토리호텔 쪽](https://map.naver.com/p?p=KlyhcqrHfvY_MWJfDfRL6g,105,-6,80,Float), [두 입구를 함께 본 모습](https://map.naver.com/p?p=KlyhcqrHfvY_MWJfDfRL6g,119,-11,79,Float), [데이즈호텔 쪽](https://map.naver.com/p?p=zFaz2tZ65h3i5NKFsYIGiw,91,-8,80,Float)에 맞춰 도로 경계와 건물 앞 포장을 구분했다. 원본 건물 간격과 영상에서 보이는 거리가 달라 출입구 중심, 점선 범위와 각 면의 치수는 추정이다. [라마다 주차장 쪽](https://map.naver.com/p?p=shcDQKkePLUKA8WzFmD2LA,102,-10,72,Float)에는 황색과 검은색으로 나뉜 경계가 있다. 이 네 곳은 바깥 보도와 연석을 우선 반영했다. 입면 개방과 차량용 승강기·회전판 작동은 포함하지 않았다.
+
+## 한빛 지하주차장 외부와 상가 사이 보행로
+
+[한빛 지하주차장](https://life.ttpk.co.kr/parking/10393)은 길 건너 한빛제2 노외와 구분한다. 2026년 6월 네이버 거리뷰를 서로 다른 방향에서 대조했다.
+
+- [진입부 정면](https://map.naver.com/p?p=MhR1sCUQEigwER1XkPP41Q,-63,-7,62,Float)과 [차단기 앞](https://map.naver.com/p?p=MhR1sCUQEigwER1XkPP41Q,-70,-2,36,Float)에서 중앙의 검정 안내판, 정산기, 탄력봉 세 개, 황색과 검정의 경계, 양쪽 차단기 위치 차이를 확인했다. 황색 차단기 안내판의 ‘신용카드 결제전용 주차장’도 반영했다. 금속 아치 안에 작은 녹색 지붕이 두 갈래로 나뉜다.
+- [수성프라자 방향 모서리](https://map.naver.com/p?p=yOyVmffr_akrTAvVNXx6zQ,-21,-6,52,Float), [건너편 모서리](https://map.naver.com/p?p=1etJML-cGkrxd_CDocLUzA,-93,-8,63,Float)와 [북쪽 상가 보도](https://map.naver.com/p?p=PAV13GqjeSVVFuthCbtKCg,-88,-6,72,Float)에서 보도 경계와 난간이 이어지는 방향을 비교했다. 차도 끝에 남던 원형 연석을 열고 건물 쪽 기존 지붕까지 왕복 차로를 연장했다. 양쪽 보행로에 회색과 적갈색이 섞인 포장을 잇고 북쪽에 낮은 차량 진입 방지대를 두었다.
+- 원본 건물 외곽과 골목 중심선을 기준으로 했다. 원본의 낮은 해상도 지형에서 북쪽 지붕이 보도 가까이 내려와 주차장 바닥의 경사를 완화했다. 연결부의 41개 위치에서 지면부터 지붕 곡면까지 모형의 거리를 검사한다. 아치 높이, 난간 간격, 차단기 위치와 포장 모듈 크기는 사진 비례로 추정했다. 이 시설의 차단기는 닫힌 상태로 고정한다. 아래층 경사로와 요금 정산은 이곳에서 재현하지 않았다. 동시 차량 동작은 남광장 지하에서 따로 검사한다.
