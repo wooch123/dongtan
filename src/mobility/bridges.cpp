@@ -56,7 +56,7 @@ void blueArch(World& w){
     float floor=levels::deck(w);
     w.select(center);
     w.box(center,u,span+2.44f,4.38f,floor-.81f,.68f,{0xb8b7b0,Granite});
-    w.box(center,u,span+2.44f,4.67f,floor-.17f,.17f,{0xc8bcaa,Stone});
+    w.box(center,u,span+2.44f,4.67f,floor-.17f,.17f,{0xb2a89b,Granite});
     for(int j=-14;j<=14;j++)w.box(center+u*(j*1.6f),u,.028f,4.3f,floor,.004f,shade);
     w.box(center,u,span-2.4f,.29f,floor,.012f,{0xe4b548,Guide});
     for(float s:{-1.f,1.f}){
@@ -82,15 +82,19 @@ void blueArch(World& w){
         guard(stair(s,0,s*rail),v,deckHalf*2);
         // Canted arches spring from the abutments and meet above the deck.
         auto curve=[&](float t){
-            return P{center+u*(t*20.98f)+v*(s*(.37f+3.03f*t*t)),
+            return P{center+u*(t*20.98f)+v*(s*(.37f+4.64f*t*t)),
                      floor+10.21f-13.96f*(.22f*fabsf(t)+.78f*t*t)};
         };
         for(int i=-24;i<24;++i){
             P a=curve(i/24.f),b=curve((i+1)/24.f);
             w.pole(a,b,.48f,blue,8);
             w.pole(a+P{0,.34f,0},b+P{0,.34f,0},.182f,sky,6);
-            if(i%6==0&&abs(i)<=12)
-                w.pole(a,{edge+u*(20.98f*i/24.f),floor+.08f},.041f,shade,5);
+            if(i%6==0&&abs(i)<=12){
+                V tie=edge+u*(20.98f*i/24.f);
+                P elbow{tie,floor+2.62f};
+                w.pole(a,elbow,.041f,shade,5);
+                w.pole(elbow,{tie,floor+.08f},.041f,shade,5);
+            }
         }
         // Two flights with a flat rest. The eye follows the line through
         // the tread noses rather than jumping vertically on every riser.

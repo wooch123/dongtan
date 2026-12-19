@@ -80,6 +80,11 @@ void World::roads(){
                 marking(a,middle-south*6.7f,width,yellow);
                 a=middle+south*6.7f;
             }
+            if(side<0&&x>1){
+                V middle=a+south*(z-7.85f);
+                marking(a,middle-south*4.5f,width,yellow);
+                a=middle+south*4.5f;
+            }
             marking(a,crossing-south*1.9f,width,yellow);
             marking(crossing+south*1.9f,b-south*2.82f,width,yellow);
         }

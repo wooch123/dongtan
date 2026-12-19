@@ -56,9 +56,9 @@ void arrow(World& w,float x,float z,float side,float y){
         w.box(a+dir*1.18f-line*.5f,line.unit(),line.len()+.06f,.15f,y,.006f,white);
     }
 }
-void sign(World& w,V q,float y,float size,bool parking){
+void sign(World& w,V q,float y,float size,bool parking,float facing=-1.f){
     auto stroke=[&](float x,float h,float dx,float dh){
-        V a=q+v*(size*x),b=a+v*(size*dx);
+        V a=q+v*(facing*size*x),b=a+v*(facing*size*dx);
         w.pole({a,y+h*size},{b,y+(h+dh)*size},size*.065f,white,6);
     };
     stroke(-.36f,0,0,1);stroke(-.36f,1,.47f,0);stroke(.11f,1,.12f,-.12f);
@@ -70,6 +70,7 @@ void sign(World& w,V q,float y,float size,bool parking){
     }
 }
 void entrance(World& w){
+    w.roadMask(ramp(-4.9f,0),ramp(-.04f,0),half+.24f,0,.26f);
     w.select(ramp(10,0));
     const float datum=w.ground(ramp(0,0));
     // Fill the mouth with sloping concrete and three contrasting curbs.
@@ -81,10 +82,8 @@ void entrance(World& w){
             float z=half*side;
             float high=x<cut?datum+.52f:slab(w)+3.39f;
             w.quad(p(x,z,-.11f),p(x+.5f,z,-.11f),{ramp(x+.5f,z),high},{ramp(x,z),high},wall);
-            for(float s:{half-.02f}){
-                float d=(s+.01f)*side;
-                w.quad(p(x,d,.76f),p(x+.5f,d,.76f),p(x+.5f,d,.95f),p(x,d,.95f),teal);
-            }
+            float band=(half-.012f)*side;
+            w.quad(p(x,band,.76f),p(x+.5f,band,.76f),p(x+.5f,band,.95f),p(x,band,.95f),teal);
             for(float d:{.13f,half-.09f}){
                 float b=d*side;
                 w.box(ramp(x+.25f,b),u,.506f,.18f,rampHeight(w,x+.25f,b)-.09f,.238f,i%2?iron:kerb);
@@ -135,8 +134,8 @@ void entrance(World& w){
     for(float s:{-1.f,1.f}){
         w.box(ramp(.05f,s*1.75f),v,2.78f,.17f,datum+2.58f,.56f,iron);
         w.box(ramp(-.05f,s*1.75f),v,2.61f,.04f,datum+2.61f,.044f,s>0?Paint(0xff5141,Bulb):Paint(0x51eaab,Bulb));
-        sign(w,ramp(-.08f,s*1.75f-.37f),datum+2.73f,.308f,true);
-        sign(w,ramp(-.08f,s*1.75f+.14f),datum+2.73f,.308f,false);
+        sign(w,ramp(-.08f,s*1.75f+.37f),datum+2.73f,.308f,true);
+        sign(w,ramp(-.08f,s*1.75f-.14f),datum+2.73f,.308f,false);
     }
     for(float x:{1.53f,3.47f}){
         float y=rampHeight(w,x,0);
@@ -152,6 +151,22 @@ void entrance(World& w){
     const float ceiling=slab(w)+3.13f;
     w.box(ramp((run+cut)*.5f,0),u,run-cut,half*2,ceiling,.3f,wall);
     w.box(ramp(cut,0),v,half*2,.17f,ceiling,datum+2.8f-ceiling,iron);
+    w.box(ramp(cut-.13f,0),v,half*2,.18f,ceiling-.07f,.12f,kerb);
+    for(int i=-6;i<=6;i++)
+        w.box(ramp(cut-.224f,.51f*i),v,.22f,.015f,ceiling-.07f,.122f,iron);
+    for(float s:{-1.f,1.f}){
+        V p=ramp(cut-2.1f,s*2.93f);
+        w.light({p,ceiling-.54f},4.28f,12.3f,{.99f,.81f,.52f});
+        V a=ramp(-.28f,s*(half+.15f)),b=ramp(-3.6f,s*(half+.15f));
+        w.marking(a,b,.08f,0xe2b045);
+        for(int j=0;j<4;j++){
+            V q=ramp(-.29f-.85f*j,s*(half+.34f));
+            float h=w.ground(q);
+            w.pole({q,h-.06f},{q,h+.82f},.062f,iron,8);
+            w.pole({q,h+.64f},{q,h+.74f},.064f,kerb,8);
+            w.block(q,q,.069f);
+        }
+    }
 }
 void hall(World& w){
     const float y=slab(w),m=(room+back)*.5f,z=(farWall-half)*.5f;
@@ -200,7 +215,7 @@ void hall(World& w){
         w.box(p,u,.68f,.68f,y,3.14f,wall);
         w.box(p,u,.706f,.706f,y+.93f,1.11f,i<15?teal:blue);
         for(int k=0;k<4;k++)w.box(p,u,.73f,.73f,y+k*.205f,.205f,k%2?iron:kerb);
-        for(float s:{-1.f,1.f})sign(w,p+u*(s*.38f)-v*.08f,y+1.30f,.42f,false);
+        for(float s:{-1.f,1.f})sign(w,p+u*(s*.38f)-v*(s*.08f),y+1.30f,.42f,false,s);
         w.box(p,u,.39f,farWall+half-.9f,y+2.81f,.32f,wall);
     }
     spaces([&](Bay b){
