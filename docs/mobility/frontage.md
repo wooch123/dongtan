@@ -279,3 +279,12 @@
 | [남쪽을 서쪽에서](https://map.naver.com/p?p=U6SgEOjJCu1pnTiD7FKL6g,24,-7,80,Float), [동쪽에서](https://map.naver.com/p?p=8tpbizVFHHu4H7wkV4lMZQ,42,-8,80,Float), [카카오 보조 관찰](https://map.kakao.com/?panoid=1214774928&pan=24&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW) | 붉은 창고 벽을 따라 평행 주차 구획과 가로수, 파란 기둥과 검정·노랑 보호대가 있다. 보도 가장자리가 차로를 따라 굽는다. 후면 차량의 수와 배치는 한 시점의 관찰을 이용한 근사다. |
 
 보도는 이동 중인 차량이 지나가는 공간을 제외한 양쪽에서 연결했다. 기존 후진 주차의 두 주차면과 주차장 내부 횡단보도를 유지한다. 보도 폭과 노상 주차 구획 길이는 현장 실측값이 아니다.
+
+## SM프라자와 씨티21 사이의 흰 차양
+
+동탄중심상가1길 11과 15 사이를 재확인했다. 남쪽에서 본 흰 차량 한 대를 근거로 이 구간을 지상 주차로 분류한 이전 기록을 수정한다.
+
+- 네이버 2026년 6월 [정면 확대](https://map.naver.com/p?p=WqKBCH64JmAOqD6FZSYYkQ,1,-6,18,Float)에서 낮은 아치형 차양과 안쪽으로 내려가는 길, 배수구, 양쪽 옹벽을 확인했다. [동쪽에서 본 입구](https://map.naver.com/p?p=QjvBH7gotAPIWy6llyIfZg,-49,-9,14,Float)에 오른쪽의 세로 **출차주의** 표지와 경광등, 검정·노랑 하단 보호대가 보인다. 가려진 안내문의 일부 숫자만으로 요금이나 관리 주체를 특정하지 않았다.
+- [네이버 서쪽](https://map.naver.com/p?p=_kKKFOB-I5-IS0bedo-4MA,-9,-7,80,Float), 카카오 [가로수 쪽](https://map.kakao.com/?panoid=1214774857&pan=311&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)과 [동쪽](https://map.kakao.com/?panoid=1214774860&pan=300&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)에서 상가 앞 회색 보도, 점자 유도선, 노상 주차와 파란 기둥, 붉은 블록의 진입부를 비교했다. 동쪽에 따로 있는 반달호텔의 초록색 경사로와 분리했다.
+
+주차장으로 들어가는 길은 두 건물 사이의 통로다. 건물 외벽 자체를 뚫지 않는다. 양측 점포의 도로 쪽 출입문은 유지하고, 통합본에서는 경사로를 향하던 자동 생성 매장들을 측벽으로 바꾼다. 차양의 높이와 길이, 경사 및 도로 쪽 개구 폭은 모형 추정치다. 보이지 않는 내부 주차면과 회차 동선은 만들지 않았고, 후면 보행로 전에 벽으로 막았다.

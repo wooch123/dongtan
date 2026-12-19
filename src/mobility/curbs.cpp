@@ -13,6 +13,7 @@
 #include "mallramp.hpp"
 #include "mallnorth.hpp"
 #include "mirae.hpp"
+#include "whitearch.hpp"
 #include <optional>
 
 namespace village::mobility {
@@ -23,6 +24,7 @@ void curbs(World& w){
     mallramp::Mouth mall(w);
     mallnorth::Entry mallA(w);
     mirae::Edge marketLot(w);
+    whitearch::Passage white(w);
     northshops::Lane north(w);
     jiseong::Street avenue(w);
     hanbit::Street northLot(w);
@@ -65,7 +67,9 @@ void curbs(World& w){
             min(mallA.along(a),mallA.along(b))<13&&max(mallA.along(a),mallA.along(b))>5&&
             max(fabsf(mallA.across(a)),fabsf(mallA.across(b)))<10;
         bool store=w.localBuildings&&f.id==1597&&marketLot.local(a)&&marketLot.local(b);
-        bool portals=store||northBlock||terrace||towers||service||arch||row||axis||plaza||passage||std::any_of(drives.begin(),drives.end(),[&](const auto& d){
+        bool canopy=white.half&&f.id==1596&&
+            (nearest(white.origin,a,b)-white.origin).len()<6;
+        bool portals=canopy||store||northBlock||terrace||towers||service||arch||row||axis||plaza||passage||std::any_of(drives.begin(),drives.end(),[&](const auto& d){
             if(d.style==frontage::Style::Blue){
                 V q=d.at(frontage::blueSide,0);
                 if((nearest(q,a,b)-q).len()<5.f)return true;
@@ -87,6 +91,7 @@ void curbs(World& w){
                        district::lip(p)<.122f||district::lip(q)<.122f;
             float hp=close?curbHeight(p):.122f,hq=close?curbHeight(q):.122f;
             hp=min(hp,levels::apron(p));hq=min(hq,levels::apron(q));
+            if(canopy){hp=min(hp,white.lip(p));hq=min(hq,white.lip(q));}
             if(store){hp=min(hp,marketLot.lip(p));hq=min(hq,marketLot.lip(q));}
             if(northBlock){hp=min(hp,mallA.lip(p));hq=min(hq,mallA.lip(q));}
             if(terrace){hp=min(hp,mallramp::lip(mall,p));hq=min(hq,mallramp::lip(mall,q));}
