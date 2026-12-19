@@ -179,7 +179,7 @@ void portalCheck(){
             check(!blocked,"blocked storefront approach");
         }
     }
-    check(mouths==(world.localBuildings?7:0)&&reveals==(world.localBuildings?6:0),
+    check(mouths==(world.localBuildings?9:0)&&reveals==(world.localBuildings?8:0),
           "wrong number of linked approaches / portals");
 }
 
@@ -951,6 +951,7 @@ int atlasTest(int requested){
         constexpr int tiles[]={60,56,59,27};
         check(r.tile==tiles[j/32]&&r.x==224*(j%4)&&r.y==8+30*(j%32/4),"bank layout");
         if(j<int(std::size(portalNames)))check(data.labels[id]==portalNames[j],"parking caption order");
+        else if(id==IconParking+1)check(data.labels[id]=="8~10F   호텔벨라","Bella directory floor span");
         else check(data.labels[id]=="1F   검증"+std::to_string(id+1),"appended text order");
         int x=r.tile%4*896+r.x,y=r.tile/4*256+r.y;
         int ink=0,bleed=0;
@@ -1124,7 +1125,8 @@ void surveyedBuildings(){
         check(p.size()==(world.localBuildings?(stacked?20:4):0),"missing or duplicate portal text");
         for(size_t j=0;j+3<p.size();j+=4){
             V v=-(p[j+1]-p[j]).flat().unit().left();
-            check(v.z*(label==places::CentreTitle?1:-1)>.94f&&p[j+2].y>p[j].y,"portal text facing");
+            float facing=label>=places::BellaTitle?-v.x:label==places::CentreTitle?v.z:-v.z;
+            check(facing>.93f&&p[j+2].y>p[j].y,"portal text facing");
             if(stacked&&j)check(p[j+2].y<p[j-4].y,"portal text overlaps");
         }
     }

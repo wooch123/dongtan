@@ -72,8 +72,7 @@ void positionDoor(const World& w,V q,V u,places::Front& f,bool signedEntry){
 
 // Cast letters on the low lintel. OUT is on the left when seen from
 // the street. These do not introduce a parking direction into the AI.
-void directionLetters(World& w,V p,V u,float y,float width){
-    const Paint bronze(0x59462b,Steel);
+void directionLetters(World& w,V p,V u,float y,float width,Paint bronze={0x59462b,Steel}){
     auto stroke=[&](float x,float h,float dx,float dh){
         V d=p+u*x,e=d+u*dx;
         w.quad({d,y+h},{d+u*.058f,y+h},{e+u*.058f,y+h+dh},{e,y+h+dh},bronze);
@@ -100,13 +99,14 @@ void buildReveal(World& w,const Feature& f,places::Mouth m,V a,V u,float span,fl
     const bool jeil=m.form==Reveal::Jeil;
     const V v=-u.left(),p=a+u*(span*m.fraction);
     const float y=w.ground(p);
-    const float rise=m.form==Reveal::Asia?4.08f:m.form==Reveal::Ginseng?3.32f:
+    const bool bella=m.form==Reveal::Bella,icon=m.form==Reveal::Icon;
+    const float rise=bella||icon?3.82f:m.form==Reveal::Asia?4.08f:m.form==Reveal::Ginseng?3.32f:
                      m.form==Reveal::WorldPlaza?3.79f:3.07f;
     const float head=min(top-.32f,y+rise);
     const float half=m.width*.5f;
     constexpr float depth=3.35f,lip=.216f;
     const V front=p+v*lip,back=p-v*depth;
-    const Paint stone(jeil?0xb68e7eu:m.form==Reveal::Centre?0xc1bdba:
+    const Paint stone(bella?0x42454c:icon?0xc9bca8:jeil?0xb68e7eu:m.form==Reveal::Centre?0xc1bdba:
                       m.form==Reveal::Dream?0xa8776b:m.form==Reveal::Ginseng?0x42444e:
                       m.form==Reveal::WorldPlaza?0x835d51:0x77494b,Granite);
     const float start=bay*m.bay-span*m.fraction,finish=start+bay;
@@ -135,7 +135,42 @@ void buildReveal(World& w,const Feature& f,places::Mouth m,V a,V u,float span,fl
         for(float h=y+.59f;h<head;h+=.58f)
             w.face(q+u*(side*wing*.5f)+v*.012f,u,wing,h,.026f,{0x4b3837});
     }
-    if(m.form==Reveal::Centre){
+    if(bella||icon){
+        // The marker belongs to the garage. It is not an additional lobby.
+        float h=min((m.width-.19f)/7.f,top-head-.18f);
+        plaque(w,front+v*.024f,u,m.width-.19f,head+.096f,h,bella?BellaTitle:IconTitle);
+        const V inside=back+v*.06f;
+        if(bella){
+            // Low inner lintel, paired services and left/right exit markings.
+            w.face(inside,u,m.width,y+2.17f,head-y-2.17f,{0xa79f94,Panels});
+            plaque(w,inside+v*.025f,u,3.68f,y+2.86f,.54f,BellaParking);
+            w.face(inside+v*.022f,u,m.width,y+2.18f,.49f,{0x767988,Steel});
+            directionLetters(w,inside+v*.046f,u,y+2.25f,m.width,{0x8b211c,Steel});
+            for(float s:{-1.f,1.f}){
+                V line=p+u*(s*(half-.113f));
+                for(float h:{2.19f,2.48f})
+                    w.pole({line-v*.36f,y+h},{line-v*3.16f,y+h},.061f,{0x757b7d,Steel},7);
+                for(float d:{.64f,1.86f,3.f})
+                    w.box(line-v*d,v,.051f,.207f,y+2.09f,.50f,{0x4a4647,Steel});
+            }
+        }else{
+            plaque(w,inside,u,3.24f,y+2.36f,.46f,IconParking);
+            for(float s:{-1.f,1.f}){
+                V post=front+u*(s*(half+.28f));
+                for(int j=-3;j<=3;++j)
+                    w.face(post+u*(j*.071f)+v*.021f,u,.071f,y+.017f,.72f,
+                           {j%2?0x342e28u:0xf0c32bu,Steel});
+            }
+            // Small green eave on the glass beside the west opening.
+            float span=-start-half-1.04f;
+            V c=front-u*(half+.66f+span*.5f);
+            w.face(c+v*.024f,u,span,y+.22f,2.91f,{0x2a5552,CarPaint});
+            V d=u*(span*.5f),lip=c+v*.47f;
+            w.quad({c-d,y+3.09f},{lip-d,y+2.85f},{lip+d,y+2.85f},{c+d,y+3.09f},
+                   {0x215651,Sunshade});
+            w.face(lip,u,span,y+2.74f,.11f,{0x23504c,Sunshade});
+        }
+    }else if(m.form==Reveal::Centre){
         plaque(w,front+v*.024f,u,3.75f,head+.395f,.47f,CentreTitle);
         for(float s:{-1.f,1.f}){
             V line=front+u*(s*(half-.019f))-v*((lip+depth)*.5f);
