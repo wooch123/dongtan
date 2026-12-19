@@ -225,3 +225,15 @@
 | [노작로 199](https://map.naver.com/p?p=90UhhSx9wDrrJxF24yBBCQ,-59,-7,80,Float) | [커피 매장 앞](https://map.naver.com/p?p=79ZqskYs_0PuhL8HOv6zxA,-55,-7,80,Float), [라마다 표지 옆](https://map.naver.com/p?p=HqynWoRQ3PkNbJKnMlshfw,-62,-7,80,Float), [검은 기둥이 다시 시작되는 곳](https://map.naver.com/p?p=wjg5o5Zu1WJHSTZL3ln2Rg,-60,-7,80,Float)을 구분했다. 현재 정류장 구조의 뒤쪽으로 자전거길을 굽혔다. 쉘터 중심과 가로수 자체의 재배치는 B 대조가 남았다. |
 
 [유턴과 직진 표시](https://map.naver.com/p?p=L6oDz6iG-ASHvFpGRk86Hw,115,-7,80,Float), [횡단 예고 마름모](https://map.naver.com/p?p=L6oDz6iG-ASHvFpGRk86Hw,206,-7,80,Float), [중앙 녹지](https://map.naver.com/p?p=nQK26HG3obsf4YcH50fmdw,117,-7,80,Float), [정류장 쪽 주황색 유도봉](https://map.naver.com/p?p=90UhhSx9wDrrJxF24yBBCQ,119,-7,80,Float)도 대조했다. 길이·폭과 주차 자전거 수는 장면 재현을 위한 추정치다. 거치된 자전거는 고정 차량이다. [검사](../../qa/mobility/nojak.hpp)는 걷는 사람과 자전거 폭의 연속 통행, 정류장과 횡단보도로 가는 경로, 큰길 세 차로를 대상으로 한다.
+
+## 메타폴리스 C·D동 서측 진입로와 동탄중앙로 보도
+
+2026년 6월 네이버 거리뷰와 9월 카카오 로드뷰에서 동탄중앙로 측도에 면한 진입부를 비교했다. [서측 정면](https://map.naver.com/p?p=tVHdTXSiYu7S0it15aC9xw,80,-7,80,Float)에 횡단 표시 뒤쪽으로 중앙 화단과 덮개가 보인다. [북쪽에서 본 방향 표지](https://map.naver.com/p?p=JQ-jwDltngujoLdJvgXqaw,-6,-7,80,Float)와 [단지명](https://map.naver.com/p?p=Nj-uC44o8ATeoRRGVQRFnw,135,-7,80,Float)을 함께 확인했다. 북향 차량에서 보이는 P·C·D 표지의 위치와 읽는 방향을 맞췄다. 남쪽 타임테라스 B 매장 앞이나 지하층 내부 진출입구로 분류하지 않는다.
+
+| 확인한 구간 | 반영 범위 |
+|---|---|
+| [횡단보도 남향](https://map.naver.com/p?p=HxO-cLtfZfckCyqa5uDm1A,184,-7,80,Float)과 [차량 진입 방향](https://map.kakao.com/?panoid=1215010505&pan=88&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW) | 횡단보도는 동탄중앙로와 나란히 진입로를 가로지른다. 바깥 연석을 굽히고 보행 방향으로 낮췄다. 점선과 흰색 실선 뒤에 석재 포장과 배수로를 넣었다. |
+| [북측 경계](https://map.naver.com/p?p=HxO-cLtfZfckCyqa5uDm1A,94,-7,80,Float)와 [남측 경계](https://map.kakao.com/?panoid=1215010490&pan=70&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW) | 차도 측 검은 난간, 회색 띠가 섞인 보행 포장, 노란 유도선, 단지 쪽 붉은 자전거길 순서다. 보도 위에 차량 진입 포장을 연장하지 않았다. |
+| [기둥 위치와 굽은 덮개](https://map.kakao.com/?panoid=1215010512&pan=103&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW) | 중앙 화단 양쪽의 기둥이 각각 두 개의 통과 공간을 나눈다. 기둥 밑에 노란 보호대를 넣고 양쪽으로 통과할 공간을 남겼다. |
+
+기존 도로 1399와 회차로 1195, 보행로 1270을 기준으로 맞췄다. 폭, 높이, 기둥 간격과 후열 깊이는 사진 속 차량과 횡단선, 기존 도로를 참조한 추정치다. 내부 회차로까지의 연결은 원본 지도의 형상을 따른다. 차단기, 지하층 연결, 주차 요금과 영업 시설은 이 자료로 확정하지 않았다.

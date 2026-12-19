@@ -1,6 +1,7 @@
 #include "district.hpp"
 #include "frontage.hpp"
 #include "market.hpp"
+#include "metagate.hpp"
 #include "streets.hpp"
 
 namespace village::mobility::district {
@@ -36,6 +37,7 @@ void crossing(World& w,const Walkway& link){
 // behind a grey walkway with a continuous tactile guide.
 void promenade(World& w,int id,float offset,const vector<frontage::Drive>& drives={}){
     const auto& path=w.find(id).pts;
+    metagate::Entry tower(w);
     for(size_t i=1;i<path.size();++i){
         V a=path[i-1],b=path[i],u=(b-a).unit(),v=u.left();
         if(nearest({},a,b).len()>508)continue;
@@ -45,6 +47,7 @@ void promenade(World& w,int id,float offset,const vector<frontage::Drive>& drive
             V p=a+u*(length*j/n),q=a+u*(length*(j+1)/n);
             V center=(p+q)*.5f;
             if(center.len()>510||w.pixel(center).asphalt||!w.pixel(center).path)continue;
+            if(id==1270&&w.localBuildings&&tower.replaces(center))continue;
             if(std::any_of(drives.begin(),drives.end(),[&](auto& d){return d.covers(center);}))continue;
             if(!w.pixel(center+v*offset).asphalt)
                 surface(w,p+v*offset,q+v*offset,1.35f,0x99594f);

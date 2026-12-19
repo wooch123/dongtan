@@ -4,6 +4,7 @@
 #include "northshops.hpp"
 #include "jiseong.hpp"
 #include "nojak.hpp"
+#include "metagate.hpp"
 #include "hanbit.hpp"
 #include "estate.hpp"
 namespace village {
@@ -15,6 +16,7 @@ void World::sidewalks(){
     mobility::hanbit::pave(*this);
     mobility::jiseong::paint(*this);
     mobility::nojak::surface(*this);
+    mobility::metagate::paint(*this);
     const V E{1,0},N{0,1};
     auto tiles=[&](V start,V direction,int count,int width,bool path,bool check=true){
         V u=direction.unit(),v=u.left();

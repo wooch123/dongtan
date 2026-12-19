@@ -9,12 +9,14 @@
 #include "hanbitlot.hpp"
 #include "hanbitarch.hpp"
 #include "platinum.hpp"
+#include "metagate.hpp"
 #include <optional>
 
 namespace village::mobility {
 void curbs(World& w){
     auto drives=frontage::locate(w);
     market::Lane market(w);
+    metagate::Entry tower(w);
     northshops::Lane north(w);
     jiseong::Street avenue(w);
     hanbit::Street northLot(w);
@@ -47,7 +49,10 @@ void curbs(World& w){
             max(fabsf(vault.across(a)),fabsf(vault.across(b)))<8;
         bool service=w.localBuildings&&f.id==1592&&
             (a-avenue.edge(avenue.along(a))).len()<.35f&&(b-avenue.edge(avenue.along(b))).len()<.35f;
-        bool portals=service||arch||row||axis||plaza||passage||std::any_of(drives.begin(),drives.end(),[&](const auto& d){
+        bool towers=w.localBuildings&&f.id==1599&&
+            min(tower.along(a),tower.along(b))<12&&max(tower.along(a),tower.along(b))>3&&
+            max(fabsf(tower.north(a)),fabsf(tower.north(b)))<12;
+        bool portals=towers||service||arch||row||axis||plaza||passage||std::any_of(drives.begin(),drives.end(),[&](const auto& d){
             if(d.style==frontage::Style::Blue){
                 V q=d.at(frontage::blueSide,0);
                 if((nearest(q,a,b)-q).len()<5.f)return true;
@@ -69,6 +74,7 @@ void curbs(World& w){
                        district::lip(p)<.122f||district::lip(q)<.122f;
             float hp=close?curbHeight(p):.122f,hq=close?curbHeight(q):.122f;
             hp=min(hp,levels::apron(p));hq=min(hq,levels::apron(q));
+            if(towers){hp=min(hp,tower.lip(p));hq=min(hq,tower.lip(q));}
             if(service){hp=min(hp,avenue.lip(p));hq=min(hq,avenue.lip(q));}
             if(plaza){hp=min(hp,northshops::lip(north,p));hq=min(hq,northshops::lip(north,q));}
             if(axis){hp=min(hp,northLot.lip(p,f.id));hq=min(hq,northLot.lip(q,f.id));}
