@@ -1,6 +1,7 @@
 #include "elevations.hpp"
 #include "south.hpp"
 #include "square.hpp"
+#include "landmarks.hpp"
 #include "../buildings.hpp"
 
 namespace village::places {
@@ -147,7 +148,8 @@ void upperWalls(World& w,const Feature& f,const Elevation& e,V centre,float y,ui
         if(width<.02f)continue;
         w.select(p);
         int retail=max(1,e.retail);
-        if(f.name=="104-6"&&e.base==9&&e.levels==9)
+        const bool special=landmarkWall(w,f,p,u,width,y,e);
+        if(!special&&f.name=="104-6"&&e.base==9&&e.levels==9)
             primeUpper(w,f,e,k,p,u,width,y);
         else if(highvill){
             // The shop headers and dressed piers share this row. Generic
@@ -155,19 +157,19 @@ void upperWalls(World& w,const Feature& f,const Elevation& e,V centre,float y,ui
             w.quad({a,y+e.first},{b,y+e.first},{b,ledge},{a,ledge},
                    {color,Facade},float(max(1,int(roundf(width/4.05f)))),1);
         }
-        else if(retail>1&&!squareUpper(w,f,p,u,width,y,e))
+        else if(!special&&retail>1&&!squareUpper(w,f,p,u,width,y,e))
             w.wallSkin(f.id,p,u,width,e.slab(retail+1)-e.first,y+e.first,retail-1,Facade,color);
         if(highvill){
             highvillWall(w,e,p,u,width,y);
             continue;
         }
-        if(e.deck){
+        if(!special&&e.deck){
             for(int j=retail+1;j<=e.base;++j){
                 float low=y+e.slab(j),top=y+e.slab(j+1);
                 if(e.hotel&&j==e.base)w.wallSkin(f.id,p,u,width,top-low,low,1,Facade,0x575355);
                 else louvres(w,p,u,width,low,top);
             }
-        }else if(e.base>retail){
+        }else if(!special&&e.base>retail){
             float low=y+e.slab(retail+1);
             w.wallSkin(f.id,p,u,width,ledge-low,low,e.base-retail,e.retail?Hotel:Tower,color);
         }

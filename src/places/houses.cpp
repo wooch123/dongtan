@@ -2,6 +2,7 @@
 #include "south.hpp"
 #include "doors.hpp"
 #include "square.hpp"
+#include "landmarks.hpp"
 #include "trim.hpp"
 #include "places.hpp"
 #include "../buildings.hpp"
@@ -113,11 +114,25 @@ void World::house(const Feature& f){
             // Water Valley's stationary gate keeps its full collision line.
             block(a,end,.065f);
             float omit=k==portal&&f.name=="107-2"&&n==5?bay:0.f;
-            face(p-u*(omit*.5f),u,width-omit,bottom-1.3f,y+e.first-bottom+1.3f,stone);
+            const float gap=places::twinPortals(*this,f,u,n)?bay:0.f;
+            face(p+u*((gap-omit)*.5f),u,width-omit-gap,bottom-1.3f,y+e.first-bottom+1.3f,stone);
+            if(gap){
+                V q=a+u*(bay*.5f);
+                places::garageFront(*this,q,u,bay,ground(q),y+e.first);
+            }
             if(omit)places::valleyPortal(*this,a+u*(width-omit*.5f),u,omit,bottom-1.3f,y+e.first);
         }
         if(!shops||width<2.3f){
-            if(width>5)wallSkin(id,p+v*.02f,u,width-.42f,2.7f,y+.54f,1,Tower,0xadb0b2);
+            if(places::hallFace(*this,f,p,u,width)){
+                // Continue the curtain wall below the rolled fascia, without
+                // inferring a pedestrian entrance from the glass grid.
+                face(p+v*.031f,u,width,y-.23f,e.first+.23f,
+                     u.z<-.75f?Paint(0x203c42,CarPaint):Paint(0x878984,Cladding));
+                int n=max(3,int(width/(u.z<-.75f?1.68f:1.22f)));
+                for(int j=0;j<n;j++)
+                    places::mounted(*this,a+u*(width*j/n)+v*.053f,u,.076f,.12f,
+                                    y-.23f,e.first+.23f,{0x475053,Steel});
+            }else if(width>5)wallSkin(id,p+v*.02f,u,width-.42f,2.7f,y+.54f,1,Tower,0xadb0b2);
             continue;
         }
         for(int j=0;j<n;++j){
@@ -260,6 +275,9 @@ static void glaze(World& w,const Feature& f){
             interiors[(variant^(variant>>5))%std::size(interiors)];
         unsigned params=room|(min(255u,unsigned(span*16))<<8)|((variant%255u)<<16);
         w.select(q);
+        if(!index&&label<0&&!lobby&&places::twinPortals(w,f,u,count)){
+            return;
+        }
         if(market){
             places::marketBay(w,*b,front,q,u,bay,floor,index,count,label==53,params);
             return;
