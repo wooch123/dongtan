@@ -6,7 +6,7 @@ namespace village::places {
 // Keep these features off stand-in buildings, even those of the same size.
 enum class Reveal { None, Asia, Jeil, Valley, Centre, Ginseng, WorldPlaza, Dream, Bella, Icon, Jo, Blue,
                     Tarae, Prime, Gwangjang, Wonyoung, Paragon, Star, Stay, Mirae, Hansol, EnterPrime, HOne,
-                    Spes, STown, HyperExit, HyperEntry, GWell, CentralCity, Triumph, Bandal };
+                    Spes, STown, HyperExit, HyperEntry, GWell, CentralCity, Triumph, Bandal, Geoseong, DNC, Cheonnyeon, Skyview };
 // Text observed above or inside the parking reveals. These are neither
 // registry names nor tenant locations. Append without renumbering.
 enum PortalText { CentreTitle=legacyLabels, RedPanel, Basement, DreamTitle,
@@ -41,6 +41,16 @@ struct Mouth {
 
 inline Mouth mouth(const World& w,const Feature& f,V u,float span){
     if(!w.localBuildings||f.type!='B'||!record(f))return {};
+    if(u.x<-.98f){
+        if(f.id==5&&f.name=="103-5"&&span>22.5f&&span<23.1f)
+            return {Reveal::Geoseong,.12f,3.80f,5.64f,0,3,3.04f,0x614340};
+        if(f.id==11&&f.name=="103-3"&&span>23.5f&&span<24.1f)
+            return {Reveal::DNC,.89f,3.80f,6.67f,2,3,3.43f,0x453b37};
+        if(f.id==19&&f.name=="103-2"&&span>23.8f&&span<24.4f)
+            return {Reveal::Cheonnyeon,.11f,3.80f,6.47f,0,3,3.57f,0x86272d};
+        if(f.id==26&&f.name=="103-1"&&span>18.5f&&span<18.9f)
+            return {Reveal::Skyview,.14f,3.76f,5.80f,0,2,3.44f,0xb14f2d};
+    }
     // The hotel drive is recessed behind the two short return walls.
     if(f.id==25&&f.name=="104-8"&&u.x>.98f&&span>5.1f&&span<5.5f)
         return {Reveal::Bandal,.50f,4.20f,8.3f,0,1,3.14f,0x405949};

@@ -119,10 +119,15 @@ void World::utilities(){
     signal({93,-5},{-1,0},12,-7.5f);signal({93,17},{0,-1},15,-8);
     signal({62,-4},{0,1},12,-7);signal({-183,18},{1,0},58,-7.7f);
     signal({-161,-2},{-1,0},14,-7.7f);signal({-183,-2},{0,1},13,-7.7f);
+    const places::DriveStrip first(*this,5,places::Reveal::Geoseong),last(*this,11,places::Reveal::DNC);
     const places::DriveStrip town(*this,18,places::Reveal::STown);
     const mobility::mallramp::Mouth mall(*this);
     auto lamp=[&](V p,V v){
         p=mall.setback(p,true);
+        if(first.covers(p,1.05f)||last.covers(p,1.05f)){
+            V q=first.covers(p,1.05f)?p+first.u*4.18f:p-last.u*6.27f;
+            if(!pixel(q).asphalt&&clear(q,.92f))p=q;
+        }
         // Continue up the same row beyond the round column and its apron.
         if(town.covers(p,.5f)){
             V q=p+town.u*4.f; // Keep the relocated pit clear of the lamp base.

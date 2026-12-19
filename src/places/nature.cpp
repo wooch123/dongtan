@@ -136,6 +136,9 @@ struct PlantingClearance {
 void World::landscaping(V a,V b,float spacing,float height,bool hedge){
     const PlantingClearance clearance(*this);
     const mobility::mallramp::Mouth mall(*this);
+    const places::DriveStrip geoseong(*this,5,places::Reveal::Geoseong),
+                             dnc(*this,11,places::Reveal::DNC),cheon(*this,19,places::Reveal::Cheonnyeon),
+                             sky(*this,26,places::Reveal::Skyview);
     const places::DriveStrip bandal(*this,25,places::Reveal::Bandal);
     V u=(b-a).unit();
     for(float s=0;s<(b-a).len();s+=spacing){
@@ -172,6 +175,22 @@ void World::landscaping(V a,V b,float spacing,float height,bool hedge){
                     }
                 }
                 if(nearStop(p))continue;
+            }
+            // The west brace of the tree beside Skyview used to cross
+            // the pedestrian line. Keep the tree inside the kerb.
+            if(sky.covers(p,1.57f)){
+                V q=p-sky.u.left()*.48f;
+                if(pixel(q).path&&!pixel(q).asphalt&&clear(q,.91f)&&!nearStop(q)&&!clearance.reserved(q))p=q;
+            }
+            // The two adjacent entrances open toward opposite ends of
+            // their walls. Move their supports away from one another.
+            if(geoseong.covers(p,1.1f)||dnc.covers(p,1.1f)||cheon.covers(p,1.1f)){
+                V q=geoseong.covers(p,1.1f)?p-geoseong.u*3.7f:
+                    dnc.covers(p,1.1f)?p-dnc.u*3.8f:p+cheon.u*3.95f;
+                if(!nearStop(q)&&!clearance.reserved(q)&&!geoseong.covers(q,1.1f)&&
+                   !dnc.covers(q,1.1f)&&!cheon.covers(q,1.1f)&&pixel(q).path&&
+                   !pixel(q).asphalt&&clear(q,1.11f))p=q;
+                else{rng.discard(2);continue;}
             }
             if(bandal.covers(p,1.04f)){
                 V q=p+bandal.u*2.634f;
