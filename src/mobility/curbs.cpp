@@ -5,6 +5,7 @@
 #include "market.hpp"
 #include "northshops.hpp"
 #include "hanbit.hpp"
+#include "hanbitlot.hpp"
 
 namespace village::mobility {
 void curbs(World& w){
@@ -12,6 +13,7 @@ void curbs(World& w){
     market::Lane market(w);
     northshops::Lane north(w);
     hanbit::Street northLot(w);
+    hanbitlot::Site surface(w);
     vector<Entrance> gates;
     for(int id:entries)gates.push_back(entrance(w,id));
     // Split at slab joints, not every texture repeat. The upper bevel follows
@@ -30,7 +32,9 @@ void curbs(World& w){
                 return fabsf(arm.across(a))<5&&fabsf(arm.across(b))<5&&
                     max(arm.along(a),arm.along(b))>=arm.start-1&&min(arm.along(a),arm.along(b))<=arm.finish+1;
             });
-        bool portals=axis||plaza||passage||std::any_of(drives.begin(),drives.end(),[&](const auto& d){
+        bool row=w.localBuildings&&(f.id==1582||f.id==1583)&&
+            min(surface.along(a),surface.along(b))<106&&max(surface.along(a),surface.along(b))>1;
+        bool portals=row||axis||plaza||passage||std::any_of(drives.begin(),drives.end(),[&](const auto& d){
             if(d.style==frontage::Style::Blue){
                 V q=d.at(frontage::blueSide,0);
                 if((nearest(q,a,b)-q).len()<5.f)return true;
@@ -45,6 +49,7 @@ void curbs(World& w){
         for(int j=0;j<count;j++){
             V p=a+u*(length*j/count),q=a+u*(length*(j+1)/count);
             V mid=(p+q)*.5f;
+            if(row&&f.id==1583&&surface.opening(mid))continue;
             if(parkPavement(mid)||std::any_of(gates.begin(),gates.end(),[&](auto e){return e.contains(mid,1);}))continue;
             bool close=portals||(central&&mid.len()<250)||district::lip(mid)<.122f||
                        district::lip(p)<.122f||district::lip(q)<.122f;
@@ -52,6 +57,7 @@ void curbs(World& w){
             hp=min(hp,levels::apron(p));hq=min(hq,levels::apron(q));
             if(plaza){hp=min(hp,northshops::lip(north,p));hq=min(hq,northshops::lip(north,q));}
             if(axis){hp=min(hp,northLot.lip(p,f.id));hq=min(hq,northLot.lip(q,f.id));}
+            if(row){hp=min(hp,surface.lip(p,f.id));hq=min(hq,surface.lip(q,f.id));}
             if(passage){hp=min(hp,market.lip(p));hq=min(hq,market.lip(q));}
             if(portals)for(auto& d:drives){hp=min(hp,d.lip(p));hq=min(hq,d.lip(q));}
             bool cut=min(hp,hq)<.121f;

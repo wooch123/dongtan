@@ -140,3 +140,11 @@
 - [북쪽 두 줄 횡단보도](https://map.naver.com/p?p=1etJML-cGkrxd_CDocLUzA,24,-7,55,Float)와 [주차장 양쪽 갈림길](https://map.naver.com/p?p=yOyVmffr_akrTAvVNXx6zQ,25,-9,80,Float)을 구분했다. 보도 안쪽 사유지까지 거리가 일정하지 않아 포장 재질과 폭을 구분했다. 남쪽 모서리 한 곳에서 점자블록과 통행선이 기존 가로수를 돌아간다.
 - 월드프라자 정철황소곱창 옆 [호텔 제이 간판 아래](https://map.naver.com/p?p=EsMySDDbLOToDdgi-LHCfQ,-31,-6,72,Float)를 [반대쪽](https://map.naver.com/p?p=98cvLxreqgRDow2K4ICVVQ,-101,-6,70,Float)에서도 확인했다. 보도를 건너는 차량 포장, 낮은 연석, 황색 점선, 배수로를 추가했다. 원본 양쪽 건물 끝의 틈을 기준으로 맞춘 추정이다. 실제 차고 소유 경계와 지하 구조는 확인하지 못했다. 건물 개구부와 짝을 맞춘 차량 진입부 수에는 더하지 않았다.
 - 입구 안쪽의 기둥과 벽을 따라 직진하는 폭 2.08m의 차체에 대해 최소 여유를 기록한다. 개발 중 임시로 둔 좌우 각 13.2cm의 여유를 이 틈에서는 확보할 수 없었다. 좌우 최소 10cm 미만은 검사 실패로 두고 13.2cm 미만의 근접 표본도 함께 출력한다. 이 수치는 게임 모형에서 나온 값이다.
+
+## 한빛제2 노외 주차장과 호텔 앞 노상 주차면
+
+[한빛제2 주차장 정보](https://life.ttpk.co.kr/parking/12017)에서 반송동 89의 노외 주차장 60면과 장애인 전용구역 유무를 확인했다. [한빛 노상](https://life.ttpk.co.kr/parking/2182)과 [한빛 지하](https://life.ttpk.co.kr/parking/10393)는 별도 시설이다. 길가의 32면은 이번에 조사한 한 구간 안에서 모형으로 배치한 수량이다. 노상 전체의 공식 면수를 뜻하지 않는다.
+
+- 2026년 6월 네이버 거리뷰 [남쪽에서 본 일방통행](https://map.naver.com/p?p=Wb9K2-tQMhyQyDkd6G9N0g,12,-8,75,Float), [도로에서 본 주차 열](https://map.naver.com/p?p=KlyhcqrHfvY_MWJfDfRL6g,-54,-9,82,Float), [북단에서 본 주차 열](https://map.naver.com/p?p=Ixcj6dvZYS4krahL--ZOtQ,-127,-9,80,Float)을 대조했다. 주차장 내부 두 줄과 도로를 향한 외곽 한 줄, 일방통행 및 노상주차장 표시, 둥글게 돌아오는 흰 선을 구분했다.
+- [서쪽의 초록 이중 지붕](https://map.naver.com/p?p=MhR1sCUQEigwER1XkPP41Q,143,-8,80,Float)과 [화단 사이 보행로](https://map.naver.com/p?p=PAV13GqjeSVVFuthCbtKCg,128,-9,80,Float), [동쪽 보행부](https://map.naver.com/p?p=W52nudysuZJ0OiynOAl4Ig,-63,-8,79,Float), [상가 사이 통로](https://map.naver.com/p?p=W52nudysuZJ0OiynOAl4Ig,117,-9,78,Float)를 따라 차량 통로와 보행 통로를 분리했다. 이 주차장은 정적 배치이며 정산소의 차단기는 내려져 있다. 실제 동시 주차와 정산 동작은 남광장 지하 시설에서 검증한다.
+- [삼성프라자 쪽](https://map.naver.com/p?p=Wb9K2-tQMhyQyDkd6G9N0g,93,-8,79,Float), [스토리호텔 쪽](https://map.naver.com/p?p=KlyhcqrHfvY_MWJfDfRL6g,105,-6,80,Float), [두 입구를 함께 본 모습](https://map.naver.com/p?p=KlyhcqrHfvY_MWJfDfRL6g,119,-11,79,Float), [데이즈호텔 쪽](https://map.naver.com/p?p=zFaz2tZ65h3i5NKFsYIGiw,91,-8,80,Float)에 맞춰 도로 경계와 건물 앞 포장을 구분했다. 원본 건물 간격과 영상에서 보이는 거리가 달라 출입구 중심, 점선 범위와 각 면의 치수는 추정이다. [라마다 주차장 쪽](https://map.naver.com/p?p=shcDQKkePLUKA8WzFmD2LA,102,-10,72,Float)에는 황색과 검은색으로 나뉜 경계가 있다. 이 네 곳은 바깥 보도와 연석을 우선 반영했다. 입면 개방과 차량용 승강기·회전판 작동은 포함하지 않았다.
