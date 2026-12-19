@@ -107,15 +107,18 @@ namespace {
 struct PlantingClearance {
     const Feature *roads[3];
     V crossing{},axis{};
-    places::DriveStrip star,spes,town;
+    places::DriveStrip star,spes,town,triumph;
     explicit PlantingClearance(const World& w):roads{&w.find(1274),&w.find(1269),&w.find(1476)},
-        star(w,2,places::Reveal::Star),spes(w,4,places::Reveal::Spes),town(w,18,places::Reveal::STown){
+        star(w,2,places::Reveal::Star),spes(w,4,places::Reveal::Spes),town(w,18,places::Reveal::STown),
+        triumph(w,9,places::Reveal::Triumph){
         const auto& market=w.find(1081).pts;
         axis=(market.back()-market[market.size()-2]).unit();
         crossing=market.back()-axis*13.92f;
     }
     bool starDrive(V p)const{return star.covers(p,1.03f);}
-    bool northDrive(V p)const{return spes.covers(p,1.03f)||town.covers(p,1.03f);}
+    bool northDrive(V p)const{
+        return spes.covers(p,1.03f)||town.covers(p,1.03f)||triumph.covers(p,1.03f);
+    }
     bool reserved(V p,bool hedge=false)const{
         if(!hedge&&p.x>=113&&p.x<=157&&p.z>=12&&p.z<=31)return true;
         for(auto road:roads)if(road->type=='R'){
@@ -168,11 +171,16 @@ void World::landscaping(V a,V b,float spacing,float height,bool hedge){
             if(clearance.northDrive(p)){
                 // Stay on the same pavement. Move away from the closest
                 // garage centre and keep the grate out of the adjacent drive.
-                const auto& strip=clearance.spes.covers(p,1.03f)?clearance.spes:clearance.town;
-                // The opposite return at Spes leads straight to Triumph.
-                V away=&strip==&clearance.spes?-strip.u:strip.u;
+                // Spes and Triumph meet just behind the two openings.
+                // Move their trees apart, not towards that common edge.
+                V away=clearance.spes.covers(p,1.03f)?-clearance.spes.u:
+                       clearance.triumph.covers(p,1.03f)?clearance.triumph.u:clearance.town.u;
                 bool moved=false;
-                for(float d:{4.6f,6.1f,6.62f}){
+                // At S Town the footway extends beyond the jamb. Keep the
+                // near stake clear of the full last stride, too.
+                const bool town=clearance.town.covers(p,1.03f);
+                for(float d:{4.6f,6.62f,6.9f}){
+                    if(town&&d<6.9f)continue;
                     V q=p+away*d;
                     if(clearance.northDrive(q)||clearance.reserved(q)||nearStop(q)||
                        !pixel(q).path||pixel(q).asphalt||!clear(q,1.12f))continue;

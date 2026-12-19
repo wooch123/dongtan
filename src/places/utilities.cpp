@@ -122,7 +122,7 @@ void World::utilities(){
     auto lamp=[&](V p,V v){
         // Continue up the same row beyond the round column and its apron.
         if(town.covers(p,.5f)){
-            V q=p+town.u*3.8f;
+            V q=p+town.u*4.f; // Keep the relocated pit clear of the lamp base.
             if(!town.covers(q,1.25f)&&!pixel(q).asphalt&&clear(q,.95f))p=q;
         }
         select(p,1);float y=ground(p);block(p,p,.182f);
