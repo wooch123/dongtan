@@ -6,7 +6,7 @@
 namespace village::mobility::frontage {
 inline bool inspect(const World& w,bool vehicle){
     auto drives=locate(w);
-    bool ok=int(drives.size())==(w.localBuildings?15:0);
+    bool ok=int(drives.size())==(w.localBuildings?18:0);
     market::Lane lane(w);
     if(lane.active){
         auto zebra=lane.walk();
@@ -69,6 +69,14 @@ inline bool inspect(const World& w,bool vehicle){
                     walk(p,q);p=q;
                 }
             }
+        }
+        if(vehicle&&(d.style==Style::Paragon||d.style==Style::Star)){
+            if(w.clear(d.door+d.out*1.65f,.09f))++failed;
+            for(float s:{-1.f,1.f})
+                for(float z=1.18f;z<d.depth+.9f;z+=.12f){
+                    V p=d.door+d.u*(s*d.half*.5f)+d.out*z;
+                    if(!w.clear(p,1.03f))++obstacles;
+                }
         }
         float lowest=1,highest=0;
         for(float x=-d.half;x<=d.half;x+=.1f){
