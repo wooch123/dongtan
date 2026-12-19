@@ -63,7 +63,15 @@ void Canvas::signs(){
     const auto& labels=places::survey().labels;
     for(int i=0;i<int(labels.size());++i){
         auto r=places::labelRect(i);
+        if(r.tile<0)break;
         int x=r.tile%4*896+r.x,y=r.tile/4*256+r.y;
+        // Clear just the claimed tile, including its final column.
+        // An unused bank keeps its original artwork byte for byte.
+        if(i>=places::legacyLabels&&r.x==0&&r.y==8){
+            RECT bounds{x,y-r.y,x+896,y-r.y+256};
+            SetDCBrushColor(dc,RGB(0x19,0x23,0x2a));
+            FillRect(dc,&bounds,(HBRUSH)GetStockObject(DC_BRUSH));
+        }
         wchar_t title[128]{};
         int n=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,labels[i].c_str(),-1,title,128);
         if(n<=1)continue;

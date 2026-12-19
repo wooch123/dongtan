@@ -8,6 +8,7 @@
 #include "../../src/mobility/streets.hpp"
 #include "../../src/mobility/walk.hpp"
 #include <iostream>
+#include "../../src/draw.hpp"
 using namespace village;
 namespace {
 World world;
@@ -883,6 +884,60 @@ void streetViews(){
     }
 }
 
+// Run by atlas.py in an isolated directory containing only fixture tables.
+// Exercise the production font, clipping, packing and plaque mesh together.
+int atlasTest(int requested){
+    using namespace places;
+    const auto& data=survey();
+    int used=min(requested,labelCount);
+    if(int(data.labels.size())!=used||data.rejected!=requested-used||data.streetText!=497)
+        return 2;
+    for(int i=0;i<int(std::size(streetNames));i++)
+        check(data.labels[497+i]==streetNames[i],"street text shifted by appended listings");
+    Canvas panel(4*896,16*256);
+    panel.signs();
+    GdiFlush();
+    world.select({});
+    for(int i:{-1,labelCount})plaque(world,{},V{1,0},1,0,.2f,i);
+    int count=0;
+    for(auto& [key,b]:world.batches)count+=int(b.vert.size());
+    check(!count,"invalid atlas ID emitted a quad");
+    for(int id=legacyLabels;id<used;++id){
+        auto r=labelRect(id);
+        int j=id-legacyLabels;
+        constexpr int tiles[]={60,56,59,27};
+        check(r.tile==tiles[j/32]&&r.x==224*(j%4)&&r.y==8+30*(j%32/4),"bank layout");
+        check(data.labels[id]=="1F   검증"+std::to_string(id+1),"appended text order");
+        int x=r.tile%4*896+r.x,y=r.tile/4*256+r.y;
+        int ink=0,bleed=0;
+        for(int dy=0;dy<30;dy++)for(int dx=0;dx<224;dx++){
+            auto pixel=panel.pixels[(y+dy)*panel.w+x+dx]&0xffffff;
+            if(dx<7||dx>=217||dy<2||dy>=28)bleed+=pixel!=0x19232a;
+            if((pixel>>16)>128)++ink;
+        }
+        check(!bleed,"ink crossed cell margin");
+        check(ink>90,"empty or faint Hangul crop");
+        plaque(world,V{float(j),0},V{1,0},1,0,.2f,id);
+    }
+    for(auto& [key,b]:world.batches){
+        check(b.vert.size()==size_t(used-legacyLabels)*4,"wrong new plaque count");
+        for(size_t i=0;i<b.vert.size();i++){
+            auto& v=b.vert[i];
+            auto r=labelRect(legacyLabels+int(i/4));
+            int x=int(v.uv.x*896+.5f),y=int((1-v.uv.z)*256+.5f);
+            bool right=i%4==1||i%4==2;
+            check(v.color==Paint(r.tile,Sign).code()&&x==r.x+(right?220:4)&&y==r.y+(i%4<2?28:2),
+                  "plaque artwork or UV direction");
+            check(v.p.x==int(i/4)+(right?.5f:-.5f)&&v.p.y==(i%4<2?0.f:.2f),"plaque winding");
+            ++count;
+        }
+    }
+    check(count==(used-legacyLabels)*4,"missing plaque vertices");
+    std::cout<<"atlas "<<used<<"/"<<labelCount<<" rejected "<<data.rejected
+             <<" extra vertices "<<count<<" failures "<<failures<<'\n';
+    return failures?1:0;
+}
+
 void surveyedBuildings(){
     streetViews();
     const auto& data=places::survey();
@@ -938,16 +993,25 @@ void surveyedBuildings(){
         brick+=v.color==Paint(0xc7c6bf,Brick).code();
         bend+=v.color==Paint(0x74646a,Sunshade).code();
         unsigned tile=v.color&0xffffff;
-        if((v.color>>24)!=Sign||tile<32||tile>52)continue;
+        if((v.color>>24)!=Sign)continue;
+        auto bank=std::find(std::begin(places::spareTiles),std::end(places::spareTiles),int(tile));
+        bool extra=bank!=std::end(places::spareTiles);
+        if(!extra&&(tile<32||tile>52))continue;
         int x=int(v.uv.x*896+.5f),y=int((1-v.uv.z)*256+.5f);
-        if(y>=4&&y<=62){
+        if(!extra&&y>=4&&y<=62){
             check(x>=4&&x<=892,"street header crop");
             continue;
         }
-        check(x>=4&&x<=892&&y>=74&&y<=250,"directory crop");
-        int label=(tile-32)*places::labelsPerTile+(y-72)/places::labelHeight*4+x/places::labelWidth;
+        int top=extra?8:72;
+        int first=extra?places::legacyLabels+int(bank-std::begin(places::spareTiles))*places::sparePerTile
+                       :(int(tile)-32)*places::labelsPerTile;
+        int label=first+(y-top)/places::labelHeight*4+x/places::labelWidth;
+        auto cell=places::labelRect(label);
+        check(label>=0&&label<int(data.labels.size())&&cell.tile==int(tile)&&
+              (x-cell.x==4||x-cell.x==places::labelWidth-4)&&
+              (y-cell.y==2||y-cell.y==places::labelHeight-2),"directory crop or full-tile alias");
         seen.insert(label);
-        if(expected.count(label)||label>=data.streetText){
+        if(expected.count(label)||(label>=data.streetText&&label<places::legacyLabels)){
             // Row vertices must stay on the reserved masonry strip, away
             // from the first-floor windows above and the address plate below.
             auto& corners=directoryPanels[label];
@@ -962,7 +1026,7 @@ void surveyedBuildings(){
     }else check(!(gables||barred||vents||transoms||brick||bend),"unlisted fronts in preview");
     // These reproduce observed fascia text, never directory listings
     // or navigable doors. Check the built crop and its actual wall normal.
-    check(data.streetText>=497&&data.streetText+std::size(places::streetNames)==data.labels.size(),
+    check(data.streetText==497&&data.streetText+std::size(places::streetNames)<=data.labels.size(),
           "street text displaced a directory cell");
     constexpr int storeys[]={4,4,4,3,3,2,3};
     static_assert(std::size(storeys)==std::size(places::streetNames));
@@ -1016,7 +1080,8 @@ void surveyedBuildings(){
 }
 }
 
-int main(){
+int main(int argc,char** argv){
+    if(argc==3&&std::string(argv[1])=="--atlas")return atlasTest(std::stoi(argv[2]));
     trimFaces();
     for(int cm=230;cm<=1300;cm+=5)for(int shop:{0,1,2,3,7,21,32,40})
         for(int k=0;k<3;k++)for(bool display:{false,true}){
