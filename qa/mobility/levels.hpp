@@ -29,13 +29,14 @@ inline int verify(const World& w){
         walk(stair(-side,0),Layer::bridge);
         walk(stair(-side,bottom+1.03f),Layer::street);
         ++walks;
-        p=ramp(-1,1.65f*side);
-        walk(ramp(32,1.65f*side),Layer::garage);
+        p=ramp(-1,2.99f*side);
+        walk(ramp(32,2.99f*side),Layer::garage);
+        walk(ramp(34,1.65f*side),Layer::garage);
         walk(ramp(122,1.65f*side),Layer::garage);
         walk(ramp(122,16),Layer::garage);
         walk(ramp(33,16),Layer::garage);
-        walk(ramp(33,-1.65f*side),Layer::garage);
-        walk(ramp(-1,-1.65f*side),Layer::street);
+        walk(ramp(33,-2.99f*side),Layer::garage);
+        walk(ramp(-1,-2.99f*side),Layer::street);
         ++walks;
         l=Layer::bridge;
         for(float t=2;t<span-2;t+=.46f){

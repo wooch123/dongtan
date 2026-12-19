@@ -1,4 +1,5 @@
 #include "sections.hpp"
+#include "garage.hpp"
 
 namespace village::mobility::levels {
 namespace {
@@ -85,11 +86,18 @@ void entrance(World& w){
             float band=(half-.012f)*side;
             w.quad(p(x,band,.76f),p(x+.5f,band,.76f),p(x+.5f,band,.95f),p(x,band,.95f),teal);
             for(float d:{.13f,half-.09f}){
+                if(d<1&&x<3)continue;
                 float b=d*side;
                 w.box(ramp(x+.25f,b),u,.506f,.18f,rampHeight(w,x+.25f,b)-.09f,.238f,i%2?iron:kerb);
             }
         }
-        w.box(ramp(x+.25f,0),u,.505f,.32f,rampHeight(w,x+.25f,0)-.11f,.26f,wall);
+        if(x>=3)w.box(ramp(x+.25f,0),u,.505f,.32f,rampHeight(w,x+.25f,0)-.11f,.26f,wall);
+        else w.quad(p(x,-.1f,.012f),p(x,.1f,.012f),p(x+.5f,.1f,.012f),p(x+.5f,-.1f,.012f),kerb);
+        for(float s:{-1.f,1.f}){
+            float b=s*2.62f;
+            w.quad(p(x,b-.035f,.014f),p(x,b+.035f,.014f),
+                   p(x+.5f,b+.035f,.014f),p(x+.5f,b-.035f,.014f),kerb);
+        }
         if(i%4==1)for(float s:{-1.f,1.f}){
             float b=s*1.75f;
             w.quad(p(x,b-1.33f,.009f),p(x,b+1.33f,.009f),
@@ -137,16 +145,7 @@ void entrance(World& w){
         sign(w,ramp(-.08f,s*1.75f+.37f),datum+2.73f,.308f,true);
         sign(w,ramp(-.08f,s*1.75f-.14f),datum+2.73f,.308f,false);
     }
-    for(float x:{1.53f,3.47f}){
-        float y=rampHeight(w,x,0);
-        w.box(ramp(x,0),u,.78f,.394f,y+.09f,1.3f,iron);
-        w.box(ramp(x,0),u,.81f,.41f,y+1.38f,.74f,enamel);
-        for(float s:{-1.f,1.f}){
-            w.box(ramp(x,s*.211f),u,.59f,.025f,y+1.54f,.43f,{0x1c333c,Glass});
-            w.box(ramp(x,s*.213f),u,.33f,.037f,y+1.14f,.079f,kerb);
-        }
-        for(int i=0;i<7;i++)w.box(ramp(x,0),u,.104f,.08f,y+2.12f+i*.17f,.17f,i%2?white:Paint(0xb63125));
-    }
+    equipment(w);
     // Keep a clear passage beneath the tail as it meets the concrete slab.
     const float ceiling=slab(w)+3.13f;
     w.box(ramp((run+cut)*.5f,0),u,run-cut,half*2,ceiling,.3f,wall);

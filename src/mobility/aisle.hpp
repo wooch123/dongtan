@@ -42,4 +42,5 @@ struct Aisle {
 
 // Shared suspension and rolling reference for lane and manoeuvre poses.
 void seatDriver(const World&,Driver&,V centre,V forward);
+float parkingLimit(const Path&,float s,float rear,V player,float speed,float margin=.46f);
 }

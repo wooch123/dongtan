@@ -10,6 +10,8 @@ enum class Layer : unsigned char { street, bridge, garage };
 V step(const World&, Layer&, V p, V delta);
 float floor(const World&, Layer, V p);
 V observer(Layer, V p);
+void follow(World&,float time,Layer,V);
+Layer viewpoint(const World&,int index,V& p,float& yaw,float& pitch);
 bool covered(Layer, V);
 V approach(bool bridge);
 V direction(bool bridge);
