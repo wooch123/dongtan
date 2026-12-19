@@ -5,9 +5,11 @@
 namespace village::mobility::frontage {
 inline bool inspect(const World& w,bool vehicle){
     auto drives=locate(w);
-    bool ok=int(drives.size())==(w.localBuildings?2:0);
+    bool ok=int(drives.size())==(w.localBuildings?7:0);
     for(auto& d:drives){
         int failed=0,obstacles=0;
+        for(auto& [id,mesh]:w.batches)
+            if(mesh.parked&&d.blocksBay(mesh.center,2.43f))++failed;
         float lowest=1,highest=0;
         for(float x=-d.half;x<=d.half;x+=.1f){
             V edge=d.at(x,0);
@@ -29,7 +31,7 @@ inline bool inspect(const World& w,bool vehicle){
         // the entire lowered mouth including the gore between the cars.
         if(vehicle)for(float x=.16f-d.half;x<d.half-.1f;x+=.12f){
             for(float s=1.1f;s<d.distance(x)+.5f;s+=.12f){
-                if(s<3.f&&(fabsf(x)<.36f||fabsf(x)>d.half-.32f))continue;
+                if(s<3.f&&((d.half>2&&fabsf(x)<.36f)||fabsf(x)>d.half-.32f))continue;
                 V p=d.door+d.u*x+d.out*s;
                 if(!w.clear(p,.09f))++obstacles;
             }
