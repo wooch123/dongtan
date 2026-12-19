@@ -977,6 +977,23 @@ int main(){
     world.build();
     // Count actual coarse geometry, including the dry/rain shared canopy.
     // A preview building with a matching shape must not acquire these rows.
+    std::map<int,int> planted;
+    for(const auto& [key,b]:world.batches)if(b.detail==1){
+        for(size_t i=0;i+3<b.vert.size();i++){
+            auto& a=b.vert[i];
+            if(a.color!=Paint(0x484a40,Grate).code()||a.uv.x||a.uv.z)continue;
+            auto& c=b.vert[i+2];
+            if(fabsf((c.p-a.p).len()-sqrtf(1.06f*1.06f+.78f*.78f))>.001f||a.n.y<.99f)continue;
+            V p=(a.p.flat()+c.p.flat())*.5f;
+            check(!world.pixel(p).asphalt&&world.pixel(p).path&&!world.clear(p,.1f),"street pit or trunk");
+            check(std::any_of(world.grove.begin(),world.grove.end(),[&](const Plant& t){
+                return (t.pose.p.flat()-p).len()<.003f;
+            }),"street crown");
+            ++planted[11+10*int((500-p.z)/200)+int((500+p.x)/200)];
+        }
+    }
+    for(auto [key,count]:planted)std::cout<<"G"<<key<<" tree pits "<<count<<"\n";
+    for(int key:{12,13,43,51,52,53,54})check(planted[key]>0,"missing roadside row");
     int films=0,green=0,red=0,grey=0,condenser=0;
     for(const auto& [key,b]:world.batches)if(!b.detail)for(const auto& v:b.vert){
         films+=v.color==Paint(0xb22b70,CarPaint).code();
