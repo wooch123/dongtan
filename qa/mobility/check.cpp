@@ -10,6 +10,7 @@
 #include "shopping.hpp"
 #include "gate-walk.hpp"
 #include "garage.hpp"
+#include "frontage.hpp"
 #include <iostream>
 
 using namespace village;
@@ -42,6 +43,7 @@ bool traverse(World& w,const mobility::Crossing& c,float sign,bool run,mobility:
 int main(int argc,char** argv){
     auto& w=app.world;
     w.build();
+    if(argc>=2&&std::string(argv[1])=="--frontage")return mobility::frontage::inspect(w,true)?0:1;
     if(argc>=2&&std::string(argv[1])=="--garage-cycle"){
         int hz=argc>=3?atoi(argv[2]):60,seconds=argc>=4?atoi(argv[3]):600;
         if(hz<24||hz>144||seconds<320||seconds>7200)return 2;
@@ -177,6 +179,7 @@ int main(int argc,char** argv){
         ok&=mobility::parkingQA::visitorTrials(w,5,10);
         ok&=mobility::parkingQA::visitorTrials(w,5,60);
     }
+    ok&=mobility::frontage::inspect(w,false);
     ok&=gate.report();
     ok&=mobility::parkingQA::testArms(w);
     ok&=mobility::parkingQA::sweep(w,true);

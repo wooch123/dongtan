@@ -1,4 +1,5 @@
 #include "district.hpp"
+#include "frontage.hpp"
 #include "streets.hpp"
 
 namespace village::mobility::district {
@@ -32,7 +33,7 @@ void crossing(World& w,const Walkway& link){
 
 // On the park side of Nojak-ro the red strip is on the outer edge,
 // behind a grey walkway with a continuous tactile guide.
-void promenade(World& w,int id,float offset){
+void promenade(World& w,int id,float offset,const vector<frontage::Drive>& drives={}){
     const auto& path=w.find(id).pts;
     for(size_t i=1;i<path.size();++i){
         V a=path[i-1],b=path[i],u=(b-a).unit(),v=u.left();
@@ -43,6 +44,7 @@ void promenade(World& w,int id,float offset){
             V p=a+u*(length*j/n),q=a+u*(length*(j+1)/n);
             V center=(p+q)*.5f;
             if(center.len()>510||w.pixel(center).asphalt||!w.pixel(center).path)continue;
+            if(std::any_of(drives.begin(),drives.end(),[&](auto& d){return d.covers(center);}))continue;
             if(!w.pixel(center+v*offset).asphalt)
                 surface(w,p+v*offset,q+v*offset,1.35f,0x99594f);
             V d=-v*(offset*.48f);
@@ -166,7 +168,9 @@ void walks(World& w){
     promenade(w,1270,.82f);
     promenade(w,1189,.82f);
     promenade(w,1443,-.87f);
-    promenade(w,1381,.84f);
+    auto drives=frontage::locate(w);
+    promenade(w,1381,.84f,drives);
+    frontage::pave(w,drives);
     for(int id:{1053,1054,1076,1077,1078,1176})trail(w,id,true);
     for(int id:{1165,1166,1167,1168,1171,1172,1487,1490})trail(w,id,false);
     for(int id:{1004,1005,1006,1042,1043,1044,1045,1046,1047,1101,1102,1195,1196,1335})service(w,id);
