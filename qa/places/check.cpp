@@ -929,7 +929,14 @@ void surveyedBuildings(){
             if(t.art>=0)check(places::frontage(world,f,t.outward)<f.pts.size(),"missing corner");
         }
     }
+    int gables=0,transoms=0,vents=0,barred=0,brick=0,bend=0;
     for(auto& [key,b]:world.batches)for(auto& v:b.vert){
+        gables+=v.color==Paint(0xddae52,Panels).code();
+        transoms+=v.color==Paint(0x46797b,CarPaint).code();
+        vents+=v.color==Paint(0x34383a,Grate).code();
+        barred+=v.color==Paint(0x233139,CarPaint).code();
+        brick+=v.color==Paint(0xc7c6bf,Brick).code();
+        bend+=v.color==Paint(0x74646a,Sunshade).code();
         unsigned tile=v.color&0xffffff;
         if((v.color>>24)!=Sign||tile<32||tile>52)continue;
         int x=int(v.uv.x*896+.5f),y=int((1-v.uv.z)*256+.5f);
@@ -947,7 +954,13 @@ void surveyedBuildings(){
             corners.push_back(v.p);
         }
     }
-    // These are street photographs of fascia text, never directory listings
+    std::cout<<"frontage vertices "<<gables<<' '<<transoms<<' '<<vents<<' '<<barred<<' '<<brick<<' '<<bend<<'\n';
+    if(world.localBuildings){
+        check(gables==6&&barred==8,"gable pair or barred north windows");
+        check(transoms>0&&vents>transoms,"court vent spacing");
+        check(brick==4&&bend==42,"east lane or returning canopy");
+    }else check(!(gables||barred||vents||transoms||brick||bend),"unlisted fronts in preview");
+    // These reproduce observed fascia text, never directory listings
     // or navigable doors. Check the built crop and its actual wall normal.
     check(data.streetText>=497&&data.streetText+std::size(places::streetNames)==data.labels.size(),
           "street text displaced a directory cell");
@@ -956,14 +969,14 @@ void surveyedBuildings(){
     int named=0;
     for(int i=0;i<int(std::size(places::streetNames));++i){
         const auto& p=directoryPanels[data.streetText+i];
-        if(!world.localBuildings){check(p.empty(),"real alley name in preview");continue;}
-        check(p.size()==4,"missing or repeated alley fascia");
+        if(!world.localBuildings){check(p.empty(),"real street caption in preview");continue;}
+        check(p.size()==4,"missing or repeated street caption");
         if(p.size()!=4)continue;
         ++named;
         V u=(p[1].flat()-p[0].flat()).unit(),v=-u.left();
         V mid=(p[1].flat()+p[0].flat())*.5f;
         check((i==5?v.z:i==0||i==3||i==4?v.x:-v.x)>.8f,"street text facing");
-        check(p[2].y>p[0].y+.1f&&p[2].y-p[0].y<.7f,"alley crop height");
+        check(p[2].y>p[0].y+.1f&&p[2].y-p[0].y<.7f,"street caption crop height");
         int matched=0;
         for(auto f:inDistrict){
             if(f->levels!=storeys[i]||!f->name.empty())continue;
@@ -975,13 +988,13 @@ void surveyedBuildings(){
                 if((nearest(mid,a,b)-mid+v*.206f).len()<.002f){
                     float low=base+(i<5?2.59f:3.65f+3.35f*(storeys[i]-1)-1.46f);
                     check(p[0].y>=low&&p[2].y<=low+.82f,"street text storey");
-                    check(dot(p[0].flat()-a,u)>.09f&&dot(b-p[1].flat(),u)>.09f,"alley side margin");
+                    check(dot(p[0].flat()-a,u)>.09f&&dot(b-p[1].flat(),u)>.09f,"street caption side margin");
                     ++matched;
                 }
                 a=b;
             }
         }
-        check(matched==1,"alley sign detached from facade");
+        check(matched==1,"street caption detached from facade");
     }
     std::cout<<"street captions "<<named<<'\n';
     for(int label:expected){

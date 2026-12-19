@@ -66,24 +66,32 @@ Skin laneSkin(const World& w,const Feature& f,V v){
     if(storeys(left)!="333343"||storeys(right)!="3441"||right!=column(*anchors[2].building))
         return Skin::Generic;
     for(auto l:left)for(auto r:right)if(l==r)return Skin::Generic;
-    constexpr Skin westSide[]={Skin::BrickHouse,Skin::Noodles,Skin::Sill,Skin::Grill,Skin::Pantry,Skin::Corner};
+    constexpr Skin westSide[]={Skin::BrickHouse,Skin::Noodles,Skin::Frost,Skin::Grill,Skin::Pantry,Skin::Corner};
     constexpr Skin eastSide[]={Skin::Sill,Skin::Steam,Skin::Slate,Skin::Yellow};
     for(size_t j=0;j<left.size();j++)if(left[j]==&f){
         if(j==5&&dot(v,north)<-.83f)return Skin::Corner;
         return dot(v,across)>.91f?westSide[j]:Skin::Generic;
     }
     for(size_t j=0;j<right.size();j++)if(right[j]==&f){
-        if(!j&&dot(v,north)>.85f)return Skin::Sill;
+        if(!j&&dot(v,north)>.85f)return Skin::Bars;
         return dot(v,across)<-.91f?eastSide[j]:Skin::Generic;
     }
-    // The next bend has a mix of stone and brick. No shop assignment.
-    if(f.levels==3&&dot(v,across)>.91f&&f.use==1001)return Skin::BrickHouse;
+    // Distinguish the chamfer at the bend from the straight brick face.
+    // Keep these appearances anonymous, including the return of the awning.
+    if(f.levels==3&&f.use==1001){
+        if(f.pts.size()==5&&dot(v,north+across)>.76f)return Skin::Bend;
+        if(dot(v,across)>.91f)return Skin::PaleBrick;
+    }
     return Skin::Generic;
 }
 }
 Skin streetSkin(const World& w,const Feature& f,V c,V v,float width){
-    if(!w.localBuildings||!f.name.empty()||width<4.f||
+    if(!w.localBuildings||!f.name.empty()||width<1.2f||
        buildings::role(f)!=buildings::Role::Places)return Skin::Generic;
+    if(width<4.f){
+        if(f.pts.size()==5&&laneUse(f)&&inLane(f,c)&&laneSkin(w,f,v)==Skin::Bend)return Skin::Bend;
+        return Skin::Generic;
+    }
     // Include the north edge even when the centre is beyond the walk circle.
     if(f.use==3101&&f.levels==3&&c.z>300&&v.x>.53f&&v.z<.05f)return Skin::Civic;
     if(f.use==3104&&f.levels==2&&c.z>300&&v.x<-.82f)return Skin::Station;
@@ -145,7 +153,6 @@ void civic(const Wall& a,bool blue){
         float end=min(w*.14f,2.7f);
         a.trim(end*.5f,w-end,base+h*.49f,base+h*.49f+.135f,{0x2b597c,Steel},.36f);
         // Light louvred return on the tower side of the low wing.
-
         a.trim((end-w)*.5f,end,sill,head,{0xc8bba2,Panels},.175f);
         a.sheet((end-w)*.5f,end*.71f,sill+.44f,head-.34f,{0x827867,Grate},.2f);
     }
@@ -224,16 +231,19 @@ void legend(const Wall& a,int offset,float x,float span,float head){
 // Place a single caption on a continuous wall. In particular, do not
 // duplicate it across the short chords of the media centre's curved front.
 bool mainPanel(const Feature& f,const Wall& a,V normal){
-    float widest=0;
+    float best=-1e6f;
     V mid{},b=f.pts.back();
     for(V c:f.pts){
-        if(dot(-(c-b).unit().left(),normal)>.8f&&(c-b).len()>widest){
-            widest=(c-b).len();
+        // The museum's red bay is at the west end of its north front.
+        float span=(c-b).len();
+        float score=normal.z>0?-(b.x+c.x)*.5f:span;
+        if(span>=4.f&&dot(-(c-b).unit().left(),normal)>.8f&&score>best){
+            best=score;
             mid=(b+c)*.5f;
         }
         b=c;
     }
-    return widest>=4.f&&(mid-a.p).len()<.01f;
+    return best>-1e6f&&(mid-a.p).len()<.01f;
 }
 
 void literature(const Wall& a,const Feature& f){
@@ -250,36 +260,87 @@ void literature(const Wall& a,const Feature& f){
         a.trim(x,span,top-1.46f,top-.64f,{0x6f3133,Panels},.181f);
         legend(a,5,x,span,top-1.46f);
     }else{
-        int n=a.v.z>.8f?4:max(2,int(w/2.65f));
+        const bool west=a.v.x<-.8f;
+        float spine=west?0:min(w*.24f,3.28f);
+        int n=west?max(2,int(w/2.65f)):4;
+        if(west){
+            a.sheet(0,w-.28f,a.lo+.39f,second,{0xa6a5a2,Panels},.044f);
+            a.trim(0,w,second,top,{0x803837,Cladding},.149f);
+            a.trim(0,w,second,second+.11f,frame,.24f);
+        }else{
+            float x=(w-spine)*.5f;
+            a.sheet(x,spine,a.lo+.34f,top-.32f,{0x374950,CarPaint},.05f);
+            a.grid(3,x,spine,a.lo+.34f,top-.32f,nickel);
+            a.trim(x,spine,second-.11f,second+.11f,nickel,.14f);
+        }
         for(int i=0;i<n;i++){
-            float x=w*((i+.5f)/n-.5f);
-            float b=min(.77f,w*.46f/n);
-            a.sheet(x,b+.11f,a.lo+.69f,top-.87f,frame);
-            a.sheet(x,b,a.lo+.78f,top-.95f,{0x426068,CarPaint},.058f);
-            a.trim(x,b+.11f,second-.08f,second+.08f,nickel);
+            float x=(w-spine)*((i+.5f)/n)-w*.5f;
+            float b=min(.77f,(w-spine)*.46f/n);
+            a.sheet(x,b+.11f,second+.56f,top-.87f,frame,west?.173f:.036f);
+            a.sheet(x,b,second+.65f,top-.95f,{0x33474d,CarPaint},west?.195f:.058f);
         }
     }
 }
 
+void twinGables(const Wall& a){
+    const float w=a.span,top=a.hi;
+    a.sheet(0,w,a.lo,top,{0xe1b555,Panels},.039f);
+    a.trim(0,w,top-.25f,top-.08f,nickel,.19f);
+    // A shallow, wall-backed pair of gable fronts, well above the sidewalk.
+    float rise=min(1.19f,w*.109f);
+    for(float side:{-1.f,1.f}){
+        float x=w*.25f*side;
+        V at=a.p+a.u*x+a.v*.035f,h=a.u*(w*.25f);
+        a.w.tri({at-h,top},{at+h,top},{at,top+rise},{0xddae52,Panels});
+        for(float s:{-1.f,1.f}){
+            V end=at+h*s+a.v*.095f,ridge=at+a.v*.095f;
+            a.w.quad({end,top-.08f},{ridge,top+rise-.08f},{ridge,top+rise+.07f},{end,top+.07f},nickel);
+            a.w.quad({end,top+.07f},{ridge,top+rise+.07f},{ridge-a.v*.13f,top+rise+.07f},
+                     {end-a.v*.13f,top+.07f},frame);
+        }
+        a.trim(x,w*.23f,a.lo+.83f,a.lo+2.25f,frame);
+        a.sheet(x,w*.23f-.15f,a.lo+.92f,a.lo+2.16f,{0x27393d,CarPaint},.13f);
+    }
+    a.sheet(0,w*.19f,a.lo+2.18f,a.lo+2.83f,{0x425a61,CarPaint},.067f);
+}
+
 void lane(const Wall& a,Skin skin,const Elevation& e){
-    const bool dark=skin==Skin::Pantry||skin==Skin::Slate||skin==Skin::Grill;
-    const bool brick=skin==Skin::BrickHouse;
+    const bool dark=skin==Skin::Pantry||skin==Skin::Slate;
+    const bool grill=skin==Skin::Grill;
+    const bool brick=skin==Skin::BrickHouse||skin==Skin::PaleBrick;
+    const bool bend=skin==Skin::Bend;
+    const bool bars=skin==Skin::Bars;
+    const bool frost=skin==Skin::Frost;
+    if(skin==Skin::Yellow){twinGables(a);return;}
     const bool red=skin==Skin::Steam;
     float w=a.span,head=a.lo+2.59f;
-    int bays=max(2,int(w/3.8f+.5f));
+    int bays=max(bend?1:2,int(w/3.8f+.5f));
     float pitch=w/bays;
-    a.sheet(0,w,a.lo,a.hi,brick?Paint(0xb18b75,Brick):Paint(skin==Skin::Grill?0x655f5c:red?0x948c89:0xd1c5b9,Granite),.018f);
+    Paint stone(grill?0xc5b9b1:red?0x948c89:bend?0xe1dad0:0xd1c5b9,Granite);
+    Paint masonry(skin==Skin::PaleBrick?0xc7c6bf:0xb18b75,Brick);
+    a.sheet(0,w,a.lo,a.hi,brick?masonry:stone,.018f);
+    if(grill){
+        a.sheet(0,w,a.lo,head,{0x494448,Granite});
+        a.sheet((pitch-w)*.5f,pitch*.73f,a.lo+e.first,a.hi,{0x925d45,Cladding});
+    }
+    if(bars)a.sheet(0,w,a.lo,a.lo+e.first,{0x504e51,Granite});
+    if(frost)for(float side:{-1.f,1.f})
+        a.trim(side*(w*.5f-.09f),.18f,a.lo+e.first,a.hi,nickel,.159f);
     if(skin==Skin::Slate)for(float side:{-1.f,1.f})
         a.sheet(w*.4f*side,w*.2f,a.lo+e.first,a.hi,{0x273143,Cladding});
-    if(skin==Skin::Yellow){
-        a.sheet(0,w,a.lo,a.hi,{0xe1b555,Panels},.039f);
-        a.trim(0,w,a.hi-.4f,a.hi-.26f,nickel,.19f);
-        return;
+    if(bars)for(float side:{-1.f,1.f}){
+        float x=side*w*.25f,b=min(w*.27f,1.32f);
+        a.sheet(x,b,a.lo+.82f,a.lo+1.95f,{0x233139,CarPaint},.058f);
+        a.grid(6,x,b,a.lo+.82f,a.lo+1.95f,frame);
+        for(float h:{.78f,1.95f})a.trim(x,b+.08f,a.lo+h,a.lo+h+.055f,frame,.157f);
     }
     for(int i=0;i<bays;i++){
         float x=(i+.5f)*pitch-w*.5f;
-        a.window(x,pitch-.26f,head,dark?2u:9u);
-        a.grid(3,x,pitch-.26f,a.lo+.18f,head,red?Paint(0x903a34,Steel):frame);
+        if(!bars){
+            if(frost)a.sheet(x,pitch-.26f,a.lo+.14f,head,{0x849496,CarPaint},.05f);
+            else a.window(x,pitch-.26f,head,dark?2u:9u);
+            a.grid(3,x,pitch-.26f,a.lo+.18f,head,red?Paint(0x903a34,Steel):frame);
+        }
         for(int level=2;level<=e.base;++level){
             float floor=a.lo+e.slab(level);
             float sill=floor+(dark?.5f:.91f),top=floor+2.61f;
@@ -291,11 +352,13 @@ void lane(const Wall& a,Skin skin,const Elevation& e){
             a.trim(x,.068f,sill,top,dark?frame:nickel,.126f);
             a.trim(x,glass+.23f,sill-.14f,sill,frame,.19f);
             if(dark)a.trim(x,glass,sill+.66f,sill+.737f,frame,.128f);
-            if(skin==Skin::Corner||(red&&(i==0||i==bays-1))||(skin==Skin::Sill&&i==bays/2)){
+            if(skin==Skin::Corner||(red&&(i==0||i==bays-1))||bend||skin==Skin::PaleBrick||
+               (grill&&i==(bays-1)/2&&level==2)||
+               ((skin==Skin::Sill||bars||frost)&&i==bays/2)){
                 a.trim(x,glass+.14f,sill+.582f,sill+.634f,nickel,.272f);
                 for(int j=0;j<=7;++j)
                     a.sheet(x+glass*(j/7.f-.5f),.027f,sill,sill+.58f,nickel,.237f);
-                if(red||skin==Skin::Sill){
+                if(red||skin==Skin::Sill||bars||frost||grill){
                     float side=x+glass*.23f;
                     a.trim(side,.78f,sill-.59f,sill-.057f,{0xd8d6cc,Steel},.39f);
                     a.sheet(side,.58f,sill-.53f,sill-.12f,{0x697174,Grate},.411f);
@@ -303,13 +366,23 @@ void lane(const Wall& a,Skin skin,const Elevation& e){
             }
         }
     }
-    if(brick)return;
+    if(bars)return;
+    if(bend){
+        a.trim(0,w,head,head+.67f,{0xbd8584,Cladding},.135f);
+        canopy(a,0,w-.05f,head+.16f,{0x74646a,Sunshade});
+        return;
+    }
+    if(brick){
+        if(skin==Skin::PaleBrick)a.trim(0,w,head+.52f,head+.68f,nickel,.24f);
+        return;
+    }
     a.trim(0,w-.09f,head,head+.82f,{red?0x61282cu:0x383839u,Cladding},.181f);
     if(skin==Skin::Pantry)legend(a,0,0,w,head);
     if(skin==Skin::Slate)legend(a,1,0,w,head);
     if(red)legend(a,2,0,w,head);
-    if(skin==Skin::Grill){
+    if(grill){
         float blade=min(w*.09f,.65f);
+        a.trim(0,w,head+.82f,head+.93f,frame,.27f);
         a.trim((blade-w)*.5f,blade,head-.31f,head+1.71f,{0xece8de,Panels},.35f);
         legend(a,4,blade*.5f,w-blade,head);
     }
@@ -325,7 +398,24 @@ void arcadeWall(const Wall& a,Skin skin){
     const bool red=skin==Skin::EastShops;
     const bool court=skin==Skin::Court;
     float head=a.lo+(court?2.21f:2.49f);
-    a.sheet(0,w,a.lo,a.hi,red?Paint(0x986750,Brick):Paint(0xb9a899,Granite),.017f);
+    a.sheet(0,w,a.lo,a.hi,court?Paint(0xe1d8c4,Granite):Paint(red?0x986750:0x95634e,Brick),.017f);
+    if(court){
+        // The square vents follow the parapet, independently of shop widths.
+        int count=max(2,int(w/1.49f));
+        for(int j=0;j<count;++j){
+            float x=w*((j+.5f)/count-.5f);
+            a.sheet(x,.32f,a.hi-.469f,a.hi-.149f,nickel);
+            a.sheet(x,.25f,a.hi-.434f,a.hi-.184f,{0x34383a,Grate},.062f);
+        }
+        for(float s:{-1.f,1.f}){
+            float x=(w-.124f)*.5f*s;
+            a.trim(x,.124f,a.lo,a.hi,{0x23262a,CarPaint},.159f);
+            for(int j=0;j<3;j++){
+                float y=a.hi-.38f+.104f*j;
+                a.sheet(x,.124f,y,y+.042f,nickel,.19f);
+            }
+        }
+    }
     int n=max(1,int(w/4.85f));
     float bay=w/n;
     for(int i=0;i<n;++i){
@@ -334,12 +424,29 @@ void arcadeWall(const Wall& a,Skin skin){
         a.grid(3,x,b,a.lo+.14f,head,frame);
         a.trim(x,b,head,head+.82f,{court?0x3b3837u:0xcdc2aeu,Panels},.181f);
         if(court){
-            a.sheet(x,.29f,a.hi-.57f,a.hi-.34f,{0x383b3f,Grate},.056f);
-            if(i%3==0)canopy(a,x,b,head+.18f,{0x764447,Sunshade});
+            a.sheet(x,b,head-.36f,head,{0x46797b,CarPaint},.075f);
+            a.trim(x,b,head-.39f,head-.333f,frame,.126f);
+            a.trim(x,b,a.lo+.015f,a.lo+.175f,frame,.131f);
+            if(i%3==0)canopy(a,x,b,head+.43f,{0x764447,Sunshade});
         }else{
             a.sheet(x,b-.16f,head+1.34f,a.hi-.85f,{0x344953,CarPaint},.05f);
             a.grid(3,x,b-.16f,head+1.34f,a.hi-.85f,nickel);
             a.trim(x,b,head+1.04f,head+1.33f,nickel,.136f);
+            if(!red){
+                a.trim(x,b,head+.84f,head+.99f,nickel,.51f);
+                a.trim(x,b,a.hi-1.12f,a.hi-.43f,{0xe4ddd3,Panels},.169f);
+                a.trim(x,b,a.hi-1.23f,a.hi-1.12f,{0xa33e35,Sunshade},.38f);
+                a.trim(x,b,head+1.85f,head+1.92f,frame,.255f);
+                for(int j=0;j<=10;j++)
+                    a.sheet(x+(b-.12f)*(j/10.f-.5f),.041f,head+.99f,head+1.85f,frame,.22f);
+                if(i==0){
+                    a.sheet(x,b,head+.03f,head+.78f,{0xedd674,Panels},.206f);
+                    for(float s:{-1.f,1.f})
+                        a.trim(x+s*(b-.14f)*.5f,.14f,a.lo,head,{0x4f98bc,Steel},.167f);
+                }else{
+                    a.trim(x,b,head+.06f,head+.77f,{0xe9e8e0,Panels},.21f);
+                }
+            }
         }
     }
     if(red&&a.v.x<-.4f&&a.v.z<-.35f){
