@@ -195,3 +195,19 @@
 | 85 | 1 | 0.867 | 4.29 | 북쪽 |
 
 씨티플러스와 리더스프라자 사이에서는 108번의 3번 꼭짓점과 103번의 2번 꼭짓점 사이로 진입한다. 별도의 벽 관통은 필요 없다. 내부가 보이는 위치에 가짜 매장 문이나 유리벽이 있으면 두 측벽의 점포 배치를 대조한다.
+
+## 동탄지성로 소방서부터 월드프라자까지
+
+네이버 지도에서 2026년 8월 거리뷰를 확인하고, 다른 각도와 노면 글씨가 필요한 곳은 2026년 9월 카카오맵 로드뷰로 대조했다. 서쪽 사거리의 [정지선](https://map.naver.com/p?p=ms65VR0tk0-oBvBhPbk4aw,-64,-7,80,Float), [소방서 앞 세 차로](https://map.naver.com/p?p=2GcXHd1UgA55n9g8581UAw,-65,-7,80,Float), [좌회전 포켓과 분리 난간](https://map.naver.com/p?p=-H_s2ocSeCIZXS9FzSCMCQ,110,-7,80,Float), [월드프라자 앞 두 차로와 중앙부 설비](https://map.naver.com/p?p=fcuTQO4dJFSG4fg_0BbYjg,-64,-7,80,Float), [플래티넘 쪽 사선 표시](https://map.naver.com/p?p=8EU5VlF_z1BOIIeEHMIDSA,112,-7,80,Float)를 기준으로 차선을 나눴다. 소방 차량 출동 공간 앞에는 중앙 난간을 두지 않았다.
+
+원본 도로의 중심선에서 건물 쪽으로 잰 연석 거리는 구간별로 5m에서 최대 8.76m까지 늘어난다. 차로 수와 포장 변화에 맞춘 추정값이다. 반대편 기존 버스 정류장과 두 횡단보도의 끝점은 유지했다. [차량 접근과 보도 검사](../../qa/mobility/jiseong.hpp)는 차도와 보도가 만나는 부분의 단차와 포장 경계, 보행과 차선 안의 고정물 충돌을 다룬다.
+
+| 위치 | 관찰 내용과 적용 범위 |
+|---|---|
+| [반송119안전센터 앞](https://map.naver.com/p?p=KolgblTNjAJcJgEOtcS5Zw,28,-7,80,Float) | [동쪽 사선](https://map.naver.com/p?p=Sm3JKD91TWwDqW41TUKgmg,2,-7,80,Float)에서 이어지는 노란 글자를 대조했다. [카카오맵 정면](https://map.kakao.com/?panoid=1215011006&pan=22&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)에 보이는 소방차출동로와 주정차금지 표기, 흰 점선, 긴 배수로, 차고 앞 유도선 세 쌍을 배치했다. 출동 차량의 거동이나 차고 안쪽은 범위에 포함하지 않았다. |
+| [동탄지성로 20](https://map.naver.com/p?p=2GcXHd1UgA55n9g8581UAw,28,-7,80,Float) | 베스트아이들병원 간판 아래 P 표지와 차단기가 보이고 [9월 정면](https://map.kakao.com/?panoid=1215010992&pan=22&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)에는 흰 승용차가 나오는 장면이 있다. 이전에 적은 타이어 작업장 분류를 정정했다. 소방서 출동로와 분리해 보도블록 포장, 꺾이는 점자블록, 가장자리 빗물받이를 배치했다. |
+| [동탄지성로 18](https://map.naver.com/p?p=-H_s2ocSeCIZXS9FzSCMCQ,22,-7,80,Float) | [왼쪽의 주차장 입구 글자](https://map.kakao.com/?panoid=1215010985&pan=22&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)와 오른쪽 붉은 경계 표시를 기준으로 포장과 연석을 조절했다. |
+| [금정프라자와 삼현빌딩 사이](https://map.naver.com/p?p=79mjNnumZWNMTZ1O_9JWQQ,20,-7,80,Float) | [정관장 옆](https://map.kakao.com/?panoid=1215010971&pan=22&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)에서 검은 난간이 끊긴다. 낮은 연석과 건물 사이 보행 통로를 이어 놓았다. 차량 폭의 여유만 검사했다. 지하주차장인지 확인할 수 없었다. |
+| [삼현빌딩 동쪽 끝](https://map.naver.com/p?p=q7LMDk7jCnafWXlFOpTxHg,23,-7,80,Float) | 이디야 옆의 검은 개구와 노란 점선 앞으로 진입하는 곳은 양쪽 배수구 사이에 단차를 줄였다. 월드프라자 쪽과의 정확한 경계, 해당 개구부 소유 건물, 안쪽 동선은 미확인이다. |
+
+이번 다섯 곳은 외부 접근부다. 케이엠타워와 금정프라자는 건물 외벽이 열릴 때 [중심과 폭](../../src/mobility/jiseong.hpp)을 다시 대조한다. 입구가 확인된 통합 진입부 29곳에 중복해 더하지 않았다.
