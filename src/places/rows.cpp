@@ -8,7 +8,21 @@
 
 namespace village::places {
 namespace {
-bool protectedStrip(const World& w,V p){
+// Intersect each planting station with the current, piecewise kerb.
+// The road axis is a reference for stationing only, not the lane centre.
+float kerbOffset(const Feature& kerb,V base,V u,V out){
+    float best=10.f;
+    for(size_t j=1;j<kerb.pts.size();++j){
+        V a=kerb.pts[j-1],d=kerb.pts[j]-a;
+        if(fabsf(dot(d.unit(),u))<.94f)continue;
+        float t=dot(base-a,u)/dot(d,u);
+        if(t<0||t>1)continue;
+        float offset=dot(a+d*t-base,out);
+        if(offset>0)best=min(best,offset);
+    }
+    return best;
+}
+bool protectedStrip(const World& w,V p,bool refit){
     for(auto& walk:mobility::walks)
         if((nearest(p,walk.a,walk.b)-p).len()<1.32f)return true;
     for(auto& c:mobility::crossings)
@@ -25,6 +39,9 @@ bool protectedStrip(const World& w,V p){
         if(f.type!='R'&&f.type!='F')continue;
         float gap=f.type=='R'?f.width*.5f+.53f:f.id==1026?8.f:.76f;
         for(size_t j=1;j<f.pts.size();++j){
+            // On the rebuilt block the old R1081 centre and its nominal
+            // width extend into the tiled walk. All other masks still apply.
+            if(refit&&f.id==1081&&j+1==f.pts.size())continue;
             V a=f.pts[j-1],b=f.pts[j];
             if((nearest(p,a,b)-p).len()<gap)return true;
         }
@@ -80,19 +97,27 @@ void roadsideRows(World& w){
             if(plaza&&j>4&&j+1!=r.pts.size())continue;
             // South and north parking rows follow opposite directions.
             if(plaza)travelled=0;
+            const bool refit=w.localBuildings&&plaza&&j+1==r.pts.size();
             for(float s=step*.5f-travelled;s<len;s+=step){
                 ++index;
                 if(s<0||(plaza&&(s<7||len-s<7)))continue;
                 V base=a+u*s;
                 if(base.len()>radius+12||((bridge||id==1115)&&base.z> -300))continue;
+                if(refit&&fabsf(dot(base-w.find(1449).pts.back(),u))<6.f)continue;
                 for(float side:{-1.f,1.f}){
                     V out=u.left()*side;
+                    float edge=refit?kerbOffset(w.find(side>0?1596:1597),base,u,out):r.width*.5f;
+                    if(refit&&edge>=10.f)continue;
                     for(float offset:{.76f,1.07f,1.42f}){
-                        V p=base+out*(r.width*.5f+offset);
+                        V p=base+out*(edge+offset);
                         if(p.len()>radius-1||w.pixel(p).asphalt||!w.pixel(p).path)continue;
                         if(std::any_of(approaches.begin(),approaches.end(),[&](const Approach& s){
                             V d=p-s.centre;
                             float depth=dot(d,-s.u.left());
+                            // Keep the driveway and dropped-kerb tapers free
+                            // on this side even where the footway has widened.
+                            if(refit&&dot(out,s.u.left())>.92f&&depth>=0&&depth<14.f)
+                                return fabsf(dot(d,s.u))<s.half+1.05f;
                             return depth>-.68f&&depth<s.length&&fabsf(dot(d,s.u))<s.half;
                         }))continue;
                         if(!w.validSpawn(p)||!w.clear(p,1.03f))continue;
@@ -106,7 +131,7 @@ void roadsideRows(World& w){
                             if(w.pixel(q-out*.43f).asphalt||w.pixel(walk).asphalt||
                                !w.validSpawn(walk)||!w.clear(walk,.79f))open=false;
                         }
-                        if(!open||protectedStrip(w,p))continue;
+                        if(!open||protectedStrip(w,p,refit))continue;
                         sapling(w,p,u,index,plaza);
                         added.push_back(p);
                         break;

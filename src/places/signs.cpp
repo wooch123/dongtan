@@ -98,8 +98,20 @@ void Canvas::signs(){
                 text(L"꼬막",x+121,y+3,21,0xffbd46,true,800);
                 text(L"짬뽕",x+164,y+3,21,0xff6652,true,800);
             }
+        }else if(i==places::MiraeTop||i==places::MiraeLower){
+            rect(x+7,y+2,210,26,0xecd092);
+            text(title,x+112,y+3,21,i==places::MiraeTop?0x28243e:0x952328,true,800);
+        }else if(i==places::HOneP){
+            rect(x+7,y+2,210,26,0x863037);
+            text(L"OUT",x+31,y+4,18,0xffeee2,true,720);
+            text(L"나가는 곳",x+77,y+8,11,0xffeee2,true,650);
+            rect(x+105,y+5,15,19,0xffeee2);
+            text(L"P",x+112,y+4,17,0x802630,true,760);
+            text(L"들어가는 곳",x+152,y+8,11,0xffeee2,true,650);
+            text(L"IN",x+196,y+4,18,0xffeee2,true,720);
         }else{
             if(i==places::PrimeHotel)rect(x+7,y+2,210,26,0x233355);
+            if(i==places::HansolP||i==places::EnterP)rect(x+7,y+2,210,26,0x262d67);
             if(i==places::TaraeWarning)rect(x+7,y+2,210,26,0x292856);
             if(i==places::RedPanel)rect(x+7,y+2,210,26,0x9b2633);
             int ink=i==places::JoDigits?0xff5544:i==places::BlueParking||i==places::GwangjangGarage?0xffbe4f:

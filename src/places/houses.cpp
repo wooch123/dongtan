@@ -1,7 +1,7 @@
 #include "elevations.hpp"
 #include "south.hpp"
 #include "doors.hpp"
-#include "portals.hpp"
+#include "market_lane.hpp"
 #include "square.hpp"
 #include "landmarks.hpp"
 #include "streetwall.hpp"
@@ -25,7 +25,7 @@ vector<int> places::signSlots(int count,int lobby,const vector<int>& ordered){
 namespace {
 bool pilot(const Feature& f){return f.name=="92-7"||f.name=="106-1";}
 int bayCount(const Feature& f,float width,places::Reveal form){
-    if(form==places::Reveal::Dream)return 2;
+    if(form==places::Reveal::Dream||form==places::Reveal::HOne)return 2;
     if(form==places::Reveal::Jo)return 4;
     // Four ordinary pilot bays are too narrow for the paired entrance.
     if(form==places::Reveal::Star)return 3;
@@ -227,14 +227,16 @@ void buildReveal(World& w,const Feature& f,places::Mouth m,V a,V u,float span,fl
     const bool tarae=m.form==Reveal::Tarae,prime=m.form==Reveal::Prime;
     const bool square=m.form==Reveal::Gwangjang,won=m.form==Reveal::Wonyoung;
     const bool paragon=m.form==Reveal::Paragon,star=m.form==Reveal::Star,stay=m.form==Reveal::Stay;
-    const float rise=paragon?2.92f:star?3.36f:stay?3.58f:tarae?3.29f:prime?3.42f:square?2.71f:won?3.73f:
+    const bool hansol=m.form==Reveal::Hansol,enter=m.form==Reveal::EnterPrime,hOne=m.form==Reveal::HOne;
+    const float rise=hansol?2.68f:enter?3.74f:hOne?3.12f:paragon?2.92f:star?3.36f:stay?3.58f:tarae?3.29f:prime?3.42f:square?2.71f:won?3.73f:
                      jo?2.73f:blue?3.17f:bella||icon?3.82f:m.form==Reveal::Asia?4.08f:m.form==Reveal::Ginseng?3.32f:
                      m.form==Reveal::WorldPlaza?3.79f:3.07f;
     const float head=min(top-.32f,y+rise);
     const float half=m.width*.5f;
     constexpr float depth=3.35f,lip=.216f;
     const V front=p+v*lip,back=p-v*depth;
-    const Paint stone(paragon?0x81574b:star?0x645e5a:stay?0x343336:
+    const Paint stone(hansol?0xaeaaa3:enter?0xa77760:hOne?0xc1b8ae:
+                      paragon?0x81574b:star?0x645e5a:stay?0x343336:
                       tarae?0x36363c:prime?0x885d56:square?0x9d706a:won?0xb0a38f:
                       jo?0x22242a:blue?0x383337:bella?0x42454c:icon?0xc9bca8:jeil?0xb68e7eu:m.form==Reveal::Centre?0xc1bdba:
                       m.form==Reveal::Dream?0xa8776b:m.form==Reveal::Ginseng?0x42444e:
@@ -265,7 +267,9 @@ void buildReveal(World& w,const Feature& f,places::Mouth m,V a,V u,float span,fl
         for(float h=y+.59f;h<head;h+=.58f)
             w.face(q+u*(side*wing*.5f)+v*.012f,u,wing,h,.026f,{0x4b3837});
     }
-    if(paragon||star||stay){
+    if(hansol||enter||hOne){
+        westTrim(w,m,front,u,y,head,top,start);
+    }else if(paragon||star||stay){
         centreTrim(w,m,front,u,y,head,top,bay,span*m.fraction);
     }else if(tarae||prime||square||won){
         laneTrim(w,m,front,back,u,y,head,top,start,finish);
@@ -455,6 +459,8 @@ void World::house(const Feature& f){
                                      y+e.first,openingWidth,offset);
             }
         }
+        if(opening.form==places::Reveal::Mirae)
+            places::miraeGate(*this,a+u*(width*opening.fraction),u);
         if(paragonReturn(*this,f,u,width)){
             returnFinish(*this,p,u,width,ground(p),y+e.first);
             continue;
@@ -476,6 +482,10 @@ void World::house(const Feature& f){
         for(int j=0;j<n;++j){
             V q=a+u*((j+.5f)*bay);
             float floor=ground(q)+.036f;
+            if(places::alleyBay(*this,f,u,width,j,n)){
+                places::alleyFinish(*this,q,u,bay,floor,y+e.first);
+                continue;
+            }
             V pier=q-u*(bay*.5f-.13f)+v*.055f;
             if(j==0)box(pier,u,.32f,.44f,floor-.31f,4.92f,{color,Granite});
             else places::mounted(*this,pier,u,.32f,.44f,floor-.31f,4.92f,{color,Granite});
@@ -542,7 +552,7 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
         vector<int> slots;
         if(labels!=art.end())slots=places::signSlots(n,directory,labels->second);
         for(int j=0;j<n;++j){
-            if(j==opening.bay)continue;
+            if(j==opening.bay||places::alleyBay(w,f,u,width,j,n))continue;
             int label=slots.empty()?-1:slots[j];
             if(doorsOnly&&label<0)continue;
             V q=a+u*((j+.5f)*bay);

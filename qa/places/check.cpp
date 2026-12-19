@@ -160,16 +160,25 @@ void portalCheck(){
                 const float radius=m.form==Reveal::Star?1.03f:.66f;
                 check(fabsf(dot(u,d))>m.width*.5f+radius,"tree pit across vehicle approach");
             }
+            if(m.form==Reveal::Mirae){
+                check(m.fraction>1.f&&approach(p+v*6.f,-v,9.98f,m.width*.5f),"blocked Mirae alley");
+                check(!world.clear(p-v*4.44f,.12f),"Mirae gate missing");
+                continue;
+            }
             if(m.bay<0)continue;
             ++reveals;
             float eye=world.ground(p)+1.64f;
             check(!world.clear(p,.1f),"visual parking reveal opened an unmodelled route");
-            check(clearView({p-v*3.14f,v,m.width,4.05f,-1},eye),"front or return through portal");
+            const bool shutter=m.form==Reveal::Hansol;
+            if(shutter){
+                check(clearView({p-v*.28f,v,m.width,3.8f,-1},eye),"obscured car lift");
+                check(!clearView({p-v*.66f,v,m.width,3.8f,-1},eye),"missing car lift shutter");
+            }else check(clearView({p-v*3.14f,v,m.width,4.05f,-1},eye),"front or return through portal");
             check(!clearView({p-v*3.55f,v,m.width,4.12f,-1},eye),"missing portal end");
             for(float side:{-1.f,1.f}){
                 float edge=m.width*.5f;
                 V inside=p+u*(side*(edge-.12f)),outside=p+u*(side*(edge+.13f));
-                check(clearView({inside-v*1.76f,v,.2f,2.47f,-1},eye),"jamb too wide");
+                check(clearView({inside-v*(shutter?.24f:1.76f),v,.2f,2.47f,-1},eye),"jamb too wide");
                 check(!clearView({outside-v*.4f,v,.2f,1.2f,-1},eye),"missing jamb");
             }
             int blocked=0;
@@ -180,7 +189,7 @@ void portalCheck(){
             check(!blocked,"blocked storefront approach");
         }
     }
-    check(mouths==(world.localBuildings?18:0)&&reveals==(world.localBuildings?17:0),
+    check(mouths==(world.localBuildings?22:0)&&reveals==(world.localBuildings?20:0),
           "wrong number of linked approaches / portals");
 }
 
@@ -1140,7 +1149,8 @@ void surveyedBuildings(){
         if(p.size()!=4)continue;
         V v=-(p[1]-p[0]).flat().unit().left();
         float facing=label<=places::BlueParking||label==places::StarP||label==places::StayP?-v.x:
-                     label==places::PrimeHotel||label==places::GwangjangGarage?v.z:-v.z;
+                     label==places::PrimeHotel||label==places::GwangjangGarage||
+                     (label>=places::MiraeTop&&label<=places::HansolP)||label==places::HOneP?v.z:-v.z;
         check(facing>.93f&&p[2].y>p[0].y+.3f,"lane caption orientation");
     }
     if(world.localBuildings){
@@ -1200,6 +1210,9 @@ int main(int argc,char** argv){
     // Count actual coarse geometry, including the dry/rain shared canopy.
     // A preview building with a matching shape must not acquire these rows.
     std::map<int,int> planted;
+    int rows[2]={};
+    const auto& road=world.find(1081).pts;
+    V start=road[road.size()-2],axis=(road.back()-start).unit();
     for(const auto& [key,b]:world.batches)if(b.detail==1){
         for(size_t i=0;i+3<b.vert.size();i++){
             auto& a=b.vert[i];
@@ -1211,8 +1224,21 @@ int main(int argc,char** argv){
             check(std::any_of(world.grove.begin(),world.grove.end(),[&](const Plant& t){
                 return (t.pose.p.flat()-p).len()<.003f;
             }),"street crown");
+            float station=dot(p-start,axis),side=cross(axis,p-start);
+            if(world.localBuildings&&station>7&&station<(road.back()-start).len()-7&&fabsf(side)<9){
+                const auto& edge=world.find(side>0?1596:1597);
+                float gap=world.lineDistance(p,edge);
+                check(gap>.69f&&gap<1.45f&&world.lineDistance(p-axis.left()*copysignf(.5f,side),edge)<gap,
+                      "tree pit not on footway side of market kerb");
+                check(fabsf(dot(p-world.find(1449).pts.back(),axis))>=5.99f,"tree at market crossing");
+                ++rows[side>0];
+            }
             ++planted[11+10*int((500-p.z)/200)+int((500+p.x)/200)];
         }
+    }
+    if(world.localBuildings){
+        std::cout<<"Market kerb trees 1596/1597 "<<rows[1]<<"/"<<rows[0]<<"\n";
+        check(rows[0]>=2&&rows[1]>=2,"missing market kerb plantings");
     }
     for(auto [key,count]:planted)std::cout<<"G"<<key<<" tree pits "<<count<<"\n";
     for(int key:{12,13,43,51,52,53,54})check(planted[key]>0,"missing roadside row");
