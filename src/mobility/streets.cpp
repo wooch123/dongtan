@@ -15,6 +15,7 @@
 #include "mallramp.hpp"
 #include "mallnorth.hpp"
 #include "mirae.hpp"
+#include "whitearch.hpp"
 #include "daeun.hpp"
 #include "district.hpp"
 namespace village {
@@ -48,6 +49,7 @@ void World::roads(){
     mobility::mallramp::fit(*this);
     mobility::mallnorth::fit(*this);
     mobility::mirae::fit(*this);
+    mobility::whitearch::fit(*this);
     mobility::curbs(*this);
     auto aprons=mobility::frontage::locate(*this);
     mobility::boulevard::Row shops(*this);

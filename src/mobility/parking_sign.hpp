@@ -51,6 +51,9 @@ struct Letter {
             for(float x:{1.f,5.f})line(x,.7f,x,5.17f);
             for(float y:{2.79f,5.17f})line(1,y,5,y);
             vowel(5.8f);ring(5,7.9f,3.06f,1.61f);break;
+        case L'의':
+            ring(3.75f,3.73f,2.64f,2.75f);line(.6f,8.46f,7.07f,8.16f);
+            line(8.67f,.42f,8.67f,9.5f);break;
         case L'출':
             line(3.5f,.32f,6.5f,.32f);jieut(1,1.67f,8,1.95f);line(.44f,4.73f,9.56f,4.73f);
             line(5,4.73f,5,6);line(2,6.1f,8,6.1f);line(8,6.1f,8,7.69f);
