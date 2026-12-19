@@ -28,6 +28,10 @@ inline Passage passage(const World& w){
     return {p,d.unit(),d.len()-1.1f};
 }
 inline constexpr float trees[]={11.7f,22.84f};
+inline constexpr int streetCount=6;
+inline constexpr float streetBack=10.34f,streetDepth=5.65f,streetStart=-17.49f,streetPitch=2.58f;
+inline constexpr float streetEnd=streetStart-streetCount*streetPitch;
+inline V streetBay(int i){return at(streetBack+streetDepth*.5f,streetStart-(i+.5f)*streetPitch);}
 struct Row {
     int side;
     float start,pitch;

@@ -38,3 +38,11 @@
 [2026년 6월 서면 정면](https://map.naver.com/p?c=16,0,0,2,adh&p=zXFYfvIwiKv9o0mQt5lywg,86,-9,79,Float)과 [북쪽 사선](https://map.naver.com/p?c=16,0,0,2,adh&p=kx5lSeaEwrvx5Grr-RW_-A,128,-8,77,Float)에서 호텔벨라 입구 아래 왼쪽 OUT, 오른쪽 IN, 검정과 노랑이 반복되는 문턱, 끊긴 노란 선을 확인했다. [호텔 공식 안내](https://www.hotelbella.store/)의 노작로 147 돌모루프라자와 현장 표기를 대조했다.
 
 14번 서면은 북단에서 16%, 폭 5.6m를 모델 기준으로 사용한다. 옆 상점의 출입 턱과 차량 통로가 구분되도록 하고 도로 경계가 꺾이는 지점에서 실제 경계 선분마다 벽에서의 이격을 구한다. 도로와 건물 사이의 전체 거리는 원본 지도에 따른다. 사진에서 보이는 깊이와 같다고 가정하지 않는다.
+
+### 유정프라자와 다은 동쪽 노상주차
+
+[2026년 6월 서면 전경](https://map.naver.com/p?c=16,0,0,2,adh&p=keS-rhD0bp7IiYW_2xzCtQ,55,-12,77,Float), [주차장 표기와 우측 계단](https://map.naver.com/p?c=16,0,0,2,adh&p=0xJJjGGd4Pzq3Zan7gpHRg,108,-9,80,Float), [모서리](https://map.naver.com/p?c=16,0,0,2,adh&p=AnrYMrWBQafCx0VjJMcoQw,128,-10,76,Float)를 대조했다. [숙박업 등록 주소](https://db114.kr/place/culture/view/C27_5530000_5770000-201-2009-00002)와 일치하는 24번 서면의 남쪽 끝에 HOTEL ICON 주차장 표기가 보인다. 서면 북쪽에서 89% 지점, 폭 약 3.7m로 B와 맞췄다. 하이빌 표기 옆 계단은 별도 보행 공간으로 구분한다. 낮은 진입 턱, 오른쪽 황색 유도선, 어두운 바닥과 원형 덮개, 점포 앞 좁은 석재 띠를 반영했다. 원본 건물과 도로 사이 간격은 유지했다. 내부 회전 방식과 주차 허용 대상은 미확인이다.
+
+[횡단보도에서 남쪽](https://map.naver.com/p?c=16,0,0,2,adh&p=RpNZ28Uhab6ztQBkrJZB1w,-137,-14,88,Float), [주차 열 정면](https://map.naver.com/p?c=16,0,0,2,adh&p=aqCijwdT7jvoBhPhLesuzQ,-83,-16,84,Float), [남쪽에서 북쪽](https://map.naver.com/p?c=16,0,0,2,adh&p=AnrYMrWBQafCx0VjJMcoQw,-16,-15,85,Float)을 대조했다. 차단기가 있는 지상 주차장의 52면과 별도로 보도 쪽에 직각 주차 열, 정지턱, 입구 쪽 흰색 빗금, 빨간 탄력봉이 있다. 횡단보도와 코너를 비우고 6면을 배치해 중간 두 칸을 비웠다. 주차 열 전체의 공식 면수와 실측 치수는 확인하지 못했다. 탑차와 SUV 등의 위치는 관찰한 시점의 예시다.
+
+`build\mobility.exe --daeun`은 주차장 내부와 노상주차 열, 표지 기둥 옆 통로, 두 빈 구획의 차체 여유, 동쪽 식재대 양옆 보행을 검사한다. `--frontage`는 원본 지도에서 9곳을 검사한다.

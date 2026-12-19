@@ -43,6 +43,7 @@ bool traverse(World& w,const mobility::Crossing& c,float sign,bool run,mobility:
 int main(int argc,char** argv){
     auto& w=app.world;
     w.build();
+    if(argc==2&&std::string(argv[1])=="--daeun")return mobility::daeun::check(w)?1:0;
     if(argc>=2&&std::string(argv[1])=="--frontage")return mobility::frontage::inspect(w,true)?0:1;
     if(argc>=2&&std::string(argv[1])=="--garage-cycle"){
         int hz=argc>=3?atoi(argv[2]):60,seconds=argc>=4?atoi(argv[3]):600;

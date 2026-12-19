@@ -12,6 +12,14 @@ void outline(World& w){
         vector<V> path;
         for(V p:f.pts){
             V q=local(p);
+            // Recess the service-road curb behind the perpendicular row.
+            if(w.localBuildings&&q.x>13&&q.x<14&&q.z>-19.1f&&q.z<-18.6f){
+                for(V edge:{at(14.44f,streetEnd-.25f),at(streetBack+.1f,streetEnd-.25f),
+                            at(streetBack-.15f,streetEnd),at(streetBack-.15f,streetStart+1.34f),
+                            at(streetBack+.12f,streetStart+1.61f),at(13.34f,streetStart+1.61f)})
+                    path.push_back(edge);
+                continue;
+            }
             if(q.x>10||fabsf(q.z)>40||(q.x<-11&&fabsf(q.z-gate)>6.7f))path.push_back(p);
         }
         if(path.empty())return;
@@ -46,12 +54,17 @@ void pave(World& w){
     outline(w);
     constexpr float scale=maskN/1280.f;
     auto pixel=[](float x){return int((x+640)*(maskN/1280.f));};
-    for(int j=pixel(-148);j<=pixel(-62);++j)for(int i=pixel(-5);i<=pixel(28);++i){
+    for(int j=pixel(-148);j<=pixel(-62);++j)for(int i=pixel(-5);i<=pixel(32);++i){
         V p=local({(i+.5f)/scale-640,(j+.5f)/scale-640});
         const float d=min(back+.17f-fabsf(p.x),39.4f-fabsf(p.z+.34f));
         const float bend=clamp(-p.x-9.58f,0.f,1.8f);
         const float approach=min(min(p.x+12.3f,-p.x),6.7f-sqrtf(max(0.f,3.24f-bend*bend))-fabsf(p.z-gate));
-        const float coverage=clamp(.5f+max(d,approach)*scale,0.f,1.f);
+        float surface=max(d,approach);
+        if(w.localBuildings){
+            float row=min(min(p.x-streetBack+.15f,streetBack+streetDepth+.12f-p.x),min(streetStart+1.61f-p.z,p.z-streetEnd+.25f));
+            surface=max(surface,row);
+        }
+        const float coverage=clamp(.5f+surface*scale,0.f,1.f);
         auto& m=w.mask[j*maskN+i];
         m.asphalt=max(m.asphalt,uint8_t(255*coverage));
         // Continue the tiled pedestrian route up to the drive aisle.
@@ -172,6 +185,45 @@ void bays(World& w){
         w.marking(at(row.side*back,row.start),at(row.side*back,row.start+row.pitch*row.count),.094f);
     }
 }
+// The short public row faces the service road. It sits outside the
+// controlled surface lot and does not add spaces to the ticket counter.
+void streetStalls(World& w){
+    constexpr float x0=streetBack,x1=x0+streetDepth;
+    auto line=[&](float x,float z,float r,float t){w.marking(at(x,z),at(r,t),.098f,0xece9df);};
+    for(int i=0;i<=streetCount;i++){
+        float z=streetStart-i*streetPitch;
+        line(x0,z,x1-.29f,z);
+        for(int side:{-1,1}){
+            if((side>0&&i==0)||(side<0&&i==streetCount))continue;
+            line(x1-.29f,z,x1,z+.16f*side);
+            line(x1,z+.16f*side,x1,z+.36f*side);
+        }
+        if(i==streetCount)break;
+        V p=streetBay(i);
+        for(float side:{-1.f,1.f})wheelStop(w,p-east*1.85f+north*(.72f*side),north);
+        // Delivery van in bay 1 is built with the other box trucks.
+        if(i==1||i==2||i==3)continue;
+        int model=i==0?2:i==4?1:0;
+        auto body=cars[model];
+        w.vehicle(p+north*(i%2?.048f:-.034f),(east+north*(i%2?.013f:-.019f)).unit(),
+                  model,body.length,body.width,body.height,i==0?0x20242c:0xe6e6e5);
+    }
+    line(x0,streetEnd,x0,streetStart+1.34f);
+    line(x0,streetStart+1.34f,x1,streetStart+1.34f);
+    line(x1,streetStart+1.34f,x1,streetStart);
+    for(int i=0;i<4;i++)line(x0+i*streetDepth*.25f,streetStart,x0+(i+1)*streetDepth*.25f,streetStart+1.34f);
+    // Flexible red markers at the two ends of the crossing.
+    for(float z:{streetStart+1.34f,walk+2.06f}){
+        V p=at(x1+.015f,z);
+        w.select(p,1);
+        Paint red(0xd4522a,CarPaint);
+        float y=w.ground(p);
+        w.pole({p,y},{p,y+.057f},.146f,red,9);
+        w.pole({p,y+.057f},{p,y+.72f},.057f,red,9);
+        for(float h:{.42f,.52f,.62f})w.pole({p,y+h},{p,y+h+.049f},.06f,{0xefeadd,Metal},9);
+        w.block(p,p,.057f);
+    }
+}
 void walks(World& w){
     // The plaza path continues through the lot to the crossing by the kiosk.
     stripes(w,-19.94f,-11.62f);
@@ -199,6 +251,7 @@ void furnish(World& w){
     bays(w);
     walks(w);
     eastPassage(w);
+    if(w.localBuildings)streetStalls(w);
     control(w);
     // Short paired dashes leave the junction and the footway unobstructed.
     for(float x:{-1.74f,1.74f}){
