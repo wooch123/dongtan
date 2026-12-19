@@ -71,7 +71,7 @@ void foldedShade(World& w,V q,V u,float span,float y,Header art){
     const V v=-u.left(),root=q+v*.28f,lip=q+v*1.1245f;
     const bool striped=art==Puff;
     const bool banded=art==Seafood||art==Pub;
-    const Paint cloth(striped?0x008b87:art==Port?0x17473b:art==Pub?0x9a332d:0x164e87,Cloth);
+    const Paint cloth(striped?0x008b87:art==Port?0x17473b:art==Pub?0x353038:0x164e87,Cloth);
     const Paint hem(striped?0x23615e:art==Port?0x132e25:art==Fish?0xb69b72:
                     art==Seafood?0xbd392e:0x633129,Cloth);
     const float seam=y+(banded?2.684f:2.654f);
