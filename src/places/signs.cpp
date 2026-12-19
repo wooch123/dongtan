@@ -87,9 +87,21 @@ void Canvas::signs(){
                 wchar_t glyph[]={title[j],0};
                 text(glyph,x+48+32*j,y+3,21,0x19255b,true,750);
             }
+        }else if(i==places::JoTitle||i==places::JoRestaurant){
+            // Two independently observed multi-colour signs. Keep a dark
+            // field behind the restaurant characters for the wet night pass.
+            if(i==places::JoTitle){
+                text(L"호텔",x+80,y+3,21,0xff5880,true,800);
+                text(L"애니콜",x+134,y+3,21,0xf5e9dc,true,800);
+            }else{
+                text(L"불티나",x+67,y+3,21,0xffedd7,true,800);
+                text(L"꼬막",x+121,y+3,21,0xffbd46,true,800);
+                text(L"짬뽕",x+164,y+3,21,0xff6652,true,800);
+            }
         }else{
             if(i==places::RedPanel)rect(x+7,y+2,210,26,0x9b2633);
-            text(title,x+112,y+(places::labelHeight-2-size)/2,size,0xffedce,true,650);
+            int ink=i==places::JoDigits?0xff5544:i==places::BlueParking?0xffbe4f:0xffedce;
+            text(title,x+112,y+(places::labelHeight-2-size)/2,size,ink,true,650);
         }
         RestoreDC(dc,saved);
     }

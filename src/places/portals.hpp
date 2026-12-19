@@ -4,14 +4,19 @@
 namespace village::places {
 // Fractions along the CCW wall, matching the adjacent curb work.
 // Keep these features off stand-in buildings, even those of the same size.
-enum class Reveal { None, Asia, Jeil, Valley, Centre, Ginseng, WorldPlaza, Dream, Bella, Icon };
+enum class Reveal { None, Asia, Jeil, Valley, Centre, Ginseng, WorldPlaza, Dream, Bella, Icon, Jo, Blue };
 // Text observed above or inside the parking reveals. These are neither
 // registry names nor tenant locations. Append without renumbering.
 enum PortalText { CentreTitle=legacyLabels, RedPanel, Basement, DreamTitle,
                   BellaTitle, BellaParking, IconTitle, IconParking };
 inline constexpr const char* portalNames[]={"센타프라자","정관장","지하주차장","드림프라자",
                                              "호텔벨라  8F","Parking","HOTEL ICON","P  주 차 장"};
-static_assert(legacyLabels+std::size(portalNames)<=labelCount);
+// The Bella directory row followed IconParking at 512. Keep its position
+// while extending the wall captions independently of the registry.
+enum WallText { JoTitle=IconParking+2, JoParking, JoDigits, JoRestaurant, BlueParking };
+inline constexpr const char* wallNames[]={"호텔애니콜","주 차 장","7080","불티나 꼬막짬뽕","Parking"};
+static_assert(legacyLabels+std::size(portalNames)+1==JoTitle);
+static_assert(JoTitle+std::size(wallNames)<=labelCount);
 struct Mouth {
     Reveal form=Reveal::None;
     float fraction=0, width=0, approach=0;
@@ -21,6 +26,8 @@ struct Mouth {
 inline Mouth mouth(const World& w,const Feature& f,V u,float span){
     if(!w.localBuildings||f.type!='B'||!record(f))return {};
     if(u.z<-.93f){
+        if(f.name=="106-2"&&span>25&&span<27)return {Reveal::Jo,.105f,3.7f,3.4f,0};
+        if(f.name=="106-7"&&span>11&&span<12)return {Reveal::Blue,.38f,6.4f,3.4f,0};
         if(f.name=="106-3"&&span>22&&span<24)return {Reveal::Bella,.16f,5.6f,3.4f,0};
         if(f.name=="106-5"&&span>26&&span<28)return {Reveal::Icon,.89f,3.7f,3.4f,3};
     }
