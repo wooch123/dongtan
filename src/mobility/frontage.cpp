@@ -30,7 +30,18 @@ constexpr Opening observed[]={
     {17,2,1596,1.f,3.4f,Style::Passage,2.05f},
     {23,2,1596,.86f,3.f,Style::Lift},
     {28,0,1597,.87f,3.5f},
-    {30,2,1596,.20f,6.4f,Style::Pharmacy}
+    {30,2,1596,.20f,6.4f,Style::Pharmacy},
+    // East-facing vehicle openings. The Triumph pair occupies one of
+    // four equal facade bays, with the two outside jambs left in place.
+    {4,2,1593,.78f,6.6f,Style::Spes},
+    {9,0,1593,.125f,0,Style::Triumph},
+    {18,0,1593,.16f,6.8f,Style::STown},
+    // Two independent access points at Hyperion. Only the south wall
+    // carries an OUT sign. The chained recess beside P stays on foot.
+    {15,3,1593,.69f,3.8f,Style::HyperionOut},
+    {15,2,1593,.09f,3.8f,Style::HyperionWest},
+    {22,2,1593,.84f,7.0f,Style::Gwell},
+    {40,1,1586,.14f,7.0f,Style::City}
 };
 // Low modular black-and-yellow threshold, across the driveway only.
 // The public road and the pedestrian strip remain at grade.
@@ -67,6 +78,7 @@ vector<Drive> locate(const World& w){
         V u=(b-a).unit(),out=-u.left();
         V p=a+(b-a)*s.fraction+u*s.beyond;
         float lo=dot(a-p,u),hi=dot(b-p,u);
+        if(s.style==Style::Triumph)s.width=(b-a).len()*.25f-.43f;
         if(s.style==Style::Passage){
             auto other=feature(w,'B',23);
             if(!other||other->pts.size()<3||s.beyond<s.width*.5f)continue;
@@ -391,6 +403,10 @@ void alleyCrossing(World& w,const Drive& d){
 
 void pave(World& w,const vector<Drive>& sites){
     for(auto& d:sites){
+        if(northSide(d.style)){
+            northApproach(w,d);
+            continue;
+        }
         if(d.style==Style::Anycall)alleyCrossing(w,d);
         if(d.style==Style::Blue)blueCrossings(w,d);
         const bool lane=d.style==Style::Lane||d.style==Style::Passage||

@@ -90,3 +90,19 @@
 ### 동탄반석로 쪽 횡단보도
 
 네이버 거리뷰 [서쪽 끝 접근](https://map.naver.com/p?c=16,0,0,2,adh&p=mWCRykysOlk8PhhYl10V1Q,-92,-8,80,Float)과 [모서리](https://map.naver.com/p?c=16,0,0,2,adh&p=RCa3TzM-WS4ZXV_eN14Piw,-92,-8,80,Float)는 2026년 6월이다. 카카오맵 로드뷰의 [같은 횡단보도](https://map.kakao.com/?panoid=1214774967&pan=267.4&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW), [엔터프라임 쪽 노면](https://map.kakao.com/?panoid=1214774960&pan=274.7&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW), [두 상가 사이 통로](https://map.kakao.com/?panoid=1214774947&pan=188&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)는 2026년 9월 촬영으로 표시됐다. 두 서비스에서 서단 횡단보도와 보도 점자블록, 주차선 위치를 비교했다. 서쪽 끝의 직진 화살표를 우회전으로 교체하고 횡단표시, 정지선, 양쪽 보도 턱과 말뚝을 배치했다. 카카오맵 로드뷰에서 읽히는 ‘여성안심’ 글자와 황색 테두리를 추가했다. 환승시설이나 별도 지정구역 범위는 추정하지 않았다.
+
+## 메타폴리스로 북측과 동탄반석로
+
+아래 비율은 원본 건물의 해당 벽을 따라 잰 모델 중심이다. 폭과 연석 안쪽 포장 깊이는 사진을 참고한 추정이다. 건물 윤곽과 길 건너에서 본 간격이 다른 경우에도 원본 건물 위치를 유지했다.
+
+| 건물과 벽 방향 | 중심과 개구 폭 | 길에서 확인한 요소 |
+|---|---|---|
+| 서해더블루 동면 남→북 | 78%, 6.6m | [2025년 10월 서남쪽](https://map.naver.com/p?p=HLOuNDctiqTVwca1ldXfRA,-128,-6,80,Float)과 [카카오 로드뷰](https://map.kakao.com/?panoid=1214774732&pan=270&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)의 검은 Spes Parking, 두 차단기 앞 회색 블록과 노란 점선. 옆 차고의 흰색 띠는 이 앞까지 연장하지 않았다. |
+| 트라이엄프 동탄 동면 남→북 | 12.5%, 첫 구획 폭에서 양쪽 기둥 제외 | [2025년 10월 정면](https://map.naver.com/p?p=HLOuNDctiqTVwca1ldXfRA,-90,-7,80,Float)에서 왼쪽 OUT과 오른쪽 IN, 횡단로의 흰색 띠 여덟 줄과 원형 뚜껑, [차도 쪽](https://map.naver.com/p?p=HLOuNDctiqTVwca1ldXfRA,-83,-18,80,Float) 마름모를 확인했다. 두 개구가 보도에서 만나는 한 쌍을 한 진입부로 센다. |
+| 센트럴S타운 동면 남→북 | 16%, 6.8m | [2025년 10월 주차장입구](https://map.naver.com/p?p=QEl6U4FM6AxT6FI_2pzMpg,-127,-10,80,Float) 표기, 회색 포장과 사각 덮개, 오른쪽 검은 말뚝과 차도 점선. |
+| 하이페리온 남면 서→동 | 69%, 3.8m | [2026년 8월 다비치 오른쪽](https://map.naver.com/p?p=Uf_0kghgCdn-MoPA-xhv6w,0,-7,80,Float)과 [카카오 로드뷰](https://map.kakao.com/?panoid=1214774421&pan=0&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)에서 확인한 OUT 전용 통로, 보도 사이 흰색·노란색 띠와 굽은 유도선. |
+| 하이페리온 서면 북→남 | 9%, 3.8m | [2026년 6월 동물의료센터 아래](https://map.naver.com/p?p=0A3Ks_2vobJVpOEYa0FW-g,64,-5,80,Float)에는 왼쪽 차단기와 희미한 황백색 포장이 보인다. [오른쪽 넓은 공간](https://map.naver.com/p?p=0A3Ks_2vobJVpOEYa0FW-g,93,-6,80,Float)은 줄로 막혀 있어 차량 진입부로 만들지 않았다. |
+| 지웰 에스테이트 서면 북→남 | 84%, 7.0m | [2026년 6월 동쪽](https://map.naver.com/p?p=rah_zyVayUxoD7c_iTVPFg,103,-6,65,Float) 출입문 옆 흰 보행 횡단 표시, 왼쪽 검은 말뚝과 도로 뚜껑, [남동쪽](https://map.naver.com/p?p=rah_zyVayUxoD7c_iTVPFg,127,-4,60,Float) 차량 유도선. |
+| 센트럴시티 서면 북→남 | 14%, 7.0m | [2026년 6월 정면](https://map.naver.com/p?p=3yKP8pUFaJ_3zLn4LdDbew,90,-4,69,Float)에서 밝은 격자 포장과 배수구, 말뚝, 차도 중앙 뚜껑을 확인했다. [옆 건물 사이 차단기](https://map.naver.com/p?p=3yKP8pUFaJ_3zLn4LdDbew,65,-10,65,Float)와 황백색 띠는 이 건물 차고 앞의 포장이 아니다. |
+
+전면 도로의 기존 주차 차량 중 서해더블루 접근로를 막던 한 대를 같은 줄에서 남쪽으로 6.45m 이동했다. 이 값은 모델 안의 간섭 해소 거리다. 이동량을 실측치로 사용하지 않는다. 통로별 검사는 입구의 폭과 외벽까지의 경로, 8mm 연석과 양옆 원복 높이, 횡단 보행, 차량 중심에서 반경 1.03m의 장애물 여부를 확인한다. 상가 내부에서 운행하는 차량은 추가하지 않았다. 4대 동시 운행은 [남광장 지하주차장](garage.md)에서 확인할 수 있다.
