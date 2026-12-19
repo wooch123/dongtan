@@ -1,6 +1,7 @@
 #include "autos.hpp"
 #include "estate.hpp"
 #include "streets.hpp"
+#include "daeun.hpp"
 #include "trim.hpp"
 namespace village {
 void mobility::parkCar(World& w,V p,V u,int i){
@@ -173,5 +174,6 @@ void World::entranceParking(){
     mobility::parkingDetails(*this);
     mobility::residentialParking(*this);
     mobility::gardenEdges(*this);
+    mobility::daeun::furnish(*this);
 }
 }

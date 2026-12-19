@@ -14,6 +14,12 @@ void World::sidewalks(){
             quad(at(a-c),at(b-c),at(b+c),at(a+c),{path?0xe4aa2eu:0xeeb431u,path?Guide:Tactile},(b-a).len(),width*.3f);
         }
     };
+    namespace lot=mobility::daeun;
+    for(float x:{-11.14f,-8.08f,8.74f,12.97f})
+        tiles(lot::at(x,lot::walk-1.5f),lot::north,10,1,false);
+    tiles(lot::at(-9.27f,-37.6f),lot::north,74,1,true);
+    tiles(lot::at(-9.27f,lot::walk+1.74f),lot::north,23,1,true);
+    tiles(lot::at(-9.27f,lot::gate+5.27f),lot::north,107,1,true);
     for(const auto& c:mobility::crossings){
         int width=int((c.width-.62f)/.30f);
         for(float s:{-1.f,1.f}){

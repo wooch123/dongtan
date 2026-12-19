@@ -1,5 +1,6 @@
 #include "estate.hpp"
 #include "streets.hpp"
+#include "daeun.hpp"
 
 namespace village::mobility {
 constexpr uint32_t amber=0xf4b52f,ivory=0xf9f6e8;
@@ -126,6 +127,7 @@ void alleys(World& w){
     // Paint only continuous curb-side asphalt. The outer probe stops a stripe
     // across a side street, loading entrance or an intersecting carriageway.
     for(auto& f:w.data)if(f.type=='R'&&f.width<=7.5f){
+        if(daeun::internalRoad(f.id))continue;
         if(f.id==1496||std::find(std::begin(entries),std::end(entries),f.id)!=std::end(entries))continue;
         for(size_t j=1;j<f.pts.size();j++){
             V a=f.pts[j-1],b=f.pts[j],u=(b-a).unit();
@@ -141,7 +143,7 @@ void alleys(World& w){
                         V x=p+u*(run*t);
                         if(!w.pixel(x).asphalt||w.pixel(x+v*.88f).asphalt)open=true;
                     }
-                    if(open)continue;
+                    if(open||daeun::crossing(p)||daeun::crossing(p+u*run))continue;
                     w.marking(p,p+u*run,.103f,0xe1a63b);
                     w.roadMask(p-v*.19f,p+u*run-v*.19f,-.21f,2,.69f);
                 }

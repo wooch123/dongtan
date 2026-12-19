@@ -1,5 +1,6 @@
 #include "estate.hpp"
 #include "streets.hpp"
+#include "daeun.hpp"
 namespace village {
 void World::marking(V a,V b,float width,uint32_t color,float gap){
     float len=(b-a).len(); V u=(b-a).unit(),v=u.left()*(width*.5f);
@@ -16,6 +17,7 @@ void World::marking(V a,V b,float width,uint32_t color,float gap){
 void World::roads(){
     constexpr uint32_t white=0xfffdf1,yellow=0xefae2e;
     mobility::prepareEstates(*this);
+    mobility::daeun::pave(*this);
     mobility::curbs(*this);
     auto edgeLine=[&](V a,V b,float width){
         V u=(b-a).unit();float d=0,length=(b-a).len();
@@ -60,7 +62,25 @@ void World::roads(){
     avenue({-10,54},{0,123},7.94f,.17f,2);
     avenue({0,123},{8,189},7.01f,.17f,2);
     avenue({-8.96f,-6.94f},{-8.1f,-53},3.98f,.1f,1,true);
-    avenue({-7,-66},{1,-146},3.98f,.1f,1);
+    // Double yellow stripes stop for the plaza crossing. The eastern
+    // pair also bends into the parking entrance (see daeun::pave).
+    const V start{-7,-66},end{1,-146},south=(end-start).unit();
+    for(float side:{-1.f,1.f}){
+        V v=south.left()*side;
+        for(float x:{.1f,3.98f,3.77f}){
+            V a=start+v*x,b=end+v*x;
+            float width=x<1?.14f:x>3.9f?.116f:.077f;
+            float z=mobility::daeun::local(a).z;
+            V crossing=a+south*(z-mobility::daeun::walk);
+            if(side>0&&x>1){
+                V middle=a+south*(z-mobility::daeun::gate);
+                marking(a,middle-south*6.7f,width,yellow);
+                a=middle+south*6.7f;
+            }
+            marking(a,crossing-south*1.9f,width,yellow);
+            marking(crossing+south*1.9f,b,width,yellow);
+        }
+    }
     avenue({-163,-123},{-168,-66},9.3f,.16f,3);
     avenue({-168,-66},{-171,-9},9.3f,.16f,3);
     avenue({-171,25},{-169,82},9.3f,.16f,3);

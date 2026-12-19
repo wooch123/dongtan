@@ -1,5 +1,6 @@
 #pragma once
 #include "../world.hpp"
+#include "daeun.hpp"
 
 namespace village::mobility {
 // Distances are signed metres on the left axis of the outbound road.
@@ -34,6 +35,9 @@ inline constexpr float doorZ(float offset){return center.z-offset;}
 }
 inline float curbHeight(V p){
     float h=.122f;
+    V q=daeun::local(p);
+    if(daeun::walkEdge(q))
+        h=min(h,.008f+.114f*clamp((fabsf(q.z-daeun::walk)-2.02f)/1.2f,0.f,1.f));
     for(auto& c:crossings){
         V d=p-c.p;
         if(fabsf(cross(c.u,d))>max(-c.lo,c.hi)+.7f)continue;
@@ -49,4 +53,6 @@ void alleys(World& w);
 void laneDetails(World& w);
 void arrow(World& w,V p,V u,int turn=0,bool straight=true,float scale=1);
 void parkingLot(World& w);
+void accessible(World& w,V p,V transfer={1,0},V along={0,1},float width=3.762f);
+void wheelStop(World& w,V p,V axis={1,0});
 }
