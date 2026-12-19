@@ -93,6 +93,13 @@ V observer(Layer layer,V p){
     return p;
 }
 bool covered(Layer layer,V p){return layer==Layer::garage&&garageLocal(p).x>.35f;}
+bool garageVisible(const World& w,V eye,float height){
+    // The slab occludes the room from the square. The mouth and the
+    // exposed part of the ramp belong to regular street tiles.
+    V a=garageLocal(eye);
+    if(a.x<=cut)return a.x> -32&&fabsf(a.z)<half+1.f+max(0.f,-a.x);
+    return a.x<back+1&&a.z> -half-1&&a.z<farWall+1&&height<w.ground(eye);
+}
 V approach(bool bridge){return bridge?stair(-1,bottom+1.76f):ramp(-2.15f,-1.7f);}
 V direction(bool bridge){return bridge?footbridge.u.left():-daeun::east;}
 }
