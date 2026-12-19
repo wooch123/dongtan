@@ -110,6 +110,7 @@ inline float lip(V p){
 inline constexpr uint32_t red=0x9c514e,ivory=0xf4f0dc,amber=0xf0ba41;
 void surface(World&,V,V,float width,uint32_t rgb,float y=.012f);
 void railing(World&,V,V,bool mesh=false);
+void hump(World&,Axis,float width);
 void routes(World&);
 void bridges(World&);
 void oneWay(World&,Axis);

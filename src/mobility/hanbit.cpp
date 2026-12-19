@@ -1,0 +1,184 @@
+#include "hanbit.hpp"
+#include "streets.hpp"
+namespace village::mobility::hanbit {
+Street::Street(const World& w){
+    const auto& path=w.find(1022).pts;
+    auto segment=[&](int i,float start,float end,int left,int right){
+        return Arm{district::line(path[i],path[i-1]),start,end,3.5f,left,right};
+    };
+    arms[0]=segment(5,6.38f,64.84f,1592,1582);
+    arms[1]=segment(4,5.0f,49.9f,1585,1583);
+    arms[2]=segment(3,3.72f,50.32f,1585,1583);
+    arms[3]={district::line(path[4],w.find(1082).pts[1]),5.55f,29.08f,3.3f,1583,1582};
+    if(!w.localBuildings)return;
+    // Anchor the neck between the two end piers adjoining the HOTEL J sign.
+    const auto& a=w.find(71).pts;
+    const auto& b=w.find(78).pts;
+    V piers=(a[4]+b.back())*.5f;
+    float depth=arms[0].across(piers)-arms[0].half;
+    hotel=arms[0].along(piers)+.028f-.030f*depth;
+}
+float Street::lip(V p,int curb)const{
+    float h=.122f;
+    auto lower=[&](const Arm& a,float s,float half,int side=0){
+        float z=a.across(p);
+        if(curb!=(z>0?a.left:a.right)||side*z<0||fabsf(fabsf(z)-a.half)>.45f)return;
+        float gap=fabsf(a.along(p)-s)-half;
+        h=min(h,.008f+.114f*clamp((gap-.34f)/1.13f,0.f,1.f));
+    };
+    for(auto c:zebras)lower(arms[c.arm],c.station,c.half);
+    lower(arms[0],hotel,2.22f,1);
+    return h;
+}
+
+namespace {
+void tile(World& w,const Axis& a,float start,float end,float lo,float hi,float y,Paint mat){
+    if(hi<=lo||end<=start)return;
+    auto pt=[&](float x,float z){V p=a.at(x,z);return P{p,w.ground(p)+y};};
+    w.select(a.at(start,lo),1);
+    w.quad(pt(start,lo),pt(end,lo),pt(end,hi),pt(start,hi),mat,end-start,hi-lo,start,lo);
+}
+
+void bollard(World& w,V p){
+    if(!w.clear(p,.48f)||w.pixel(p).asphalt>127)return;
+    float h=w.ground(p);
+    w.select(p,1);
+    w.pole({p,h},{p,h+.795f},.081f,{0x303339,Steel},9);
+    for(float y:{.54f,.68f})w.pole({p,h+y},{p,h+y+.041f},.083f,{0xe0b036,Metal},9);
+    w.block(p,p,.083f);
+}
+
+void zebra(World& w,const Arm& a,Zebra c){
+    float s=c.station;
+    bool two=c.half>3;
+    int n=c.arm==3?4:5;
+    for(int j=-n;j<=n;j++){
+        float z=j*(a.half-.44f)/n;
+        if(two)for(float k:{-1.f,1.f})
+            w.marking(a.road.at(s+k*.17f,z),a.road.at(s+k*c.half,z),.309f,district::ivory);
+        else w.marking(a.road.at(s-c.half,z),a.road.at(s+c.half,z),.316f,district::ivory);
+    }
+    if(c.stop){
+        float t=s-(c.half+1.08f)*c.stop;
+        w.marking(a.road.at(t),a.road.at(t,-c.stop*(a.half-.38f)),.326f,district::ivory);
+    }
+    for(float side:{-1.f,1.f}){
+        float z=side*(a.half+.71f);
+        for(int j=two?-5:-3;j<(two?5:3);j++){
+            float t=s+.6f*j;
+            tile(w,a.road,t,t+.6f,z-.3f,z+.3f,.035f,{0xeab644,Tactile});
+        }
+        for(int j=0;j<3;j++){
+            float h=z+side*(.6f+.6f*j);
+            tile(w,a.road,s-.16f,s+.16f,h-.3f,h+.3f,.033f,{0xe4ac33,Guide});
+        }
+        for(float k:{-1.f,1.f})bollard(w,a.at(s+k*(c.half+.14f),side,.66f));
+    }
+}
+// The public walking strip is narrower than the distance to the
+// building envelope. Continue with a separately paved private setback.
+float setback(const Arm& a,int arm,float side,float s){
+    float depth=3.04f;
+    if(side>0){
+        if(arm==0)depth=6.46f;
+        if(arm==1)depth=7.98f;
+        if(arm==2)depth=5.96f;
+    }else if(arm==0)depth=4.48f;
+    else if(arm==3)depth=3.80f;
+    float run=min(s-a.start,a.finish-s);
+    return min(depth,2.8f+max(0.f,run));
+}
+void sidewalk(World& w,const Street& street,int arm,float side){
+    const auto& a=street.arms[arm];
+    float step=.42f;
+    for(float s=a.start;s<a.finish;s+=step){
+        float e=min(a.finish,s+step),m=(s+e)*.5f;
+        float back=setback(a,arm,side,m);
+        if(arm==0&&side<0&&m<8.7f)back=4.48f;
+        w.roadMask(a.at(m,side,.49f),a.at(m,side,back-.36f),.49f,3,.25f);
+        auto band=[&](float l,float r,Paint mat,float lift){
+            float lo=side*(a.half+l),hi=side*(a.half+r);
+            tile(w,a.road,s,e,min(lo,hi),max(lo,hi),lift,mat);
+        };
+        band(.11f,.34f,{0x847e73,Granite},.012f);
+        band(.34f,1.31f,{0x827f7d,BrickGrey},.013f);
+        band(1.31f,2.69f,{0xaaa59d,BrickGrey},.013f);
+        band(2.69f,back,{0xb2aea3,Granite},.013f);
+        bool guide=true;
+        if(arm==0&&side>0&&fabsf(m-street.hotel)<2.06f)guide=false;
+        for(auto c:zebras)if(c.arm==arm&&fabsf(m-c.station)<c.half+.32f)guide=false;
+        if(arm==0&&side<0&&s<8.68f){
+            auto at=[&](float t,float z){
+                V p=a.at(t,side,street.walkDepth(arm,side,t,z));
+                return P{p,w.ground(p)+.025f};
+            };
+            float end=min(8.68f,e);
+            w.quad(at(s,2.24f),at(end,2.24f),at(end,2.54f),at(s,2.54f),
+                   {0xe0aa3d,Guide},end-s,.30f,s,0);
+        }else if(guide)band(2.24f,2.54f,{0xe0aa3d,Guide},.021f);
+    }
+    auto edge=[&](float s){return a.at(s,side,-.405f);};
+    auto line=[&](float s,float t,float gap=0){
+        w.marking(edge(s),edge(t),.111f,district::amber,gap);
+    };
+    if(arm==0&&side>0){
+        line(a.start,street.hotel-3.72f);
+        line(street.hotel-3.72f,street.hotel+3.72f,1.24f);
+        line(street.hotel+3.72f,a.finish);
+    }else line(a.start,a.finish);
+}
+void hotelApproach(World& w,const Street& street){
+    const auto& a=street.arms[0];
+    // Curved flare and matching grey granite edging, with a narrow
+    // drain across the inner end. The walls stay on the building layer.
+    auto point=[&](float side,float d,float offset,float lift){
+        float bevel=max(0.f,1.f-d/3.74f);
+        float half=1.196f+1.029f*bevel*bevel;
+        V p=a.at(street.throat(d)+side*(half+offset),1,d);
+        return P{p,w.ground(p)+lift};
+    };
+    for(int i=0;i<16;i++){
+        float d=.058f+i*.395f,e=d+.395f;
+        auto at=[&](float s,float depth){return point(s,depth,0,.029f);};
+        w.select(a.at(street.hotel,1,d),1);
+        w.quad(at(1,d),at(-1,d),at(-1,e),at(1,e),{0x757479,Granite},3.25f,e-d,0,d);
+        for(float side:{1.f,-1.f}){
+            w.quad(at(side,d),at(side,e),point(side,e,.146f,.03f),point(side,d,.146f,.03f),
+                   {0xcac4b5,Granite},e-d,.146f);
+        }
+    }
+    Axis drive=district::line(a.at(street.hotel,1),a.at(street.throat(6),1,6));
+    tile(w,drive,5.81f,6.06f,-1.33f,1.33f,.039f,{0x383b3e,Steel});
+    for(int i=-15;i<=15;i++){
+        float z=i*.084f;
+        tile(w,drive,5.82f,6.05f,z-.014f,z+.014f,.044f,{0x92938c,Steel});
+    }
+}
+}
+
+void pave(World& w){
+    if(!w.localBuildings)return;
+    Street street(w);
+    for(int i=0;i<4;i++)for(float side:{-1.f,1.f})sidewalk(w,street,i,side);
+    for(auto c:zebras)zebra(w,street.arms[c.arm],c);
+    auto stripe=[&](int i,float s,float e){
+        auto& axis=street.arms[i].road;
+        w.marking(axis.at(s),axis.at(e),.138f,district::amber);
+    };
+    stripe(0,10.76f,16.6f);
+    stripe(0,19.36f,60.22f);
+    stripe(1,9.56f,48.24f);
+    stripe(2,11.91f,49.66f);
+    auto& south=street.arms[0].road;
+    district::hump(w,{south.at(17.98f),south.u},6.27f);
+    arrow(w,south.at(51,-1.62f),south.u,1,true,.92f);
+    arrow(w,south.at(56,-1.62f),south.u,0,true,.87f);
+    auto& mid=street.arms[1].road;
+    arrow(w,mid.at(15.3f,1.66f),-mid.u,-1,true,.92f);
+    w.marking(mid.at(48.1f),mid.at(48.1f,-3.11f),.314f,district::ivory);
+    auto& out=street.arms[3].road;
+    arrow(w,out.at(15.64f),out.u,0,true,.91f);
+    district::oneWay(w,{out.at(11.98f),out.u});
+    hotelApproach(w,street);
+}
+}

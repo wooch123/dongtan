@@ -2,6 +2,7 @@
 #include "district.hpp"
 #include "boulevard.hpp"
 #include "northshops.hpp"
+#include "hanbit.hpp"
 #include "estate.hpp"
 namespace village {
 void World::sidewalks(){
@@ -9,6 +10,7 @@ void World::sidewalks(){
     mobility::boulevard::Row shops(*this);
     mobility::boulevard::pave(*this);
     mobility::northshops::paint(*this);
+    mobility::hanbit::pave(*this);
     const V E{1,0},N{0,1};
     auto tiles=[&](V start,V direction,int count,int width,bool path,bool check=true){
         V u=direction.unit(),v=u.left();
@@ -147,9 +149,6 @@ void World::sidewalks(){
 }
 
 void World::speedLimits(){
-    mobility::boulevard::Row shops(*this);
-    mobility::boulevard::pave(*this);
-    mobility::northshops::paint(*this);
     const V E{1,0},N{0,1};
     // Oval speed stencils, stretched along each lane for recognition at eye level.
     auto limit=[&](V p,V u){

@@ -5,6 +5,7 @@
 #include "culture.hpp"
 #include "boulevard.hpp"
 #include "northshops.hpp"
+#include "hanbit.hpp"
 
 namespace village::mobility::frontage {
 inline bool inspect(const World& w,bool vehicle){
@@ -13,6 +14,7 @@ inline bool inspect(const World& w,bool vehicle){
     ok&=culture::inspect(w);
     ok&=boulevard::inspect(w);
     ok&=northshops::inspect(w);
+    ok&=hanbit::inspect(w);
     market::Lane lane(w);
     if(lane.active){
         auto zebra=lane.walk();
