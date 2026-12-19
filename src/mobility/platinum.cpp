@@ -1,0 +1,363 @@
+#include "platinum.hpp"
+#include "parking_sign.hpp"
+
+namespace village::mobility::platinum {
+V Site::gate(float d,float side)const{
+    return at(centre+side+.061f*max(0.f,d),north+d);
+}
+float Site::drop(V p)const{
+    if(z(p)<north-1||z(p)>north+5.7f)return .122f;
+    return .008f+.114f*clamp((fabsf(x(p)-centre)-half-.257f)/.76f,0.f,1.f);
+}
+namespace {
+constexpr Paint granite{0x484c53,Granite},charcoal{0x2d3038,Granite},sand{0xaba195,Granite},
+        tile{0xa89e97,BrickGrey},trim{0x88878a,Steel},black{0x24262b,Metal},white{0xf4f0ea,Metal},
+        red{0xd14731,Metal},gold{0xe7b542,Metal},glass{0x41545b,Glass},dark{0x15161a,Plain};
+constexpr float chamfer=4.37f,curve=9.37f;
+// The elevation grid would otherwise leave a large step between
+// the paving and the foot of the west lobby. Blend over the setback.
+void grade(World& w,const Site& s){
+    auto gain=[&](V p){
+        float x=s.x(p),z=s.z(p);
+        float d=min(min((x+39.6f)/11.8f,(39.3f-x)/11.4f),min((z+40.6f)/12,(25.28f-z)/7.73f));
+        d=clamp(d,0.f,1.f);
+        return d*d*(3-2*d);
+    };
+    const float y=w.ground(s.axis.p);
+    auto level=[&](int x,int z)->float&{return w.terrain[641*(320+z/2)+320+x/2];};
+    int x0=int(s.axis.p.x/2)*2,z0=int(s.axis.p.z/2)*2;
+    for(int x=x0-58;x<=x0+58;x+=2)for(int z=z0-58;z<=z0+58;z+=2){
+        V p{float(x),float(z)};
+        float h=y+.012f*s.x(p)-.009f*s.z(p);
+        level(x,z)+=(h-level(x,z))*gain(p);
+    }
+    for(auto& [key,b]:w.batches){
+        if(b.detail||fabsf(b.center.x-s.axis.p.x)>100||fabsf(b.center.z-s.axis.p.z)>100)continue;
+        for(auto& a:b.vert){
+            if((a.color>>24)!=Ground)continue;
+            int x=int(a.p.x),z=int(a.p.z);
+            if(abs(x-x0)>60||abs(z-z0)>60)continue;
+            a.p.y=level(x,z);
+            a.n=P{level(x-2,z)-level(x+2,z),4,level(x,z-2)-level(x,z+2)}.unit();
+        }
+    }
+}
+}
+void pave(World& w){
+    if(!w.localBuildings)return;
+    Site s(w.find(70));
+    grade(w,s);
+    constexpr float scale=maskN/1280.f;
+    int cx=int((s.axis.p.x+640)*scale),cz=int((s.axis.p.z+640)*scale);
+    for(int j=cz-174;j<=cz+174;j++)for(int i=cx-174;i<=cx+174;i++){
+        V p{(i+.5f)/scale-640,(j+.5f)/scale-640};
+        float x=s.x(p),z=s.z(p);
+        if(x< -36.15f||x>35.2f||z< -36.96f||z>24.35f)continue;
+        auto& px=w.mask[j*maskN+i];
+        if(x<west+3||x>east-2||z<south+3||z>s.north-.18f||
+           (fabsf(x-southDoor)<4.49f&&z<south+5.92f))px.path=255;
+        float d=z-s.north;
+        if(d<-.11f||d>4.44f||fabsf(x-centre)>half+.66f)continue;
+        float span=half-fabsf(x-centre-.061f*d);
+        px.asphalt=max(px.asphalt,uint8_t(255*clamp(.5f+span*scale,0.f,1.f)));
+    }
+}
+namespace {
+struct Base {
+    World& w;
+    const Site& s;
+    float y,bottom,top;
+    V u,v;
+    Base(World& w,const Site& s,float grade,float base):w(w),s(s),y(grade),
+        bottom(base),top(y+3.65f+3*2.91f),u(s.axis.u),v(u.left()){}
+    void floor(Axis a,float start,float end,float lo,float hi,Paint mat,float lift){
+        for(float x=start;x<end;x+=.71f){
+            float r=min(end,x+.71f);
+            w.select(a.at(x,lo),1);
+            for(float z=lo;z<hi;z+=.71f){
+                float b=min(z+.71f,hi);
+                auto pt=[&](float i,float j){V p=a.at(i,j);return P{p,w.ground(p)+lift};};
+                w.quad(pt(x,z),pt(r,z),pt(r,b),pt(x,b),mat,r-x,b-z,x,z);
+            }
+        }
+    }
+    // Build the mass that supports the residential tower. The outer
+    // wall runs counter-clockwise. Storefront tenants belong to places.
+    void wall(V a,V b,bool rounded=false){
+        V p=(a+b)*.5f;
+        float span=(b-a).len();
+        V along=(b-a).unit(),out=-along.left();
+        w.select(p);
+        w.block(a,b,.072f);
+        w.face(p,along,span,bottom,top-bottom,rounded?Paint{0xeeedea,Cladding}:Paint{0x925f54,Granite});
+        w.tri({a,top},{b,top},{s.axis.p,top},{0x676560,Deck});
+        int count=max(1,int(span/3.65f+.5f));
+        float d=span/count;
+        for(int n=0;n<4;n++){
+            float low=y+(n?3.65f+(n-1)*2.91f:0);
+            float high=n?2.91f:3.65f;
+            w.box(p+out*.057f,along,span+.017f,.147f,low-.06f,.189f,granite);
+            if(rounded&&n==0){
+                w.box(p+out*.162f,along,span+.054f,.187f,low+2.49f,.667f,{0xd65f75,Cloth});
+                w.box(p+out*.211f,along,span+.136f,.532f,low+2.42f,.134f,{0xdc7788,Cloth});
+            }
+            if(n==0)w.box(p+out*.094f,along,span+.037f,.228f,low+3.19f,.406f,granite);
+            for(int i=0;i<count;i++){
+                V m=a+along*(d*(i+.5f));
+                float h=high-(n?1.12f:.51f),l=low+(n?.38f:.028f);
+                w.box(m+out*.058f,along,d-(rounded?.061f:.215f),.105f,l,h,
+                      rounded?Paint{0x638190,Glass}:glass);
+                w.box(m+out*.124f,along,.045f,.071f,l,h,trim);
+                w.box(m+out*.127f,along,d-.1f,.05f,l+.72f*h,.052f,trim);
+                if(!n){
+                    w.box(m+out*.12f,along,d-.16f,.096f,l,.156f,granite);
+                    if(!rounded&&i%3==1){
+                        for(float side:{-1.f,1.f}){
+                            V jamb=m+along*(1.01f*side);
+                            w.box(jamb+out*.149f,along,.082f,.081f,l,2.54f,trim);
+                            w.box(m+out*.201f+along*(side*.107f),along,.041f,.05f,l+.79f,.71f,trim);
+                        }
+                        w.box(m+out*.143f,along,2.23f,.116f,l+2.49f,.131f,trim);
+                        w.box(m+out*.236f,along,2.26f,.406f,l,.11f,sand);
+                    }
+                }
+            }
+        }
+        w.box(p+out*.087f,along,span+.044f,.266f,top-.119f,.64f,
+              rounded?Paint{0xf0efec,Cladding}:Paint{0x80594e,Granite});
+        w.box(p+out*.092f,along,span+.044f,.296f,top+.48f,.08f,trim);
+        // Recess the planting behind the parapet along the street faces.
+        if(dot(out,v)<.1f){
+            for(int j=0;j<int(span/.83f);j++){
+                V q=a+along*((j+.5f)*.83f)-out*.81f;
+                float height=.54f+.068f*((3*j+count)%6);
+                w.oval({q,top+.37f},.72f,height,.657f,{j%3?0x446330u:0x4d6a35u,Sprig},7,4);
+            }
+        }
+    }
+    void projectName(V p,V along,float top,float size){
+        int i=0;
+        for(wchar_t c:std::wstring_view(L"쌍용플래티넘")){
+            parking_sign::Letter{w,p+along*((i-2.5f)*size*1.085f),along,top,size,white}.glyph(c);
+            ++i;
+        }
+    }
+    void lintel(V p,V along,float width,float h,bool curved=false){
+        V out=-along.left();
+        w.select(p);
+        w.box(p,along,width,.38f,h,top-h,{0x81594f,Granite});
+        for(float lvl=h+.46f;lvl+1.86f<top;lvl+=2.91f){
+            w.box(p+out*.219f,along,width-.42f,.1f,lvl,1.86f,glass);
+            for(float offset=-width*.5f+1.16f;offset<width*.47f;offset+=1.23f)
+                w.box(p+along*offset+out*.278f,along,.052f,.052f,lvl,1.86f,trim);
+        }
+        w.box(p+out*.135f,along,width+.04f,.252f,top-.119f,.64f,{0x80594e,Granite});
+        w.box(p+out*.172f,along,width+.04f,.289f,top+.48f,.08f,trim);
+        w.tri({p-along*(width*.5f),top},{p+along*(width*.5f),top},{s.axis.p,top},{0x676560,Deck});
+        w.box(p+out*.216f,along,width,.165f,h-.18f,.847f,curved?granite:sand);
+        if(curved){
+            projectName(p+out*.306f,along,h+.531f,.522f);
+            return;
+        }
+        int i=0;
+        for(wchar_t c:std::wstring_view(L"PLATINUM")){
+            parking_sign::Letter{w,p+out*.309f+along*((i-3.5f)*.438f),along,h+.475f,.389f,charcoal}.glyph(c);
+            ++i;
+        }
+    }
+    // Two separate pedestrians' approaches. The west side has a short
+    // flight of steps with a sloping side path and stainless rails.
+    void lobby(V p,V along,bool steps){
+        V out=-along.left();
+        auto at=[&](float x,float d){return p+along*x+out*d;};
+        float width=steps?7.72f:8.98f,depth=steps?1.62f:5.71f;
+        V back=at(0,-depth);
+        float base=w.ground(p),h=y+(steps?3.77f:4.53f);
+        lintel(p,along,width,h);
+        w.box(back,along,width,.19f,bottom,h-bottom,steps?glass:dark);
+        w.block(at(-width*.5f,-depth),at(width*.5f,-depth),.11f);
+        for(float side:{-1.f,1.f}){
+            float x=side*(width*.5f-.092f);
+            w.box(at(x,-depth*.5f),out,depth,.20f,bottom,h-bottom,charcoal);
+            w.block(at(x,-depth),at(x,0),.13f);
+            w.box(at(x,.041f),along,.39f,.542f,bottom,h-bottom,granite);
+            V door=at(side*1.12f,.15f-depth);
+            w.box(door,along,2.19f,.082f,base+.08f,2.91f,glass);
+            for(float d:{-.98f,.98f})w.box(door+along*d+out*.069f,along,.051f,.072f,base+.07f,2.92f,trim);
+            w.box(door+out*.073f,along,2.13f,.048f,base+1.24f,.067f,sand);
+            w.box(door+out*.077f,along,2.13f,.056f,base+2.59f,.066f,trim);
+        }
+        w.box(at(0,-depth*.5f),along,width,depth,h-.084f,.21f,sand);
+        for(float x:{-2.6f,0.f,2.6f})w.box(at(x,-depth*.46f),along,.54f,.19f,h-.122f,.044f,{0xfff4dd,Bulb});
+        floor({p,along},-width*.5f,width*.5f,-(steps?3.11f:2.91f),depth,tile,.033f);
+        if(!steps)return;
+        w.box(at(0,.248f),along,width,.14f,h+1.07f,.697f,{0x785147,Granite});
+        projectName(at(0,.328f),along,h+1.63f,.41f);
+        for(int n=0;n<4;n++)
+            w.box(at(.78f,.35f*n-.194f),along,5.45f,.352f,base-.48f,.76f-n*.069f,sand);
+        w.box(at(.78f,-.91f),along,5.45f,1.05f,base-.48f,.76f,sand);
+        for(float x:{-3.42f,-2.11f}){
+            auto a=at(x,-.42f),b=at(x,2.74f);
+            for(int i=0;i<=4;i++){
+                V q=a+(b-a)*(i*.25f);
+                float low=base+.28f-i*.07f;
+                w.pole({q,low-.28f},{q,low+.81f},.03f,black,6);
+            }
+            for(float t:{.46f,.8f})
+                w.pole({a,base+.28f+t},{b,base+t},.033f,trim,6);
+            w.block(a,b,.037f);
+        }
+        w.quad({at(-3.42f,-.42f),base+.28f},{at(-2.11f,-.42f),base+.28f},
+               {at(-2.11f,2.74f),base+.012f},{at(-3.42f,2.74f),base+.012f},sand);
+    }
+    void edge(V a,V b){
+        auto p=(a+b)*.5f;
+        w.select(p,1);
+        auto at=[&](V q,float h){return P{q,w.ground(q)+h};};
+        int n=int(ceilf((b-a).len()/1.67f));
+        for(int j=0;j<=n;j++){
+            V q=a+(b-a)*(float(j)/n);
+            w.pole(at(q,0),at(q,.871f),.041f,trim,7);
+        }
+        for(float h:{.241f,.537f,.819f})w.pole(at(a,h),at(b,h),.026f,trim,6);
+        w.block(a,b,.048f);
+    }
+    void portal(){
+        float h=y+5.91f;
+        auto at=[&](float x,float d){return s.gate(d,x);};
+        V middle=at(0,0);
+        float base=w.ground(middle);
+        lintel(middle,-u,half*2+1.68f,h,true);
+        // The cross street ends at this curb return. A side island
+        // separates outbound traffic from the eastbound approach.
+        w.box(at(0,-6.39f),u,half*2,.11f,bottom,h-bottom,dark);
+        w.box(at(0,-3.18f),u,half*2,6.43f,h-.15f,.193f,granite);
+        w.block(at(-half,0),at(half,0),.07f);
+        for(float side:{-1.f,1.f}){
+            V pier=at(side*(half+.42f),0);
+            w.box(pier,u,.84f,.87f,bottom,h-bottom+.62f,charcoal);
+            w.solid(pier,u,.84f,.87f);
+            w.box(pier+v*.448f,u,.124f,.086f,base+3.1f,.479f,trim);
+            w.box(pier+v*.503f,u,.099f,.045f,base+3.13f,.416f,{0xe3e1d0,Bulb});
+            V p=at(side*half,-3.16f);
+            w.box(p,u,.154f,6.4f,bottom,h-bottom,granite);
+            for(float z:{-.97f,-3.5f,-5.81f})
+                w.box(at(side*1.89f,z),u,1.11f,.15f,h-.196f,.052f,{0xd2d3c6,Bulb});
+            // Two partly staggered arms. The interior stays out of
+            // bounds at the building perimeter, even in preview tools.
+            float d=side<0?-.74f:-1.83f;
+            V basePost=at(side*.31f,d);
+            w.box(basePost,u,.356f,.481f,base+.041f,1.187f,white);
+            w.box(basePost,u,.374f,.526f,base+1.196f,.107f,black);
+            w.box(basePost+v*.249f,u,.229f,.032f,base+.786f,.26f,black);
+            for(int i=0;i<11;i++){
+                V p=at(side*(.498f+.268f*(i+.5f)),d);
+                w.box(p,u,.268f,.079f,base+.91f,.102f,i%2==1?red:white);
+            }
+            w.box(at(side*.66f,-2.72f),u,.093f,.117f,base+.126f,1.65f,trim);
+            w.box(at(side*.66f,-2.72f),u,.176f,.279f,base+1.752f,.154f,black);
+        }
+        w.box(at(0,-2.5f),u,1.13f,4.75f,base-.347f,.524f,granite);
+        for(int i=0;i<14;i++)for(float side:{-1.f,1.f})
+            w.box(at(.556f*side,-.28f-i*.333f),u,.061f,.331f,base-.06f,.239f,i%2?black:gold);
+        w.box(at(0,.03f),u,half*2,.17f,base+.016f,.02f,black);
+        for(int j=0;j<52;j++)
+            w.box(at(.14f*(j-25.5f),.04f),u,.055f,.17f,base+.036f,.008f,trim);
+        // Photo shows three bollards and a freestanding blue notice.
+        for(auto xd:{V{0,.44f},V{0,1.19f},V{3.56f,2.67f}}){
+            V p=at(xd.x,xd.z);float g=w.ground(p);
+            w.pole({p,g},{p,g+.69f},.048f,red,8);
+            for(float t:{.47f,.58f})w.pole({p,g+t},{p,g+t+.046f},.051f,white,8);
+            w.block(p,p,.051f);
+        }
+        V sign=at(3.58f,1.52f),postDir=(u*.19f+v).unit();
+        Paint blue{0x204187,Metal};
+        float gy=w.ground(sign);
+        for(float d:{-.645f,.645f}){
+            V q=sign+postDir*d;
+            w.pole({q,w.ground(q)},{q,gy+1.42f},.028f,blue);
+        }
+        w.box(sign,postDir,1.382f,.065f,gy+.61f,.819f,blue);
+        w.box(sign,postDir,1.282f,.074f,gy+.681f,.527f,white);
+        parking_sign::Letter{w,sign+postDir.left()*.044f-postDir*.433f,-postDir,
+                             gy+1.091f,.325f,blue}.glyph(L'P');
+        w.block(sign-postDir*.645f,sign+postDir*.645f,.043f);
+        for(float side:{-1.f,1.f}){
+            V prior=at(side*3.2f,.52f);
+            for(int j=1;j<=13;j++){
+                float f=j/13.f;
+                float x=side<0?-3.2f-2.08f*f*f:3.2f+.68f*f;
+                V q=at(x,.52f+f*(side<0?2.15f:3.95f));
+                w.marking(prior,q,.115f,district::amber);
+                prior=q;
+            }
+        }
+        edge(at(-3.91f,.54f),at(-4.21f,2.35f));
+        edge(at(-4.21f,2.35f),at(-6.73f,2.67f));
+    }
+    void envelope(){
+        auto p=[&](float x,float z){return s.at(x,z);};
+        // Follow the two cut corners instead of closing the intersection
+        // with a square plinth. The south-east end is a rounded drum.
+        float back=s.north;
+        // Keep starting positions out of the overhang beyond the
+        // tower footprint without sealing either pedestrian recess.
+        auto inside=[&](float l,float r,float a,float b){
+            w.interiors.push_back({p((l+r)*.5f,(a+b)*.5f),u,(r-l)*.5f,(b-a)*.5f});
+        };
+        inside(west+1.62f,east-curve,south+5.71f,back-1.1f);
+        inside(west,west+2,south+chamfer,westDoor-3.86f);
+        inside(west,west+2,westDoor+3.86f,back-2.52f);
+        inside(west+2.52f,east-3.13f,back-2,back);
+        inside(west+chamfer,southDoor-4.49f,south,south+6.5f);
+        inside(southDoor+4.49f,east-curve,south,south+6.5f);
+        inside(east-curve,east,south+curve,back-3.13f);
+        for(int i=0;i<12;i++){
+            float l=curve*i/12,r=curve*(i+1)/12;
+            float z=south+curve-sqrtf(max(0.f,curve*curve-r*r));
+            if(i<11)inside(east-curve+l,east-curve+r,z,south+curve);
+        }
+        wall(p(west,back-2.52f),p(west,westDoor+3.86f));
+        lobby(p(west,westDoor),-v,true);
+        wall(p(west,westDoor-3.86f),p(west,south+chamfer));
+        wall(p(west,south+chamfer),p(west+chamfer,south));
+        wall(p(west+chamfer,south),p(southDoor-4.49f,south));
+        lobby(p(southDoor,south),u,false);
+        wall(p(southDoor+4.49f,south),p(east-curve,south));
+        auto turn=[&](int j){
+            float t=pi*j/20;
+            return p(east-curve+curve*sinf(t),south+curve-curve*cosf(t));
+        };
+        for(int i=0;i<10;i++)wall(turn(i),turn(i+1),true);
+        wall(p(east,south+curve),p(east,back-3.13f));
+        wall(p(east,back-3.13f),p(east-3.13f,back));
+        wall(p(east-3.13f,back),p(centre+half+.84f,back));
+        portal();
+        wall(p(centre-half-.84f,back),p(west+2.52f,back));
+        wall(p(west+2.52f,back),p(west,back-2.52f));
+        floor(s.axis,west-3.51f,west+1.15f,south+chamfer,back+.52f,tile,.015f);
+        floor(s.axis,-33.44f,32.59f,-35.64f,south+.93f,tile,.016f);
+        floor(s.axis,east-.37f,33.88f,south+.93f,back+1.56f,tile,.016f);
+        floor(s.axis,west-3.51f,west+chamfer,south+.93f,south+chamfer,tile,.015f);
+        floor(s.axis,east-curve,east-.37f,south+.93f,south+curve,tile,.015f);
+        floor(s.axis,centre+half+.52f,28,back+.04f,back+2.16f,tile,.019f);
+        floor(s.axis,west-2.45f,centre-half-.72f,back+.52f,back+2.16f,tile,.019f);
+        floor(s.axis,west+1.15f,centre-half-.72f,back+.05f,back+.52f,tile,.019f);
+        auto saved=w.rng;
+        for(float x:{-20.f,-12.f,-4.f,4.f,12.f,20.f}){
+            // A planted strip and stainless rail separate the main road
+            // from the broad south walk. Keep both corner landings free.
+            V a=p(x-3.78f,-35.99f),b=p(x+3.78f,-35.99f);
+            w.select(a,1);
+            w.landscaping(a,b,.568f,.65f,true);
+            edge(a,b);
+        }
+        w.rng=saved;
+    }
+};
+}
+void build(World& w,const Feature& f,float y,float base){
+    Site s(f);
+    Base(w,s,y,base).envelope();
+}
+}

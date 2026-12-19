@@ -43,6 +43,31 @@ struct Letter {
             line(2,7.56f,2,9.4f);break;
         case L'전':jieut(.62f,1.1f,4.86f,4.44f);line(5.34f,3.22f,8.13f,3.22f);
             line(8.13f,.3f,8.13f,6.62f);line(2,6.95f,2,9.38f);line(2,9.38f,8.51f,9.38f);break;
+        case L'쌍':
+            for(float x:{1.77f,4.47f}){
+                line(x,.76f,x-.22f,3.04f);line(x-.22f,3.04f,x-1.38f,5.27f);
+                line(x-.12f,2.85f,x+1.2f,5.03f);
+            }
+            vowel(5.7f);ring(5,8,3.05f,1.62f);break;
+        case L'플':
+            for(float y:{.49f,3.07f})line(1.58f,y,8.42f,y);
+            for(float x:{3.12f,6.88f})line(x,.5f,x,3.07f);
+            line(.47f,4.62f,9.53f,4.62f);
+            for(float y:{6.17f,7.85f,9.53f})line(1.85f,y,8.15f,y);
+            line(8.15f,6.17f,8.15f,7.85f);line(1.85f,7.85f,1.85f,9.53f);break;
+        case L'래':
+            for(float y:{1.41f,4.73f,8.06f})line(.56f,y,4.19f,y);
+            line(4.19f,1.41f,4.19f,4.73f);line(.56f,4.73f,.56f,8.06f);
+            line(6.23f,.76f,6.23f,9.04f);line(6.23f,4.39f,8.92f,4.39f);
+            line(8.92f,.39f,8.92f,9.61f);break;
+        case L'티':
+            for(float y:{1.28f,4.69f,8.12f})line(1.03f,y,5.67f,y);
+            line(1.03f,1.28f,1.03f,8.12f);line(8.52f,.42f,8.52f,9.58f);break;
+        case L'넘':
+            line(.85f,.76f,.85f,4.45f);line(.85f,4.45f,5.43f,4.45f);
+            line(5.34f,2.47f,8.14f,2.47f);line(8.14f,.32f,8.14f,5.01f);
+            for(float y:{6.28f,9.44f})line(1.86f,y,8.09f,y);
+            for(float x:{1.86f,8.09f})line(x,6.28f,x,9.44f);break;
         case L'다':line(1,1,5.4f,1);line(1,1,1,8);line(1,8,5.5f,8);vowel(9.6f);break;
         case L'은':ring(5,2.2f,2.94f,1.68f);line(.6f,5.45f,9.4f,5.45f);line(2,7,2,9.4f);line(2,9.4f,8.6f,9.4f);break;
         case L'공':line(1.7f,.6f,8,.6f);line(8,.6f,7.8f,3.4f);line(4.5f,2.3f,4.5f,4.7f);
@@ -63,6 +88,13 @@ struct Letter {
         case L'2':line(2,2.3f,3,1);line(3,1,7,1);line(7,1,8,3.7f);line(8,3.7f,2,9);line(2,9,8,9);break;
         case L'.':line(4.5f,8.9f,5.5f,8.9f);break;
         case L'4':line(7,1,1,6.5f);line(1,6.5f,8.85f,6.5f);line(7,1,7,9.45f);break;
+        case L'L':line(2,1,2,9);line(2,9,8,9);break;
+        case L'A':line(1,9,5,1);line(5,1,9,9);line(3,6,7,6);break;
+        case L'T':line(1,1,9,1);line(5,1,5,9);break;
+        case L'I':line(3,1,7,1);line(5,1,5,9);line(3,9,7,9);break;
+        case L'N':line(2,9,2,1);line(2,1,8,9);line(8,9,8,1);break;
+        case L'U':line(2,1,2,7.6f);line(2,7.6f,3.6f,9);line(3.6f,9,6.4f,9);
+            line(6.4f,9,8,7.6f);line(8,7.6f,8,1);break;
         case L'M':line(1,9,1,1);line(1,1,5,6);line(5,6,9,1);line(9,1,9,9);break;
         case L'P':line(2,9,2,1);line(2,1,7,1);line(7,1,8,2);line(8,2,8,4.5f);line(8,4.5f,7,5.5f);line(7,5.5f,2,5.5f);break;
         }

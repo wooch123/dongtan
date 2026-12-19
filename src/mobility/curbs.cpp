@@ -7,6 +7,8 @@
 #include "hanbit.hpp"
 #include "hanbitlot.hpp"
 #include "hanbitarch.hpp"
+#include "platinum.hpp"
+#include <optional>
 
 namespace village::mobility {
 void curbs(World& w){
@@ -16,6 +18,8 @@ void curbs(World& w){
     hanbit::Street northLot(w);
     hanbitlot::Site surface(w);
     hanbitarch::Entry vault(w);
+    std::optional<platinum::Site> pl;
+    if(w.localBuildings)pl.emplace(w.find(70));
     vector<Entrance> gates;
     for(int id:entries)gates.push_back(entrance(w,id));
     // Split at slab joints, not every texture repeat. The upper bevel follows
@@ -63,6 +67,7 @@ void curbs(World& w){
             hp=min(hp,levels::apron(p));hq=min(hq,levels::apron(q));
             if(plaza){hp=min(hp,northshops::lip(north,p));hq=min(hq,northshops::lip(north,q));}
             if(axis){hp=min(hp,northLot.lip(p,f.id));hq=min(hq,northLot.lip(q,f.id));}
+            if(f.id==1582&&pl){hp=min(hp,pl->drop(p));hq=min(hq,pl->drop(q));}
             if(arch){
                 auto ramp=[&](V point){
                     float d=vault.along(point);
