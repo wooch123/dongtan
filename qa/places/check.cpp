@@ -1249,6 +1249,16 @@ int main(int argc,char** argv){
     int rows[2]={};
     const auto& road=world.find(1081).pts;
     V start=road[road.size()-2],axis=(road.back()-start).unit();
+    V zebra=road.back()-axis*13.92f;
+    for(float x:{-1.26f,0.f,1.26f})for(float side:{-1.f,1.f}){
+        V step=axis.left()*side;
+        V p=zebra+axis*x-step*5.45f;
+        for(int j=0;j<109;++j){
+            V q=p+step*.1f;
+            check(world.validSpawn(q)&&(world.step(p,q-p)-q).len()<.003f,"west market crossing");
+            p=q;
+        }
+    }
     for(const auto& [key,b]:world.batches)if(b.detail==1){
         for(size_t i=0;i+3<b.vert.size();i++){
             auto& a=b.vert[i];

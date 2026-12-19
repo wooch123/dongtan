@@ -106,9 +106,12 @@ static void bush(World& w,V p,float height,int count){
 namespace {
 struct PlantingClearance {
     const Feature *roads[3];
-    V star{},along{};
+    V star{},along{},crossing{},axis{};
     float half=0,reach=0;
     explicit PlantingClearance(const World& w):roads{&w.find(1274),&w.find(1269),&w.find(1476)}{
+        const auto& market=w.find(1081).pts;
+        axis=(market.back()-market[market.size()-2]).unit();
+        crossing=market.back()-axis*13.92f;
         if(!w.localBuildings)return;
         const auto& f=w.find(2);
         if(f.name!="92-7"||f.pts.empty())return;
@@ -181,6 +184,13 @@ void World::landscaping(V a,V b,float spacing,float height,bool hedge){
                     }
                 }
                 if(nearStop(p))continue;
+            }
+            // The Banseok-ro row used to run straight across the west
+            // zebra. Keep the same height and colour draws for later trees.
+            if(fabsf(dot(p-clearance.crossing,clearance.axis))<3.1f&&
+               fabsf(cross(p-clearance.crossing,clearance.axis))<5.85f){
+                rng.discard(2);
+                continue;
             }
             tree(p,height*rand(.85f,1.16f),false,p.len()>432);
             if(pixel(p).path>0){
