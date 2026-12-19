@@ -89,8 +89,18 @@ void table(Survey& out,const char* path,size_t columns,F accept){
 
 Survey readSurvey(){
     Survey data;
+    // Keep the seven existing captions in 497..503 even if tenant rows
+    // are appended. Their art IDs are independent of directory sorting.
+    constexpr int firstCaption=497;
+    static_assert(firstCaption+std::size(streetNames)==legacyLabels);
+    auto captions=[&]{
+        if(data.labels.size()!=firstCaption)return;
+        data.streetText=firstCaption;
+        for(auto name:streetNames)data.labels.emplace_back(name);
+    };
     auto add=[&](const string& text){
-        if(data.labels.size()>=labelCount){++data.rejected;return -1;}
+        captions();
+        if(data.labels.size()>=labelCount)return -1;
         data.labels.push_back(text);
         return int(data.labels.size()-1);
     };
@@ -109,6 +119,7 @@ Survey readSurvey(){
             b.retail<0||b.base<b.retail||b.base>b.levels||data.blocks.count(r[0]))return false;
         b.title=add(r[2]=="-"||r[2].find("입점")!=string::npos?r[1]:r[2]);
         b.address=add(r[1]);
+        if(b.address<0)return false;
         data.blocks.emplace(r[0],std::move(b));
         return true;
     });
@@ -140,14 +151,15 @@ Survey readSurvey(){
         };
         if(r[3]!="-"&&r[3].find('/')==string::npos&&fits())caption+="  "+r[3];
         shop.label=add(caption);
+        if(shop.label<0)return false;
         b.directory.push_back(shop);
         return true;
     });
     for(auto& [key,b]:data.blocks)
         std::stable_sort(b.directory.begin(),b.directory.end(),
             [](auto& a,auto& b){return a.floor>b.floor;});
-    data.streetText=int(data.labels.size());
-    for(auto name:streetNames)add(name);
+    captions();
+    if(data.streetText<0)++data.rejected;
     return data;
 }
 
