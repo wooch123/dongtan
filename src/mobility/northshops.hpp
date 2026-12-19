@@ -5,9 +5,19 @@ namespace village::mobility::northshops {
 // Distance along Dongtan JungSimsangga 2-gil, west to east.
 // Cross sections are fitted between the two surveyed corner radii.
 struct Section { float s,centre,half; };
+// These are the exterior parts of the drives. Normally the outer
+// wall is still closed until the entrance survey for that facade lands.
+struct Cut {
+    int id;
+    float s,side,half,depth;
+    bool contains(float x,float sign,float margin=0)const{
+        return sign==side&&fabsf(x-s)<half+margin;
+    }
+};
 struct Lane {
     district::Axis base;
-    explicit Lane(const World& w):base(district::line(w.find(1082).pts.front(),w.find(1082).pts[1])){}
+    vector<Cut> cuts;
+    explicit Lane(const World&);
     float along(V p)const{return dot(p-base.p,base.u);}
     float across(V p)const{return dot(p-base.p,base.u.left());}
     Section section(float s)const;
@@ -23,5 +33,6 @@ inline constexpr Crossing crossings[]={{15.65f,1.92f},{92.46f,3.28f},{153.4f,1.9
 float lip(const Lane&,V p);
 void fit(World&);
 void paint(World&);
+void thresholds(World&,const Lane&);
 void bays(World&);
 }

@@ -164,3 +164,34 @@
 - 2026년 6월 네이버 거리뷰 [북쪽 꺾이는 지점](https://map.naver.com/p?p=Jdjou_CROoa_X1Lm-n6eRA,164,6,82,Float), [주차장 정면](https://map.naver.com/p?p=LJZ3llQkxD1oqh5uNyQlDw,-156,-5,59,Float), [길 건너](https://map.naver.com/p?p=Wb9K2-tQMhyQyDkd6G9N0g,-132,15,79,Float)에서 검은 기둥 사이 차량 출입구와 안쪽 중앙 분리대, 양쪽 차단기, 입구의 요금 안내판과 탄력봉, 굽은 노란 경계를 확인했다. 북쪽의 자동 배치 보행 출입문을 걷어냈다. 안쪽은 주거 건물 경계에서 이동이 멈춘다.
 - [서쪽 보행 입구](https://map.naver.com/p?p=98cvLxreqgRDow2K4ICVVQ,113,-7,80,Float)에는 계단, 손잡이를 갖춘 옆 경사로와 유리문이 보인다. [8월 남쪽 보행 입구](https://map.naver.com/p?p=SWNRHnZtBYDD-mFdZAXFyQ,18,19,78,Float)는 어두운 벽 안쪽으로 들어간다. 두 입구 위에 PLATINUM 글자가 있다. 보행 통로와 자동차 진입로를 분리했다.
 - [남서쪽](https://map.naver.com/p?p=EJUKRO5v8KxGo23ebZ56Ww,57,23,80,Float)에는 모서리를 자른 벽, [남동쪽](https://map.naver.com/p?p=nUAau-YPEuNY5LlXzYBL8A,-41,21,75,Float)과 [동쪽](https://map.naver.com/p?p=DKJVnkN3axiBLgjLvYYNGA,-87,20,80,Float)에는 둥근 벽과 띠창이 있다. 타워와 도로 사이 빈 땅에 하부 구조와 포장, 보행 통로, 난간을 배치했다. 현장 사진과 원본 지도에서 보이는 도로 폭을 기준으로 경사로 길이, 개구 폭, 모서리 반경을 추정했다. 실측도와 지하 내부는 확인하지 못했다.
+
+## 동탄중심상가2길의 아홉 진입부
+
+네이버 거리뷰의 2026년 6월 촬영분과 카카오맵 로드뷰의 2026년 9월 촬영분을 대조했다. 건물번호는 원본의 외곽선과 매장을 연결하는 데 썼다. 도로 쪽 입구가 어느 건물의 정면에 있는지와 지하 주차장 내부가 어느 건물 소유인지는 구분했다. 면별 호수나 내부 차로, 지하 연결은 이번 외부 조사로 확정할 수 없다.
+
+| 보도에서 바라본 위치 | 관찰한 차이와 적용 범위 |
+|---|---|
+| 아이프라자·리더스프라자 | [네이버 남서쪽](https://map.naver.com/p?p=YS5mz027RySG685UCSc1Vw,-28,-7,74,Float)과 [카카오 정면](https://map.kakao.com/?panoid=1214773826&pan=27&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)에서 서로 다른 차로가 나란히 보인다. 동쪽은 [횟집 옆](https://map.naver.com/p?p=YS5mz027RySG685UCSc1Vw,25,-8,44,Float)이고 서쪽은 [주차 안내판 아래](https://map.kakao.com/?panoid=1214773823&pan=27&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)다. 서쪽에 겹치던 주차 구획과 정산기를 조정하고 두 개의 낮은 연석을 나눴다. |
+| 리더스프라자·씨티플러스 사이 | [네이버 측면](https://map.naver.com/p?p=q-Vci1u5zH7OVklbCQSp-Q,-20,-8,70,Float)에서 나무 뒤로 좁은 틈이 있으며 [카카오 정면](https://map.kakao.com/?panoid=1214773836&pan=27&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)에서는 안쪽 차단기와 반사경, 검정·황색 경계가 보인다. 원본 두 건물 사이 틈에 주차 설비를 넣었다. |
+| 삼성파크뷰·수성프라자 | [네이버 정면](https://map.naver.com/p?p=XKvOg6du1qHfvik9fic77A,28,-10,48,Float)에서 수성프라자, 제한높이 2.3m 표기와 입출구, 한 쌍의 배수구를 읽었다. [서쪽에서 본 경사로](https://map.naver.com/p?p=qi4v6u3xTTeiMlz9WrgLLQ,73,-8,68,Float)와 [카카오 정면](https://map.kakao.com/?panoid=1214773851&pan=27&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)에서 왼쪽에 별도 내리막이 보여 양쪽 진입부의 바깥 포장과 연석을 분리했다. 왼쪽 경사로의 소유 주체는 미확인이다. |
+| 아인슈타인타워·로하스애비뉴 | [네이버 서쪽](https://map.naver.com/p?p=F7YWXuTPoY0ElpsV2joGUQ,-116,-8,70,Float)에서 점포 끝을 찾고 [카카오 남향](https://map.kakao.com/?panoid=1214773829&pan=207&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)에서 좌측 지하주차장 글자와 우측 차단기, 두 주차장 앞 노란 점선을 확인했다. 기존 노상 주차 열 끝을 당겼다. |
+| 씨엘호텔 부근·편의점 쪽 | [네이버 P 표기](https://map.naver.com/p?p=qi4v6u3xTTeiMlz9WrgLLQ,167,-8,63,Float), [옆 개구부](https://map.naver.com/p?p=SihS3m01TIJ0xXZvAf878A,-128,-8,58,Float)와 [카카오 남향](https://map.kakao.com/?panoid=1214773854&pan=207&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)에서 입구 둘과 작은 경계 단차, 포장 색의 차이를 확인했다. 촬영 월에 따라 간판이 바뀌어 주차장 명칭은 단정하지 않았다. |
+
+출입부 위치와 폭은 보도와 건물 외곽을 기준으로 추정했다. 차도에서 연석을 넘어 건물 앞으로 올라가는 구간을 검사한다. 아홉 곳 중 원래 건물 사이의 통로에는 고정 차단기를 배치했다. 건물 외벽과 맞닿는 여덟 곳은 외부 접근로까지 적용했다. 기존 양쪽 담당이 모두 확인한 29개 개구부 수에 더하지 않았다.
+
+### B의 건물 입면 대조에 쓸 값
+
+[보도 쪽 설계값](../../src/mobility/courts.cpp)이다. 원본 좌표는 포함하지 않았다. 끝점 번호는 원본 건물 꼭짓점 배열의 0 기준 색인이다. 중심 비율은 바로 전 꼭짓점에서 해당 끝점까지의 거리에 대한 비율이다. 너비는 보도와 맞닿는 모형의 폭이며 측량값이 아니다. 실제 출입문, 기둥이나 가로수와 겹치면 양쪽 중심과 너비를 함께 조정한다.
+
+| 원본 ID | 끝점 | 중심 비율 | 너비(m) | 거리 방향 |
+|---:|---:|---:|---:|---|
+| 116 | 4 | 0.845 | 5.48 | 남쪽 |
+| 108 | 3 | 0.127 | 4.36 | 남쪽 |
+| 94 | 3 | 0.866 | 4.13 | 남쪽 |
+| 92 | 4 | 0.205 | 6.59 | 남쪽 |
+| 80 | 5 | 0.150 | 5.02 | 북쪽 |
+| 78 | 2 | 0.873 | 3.85 | 북쪽 |
+| 93 | 1 | 0.139 | 4.72 | 북쪽 |
+| 85 | 1 | 0.867 | 4.29 | 북쪽 |
+
+씨티플러스와 리더스프라자 사이에서는 108번의 3번 꼭짓점과 103번의 2번 꼭짓점 사이로 진입한다. 별도의 벽 관통은 필요 없다. 내부가 보이는 위치에 가짜 매장 문이나 유리벽이 있으면 두 측벽의 점포 배치를 대조한다.
