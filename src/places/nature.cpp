@@ -1,6 +1,7 @@
 #include "../world.hpp"
 #include "portals.hpp"
 #include "../mobility/streets.hpp"
+#include "../mobility/mallramp.hpp"
 namespace village {
 // Each twig is anchored in the crown. Its orientation stays fixed while the viewer moves.
 static void spray(World& w,P a,P b,float width,Paint mat,float roll){
@@ -134,9 +135,12 @@ struct PlantingClearance {
 }
 void World::landscaping(V a,V b,float spacing,float height,bool hedge){
     const PlantingClearance clearance(*this);
+    const mobility::mallramp::Mouth mall(*this);
     V u=(b-a).unit();
     for(float s=0;s<(b-a).len();s+=spacing){
-        V p=a+u*s;if(clearance.reserved(p,hedge)||!clear(p,.57f))continue;
+        V p=a+u*s;
+        if(!hedge)p=mall.setback(p,false);
+        if(clearance.reserved(p,hedge)||!clear(p,.57f))continue;
         if(hedge&&clearance.starDrive(p))continue;
         if(hedge){select(p,1);bush(*this,p,height*rand(.84f,1.16f),27);roadMask(p,p,.43f,2,1.72f);}
         else{

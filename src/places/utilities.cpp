@@ -1,6 +1,7 @@
 #include "../world.hpp"
 #include "portals.hpp"
 #include "../mobility/streets.hpp"
+#include "../mobility/mallramp.hpp"
 namespace village {
 namespace {
 // Flat, recessed lenses keep the back of the signal dark. Both heads use the
@@ -119,7 +120,9 @@ void World::utilities(){
     signal({62,-4},{0,1},12,-7);signal({-183,18},{1,0},58,-7.7f);
     signal({-161,-2},{-1,0},14,-7.7f);signal({-183,-2},{0,1},13,-7.7f);
     const places::DriveStrip town(*this,18,places::Reveal::STown);
+    const mobility::mallramp::Mouth mall(*this);
     auto lamp=[&](V p,V v){
+        p=mall.setback(p,true);
         // Continue up the same row beyond the round column and its apron.
         if(town.covers(p,.5f)){
             V q=p+town.u*4.f; // Keep the relocated pit clear of the lamp base.
