@@ -1,4 +1,5 @@
 #include "survey.hpp"
+#include "streetwall.hpp"
 #include "south.hpp"
 #include "../buildings.hpp"
 #include <charconv>
@@ -145,6 +146,8 @@ Survey readSurvey(){
     for(auto& [key,b]:data.blocks)
         std::stable_sort(b.directory.begin(),b.directory.end(),
             [](auto& a,auto& b){return a.floor>b.floor;});
+    data.streetText=int(data.labels.size());
+    for(auto name:streetNames)add(name);
     return data;
 }
 

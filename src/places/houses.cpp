@@ -280,6 +280,14 @@ static void glaze(World& w,const Feature& f){
         if(!index&&label<0&&!lobby&&places::twinPortals(w,f,u,count)){
             return;
         }
+        if(w.localBuildings&&f.name.empty()&&(f.use==3101||f.use==19006)){
+            // Preserve existing piers, glass and approach decisions, without
+            // dressing the civic and telecommunications bays as restaurants.
+            places::mounted(w,q+v*.104f,u,bay-.16f,.27f,floor+3.14f,1.48f,
+                            {f.use==3101?0xc5cacdu:0x747d84u,Panels});
+            places::storefront(w,front,q,u,floor,-1,(params&~255u)|9u,0x65757d,false,0,false,false);
+            return;
+        }
         if(market){
             places::marketBay(w,*b,front,q,u,bay,floor,index,count,label==53,params);
             return;

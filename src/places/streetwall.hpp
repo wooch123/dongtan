@@ -2,8 +2,12 @@
 #include "elevations.hpp"
 
 namespace village::places {
-// Street appearances only. Never a parcel, tenant, entrance or access lookup.
-enum class Skin { Generic, Civic, Station, Parade, Blue, Zinc, Gallery, Screen };
+// Street appearances only. No parcel, entrance or access lookup.
+enum class Skin { Generic, Civic, Station, Parade, Blue, Zinc, Gallery, Screen,
+                  Court, WestShops, EastShops, BrickHouse, Sill, Noodles, Corner, Yellow,
+                  Steam, Slate, Pantry };
+// Visible lettering only, in an appended part of the existing small-label atlas.
+inline constexpr const char* streetNames[]={"Pancake Pantry","염소본가","ssecar Steam","짱구"};
 Skin streetSkin(const World&,const Feature&,V centre,V outward,float width);
 bool streetWall(World&,const Feature&,V centre,V p,V u,float width,float y,const Elevation&);
 }

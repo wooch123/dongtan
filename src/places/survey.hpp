@@ -19,6 +19,7 @@ struct Survey {
     std::map<std::string,Block> blocks;
     vector<std::string> labels;
     int rejected=0;
+    int streetText=-1;
 };
 const Survey& survey();
 const Block* record(const Feature& f);
