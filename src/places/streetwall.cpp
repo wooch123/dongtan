@@ -66,7 +66,7 @@ Skin laneSkin(const World& w,const Feature& f,V v){
     if(storeys(left)!="333343"||storeys(right)!="3441"||right!=column(*anchors[2].building))
         return Skin::Generic;
     for(auto l:left)for(auto r:right)if(l==r)return Skin::Generic;
-    constexpr Skin westSide[]={Skin::BrickHouse,Skin::Noodles,Skin::Sill,Skin::Sill,Skin::Pantry,Skin::Corner};
+    constexpr Skin westSide[]={Skin::BrickHouse,Skin::Noodles,Skin::Sill,Skin::Grill,Skin::Pantry,Skin::Corner};
     constexpr Skin eastSide[]={Skin::Sill,Skin::Steam,Skin::Slate,Skin::Yellow};
     for(size_t j=0;j<left.size();j++)if(left[j]==&f){
         if(j==5&&dot(v,north)<-.83f)return Skin::Corner;
@@ -88,12 +88,14 @@ Skin streetSkin(const World& w,const Feature& f,V c,V v,float width){
     if(f.use==3101&&f.levels==3&&c.z>300&&v.x>.53f&&v.z<.05f)return Skin::Civic;
     if(f.use==3104&&f.levels==2&&c.z>300&&v.x<-.82f)return Skin::Station;
     if(f.use==3999&&f.levels==1&&c.z>300&&fabsf(c.x)<100&&v.x>.62f)return Skin::Parade;
+    if(f.use==21999&&f.levels==2&&c.x>=100&&c.x<300&&c.z>=300&&c.z<=500&&
+       (v.z>.8f||v.x<-.8f))return Skin::Museum;
     if(f.use==19006&&f.levels==3&&c.z>100&&v.x>.85f)return Skin::Blue;
     if(f.use==6999&&f.levels==1&&c.z>100&&v.x<-.83f)return Skin::Screen;
     if(f.use==5506&&f.levels==3&&c.x>100&&c.x<300&&v.x<-.55f)
         return c.z>100?Skin::Zinc:Skin::Gallery;
     if(f.use==3999&&f.levels==1&&c.x<-100&&c.z<-100&&c.z>-300&&v.x>.85f)
-        return Skin::Parade;
+        return Skin::SouthRow;
     if(f.use==16001&&f.levels==1&&fabsf(c.x)<100&&c.z<-100&&c.z>-300&&
        (v.z<-.84f||fabsf(v.x)>.88f))return Skin::Court;
     if(c.z<-300&&f.levels==2){
@@ -140,6 +142,12 @@ void civic(const Wall& a,bool blue){
     if(blue){
         a.sheet(x,width,base+h*.21f,base+h*.49f,{0x263f5a,Grate},.065f);
         a.trim(0,w,head,head+.16f,frame,.29f);
+        float end=min(w*.14f,2.7f);
+        a.trim(end*.5f,w-end,base+h*.49f,base+h*.49f+.135f,{0x2b597c,Steel},.36f);
+        // Light louvred return on the tower side of the low wing.
+
+        a.trim((end-w)*.5f,end,sill,head,{0xc8bba2,Panels},.175f);
+        a.sheet((end-w)*.5f,end*.71f,sill+.44f,head-.34f,{0x827867,Grate},.2f);
     }
     for(int j=1;j<4;++j){
         float y=sill+(head-sill)*j/4;
@@ -169,7 +177,9 @@ void station(const Wall& a,float second){
     }
 }
 
-void parade(const Wall& a){
+void canopy(const Wall&,float,float,float,Paint);
+
+void parade(const Wall& a,bool south){
     const float w=a.span,head=a.lo+2.48f;
     int n=max(1,int(w/4.48f));
     float bay=w/n;
@@ -178,8 +188,20 @@ void parade(const Wall& a){
         float x=bay*(i+.5f)-w*.5f,span=bay-.24f;
         a.window(x,span,head,9);
         a.grid(3,x,span,a.lo+.17f,head,frame);
-        a.trim(x,span,head,head+.68f,{i%3==1?0x9f3b36u:0xe4ded0u,Cladding},.172f);
+        // From south to north along the east fronts. Colours describe
+        // groups of bays, not leases or individual doors.
+        float t=(i+.5f)/n;
+        unsigned colour=south?(t<.3f?0xcebaa2u:t<.64f?0x426888u:0xaa3531u)
+                             :(i==0?0xe2ac3bu:t<.46f?0xe5deceu:0xb43c39u);
+        a.trim(x,span,head,head+.76f,{colour,Cladding},.172f);
         a.trim(x,span,head-.083f,head,frame,.206f);
+        if(south&&t<.3f){
+            for(float y:{head+.22f,head+.48f})a.sheet(x,span,y,y+.06f,nickel,.198f);
+        }else if(south&&t<.64f)canopy(a,x,span,head+.19f,{0xc6d4db,Sunshade});
+        else if(!south&&i==0)canopy(a,x,span,head+.19f,{0xd9a333,Sunshade});
+        else if(!south&&i==1)a.sheet(x,span*.6f,head+.125f,head+.61f,{0x345779,Panels},.204f);
+        else if(!south&&i==n-1)canopy(a,x,span,head+.19f,{0xc5636d,Sunshade});
+        if(t>=.64f)a.trim(x,span,a.lo+.08f,a.lo+.43f,{0x972f2e,Panels},.135f);
     }
 }
 
@@ -199,14 +221,54 @@ void legend(const Wall& a,int offset,float x,float span,float head){
     plaque(a.w,a.p+a.u*x+a.v*.206f,a.u,7.7f*height,head+(.82f-height)*.5f,height,label);
 }
 
+// Place a single caption on a continuous wall. In particular, do not
+// duplicate it across the short chords of the media centre's curved front.
+bool mainPanel(const Feature& f,const Wall& a,V normal){
+    float widest=0;
+    V mid{},b=f.pts.back();
+    for(V c:f.pts){
+        if(dot(-(c-b).unit().left(),normal)>.8f&&(c-b).len()>widest){
+            widest=(c-b).len();
+            mid=(b+c)*.5f;
+        }
+        b=c;
+    }
+    return widest>=4.f&&(mid-a.p).len()<.01f;
+}
+
+void literature(const Wall& a,const Feature& f){
+    float w=a.span,second=a.lo+3.65f,top=a.hi;
+    a.sheet(0,w,a.lo,top,{0xe4ddd1,Granite},.018f);
+    if(mainPanel(f,a,{0,1})){
+        // Recessed horizontal glazing below the burgundy cladding.
+        a.sheet(0,w-.33f,a.lo+.25f,second,{0x35474b,CarPaint},.05f);
+        a.grid(max(3,int(w/1.55f)),0,w-.33f,a.lo+.25f,second,frame);
+        a.trim(0,w,second,top,{0x803837,Cladding},.149f);
+        a.sheet(0,w-.34f,second+.29f,second+1.17f,{0x26353d,CarPaint},.176f);
+        a.trim(0,w,second+1.17f,second+1.27f,frame,.25f);
+        float span=min(w-.2f,5.7f),x=(w-span)*.42f;
+        a.trim(x,span,top-1.46f,top-.64f,{0x6f3133,Panels},.181f);
+        legend(a,5,x,span,top-1.46f);
+    }else{
+        int n=a.v.z>.8f?4:max(2,int(w/2.65f));
+        for(int i=0;i<n;i++){
+            float x=w*((i+.5f)/n-.5f);
+            float b=min(.77f,w*.46f/n);
+            a.sheet(x,b+.11f,a.lo+.69f,top-.87f,frame);
+            a.sheet(x,b,a.lo+.78f,top-.95f,{0x426068,CarPaint},.058f);
+            a.trim(x,b+.11f,second-.08f,second+.08f,nickel);
+        }
+    }
+}
+
 void lane(const Wall& a,Skin skin,const Elevation& e){
-    const bool dark=skin==Skin::Pantry||skin==Skin::Slate;
+    const bool dark=skin==Skin::Pantry||skin==Skin::Slate||skin==Skin::Grill;
     const bool brick=skin==Skin::BrickHouse;
     const bool red=skin==Skin::Steam;
     float w=a.span,head=a.lo+2.59f;
     int bays=max(2,int(w/3.8f+.5f));
     float pitch=w/bays;
-    a.sheet(0,w,a.lo,a.hi,brick?Paint(0xb18b75,Brick):Paint(red?0x948c89:0xd1c5b9,Granite),.018f);
+    a.sheet(0,w,a.lo,a.hi,brick?Paint(0xb18b75,Brick):Paint(skin==Skin::Grill?0x655f5c:red?0x948c89:0xd1c5b9,Granite),.018f);
     if(skin==Skin::Slate)for(float side:{-1.f,1.f})
         a.sheet(w*.4f*side,w*.2f,a.lo+e.first,a.hi,{0x273143,Cladding});
     if(skin==Skin::Yellow){
@@ -246,6 +308,11 @@ void lane(const Wall& a,Skin skin,const Elevation& e){
     if(skin==Skin::Pantry)legend(a,0,0,w,head);
     if(skin==Skin::Slate)legend(a,1,0,w,head);
     if(red)legend(a,2,0,w,head);
+    if(skin==Skin::Grill){
+        float blade=min(w*.09f,.65f);
+        a.trim((blade-w)*.5f,blade,head-.31f,head+1.71f,{0xece8de,Panels},.35f);
+        legend(a,4,blade*.5f,w-blade,head);
+    }
     if(skin==Skin::Noodles){
         a.sheet(-w*.23f,w*.49f,head+.02f,head+.8f,{0xe8e0d8,Panels},.205f);
         legend(a,3,w*.245f,w*.46f,head);
@@ -287,18 +354,29 @@ void arcadeWall(const Wall& a,Skin skin){
     }
 }
 
-void parkWing(const Wall& a,bool north){
+void parkWing(const Wall& a,const Feature& f,bool north){
     const float w=a.span;
     if(north){
         a.sheet(0,w,a.lo,a.hi,{0x324453,Cladding},.016f);
         a.grid(max(2,int(w/.96f)),0,w,a.lo,a.hi,{0x273848,Steel});
         a.trim(0,w,a.hi-.32f,a.hi-.12f,frame,.17f);
+        if(mainPanel(f,a,{-1,0})){
+            float span=min(w-.35f,5.84f);
+            a.trim(0,span,a.hi-1.46f,a.hi-.64f,{0xdcd9ce,Panels},.181f);
+            legend(a,6,0,span,a.hi-1.46f);
+        }else if(a.v.z>.15f){
+            a.trim(0,w,a.lo+.35f,a.hi,{0x89483e,Cladding},.14f);
+            a.sheet(0,w*.74f,a.lo+1.15f,a.hi-1.1f,{0x242e35,Panels},.17f);
+        }
     }else{
         a.sheet(0,w,a.lo,a.hi,{0x958886,Panels},.016f);
         float sill=a.lo+.49f,head=a.lo+(a.hi-a.lo)*.8f;
         a.sheet(0,w-.48f,sill,head,{0x39545c,CarPaint},.042f);
         a.grid(max(3,int(w/1.53f)),0,w-.48f,sill,head,nickel);
         a.trim(0,w,head,head+.22f,nickel,.23f);
+        a.trim(0,w,head+.22f,head+.42f,frame,.33f);
+        int piers=max(2,int(w/4.6f));
+        for(int i=1;i<piers;i++)a.trim(w*(float(i)/piers-.5f),.2f,sill,head,nickel,.158f);
         float mid=(sill+head)*.5f;
         a.trim(0,w,mid-.12f,mid+.12f,frame,.137f);
     }
@@ -316,11 +394,14 @@ bool streetWall(World& w,const Feature& f,V centre,V p,V u,float width,float y,c
     switch(skin){
     case Skin::Civic: case Skin::Blue: civic(a,skin==Skin::Blue);break;
     case Skin::Station: station(a,y+e.first);break;
-    case Skin::Parade: parade(a);break;
-    case Skin::Zinc: case Skin::Gallery: parkWing(a,skin==Skin::Zinc);break;
+    case Skin::Parade: case Skin::SouthRow: parade(a,skin==Skin::SouthRow);break;
+    case Skin::Museum: literature(a,f);break;
+    case Skin::Zinc: case Skin::Gallery: parkWing(a,f,skin==Skin::Zinc);break;
     case Skin::Screen:
         a.sheet(0,width,a.lo,a.hi,{0xdbdbd4,Cladding},.025f);
         a.grid(max(2,int(width/2.45f)),0,width,a.lo,a.hi,nickel);
+        a.trim(0,width,a.lo+.05f,a.lo+.33f,frame,.135f);
+        for(float d:{.24f,.41f})a.trim(width*.5f-d,.06f,a.lo+.33f,a.hi,frame,.128f);
         break;
     case Skin::Court: case Skin::WestShops: case Skin::EastShops: arcadeWall(a,skin);break;
     case Skin::Generic:return false;
