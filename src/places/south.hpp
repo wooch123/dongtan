@@ -20,7 +20,7 @@ void marketBay(World&,const Block&,const Front&,V q,V u,float bay,float floor,
 void primeFascia(World&,V centre,V u,float span,float floor,int art);
 void southWindow(World&,const Front&,V q,V u,float floor,unsigned variant);
 float valleyScale(int floor);
-void valleyPortal(World&,V q,V u,float bay,float bottom,float top);
+void valleyPortal(World&,V q,V u,float bay,float bottom,float top,float opening,float offset);
 void valleyTank(World&,V q,V u,DisplayCase tank,float floor);
 void valleyStep(World&,V a,V b,float y,bool top);
 void valleyWindow(World&,const Front&,V q,V u,float floor,int bay);

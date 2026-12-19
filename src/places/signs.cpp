@@ -1,5 +1,5 @@
 #include "../draw.hpp"
-#include "survey.hpp"
+#include "portals.hpp"
 #include "south.hpp"
 namespace village {
 void Canvas::signs(){
@@ -80,7 +80,17 @@ void Canvas::signs(){
         int saved=SaveDC(dc);
         IntersectClipRect(dc,x+7,y+2,x+217,y+places::labelHeight-2);
         int size=clamp(207/(n-1),10,21);
-        text(title,x+112,y+(places::labelHeight-2-size)/2,size,0xffedce,true,650);
+        if(i==places::DreamTitle){
+            // Five upright glyphs from one cell, with a gutter on both sides.
+            rect(x+7,y+2,210,26,0xf7c736);
+            for(int j=0;j<5&&j<n-1;++j){
+                wchar_t glyph[]={title[j],0};
+                text(glyph,x+48+32*j,y+3,21,0x19255b,true,750);
+            }
+        }else{
+            if(i==places::RedPanel)rect(x+7,y+2,210,26,0x9b2633);
+            text(title,x+112,y+(places::labelHeight-2-size)/2,size,0xffedce,true,650);
+        }
         RestoreDC(dc,saved);
     }
 }

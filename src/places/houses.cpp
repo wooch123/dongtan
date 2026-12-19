@@ -99,11 +99,16 @@ void buildReveal(World& w,const Feature& f,places::Mouth m,V a,V u,float span,fl
     using namespace places;
     const bool jeil=m.form==Reveal::Jeil;
     const V v=-u.left(),p=a+u*(span*m.fraction);
-    const float y=w.ground(p),head=min(top-.32f,y+(jeil?3.07f:4.08f));
+    const float y=w.ground(p);
+    const float rise=m.form==Reveal::Asia?4.08f:m.form==Reveal::Ginseng?3.32f:
+                     m.form==Reveal::WorldPlaza?3.79f:3.07f;
+    const float head=min(top-.32f,y+rise);
     const float half=m.width*.5f;
     constexpr float depth=3.35f,lip=.216f;
     const V front=p+v*lip,back=p-v*depth;
-    const Paint stone(jeil?0xb68e7eu:0x77494bu,Granite);
+    const Paint stone(jeil?0xb68e7eu:m.form==Reveal::Centre?0xc1bdba:
+                      m.form==Reveal::Dream?0xa8776b:m.form==Reveal::Ginseng?0x42444e:
+                      m.form==Reveal::WorldPlaza?0x835d51:0x77494b,Granite);
     const float start=bay*m.bay-span*m.fraction,finish=start+bay;
     w.select(p);
     // The original outer collision line is retained. The reveal replaces
@@ -123,14 +128,62 @@ void buildReveal(World& w,const Feature& f,places::Mouth m,V a,V u,float span,fl
             // lining on the west reveal of the taller mouth only.
             constexpr uint32_t lining[]={0xede4d5,0xa29889,0x6d655e};
             constexpr uint32_t shade[]={0x704d4b,0x533d40,0x30282e};
-            float split=!jeil&&side<0?y+1.64f:bottom;
+            float split=m.form==Reveal::Asia&&side<0?y+1.64f:bottom;
             if(split>bottom)w.face(sidewall,v*side,d,bottom,split-bottom,{lining[j],BrickGrey});
             w.face(sidewall,v*side,d,split,head-split,{shade[j],Panels});
         }
         for(float h=y+.59f;h<head;h+=.58f)
             w.face(q+u*(side*wing*.5f)+v*.012f,u,wing,h,.026f,{0x4b3837});
     }
-    if(jeil){
+    if(m.form==Reveal::Centre){
+        plaque(w,front+v*.024f,u,3.75f,head+.395f,.47f,CentreTitle);
+        for(float s:{-1.f,1.f}){
+            V line=front+u*(s*(half-.019f))-v*((lip+depth)*.5f);
+            w.face(line,v*s,depth+lip,y+.84f,.128f,{0xe49738,Steel});
+            w.face(line,v*s,depth+lip,y+.71f,.13f,{0x282c35,Steel});
+        }
+    }else if(m.form==Reveal::Ginseng){
+        plaque(w,front+v*.026f,u,m.width,head+.09f,.52f,RedPanel);
+        w.face(front+v*.018f,u,m.width,head+.63f,.39f,{0xe2ded4,Panels});
+        w.face(front+u*(half+.341f)+v*.021f,u,.61f,y+2.48f,.4f,{0x234570,Steel});
+        // The dark tiled eave belongs to the window beside the opening.
+        float wing=-start-half-.34f;
+        V c=front-u*(half+wing*.5f);
+        w.face(c+v*.022f,u,wing-.05f,y+.22f,2.21f,{0x233a36,CarPaint});
+        V a=c-u*(wing*.5f),b=c+u*(wing*.5f);
+        P drop{v*.6f,-.42f};
+        P left{a,y+2.93f},right{b,y+2.93f};
+        w.quad(left,left+drop,right+drop,right,{0x403b3d,Shingles});
+        for(int j=0;j<=10;++j){
+            P t=left+(right-left)*(.1f*j);
+            w.pole(t,t+drop,.048f,{0x656261,Steel},5);
+        }
+    }else if(m.form==Reveal::WorldPlaza){
+        // Keep the observed gable and grey awning on the narrow glazed
+        // return east of the ramp. No second pedestrian door here.
+        float wing=finish-half;
+        V shop=p+u*(half+wing*.5f);
+        w.face(shop+v*.25f,u,wing-.21f,y+.18f,2.88f,{0x392e2b,CarPaint});
+        for(int i=-1;i<=1;++i)
+            w.face(shop+u*(wing*.21f*i)+v*.273f,u,.068f,y+.18f,2.88f,{0x48393a,Steel});
+        squareHeader(w,f,shop,u,wing,y,0,3);
+        w.select(p);
+        plaque(w,back+v*.023f,u,3.14f,y+2.28f,.46f,Basement);
+        w.face(front+u*(-half-.35f)+v*.021f,u,.44f,y+2.f,1.18f,{0xb83672,Cladding});
+        w.face(front+u*(-half-.35f)+v*.021f,u,.44f,y+1.18f,.79f,{0x344f76,Cladding});
+        w.face(back+v*.021f,u,1.51f,y+2.93f,.44f,{0x46434a,Grate});
+    }else if(m.form==Reveal::Dream){
+        V c=front-u*(half+.39f);
+        w.face(c+v*.018f,u,.53f,y+.54f,2.28f,{0xf6ca42,Steel});
+        auto r=labelRect(DreamTitle);
+        for(int i=0;i<5;++i){
+            float h=y+2.34f-.435f*i;
+            V l=c-u*.211f+v*.04f,b=l+u*.422f;
+            w.quad({l,h},{b,h},{b,h+.423f},{l,h+.423f},{uint32_t(r.tile),Sign},
+                   26/896.f,26/256.f,(r.x+35+32*i)/896.f,1-(r.y+28)/256.f);
+        }
+        w.face(front+u*((start+finish)*.5f)+v*.024f,u,bay-.1f,head+.03f,.086f,{0x35363d,Steel});
+    }else if(jeil){
         float h=min(.52f,top-head-.55f);
         if(h>.1f)plaque(w,front+v*.024f,u,h*7.7f,head+.49f,h,record(f)->title);
         directionLetters(w,front+v*.025f,u,head+.085f,m.width);
@@ -169,9 +222,9 @@ void World::house(const Feature& f){
         float width=(a-end).len();
         if(width<.02f)continue;
         select(p);roadMask(a,end,.25f,2,1.62f);
-        const int n=bayCount(f,width);
-        const float bay=width/n;
         const auto opening=places::mouth(*this,f,u,width);
+        const int n=opening.form==places::Reveal::Dream?2:bayCount(f,width);
+        const float bay=width/n;
         const bool recess=k==portal&&highvillEntry(f,n);
         const Paint stone(color,id==1?BrickGrey:Panels);
         if(recess){
@@ -200,7 +253,13 @@ void World::house(const Feature& f){
                 V q=a+u*(bay*.5f);
                 places::garageFront(*this,q,u,bay,ground(q),y+e.first);
             }
-            if(omit)places::valleyPortal(*this,a+u*(width-omit*.5f),u,omit,bottom-1.3f,y+e.first);
+            if(omit){
+                const bool linked=opening.form==places::Reveal::Valley;
+                float openingWidth=linked?opening.width:bay*.665f;
+                float offset=linked?width*(opening.fraction-1.f)+bay*.5f:0.f;
+                places::valleyPortal(*this,a+u*(width-omit*.5f),u,omit,bottom-1.3f,
+                                     y+e.first,openingWidth,offset);
+            }
         }
         if(!shops||width<2.3f){
             if(places::hallFace(*this,f,p,u,width)){
@@ -274,9 +333,9 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
         V a=pts[k],end=pts[(k+1)%pts.size()],u=(end-a).unit(),v=-u.left();
         float width=(a-end).len();
         if(width<2.3f)continue;
-        const int n=bayCount(f,width);
-        const float bay=width/n;
         const auto opening=places::mouth(w,f,u,width);
+        const int n=opening.form==places::Reveal::Dream?2:bayCount(f,width);
+        const float bay=width/n;
         // In the north view, the pub and convenience frontage share the
         // easternmost structural bay. The dark common entry is next to it.
         const int directory=k==entrance&&bay>=5.6f?(f.name=="107-2"&&n==5?1:n/2):-1;
@@ -368,6 +427,12 @@ static void glaze(World& w,const Feature& f){
             places::mounted(w,q+v*.104f,u,bay-.16f,.27f,floor+3.14f,1.48f,
                             {f.use==3101?0xc5cacdu:0x747d84u,Panels});
             places::storefront(w,front,q,u,floor,-1,(params&~255u)|9u,0x65757d,false,0,false,false);
+            return;
+        }
+        if(w.localBuildings&&f.name=="104-13"&&v.z<-.94f&&count==2&&!index&&!lobby){
+            places::mounted(w,q+v*.165f,u,bay-.38f,.29f,floor+3.08f,1.31f,{0x597942,Panels});
+            w.face(q+v*.33f,u,bay-.44f,floor+3.22f,.99f,{0x438841,Cladding});
+            places::storefront(w,front,q,u,floor,label,params,0x4a714c,false,0,false,false);
             return;
         }
         if(market){

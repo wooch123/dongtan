@@ -8,11 +8,12 @@ constexpr Paint steel(0x707a80,Steel),edge(0x30363a,Steel),gold(0xffce87,Illumin
 
 // Closed architectural recess, not a road or a navigation target. The black
 // end wall, returns and ceiling stay in the base mesh even at distance.
-void valleyPortal(World& w,V q,V u,float bay,float bottom,float top){
+void valleyPortal(World& w,V q,V u,float bay,float bottom,float top,float opening,float offset){
+    q=q+u*offset;
     V v=-u.left();
     const float y=w.ground(q)+.036f,head=y+3.18f;
     constexpr float depth=3.28f,lip=.195f,thickness=.23f,reveal=thickness-lip;
-    const float opening=bay*.665f,half=opening*.5f,wing=(bay-opening)*.5f;
+    const float half=opening*.5f;
     constexpr Paint yellow(0xe6bd40,Panels),shadow(0x252831,Grate),stripe(0xf2e5ce,Steel);
     V rear=q-v*depth,front=q+v*lip,delta=u*half;
     w.face(rear,u,opening+.02f,bottom,head-bottom,shadow);
@@ -22,8 +23,9 @@ void valleyPortal(World& w,V q,V u,float bay,float bottom,float top){
     V frame=front-v*(thickness*.5f),joint=frame-v*(thickness*.5f);
     w.quad({rear-delta,head},{rear+delta,head},{joint+delta,head},{joint-delta,head},{0x383c40,Panels});
     w.face(front,u,opening,bottom,slab-bottom,edge);
-    w.box(frame,u,bay,thickness,head,top-head,yellow);
+    w.box(frame-u*offset,u,bay,thickness,head,top-head,yellow);
     for(float s:{-1.f,1.f}){
+        float wing=(bay-opening)*.5f-s*offset;
         V jamb=frame+u*(s*(half+wing*.5f));
         w.box(jamb,u,wing,thickness,bottom,head-bottom,yellow);
         V side=q+delta*s;
