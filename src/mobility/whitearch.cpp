@@ -1,4 +1,5 @@
 #include "whitearch.hpp"
+#include "entrance_grade.hpp"
 #include "parking_meter.hpp"
 #include "parking_sign.hpp"
 
@@ -25,7 +26,6 @@ float Passage::lid(const World& w)const{
 }
 namespace {
 void grade(World& w,const Passage& r){
-    auto ground=[&](int x,int z)->float&{return w.terrain[(320+z/2)*641+320+x/2];};
     V mid=r.at(0,8);
     float start=w.ground(r.at(0,-.78f));
     auto margin=[&](V p){
@@ -34,26 +34,11 @@ void grade(World& w,const Passage& r){
     };
     // The crossfall levels out at the apron. No survey exists for
     // the interior, so end the ramp before the rear shop return.
-    int x0=int(mid.x/2)*2,z0=int(mid.z/2)*2;
-    for(int z=z0-18;z<=z0+18;z+=2)for(int x=x0-18;x<=x0+18;x+=2){
-        V p{float(x),float(z)};
-        float t=clamp(margin(p),0.f,1.f);
-        if(t<=0)continue;
+    gradeEntrance(w,mid,margin,[&](V p){
         float d=clamp(r.along(p),0.f,14.6f);
         float run=d<2.2f?d*d/4.4f:d<12.4f?d-1.1f:12.4f-(14.6f-d)*(14.6f-d)/4.4f;
-        float target=start-.145f*run;
-        float& h=ground(x,z);
-        h+=(target-h)*t*t*(3-2*t);
-    }
-    for(auto& [key,b]:w.batches){
-        if(b.detail||(b.center-mid).len()>80)continue;
-        for(auto& a:b.vert){
-            if((a.color>>24)!=Ground||margin(a.p.flat())< -1.08f)continue;
-            int x=int(a.p.x),z=int(a.p.z);
-            a.p.y=ground(x,z);
-            a.n=P{ground(x-2,z)-ground(x+2,z),4,ground(x,z-2)-ground(x,z+2)}.unit();
-        }
-    }
+        return start-.145f*run;
+    });
 }
 }
 void fit(World& w){

@@ -41,7 +41,8 @@ constexpr Opening observed[]={
     {15,3,1593,.69f,3.8f,Style::HyperionOut},
     {15,2,1593,.09f,3.8f,Style::HyperionWest},
     {22,2,1593,.84f,7.0f,Style::Gwell},
-    {40,1,1586,.14f,7.0f,Style::City}
+    {40,1,1586,.14f,7.0f,Style::City},
+    {25,6,1596,.50f,4.2f,Style::Bandal}
 };
 // Low modular black-and-yellow threshold, across the driveway only.
 // The public road and the pedestrian strip remain at grade.
@@ -90,6 +91,7 @@ vector<Drive> locate(const World& w){
         }
         if(min(-lo,hi)<s.width*.5f)continue;
         Drive d{s.id,p,u,out,.5f*s.width,24,lo,hi,s.style,{}};
+        if(s.style==Style::Bandal){lo=-4.18f;hi=9.19f;}
         if(s.style==Style::Blue)lo=blueSide-4.6f;
         // A curb may turn towards a ramp before running parallel to
         // the facade again. Preserve the bends across the full width.
@@ -403,6 +405,7 @@ void alleyCrossing(World& w,const Drive& d){
 
 void pave(World& w,const vector<Drive>& sites){
     for(auto& d:sites){
+        if(d.style==Style::Bandal){bandal(w,d);continue;}
         if(northSide(d.style)){
             northApproach(w,d);
             continue;

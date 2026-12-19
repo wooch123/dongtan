@@ -50,6 +50,7 @@ void World::roads(){
     mobility::mallnorth::fit(*this);
     mobility::mirae::fit(*this);
     mobility::whitearch::fit(*this);
+    mobility::frontage::fitBandal(*this);
     mobility::curbs(*this);
     auto aprons=mobility::frontage::locate(*this);
     mobility::boulevard::Row shops(*this);
