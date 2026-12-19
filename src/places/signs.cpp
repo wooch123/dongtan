@@ -101,6 +101,15 @@ void Canvas::signs(){
         }else if(i==places::MiraeTop||i==places::MiraeLower){
             rect(x+7,y+2,210,26,0xecd092);
             text(title,x+112,y+3,21,i==places::MiraeTop?0x28243e:0x952328,true,800);
+        }else if(i==places::SpesName){
+            text(L"Spes",x+75,y+3,21,0xfaf0ea,true,700);
+            text(L"Parking",x+149,y+3,21,0xeab65a,true,720);
+        }else if(i==places::HyperOut){
+            text(L"OUT",x+51,y+3,21,0xff595f,true,750);
+            text(L"HYPERION",x+146,y+6,15,0xe1c48f,true,680);
+        }else if(i==places::GWellP){
+            text(L"OUT",x+48,y+3,21,0xd7e1f6,true,720);
+            text(L"IN",x+169,y+3,21,0xe5edf7,true,720);
         }else if(i==places::HOneP){
             rect(x+7,y+2,210,26,0x863037);
             text(L"OUT",x+31,y+4,18,0xffeee2,true,720);
@@ -110,11 +119,14 @@ void Canvas::signs(){
             text(L"들어가는 곳",x+152,y+8,11,0xffeee2,true,650);
             text(L"IN",x+196,y+4,18,0xffeee2,true,720);
         }else{
+            if(i==places::Davich)rect(x+7,y+2,210,26,0x1b3764);
+            if(i==places::WillSign)rect(x+7,y+2,210,26,0x494850);
             if(i==places::PrimeHotel)rect(x+7,y+2,210,26,0x233355);
             if(i==places::HansolP||i==places::EnterP)rect(x+7,y+2,210,26,0x262d67);
             if(i==places::TaraeWarning)rect(x+7,y+2,210,26,0x292856);
             if(i==places::RedPanel)rect(x+7,y+2,210,26,0x9b2633);
-            int ink=i==places::JoDigits?0xff5544:i==places::BlueParking||i==places::GwangjangGarage?0xffbe4f:
+            int ink=i==places::CityName||i==places::HyperIn||i==places::TownP?0xe8c086:
+                    i==places::JoDigits?0xff5544:i==places::BlueParking||i==places::GwangjangGarage?0xffbe4f:
                     i==places::WonyoungNotice?0xffca45:0xffedce;
             text(title,x+112,y+(places::labelHeight-2-size)/2,size,ink,true,650);
         }

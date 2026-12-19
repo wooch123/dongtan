@@ -200,6 +200,10 @@ void portalCheck(){
                 continue;
             }
             if(m.bay<0)continue;
+            if(m.modules){
+                float cell=span/m.modules,x=span*m.fraction-cell*m.bay;
+                check(min(x,cell-x)>m.width*.5f+.3f,"garage clips structural pier");
+            }
             ++reveals;
             float eye=world.ground(p)+1.64f;
             check(!world.clear(p,.1f),"visual parking reveal opened an unmodelled route");
@@ -215,6 +219,8 @@ void portalCheck(){
                 check(clearView({inside-v*(shutter?.24f:1.76f),v,.2f,2.47f,-1},eye),"jamb too wide");
                 check(!clearView({outside-v*.4f,v,.2f,1.2f,-1},eye),"missing jamb");
             }
+            if(m.form==Reveal::GWell)
+                check(!clearView({p-v*1.4f,v,.55f,2.12f,-1},eye),"G Well central pier");
             int blocked=0;
             for(float x=.16f-m.width*.5f;x<m.width*.5f-.1f;x+=.12f)
                 for(float d=1.1f;d<m.approach;d+=.12f){
@@ -225,7 +231,7 @@ void portalCheck(){
             check(!blocked,"blocked storefront approach");
         }
     }
-    check(mouths==(world.localBuildings?22:0)&&reveals==(world.localBuildings?20:0),
+    check(mouths==(world.localBuildings?28:0)&&reveals==(world.localBuildings?26:0),
           "wrong number of linked approaches / portals");
 }
 
@@ -1184,7 +1190,9 @@ void surveyedBuildings(){
         check(p.size()==(world.localBuildings?4:0),"missing/duplicate lane caption");
         if(p.size()!=4)continue;
         V v=-(p[1]-p[0]).flat().unit().left();
-        float facing=label<=places::BlueParking||label==places::StarP||label==places::StayP?-v.x:
+        float facing=label==places::SpesName||label==places::TownP?v.x:
+                     (label>=places::HyperIn&&label<=places::CityP)?-v.x:
+                     label<=places::BlueParking||label==places::StarP||label==places::StayP?-v.x:
                      label==places::PrimeHotel||label==places::GwangjangGarage||
                      (label>=places::MiraeTop&&label<=places::HansolP)||label==places::HOneP?v.z:-v.z;
         check(facing>.93f&&p[2].y>p[0].y+.3f,"lane caption orientation");

@@ -1,4 +1,5 @@
 #include "../world.hpp"
+#include "portals.hpp"
 #include "../mobility/streets.hpp"
 namespace village {
 namespace {
@@ -117,7 +118,13 @@ void World::utilities(){
     signal({93,-5},{-1,0},12,-7.5f);signal({93,17},{0,-1},15,-8);
     signal({62,-4},{0,1},12,-7);signal({-183,18},{1,0},58,-7.7f);
     signal({-161,-2},{-1,0},14,-7.7f);signal({-183,-2},{0,1},13,-7.7f);
+    const places::DriveStrip town(*this,18,places::Reveal::STown);
     auto lamp=[&](V p,V v){
+        // Continue up the same row beyond the round column and its apron.
+        if(town.covers(p,.5f)){
+            V q=p+town.u*3.8f;
+            if(!town.covers(q,1.25f)&&!pixel(q).asphalt&&clear(q,.95f))p=q;
+        }
         select(p,1);float y=ground(p);block(p,p,.182f);
         servicePlate(*this,p,-v,y,.181f);
         pole({p,y},{p,y+8.56f},.096f,poleMat,7,.58f);

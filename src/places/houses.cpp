@@ -2,6 +2,7 @@
 #include "south.hpp"
 #include "doors.hpp"
 #include "market_lane.hpp"
+#include "north_axis.hpp"
 #include "square.hpp"
 #include "landmarks.hpp"
 #include "streetwall.hpp"
@@ -24,7 +25,9 @@ vector<int> places::signSlots(int count,int lobby,const vector<int>& ordered){
 }
 namespace {
 bool pilot(const Feature& f){return f.name=="92-7"||f.name=="106-1";}
-int bayCount(const Feature& f,float width,places::Reveal form){
+int bayCount(const Feature& f,float width,places::Mouth opening){
+    if(opening.modules)return opening.modules;
+    auto form=opening.form;
     if(form==places::Reveal::Dream||form==places::Reveal::HOne)return 2;
     if(form==places::Reveal::Jo)return 4;
     // Four ordinary pilot bays are too narrow for the paired entrance.
@@ -228,14 +231,14 @@ void buildReveal(World& w,const Feature& f,places::Mouth m,V a,V u,float span,fl
     const bool square=m.form==Reveal::Gwangjang,won=m.form==Reveal::Wonyoung;
     const bool paragon=m.form==Reveal::Paragon,star=m.form==Reveal::Star,stay=m.form==Reveal::Stay;
     const bool hansol=m.form==Reveal::Hansol,enter=m.form==Reveal::EnterPrime,hOne=m.form==Reveal::HOne;
-    const float rise=hansol?2.68f:enter?3.74f:hOne?3.12f:paragon?2.92f:star?3.36f:stay?3.58f:tarae?3.29f:prime?3.42f:square?2.71f:won?3.73f:
+    const float rise=m.rise?m.rise:hansol?2.68f:enter?3.74f:hOne?3.12f:paragon?2.92f:star?3.36f:stay?3.58f:tarae?3.29f:prime?3.42f:square?2.71f:won?3.73f:
                      jo?2.73f:blue?3.17f:bella||icon?3.82f:m.form==Reveal::Asia?4.08f:m.form==Reveal::Ginseng?3.32f:
                      m.form==Reveal::WorldPlaza?3.79f:3.07f;
     const float head=min(top-.32f,y+rise);
     const float half=m.width*.5f;
     constexpr float depth=3.35f,lip=.216f;
     const V front=p+v*lip,back=p-v*depth;
-    const Paint stone(hansol?0xaeaaa3:enter?0xa77760:hOne?0xc1b8ae:
+    const Paint stone(m.stone?m.stone:hansol?0xaeaaa3:enter?0xa77760:hOne?0xc1b8ae:
                       paragon?0x81574b:star?0x645e5a:stay?0x343336:
                       tarae?0x36363c:prime?0x885d56:square?0x9d706a:won?0xb0a38f:
                       jo?0x22242a:blue?0x383337:bella?0x42454c:icon?0xc9bca8:jeil?0xb68e7eu:m.form==Reveal::Centre?0xc1bdba:
@@ -267,7 +270,11 @@ void buildReveal(World& w,const Feature& f,places::Mouth m,V a,V u,float span,fl
         for(float h=y+.59f;h<head;h+=.58f)
             w.face(q+u*(side*wing*.5f)+v*.012f,u,wing,h,.026f,{0x4b3837});
     }
-    if(hansol||enter||hOne){
+    if(m.form==Reveal::Spes||m.form==Reveal::CentralCity)
+        directionLetters(w,front+v*.053f,u,head+.28f,m.width,{0xc85450,Steel},true);
+    if(m.modules){
+        northAxisTrim(w,m,front,u,y,head,top);
+    }else if(hansol||enter||hOne){
         westTrim(w,m,front,u,y,head,top,start);
     }else if(paragon||star||stay){
         centreTrim(w,m,front,u,y,head,top,bay,span*m.fraction);
@@ -421,7 +428,7 @@ void World::house(const Feature& f){
         if(width<.02f)continue;
         select(p);roadMask(a,end,.25f,2,1.62f);
         const auto opening=places::mouth(*this,f,u,width);
-        const int n=bayCount(f,width,opening.form);
+        const int n=bayCount(f,width,opening);
         const float bay=width/n;
         const bool recess=k==portal&&highvillEntry(f,n);
         const Paint stone(color,id==1?BrickGrey:Panels);
@@ -542,12 +549,13 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
         float width=(a-end).len();
         if(width<2.3f||paragonReturn(w,f,u,width))continue;
         const auto opening=places::mouth(w,f,u,width);
-        const int n=bayCount(f,width,opening.form);
+        const int n=bayCount(f,width,opening);
         const float bay=width/n;
         // In the north view, the pub and convenience frontage share the
         // easternmost structural bay. The dark common entry is next to it.
         const bool jo=opening.form==places::Reveal::Jo;
         const int directory=k!=entrance||bay<5.6f?-1:jo?n-1:opening.form==places::Reveal::Tarae?0:
+                            opening.form==places::Reveal::Spes?0:opening.form==places::Reveal::HyperExit?3:
                             f.name=="107-2"&&n==5?1:n/2;
         vector<int> slots;
         if(labels!=art.end())slots=places::signSlots(n,directory,labels->second);
@@ -558,7 +566,9 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
             V q=a+u*((j+.5f)*bay);
             bool lobby=j==directory;
             const bool vent=w.localBuildings&&f.name=="106-1"&&v.z<-.94f&&width>15&&width<17&&!j;
-            bool display=label<0&&!lobby&&(vent||(jo&&j==2)||market||(e.hotel&&j!=n/2)||bay<3.1f||
+            const bool window=(opening.form==places::Reveal::HyperExit&&j==4)||
+                              (opening.form==places::Reveal::HyperEntry&&j==1);
+            bool display=label<0&&!lobby&&(window||vent||(jo&&j==2)||market||(e.hotel&&j!=n/2)||bay<3.1f||
                 (id==3&&v.z>.6f&&j!=n/2));
             if(label>=0)display=std::any_of(b->directory.begin(),b->directory.end(),
                 [&](const auto& t){return t.art==label&&t.signOnly;});
@@ -639,6 +649,18 @@ static void glaze(World& w,const Feature& f){
                             {f.use==3101?0xc5cacdu:0x747d84u,Panels});
             places::storefront(w,front,q,u,floor,-1,(params&~255u)|9u,0x65757d,false,0,false,false);
             return;
+        }
+        if(w.localBuildings&&f.name=="93-9"&&label<0&&!lobby){
+            if(v.z<-.94f&&count==8&&index==4){
+                places::storefront(w,front,q,u,floor,-1,params,0x213e67,false,0,false,false);
+                places::mounted(w,q+v*.18f,u,bay-.13f,.31f,floor+3.14f,1.38f,{0x1b3764,Cladding});
+                places::plaque(w,q+v*.364f,u,bay-.49f,floor+3.41f,.84f,places::Davich);
+                return;
+            }
+            if(v.x<-.93f&&count==6&&index==1){
+                places::ropedWindow(w,q,u,bay,floor);
+                return;
+            }
         }
         if(w.localBuildings&&f.name=="106-1"&&v.z<-.94f&&count==2&&bay>7.5f&&bay<8.5f){
             if(!index){

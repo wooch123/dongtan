@@ -5,7 +5,8 @@ namespace village::places {
 // Fractions along the CCW wall, matching the adjacent curb work.
 // Keep these features off stand-in buildings, even those of the same size.
 enum class Reveal { None, Asia, Jeil, Valley, Centre, Ginseng, WorldPlaza, Dream, Bella, Icon, Jo, Blue,
-                    Tarae, Prime, Gwangjang, Wonyoung, Paragon, Star, Stay, Mirae, Hansol, EnterPrime, HOne };
+                    Tarae, Prime, Gwangjang, Wonyoung, Paragon, Star, Stay, Mirae, Hansol, EnterPrime, HOne,
+                    Spes, STown, HyperExit, HyperEntry, GWell, CentralCity };
 // Text observed above or inside the parking reveals. These are neither
 // registry names nor tenant locations. Append without renumbering.
 enum PortalText { CentreTitle=legacyLabels, RedPanel, Basement, DreamTitle,
@@ -16,23 +17,38 @@ inline constexpr const char* portalNames[]={"센타프라자","정관장","지�
 // while extending the wall captions independently of the registry.
 enum WallText { JoTitle=IconParking+2, JoParking, JoDigits, JoRestaurant, BlueParking,
                 TaraeWarning, TaraeBeef, PrimeHotel, GwangjangGarage, WonyoungNotice,
-                ParagonP, Tailor, StarP, StayP, MiraeTop, MiraeLower, HansolP, EnterP, HOneP };
+                ParagonP, Tailor, StarP, StayP, MiraeTop, MiraeLower, HansolP, EnterP, HOneP,
+                SpesName, TownP, HyperOut, Davich, HyperIn, WillSign, GWellP, CityName, CityP };
 inline constexpr const char* wallNames[]={"호텔애니콜","주 차 장","7080","불티나 꼬막짬뽕","Parking",
                                           "정기주차","3STAR 한우","COZY HOTEL  8F","지 하 주 차 장","진입금지",
                                           "P  Parking","옷  수  선","스타프라자 주차장 입구","PARKING",
                                           "미래도 프라자","전용주차장","한솔주차장","엔터프라임주차장",
-                                          "OUT  나가는 곳  P  들어가는 곳  IN"};
+                                          "OUT  나가는 곳  P  들어가는 곳  IN",
+                                          "Spes Parking","주 차 장 입 구","OUT    HYPERION","DAVICH Optical",
+                                          "P    IN   PARKING","24시 윌동물의료센터","OUT       IN","센트럴시티","PARKING"};
 static_assert(legacyLabels+std::size(portalNames)+1==JoTitle);
 static_assert(JoTitle+std::size(wallNames)<=labelCount);
 struct Mouth {
     Reveal form=Reveal::None;
     float fraction=0, width=0, approach=0;
     int bay=-1;
+    // Optional modules and finish for a measured opening. Shared by shell
+    // and door planning so the divider cannot land in a vehicle lane.
+    int modules=0;
+    float rise=0;
+    uint32_t stone=0;
 };
 
 inline Mouth mouth(const World& w,const Feature& f,V u,float span){
     if(!w.localBuildings||f.type!='B'||!record(f))return {};
+    if(u.z>.93f){
+        if(f.name=="93-8"&&span>21&&span<23)return {Reveal::Spes,.78f,6.6f,5.2f,1,2,3.15f,0x1d2025};
+        if(f.name=="93-6"&&span>29&&span<31)return {Reveal::STown,.16f,6.8f,10.4f,0,3,3.52f,0x90695c};
+    }
     if(u.z<-.93f){
+        if(f.name=="93-9"&&span>41&&span<43)return {Reveal::HyperEntry,.09f,3.8f,15.7f,0,6,3.23f,0x343638};
+        if(f.name=="93-10"&&span>51&&span<53)return {Reveal::GWell,.84f,7.f,11.8f,3,4,3.91f,0xa47870};
+        if(f.name=="92-3"&&span>38&&span<41)return {Reveal::CentralCity,.14f,7.f,11.f,0,4,3.22f,0x905f4b};
         if(f.name=="92-7"&&span>23&&span<25)return {Reveal::Star,.16f,6.2f,7.2f,0};
         if(f.name=="92-6"&&span>28&&span<30)return {Reveal::Stay,.13f,5.8f,7.2f,0};
         if(f.name=="106-2"&&span>25&&span<27)return {Reveal::Jo,.105f,3.7f,3.4f,0};
@@ -52,6 +68,7 @@ inline Mouth mouth(const World& w,const Feature& f,V u,float span){
         if(f.name=="104-5")return {Reveal::Gwangjang,.13f,3.7f,5.4f,0};
     }
     if(u.x>.94f){
+        if(f.name=="93-9"&&span>58&&span<60)return {Reveal::HyperExit,.69f,3.8f,13.6f,5,8,3.48f,0x524a47};
         if(f.name=="106-1"&&span>9.5f&&span<10.5f)return {Reveal::Paragon,.5f,7.2f,11.f,0};
         if(f.name=="103-8"&&span>21&&span<23)return {Reveal::Tarae,.87f,3.9f,5.4f,2};
         if(f.name=="103-11"&&span>19&&span<20)return {Reveal::EnterPrime,.87f,3.5f,7.5f,1};
@@ -68,4 +85,33 @@ inline Mouth mouth(const World& w,const Feature& f,V u,float span){
         return {Reveal::Valley,.89f,5.6f,7.f};
     return {};
 }
+
+// Cache the small set of fitted driveways crossed by older street rows.
+// A bare preview footprint has neither a vehicle entrance nor a keep-out.
+struct DriveStrip {
+    V at{},u{};
+    float half=0,reach=0;
+    DriveStrip(const World& w,int id,Reveal wanted){
+        if(!w.localBuildings)return;
+        const auto& f=w.find(id);
+        if(f.pts.empty())return;
+        V a=f.pts.back();
+        for(V b:f.pts){
+            float span=(b-a).len();
+            V axis=(b-a).unit();
+            auto m=mouth(w,f,axis,span);
+            if(m.form==wanted){
+                at=a+axis*(span*m.fraction);
+                u=axis;half=m.width*.5f;reach=m.approach;
+                return;
+            }
+            a=b;
+        }
+    }
+    bool covers(V p,float margin)const{
+        V d=p-at;
+        float h=dot(d,-u.left());
+        return half>0&&h>0&&h<reach+margin&&fabsf(dot(d,u))<half+margin;
+    }
+};
 }
