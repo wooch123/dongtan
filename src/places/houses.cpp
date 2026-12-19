@@ -27,6 +27,8 @@ bool pilot(const Feature& f){return f.name=="92-7"||f.name=="106-1";}
 int bayCount(const Feature& f,float width,places::Reveal form){
     if(form==places::Reveal::Dream)return 2;
     if(form==places::Reveal::Jo)return 4;
+    // Four ordinary pilot bays are too narrow for the paired entrance.
+    if(form==places::Reveal::Star)return 3;
     // Both construction passes need the same piers. Keep the corner glazing
     // intact, use narrower modules on the pilot's long shop windows.
     return max(1,int(width/(pilot(f)&&width>=14.f?5.65f:6.5f)));
@@ -165,6 +167,55 @@ void laneTrim(World& w,places::Mouth m,V front,V back,V u,float y,float head,flo
     }
 }
 
+// Scene on the south side of the Paragon podium. The two returns
+// enclosing its driveway are not shops, even in the far-detail mesh.
+bool paragonReturn(const World& w,const Feature& f,V u,float span){
+    return w.localBuildings&&f.name=="106-1"&&fabsf(u.z)>.95f&&span>8.8f&&span<9.2f;
+}
+void returnFinish(World& w,V p,V u,float width,float y,float top){
+    V v=-u.left();
+    w.face(p+v*.058f,u,width,y-1.5f,top-y+1.5f,{0x77483d,Granite});
+    if(u.z<0){
+        // Dark recessed window and the lower stone spandrel.
+        w.face(p+v*.08f,u,width-1.32f,y+1.29f,top-y-1.47f,{0x243035,CarPaint});
+        for(int j=-1;j<=1;++j)
+            w.face(p+u*(j*width*.21f)+v*.104f,u,.065f,y+1.29f,top-y-1.47f,{0x26282b,Steel});
+    }else{
+        w.face(p+v*.08f,u,width*.54f,y+2.42f,.87f,{0x282a2c,Grate});
+        for(float h:{.68f,1.49f,2.29f,3.56f})
+            w.face(p+v*.078f,u,width,y+h,.021f,{0x563832});
+    }
+}
+void centreTrim(World& w,places::Mouth m,V front,V u,float y,float head,float top,float bay,float centre){
+    using namespace places;
+    const V v=-u.left();
+    const float half=m.width*.5f;
+    if(m.form==Reveal::Paragon){
+        w.face(front+v*.025f,u,m.width,head+.015f,.117f,{0xbab4af,Steel});
+        plaque(w,front+v*.04f,u,3.36f,head+.27f,.59f,ParagonP);
+        w.face(front+v*.022f,u,m.width*.69f,top-.46f,.34f,{0x383633,Grate});
+    }else if(m.form==Reveal::Star){
+        plaque(w,front+v*.031f,u,m.width-.06f,head+.33f,.65f,StarP);
+        // Narrow blue shade below the second floor, aligned with the
+        // upper shop window rather than with the vehicle centre.
+        V c=front+u*(bay*.5f-centre);
+        V d=u*(bay*.5f-.11f),edge=c+v*.47f;
+        w.quad({c-d,top+.73f},{edge-d,top+.34f},{edge+d,top+.34f},{c+d,top+.73f},
+               {0x253e72,Sunshade});
+        w.face(edge,u,bay-.22f,top+.12f,.22f,{0x1e3764,Sunshade});
+    }else{
+        directionLetters(w,front+v*.029f,u,head+.25f,m.width,{0xdadadd,Steel});
+        plaque(w,front+v*.029f,u,2.74f,head+.22f,.42f,StayP);
+        w.face(front+v*.024f,u,m.width,head+.015f,.093f,{0xadaead,Steel});
+    }
+    for(float s:{-1.f,1.f}){
+        V side=front+u*(s*(half-.025f));
+        for(int i=0;i<3;++i)
+            w.face(side-v*((i+.5f)*1.18f),v*s,1.18f,y-.42f,head-y+.42f,
+                   {i==0?0x514e49u:i==1?0x3d3d3eu:0x282729u,Panels});
+    }
+}
+
 void buildReveal(World& w,const Feature& f,places::Mouth m,V a,V u,float span,float bay,
             float bottom,float top){
     using namespace places;
@@ -175,14 +226,16 @@ void buildReveal(World& w,const Feature& f,places::Mouth m,V a,V u,float span,fl
     const bool jo=m.form==Reveal::Jo,blue=m.form==Reveal::Blue;
     const bool tarae=m.form==Reveal::Tarae,prime=m.form==Reveal::Prime;
     const bool square=m.form==Reveal::Gwangjang,won=m.form==Reveal::Wonyoung;
-    const float rise=tarae?3.29f:prime?3.42f:square?2.71f:won?3.73f:
+    const bool paragon=m.form==Reveal::Paragon,star=m.form==Reveal::Star,stay=m.form==Reveal::Stay;
+    const float rise=paragon?2.92f:star?3.36f:stay?3.58f:tarae?3.29f:prime?3.42f:square?2.71f:won?3.73f:
                      jo?2.73f:blue?3.17f:bella||icon?3.82f:m.form==Reveal::Asia?4.08f:m.form==Reveal::Ginseng?3.32f:
                      m.form==Reveal::WorldPlaza?3.79f:3.07f;
     const float head=min(top-.32f,y+rise);
     const float half=m.width*.5f;
     constexpr float depth=3.35f,lip=.216f;
     const V front=p+v*lip,back=p-v*depth;
-    const Paint stone(tarae?0x36363c:prime?0x885d56:square?0x9d706a:won?0xb0a38f:
+    const Paint stone(paragon?0x81574b:star?0x645e5a:stay?0x343336:
+                      tarae?0x36363c:prime?0x885d56:square?0x9d706a:won?0xb0a38f:
                       jo?0x22242a:blue?0x383337:bella?0x42454c:icon?0xc9bca8:jeil?0xb68e7eu:m.form==Reveal::Centre?0xc1bdba:
                       m.form==Reveal::Dream?0xa8776b:m.form==Reveal::Ginseng?0x42444e:
                       m.form==Reveal::WorldPlaza?0x835d51:0x77494b,Granite);
@@ -212,7 +265,9 @@ void buildReveal(World& w,const Feature& f,places::Mouth m,V a,V u,float span,fl
         for(float h=y+.59f;h<head;h+=.58f)
             w.face(q+u*(side*wing*.5f)+v*.012f,u,wing,h,.026f,{0x4b3837});
     }
-    if(tarae||prime||square||won){
+    if(paragon||star||stay){
+        centreTrim(w,m,front,u,y,head,top,bay,span*m.fraction);
+    }else if(tarae||prime||square||won){
         laneTrim(w,m,front,back,u,y,head,top,start,finish);
     }else if(jo){
         // North end of the west wall. The 7080 plate is physically higher,
@@ -400,6 +455,10 @@ void World::house(const Feature& f){
                                      y+e.first,openingWidth,offset);
             }
         }
+        if(paragonReturn(*this,f,u,width)){
+            returnFinish(*this,p,u,width,ground(p),y+e.first);
+            continue;
+        }
         if(!shops||width<2.3f){
             if(places::hallFace(*this,f,p,u,width)){
                 // Continue the curtain wall below the rolled fascia, without
@@ -471,7 +530,7 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
         if(doorsOnly&&labels==art.end())continue;
         V a=pts[k],end=pts[(k+1)%pts.size()],u=(end-a).unit(),v=-u.left();
         float width=(a-end).len();
-        if(width<2.3f)continue;
+        if(width<2.3f||paragonReturn(w,f,u,width))continue;
         const auto opening=places::mouth(w,f,u,width);
         const int n=bayCount(f,width,opening.form);
         const float bay=width/n;
@@ -488,7 +547,8 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
             if(doorsOnly&&label<0)continue;
             V q=a+u*((j+.5f)*bay);
             bool lobby=j==directory;
-            bool display=label<0&&!lobby&&((jo&&j==2)||market||(e.hotel&&j!=n/2)||bay<3.1f||
+            const bool vent=w.localBuildings&&f.name=="106-1"&&v.z<-.94f&&width>15&&width<17&&!j;
+            bool display=label<0&&!lobby&&(vent||(jo&&j==2)||market||(e.hotel&&j!=n/2)||bay<3.1f||
                 (id==3&&v.z>.6f&&j!=n/2));
             if(label>=0)display=std::any_of(b->directory.begin(),b->directory.end(),
                 [&](const auto& t){return t.art==label&&t.signOnly;});
@@ -568,6 +628,22 @@ static void glaze(World& w,const Feature& f){
             places::mounted(w,q+v*.104f,u,bay-.16f,.27f,floor+3.14f,1.48f,
                             {f.use==3101?0xc5cacdu:0x747d84u,Panels});
             places::storefront(w,front,q,u,floor,-1,(params&~255u)|9u,0x65757d,false,0,false,false);
+            return;
+        }
+        if(w.localBuildings&&f.name=="106-1"&&v.z<-.94f&&count==2&&bay>7.5f&&bay<8.5f){
+            if(!index){
+                places::mounted(w,q+v*.194f,u,bay-.09f,.38f,floor-.28f,4.84f,{0x935f50,Granite});
+                for(float s:{-1.f,1.f}){
+                    V panel=q+u*(s*bay*.24f)+v*.407f;
+                    w.face(panel,u,bay*.41f,floor+2.12f,1.92f,{0x656464,Grate});
+                    for(int j=-1;j<=1;++j)
+                        w.face(panel+u*(j*bay*.11f)+v*.023f,u,.044f,floor+2.12f,1.92f,{0xb2aaa3,Steel});
+                }
+            }else{
+                places::storefront(w,front,q,u,floor,-1,params,0x94a9a9,false,0,false,false);
+                places::mounted(w,q+v*.179f,u,bay-.18f,.208f,floor+3.13f,1.43f,{0x819fa5,CarPaint});
+                places::plaque(w,q+v*.308f,u,4.6f,floor+3.38f,.74f,places::Tailor);
+            }
             return;
         }
         if(w.localBuildings&&f.name=="103-8"&&v.z<-.94f&&index==1&&!lobby){

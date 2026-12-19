@@ -157,7 +157,8 @@ void portalCheck(){
             for(auto& t:world.grove){
                 V d=t.pose.p.flat()-p;
                 if(dot(v,d)<0||dot(v,d)>m.approach+.66f)continue;
-                check(fabsf(dot(u,d))>m.width*.5f+.66f,"tree pit across vehicle approach");
+                const float radius=m.form==Reveal::Star?1.03f:.66f;
+                check(fabsf(dot(u,d))>m.width*.5f+radius,"tree pit across vehicle approach");
             }
             if(m.bay<0)continue;
             ++reveals;
@@ -179,7 +180,7 @@ void portalCheck(){
             check(!blocked,"blocked storefront approach");
         }
     }
-    check(mouths==(world.localBuildings?15:0)&&reveals==(world.localBuildings?14:0),
+    check(mouths==(world.localBuildings?18:0)&&reveals==(world.localBuildings?17:0),
           "wrong number of linked approaches / portals");
 }
 
@@ -1138,7 +1139,7 @@ void surveyedBuildings(){
         check(p.size()==(world.localBuildings?4:0),"missing/duplicate lane caption");
         if(p.size()!=4)continue;
         V v=-(p[1]-p[0]).flat().unit().left();
-        float facing=label<=places::BlueParking?-v.x:
+        float facing=label<=places::BlueParking||label==places::StarP||label==places::StayP?-v.x:
                      label==places::PrimeHotel||label==places::GwangjangGarage?v.z:-v.z;
         check(facing>.93f&&p[2].y>p[0].y+.3f,"lane caption orientation");
     }
