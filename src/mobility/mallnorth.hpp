@@ -4,7 +4,7 @@
 namespace village::mobility::mallnorth {
 // The inbound ramp is on the right when viewed from Jiseong-ro.
 // The centre island lies east of the old, narrow service lane.
-constexpr float shift=7.25f,half=6.55f,post=12.62f,lintel=24.72f,rear=36.64f;
+constexpr float shift=10.15f,half=6.55f,post=12.62f,lintel=24.72f,rear=36.64f;
 struct Entry {
     district::Axis road{};
     explicit Entry(const World& w){

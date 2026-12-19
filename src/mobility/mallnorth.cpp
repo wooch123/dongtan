@@ -54,7 +54,7 @@ void fit(World& w){
         float z=e.across(p),s=e.along(p),d=s-line(z);
         if(z< -52||z>57||d<-.08f)continue;
         auto& m=w.mask[j*maskN+i];
-        if(z>=-10.39f&&z<13.24f&&s<38.62f){
+        if(z>=-13.24f&&z<13.24f&&s<39.24f){
             // Fill the old strip on the building side. Neither the
             // walk nor the old end cap belongs on the new ramp.
             float width=half+(z>0?2.18f*powf(clamp(1-d/2.21f,0.f,1.f),2.19f)
@@ -253,9 +253,27 @@ void enclosure(World& w,const Entry& e){
     w.block(e.at(rear,-half),e.at(rear,half),.147f);
 }
 void garden(World& w,const Entry& e){
+    // Keep an accessible path behind the planter. It returns around
+    // the corner of the building, next to the west retaining wall.
+    auto tiles=[&](float from,float to,float left,float right){
+        for(float s=from;s<to;s+=.49f){
+            float b=min(to,s+.49f);
+            for(float z=left;z<right;z+=.49f){
+                auto at=[&](float s,float z){
+                    V p=e.at(s,z);return P{p,w.ground(p)+.023f};
+                };
+                float c=min(right,z+.49f);
+                w.select(e.at(s,z),1);
+                w.quad(at(s,z),at(b,z),at(b,c),at(s,c),{0xa1998c,BrickGrey},b-s,c-z,s,z);
+            }
+        }
+    };
+    tiles(12.02f,21.06f,-15.66f,-12.39f);
+    tiles(21.06f,24.43f,-15.66f,-7.23f);
+    tiles(24.43f,38.72f,-11.16f,-7.23f);
     // Low planted corner between the west walk and the garage.
     V n=e.road.u;
-    for(int k=0;k<10;k++){
+    for(int k=0;k<8;k++){
         V p=e.at(13.67f+k*.955f,-9.85f);
         float g=w.ground(p);
         w.select(p,1);
@@ -274,7 +292,7 @@ void garden(World& w,const Entry& e){
         w.select(p,1);
         w.oval({p,g+.205f},.584f,.484f-i*.049f,.519f,ash,7,4);
     }
-    w.solid(e.at(17.97f,-9.85f),n,9.56f,4.82f);
+    w.solid(e.at(17.01f,-9.85f),n,7.64f,4.82f);
     w.block(e.at(13.66f,-8),e.at(13.66f,-11.87f),.51f);
 }
 }
