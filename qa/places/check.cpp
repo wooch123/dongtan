@@ -174,6 +174,56 @@ void payIslandCheck(){
     check(!onlyPayIsland({island},Reveal::Stay,p,v,q),"unrelated portal island");
 }
 
+// Follow the loaded kerb on both sides of the threshold. Include the
+// last stride at the corner, where a tree stake can catch a pedestrian
+// even though the full width of the driveway is clear.
+void eastFootway(V p,V u,float half){
+    const auto& edge=world.find(1593).pts;
+    V v=-u.left();
+    auto at=[&](float x,float inset){
+        float reach=24;
+        for(size_t i=1;i<edge.size();++i){
+            V a=edge[i-1]-p,d=edge[i]-edge[i-1];
+            float length=dot(d,u);
+            if(fabsf(length)<.001f)continue;
+            float t=(x-dot(a,u))/length;
+            if(t<0||t>1)continue;
+            float depth=dot(a+d*t,v);
+            if(depth>=2.6f)reach=min(reach,depth);
+        }
+        check(reach<24,"missing east kerb");
+        return p+u*x+v*(reach-inset);
+    };
+    int trees=0,stakes=0;
+    for(const auto& b:world.barriers){
+        const float x=dot(b.a-p,u),depth=dot(b.a-p,v);
+        if(x<half||x>half+4.f||depth<5.f||depth>9.f)continue;
+        if(b.r>.19f&&(b.a-b.b).len()<.01f)++trees;
+        if(fabsf(b.r-.049f)<.001f&&fabsf((b.a-b.b).len()-.64f)<.01f){
+            ++stakes;
+            check(dot(b.b-p,u)>half+1.2f,"stake inside footway return");
+        }
+    }
+    check(trees==1&&stakes==2,"missing relocated tree or stake");
+    const float end=half+.78f;
+    int blocked=0;
+    float margin=24;
+    for(float sign:{-1.f,1.f})for(float inset:{1.94f,2.70f,3.44f}){
+        V prev=at(-sign*end,inset);
+        for(int i=1;;++i){
+            float t=min(.08f*i,2*end);
+            V q=at(sign*(t-end),inset);
+            if(!world.validSpawn(q)||(world.step(prev,q-prev)-q).len()>.003f)++blocked;
+            for(const auto& b:world.barriers)
+                margin=min(margin,(q-nearest(q,b.a,b.b)).len()-b.r-.29f);
+            prev=q;
+            if(t>=2*end)break;
+        }
+    }
+    std::cout<<"east footway blocked "<<blocked<<" spare "<<margin<<" m\n";
+    check(!blocked&&margin>0,"east footway blocked");
+}
+
 void portalCheck(){
     payIslandCheck();
     using namespace places;
@@ -199,7 +249,35 @@ void portalCheck(){
                 check(!world.clear(p-v*4.44f,.12f),"Mirae gate missing");
                 continue;
             }
-            if(m.bay<0)continue;
+            if(m.form==Reveal::Valley)continue;
+            int blocked=0;
+            for(float x=.16f-m.width*.5f;x<m.width*.5f-.1f;x+=.12f)
+                for(float d=1.1f;d<m.approach;d+=.12f){
+                    V q=p+u*x+v*d;
+                    if(!world.clear(q,.09f)&&!onlyPayIsland(world.barriers,m.form,p,v,q))++blocked;
+                }
+            std::cout<<f.name<<" approach obstructions "<<blocked<<'\n';
+            check(!blocked,"blocked storefront approach");
+            if(m.form==Reveal::Triumph||m.form==Reveal::STown) eastFootway(p,u,m.width*.5f);
+            if(m.form==Reveal::Triumph){
+                float eye=world.ground(p)+1.64f;
+                check(m.bay==-1&&m.fraction==.125f&&fabsf(m.width-span*.25f+.43f)<.001f,
+                      "Triumph paired frontage width");
+                for(float side:{-1.f,1.f}){
+                    V q=p+u*(side*span*.0625f);
+                    check(!world.clear(q,.04f),"missing Triumph wall");
+                    for(float d=1.13f;d<m.approach;d+=.08f)
+                        check(world.clear(q+v*d,1.03f),"Triumph vehicle axis blocked");
+                    check(clearView({q-v*1.52f,v,2.8f,2.23f,-1},eye),"blocked Triumph passage");
+                    check(!clearView({q-v*1.87f,v,2.8f,2.38f,-1},eye),"missing Triumph backing");
+                }
+                check(!clearView({p-v*.46f,v,.18f,1.04f,-1},eye),"missing Triumph divider");
+                continue;
+            }
+            if(m.modules){
+                float cell=span/m.modules,x=span*m.fraction-cell*m.bay;
+                check(min(x,cell-x)>m.width*.5f+.3f,"garage clips structural pier");
+            }
             ++reveals;
             float eye=world.ground(p)+1.64f;
             check(!world.clear(p,.1f),"visual parking reveal opened an unmodelled route");
@@ -215,17 +293,11 @@ void portalCheck(){
                 check(clearView({inside-v*(shutter?.24f:1.76f),v,.2f,2.47f,-1},eye),"jamb too wide");
                 check(!clearView({outside-v*.4f,v,.2f,1.2f,-1},eye),"missing jamb");
             }
-            int blocked=0;
-            for(float x=.16f-m.width*.5f;x<m.width*.5f-.1f;x+=.12f)
-                for(float d=1.1f;d<m.approach;d+=.12f){
-                    V q=p+u*x+v*d;
-                    if(!world.clear(q,.09f)&&!onlyPayIsland(world.barriers,m.form,p,v,q))++blocked;
-                }
-            std::cout<<f.name<<" approach obstructions "<<blocked<<'\n';
-            check(!blocked,"blocked storefront approach");
+            if(m.form==Reveal::GWell)
+                check(!clearView({p-v*1.4f,v,.55f,2.12f,-1},eye),"G Well central pier");
         }
     }
-    check(mouths==(world.localBuildings?22:0)&&reveals==(world.localBuildings?20:0),
+    check(mouths==(world.localBuildings?29:0)&&reveals==(world.localBuildings?26:0),
           "wrong number of linked approaches / portals");
 }
 
@@ -1184,7 +1256,9 @@ void surveyedBuildings(){
         check(p.size()==(world.localBuildings?4:0),"missing/duplicate lane caption");
         if(p.size()!=4)continue;
         V v=-(p[1]-p[0]).flat().unit().left();
-        float facing=label<=places::BlueParking||label==places::StarP||label==places::StayP?-v.x:
+        float facing=label==places::SpesName||label==places::TownP?v.x:
+                     (label>=places::HyperIn&&label<=places::CityP)?-v.x:
+                     label<=places::BlueParking||label==places::StarP||label==places::StayP?-v.x:
                      label==places::PrimeHotel||label==places::GwangjangGarage||
                      (label>=places::MiraeTop&&label<=places::HansolP)||label==places::HOneP?v.z:-v.z;
         check(facing>.93f&&p[2].y>p[0].y+.3f,"lane caption orientation");

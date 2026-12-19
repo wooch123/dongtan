@@ -106,35 +106,18 @@ static void bush(World& w,V p,float height,int count){
 namespace {
 struct PlantingClearance {
     const Feature *roads[3];
-    V star{},along{},crossing{},axis{};
-    float half=0,reach=0;
-    explicit PlantingClearance(const World& w):roads{&w.find(1274),&w.find(1269),&w.find(1476)}{
+    V crossing{},axis{};
+    places::DriveStrip star,spes,town,triumph;
+    explicit PlantingClearance(const World& w):roads{&w.find(1274),&w.find(1269),&w.find(1476)},
+        star(w,2,places::Reveal::Star),spes(w,4,places::Reveal::Spes),town(w,18,places::Reveal::STown),
+        triumph(w,9,places::Reveal::Triumph){
         const auto& market=w.find(1081).pts;
         axis=(market.back()-market[market.size()-2]).unit();
         crossing=market.back()-axis*13.92f;
-        if(!w.localBuildings)return;
-        const auto& f=w.find(2);
-        if(f.name!="92-7"||f.pts.empty())return;
-        V a=f.pts.back();
-        for(V b:f.pts){
-            float span=(b-a).len();
-            V u=(b-a).unit();
-            auto m=places::mouth(w,f,u,span);
-            if(m.form==places::Reveal::Star){
-                star=a+u*(span*m.fraction);
-                along=u;
-                half=m.width*.5f+1.03f; // include both corners of the large street grille
-                reach=m.approach+1.03f;
-                break;
-            }
-            a=b;
-        }
     }
-    bool starDrive(V p)const{
-        if(!half)return false;
-        V d=p-star;
-        float out=dot(d,-along.left());
-        return out>0&&out<reach&&fabsf(dot(d,along))<half;
+    bool starDrive(V p)const{return star.covers(p,1.03f);}
+    bool northDrive(V p)const{
+        return spes.covers(p,1.03f)||town.covers(p,1.03f)||triumph.covers(p,1.03f);
     }
     bool reserved(V p,bool hedge=false)const{
         if(!hedge&&p.x>=113&&p.x<=157&&p.z>=12&&p.z<=31)return true;
@@ -170,7 +153,7 @@ void World::landscaping(V a,V b,float spacing,float height,bool hedge){
             if(clearance.starDrive(p)){
                 // Move the one affected station along its own row. Keep
                 // height, species and all subsequent random draws in order.
-                V q=p+u*((dot(u,clearance.along)>0?1.f:-1.f)*spacing*.48f);
+                V q=p+u*((dot(u,clearance.star.u)>0?1.f:-1.f)*spacing*.48f);
                 if(clearance.starDrive(q)||clearance.reserved(q)||nearStop(q)||
                    !pixel(q).path||pixel(q).asphalt||!clear(q,1.06f))continue;
                 p=q;
@@ -184,6 +167,28 @@ void World::landscaping(V a,V b,float spacing,float height,bool hedge){
                     }
                 }
                 if(nearStop(p))continue;
+            }
+            if(clearance.northDrive(p)){
+                // Stay on the same pavement. Move away from the closest
+                // garage centre and keep the grate out of the adjacent drive.
+                // Spes and Triumph meet just behind the two openings.
+                // Move their trees apart, not towards that common edge.
+                V away=clearance.spes.covers(p,1.03f)?-clearance.spes.u:
+                       clearance.triumph.covers(p,1.03f)?clearance.triumph.u:clearance.town.u;
+                bool moved=false;
+                // At S Town the footway extends beyond the jamb. Keep the
+                // near stake clear of the full last stride, too.
+                const bool town=clearance.town.covers(p,1.03f);
+                for(float d:{4.6f,6.62f,6.9f}){
+                    if(town&&d<6.9f)continue;
+                    V q=p+away*d;
+                    if(clearance.northDrive(q)||clearance.reserved(q)||nearStop(q)||
+                       !pixel(q).path||pixel(q).asphalt||!clear(q,1.12f))continue;
+                    p=q;
+                    moved=true;
+                    break;
+                }
+                if(!moved){rng.discard(2);continue;}
             }
             // The Banseok-ro row used to run straight across the west
             // zebra. Keep the same height and colour draws for later trees.
