@@ -4,7 +4,7 @@
 namespace village::mobility::frontage {
 // Measure along an actual edge of the loaded building. Mouth width is
 // estimated from the photograph, pavement depth from the mapped curb.
-enum class Style { Avenue, Lane, Hotel };
+enum class Style { Avenue, Lane, Hotel, Icon };
 struct Drive {
     int id;
     V door,u,out;

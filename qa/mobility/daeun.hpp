@@ -10,6 +10,10 @@ inline int check(World& w){
     auto fail=[&](const char* label,V p){
         V q=local(p);
         std::cout<<"Daeun "<<label<<" at "<<q.x<<","<<q.z<<"\n";
+        for(auto& b:w.barriers)if((p-nearest(p,b.a,b.b)).len()<b.r+.41f){
+            V a=local(b.a),c=local(b.b);
+            std::cout<<"  barrier "<<a.x<<","<<a.z<<" to "<<c.x<<","<<c.z<<" radius "<<b.r<<"\n";
+        }
         ++errors;
     };
     auto lane=[&](V a,V b,float r){
@@ -30,6 +34,19 @@ inline int check(World& w){
             if(w.validSpawn(at(20.68f,walk+z)))fail("missing post",at(20.68f,walk+z));
         for(float d:trees)if(w.clear(path.at(d,0),.22f))fail("tree bed",path.at(d,0));
         lane(at(19,walk),path.at(2,0),.63f);
+        lane(at(9.43f,streetEnd-.5f),at(9.43f,walk),.59f);
+        lane(at(18.05f,streetEnd-1),at(18.05f,walk),1.13f);
+        int count=0;
+        for(int i=0;i<streetCount;i++){
+            float z=streetStart-(i+.5f)*streetPitch;
+            V p=streetBay(i);
+            for(float x=.4f;x<streetDepth;x+=.48f)
+                if(w.pixel(at(streetBack+x,z)).asphalt<222)fail("street surfacing",p);
+            if(i==2||i==3)lane(at(streetBack+1.83f,z),at(17,z),.98f);
+            else if(w.validSpawn(p))fail("street vehicle",p);
+            else count++;
+        }
+        if(count!=4)fail("street count",origin);
         for(float side:{-1.f,1.f}){
             V turn=path.at(6,side*1.94f),end=path.at(path.length-.52f,side*1.94f);
             lane(path.at(2,0),turn,.58f);

@@ -154,6 +154,7 @@ void World::parkedVehicles(){
     };
     truck({-33.41f,-10.99f},north,false);truck(mobility::busBay::center,-north,true);
     truck({-72,14.43f},-east,false);
+    if(localBuildings)truck(mobility::daeun::streetBay(1),mobility::daeun::east,false);
     for(int j=0;j<8;j++){
         float z=-53.f-j*13.1f;mobility::parkCar(*this,{68.95f+z*z*.00057f,z},-north,(j+1)%6);
         mobility::parkCar(*this,{-161.f+.14f*j,-16.f-j*6.4f},north,(j+2)%6);

@@ -14,7 +14,8 @@ constexpr Opening observed[]={
     {34,0,1596,.87f,3.5f},
     {32,0,1596,.13f,3.5f},
     {39,0,1596,.72f,4.35f},
-    {14,3,1590,.16f,5.6f,Style::Hotel}
+    {14,3,1590,.16f,5.6f,Style::Hotel},
+    {24,3,1590,.89f,3.7f,Style::Icon}
 };
 // Low modular black-and-yellow threshold, across the driveway only.
 // The public road and the pedestrian strip remain at grade.
@@ -108,6 +109,26 @@ void pave(World& w,const vector<Drive>& sites){
         for(float s:{-1.f,1.f}){
             float l=s<0?d.lo:d.half+.48f,r=s<0?-d.half-.48f:d.hi;
             if(l>=r)continue;
+            if(d.style==Style::Icon){
+                // The walk continues right against the shop windows.
+                // The parking entry occupies the last bay at the bend.
+                auto strip=[&](float a,float b,uint32_t color){
+                    int count=int(ceilf((r-l)/.72f));
+                    for(int i=0;i<count;i++){
+                        float x=l+(r-l)*i/count,x1=l+(r-l)*(i+1)/count;
+                        auto p=[&](float t,float s){
+                            V v=d.door+d.u*t+d.out*s;
+                            return P{v,w.ground(v)+.016f};
+                        };
+                        w.select(d.door+d.u*x,1);
+                        w.quad(p(x,a),p(x,b),p(x1,b),p(x1,a),{color,Granite},b-a,x1-x);
+                    }
+                };
+                strip(.13f,1.18f,0xafa9a4);
+                strip(1.18f,1.43f,0x77746f);
+                panel(l,r,.095f,.42f,{0x777773,Granite},.014f);
+                continue;
+            }
             if(d.style==Style::Hotel){
                 // The hotel service alley has a narrow stepped frontage.
                 panel(l,r,.105f,.43f,{0x857e77,Granite},.014f);
@@ -142,10 +163,10 @@ void pave(World& w,const vector<Drive>& sites){
             w.select(d.at(0,d.depth*a),1);
             for(int j=-5;j<5;j++){
                 float l=.2f*j,r=l+.2f;
-                uint32_t color=d.id==41?0x926e64:d.id==47?0x655853:
+                uint32_t color=d.style==Style::Icon?0x676768:d.id==41?0x926e64:d.id==47?0x655853:
                                d.style!=Style::Avenue?0xb8ac9e:0xab8b78;
                 w.quad(pt(a,l,.017f),pt(a,r,.017f),pt(b,r,.017f),pt(b,l,.017f),
-                       {color,BrickGrey},d.half*.2f,d.depth/n,l*d.half,a*d.depth);
+                       {color,d.style==Style::Icon?Granite:BrickGrey},d.half*.2f,d.depth/n,l*d.half,a*d.depth);
             }
             for(float sign:{-1.f,1.f}){
                 float l=sign>0?.956f:-1.f,r=sign>0?1.f:-.956f;
@@ -153,6 +174,16 @@ void pave(World& w,const vector<Drive>& sites){
             }
         }
         if(d.style==Style::Hotel)speedPlate(w,d);
+        if(d.style==Style::Icon){
+            // Yellow guide along the outside of the right turn, utility
+            // cover on the access lane. Keep the centre and drain clear.
+            w.marking(d.at(d.half+.34f,.33f),d.door+d.u*(d.half+.34f)+d.out*1.4f,.118f,0xe1b040);
+            V lid=d.door-d.u*.31f+d.out*3.3f;
+            w.select(lid,1);
+            float y=w.ground(lid);
+            w.pole({lid,y-.03f},{lid,y+.024f},.352f,{0x46403f,Metal},16);
+            w.pole({lid,y+.024f},{lid,y+.028f},.302f,{0x594f47,Grate},16);
+        }
         if(d.style==Style::Lane){
             // Broken yellow paint on the carriageway, outside the granite.
             for(float x=-d.half+.1f;x<d.half;x+=1.45f)

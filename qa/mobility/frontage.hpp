@@ -5,7 +5,7 @@
 namespace village::mobility::frontage {
 inline bool inspect(const World& w,bool vehicle){
     auto drives=locate(w);
-    bool ok=int(drives.size())==(w.localBuildings?8:0);
+    bool ok=int(drives.size())==(w.localBuildings?9:0);
     for(auto& d:drives){
         int failed=0,obstacles=0;
         for(auto& [id,mesh]:w.batches)
