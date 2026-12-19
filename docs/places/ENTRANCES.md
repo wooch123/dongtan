@@ -101,3 +101,23 @@
 - `ab162b4`는 1·2·30번의 길이 방향 양 끝 0.50m·2.38m, 반경 0.24m인 중앙 정산섬 한 개에만 1mm 허용 오차를 둔다. 모든 표본에서 기존 충돌 검사를 먼저 수행한다. 실제 세 입구에 정산섬만 추가하면 모두 통과하고 그 안에 작은 기둥을 추가하면 세 곳 모두 실패함을 확인했다. 차로별 반경 검사는 A가 맡는다.
 - 식재는 R1081 끝 선분에 평행한 C1596·1597의 **현재 연석**에서 보도 쪽으로 배치한다. 1449 끝 횡단부 중심 양옆 6m와 차량 진입 너비, 연석 전환부를 피한다. A의 연석 보정만 로컬에서 재현했을 때 북쪽 1.38m 기준 8·8그루, 1.90m 기준 8·12그루였고 두 경우 모두 횡단·차량 간섭이 없었다. 합본의 다른 설비는 이 수치에 포함되지 않는다.
 - `338d1df`는 [26.06 서쪽 접점](https://map.naver.com/p?p=RCa3TzM-WS4ZXV_eN14Piw,-92,-8,80,Float)과 [24.12](https://map.naver.com/p?p=p6T8R5upjkom0XvCqM8Y-Q,-92,-8,80,Float), [A의 카카오 26.09 판독](https://map.kakao.com/?panoid=1214774967&pan=267.4&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)에 맞춰 도로 안에 있던 동탄반석로 가로수 한 그루를 양 지도에서 제외했다. 횡단 중심은 R1081 종점 13.92m 전이다. 양옆 1.26m와 중앙에서 직교 방향 ±5.45m를 10cm씩 왕복한 654개 표본 중 실패가 각 10건에서 0건으로 줄었다. 나머지 수목의 위치·높이·종류는 동일했다. 앞과 양옆 세 시점 전후 비교 및 양쪽 숨김 실행·검증을 통과했다.
+
+## 메타폴리스로에서 KT삼거리까지
+
+2026-12-20 조사. 네이버 거리뷰의 주차 문구·기둥·가로수 순서를 인접 시점과 겨울 시점에서 대조했다. 면과 구획의 구분은 신뢰도가 높다. 비율과 폭은 외벽에 맞춘 모델값이며 유효 높이·개별 차로 너비·지하 구배는 실측하지 않았다. 차도에서 본 왼쪽이 변의 시작점이다.
+
+| ID · 도로 · 면 시작점 | 중심 · 폭 | 관찰, 적용 및 보류 |
+|---|---|---|
+| 4 스페스 · 메타폴리스로 동면 pts[1] 남→북 | 78% · 6.6m | [26.06 두 건물](https://map.naver.com/p?p=THZynPZ_BYoAZFxf1Za0BA,-102,-4,112,Float) · [25.10](https://map.naver.com/p?p=4k2TR7gChhrLjpIteulEYg,-59,-4,90,Float) · [A의 카카오 대조](https://map.kakao.com/?panoid=1214774732&pan=270&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW). 검은 Spes Parking 판, 왼쪽 OUT·오른쪽 IN과 인접 유리 로비를 분리했다. 9번과 지하 연결 여부는 미확인이다. |
+| 9 트라이엄프 · 메타폴리스로 동면 pts[3] 남→북 | 12.5% · 변 길이의 1/4에서 0.43m 제외 | [26.06](https://map.naver.com/p?p=THZynPZ_BYoAZFxf1Za0BA,-78,-4,68,Float) · [24.12](https://map.naver.com/p?p=FoHA1Ypc3APQOSH9W4YlRg,-90,-5,76,Float). 첫 구획의 두 통로와 중앙 기둥을 포함한 기존 범위다. 기존 차고 형상을 그대로 참조하고 별도 개구부나 상점을 만들지 않았다. |
+| 18 센트럴S타운 · 메타폴리스로 동면 pts[3] 남→북 | 16% · 6.8m | [25.10](https://map.naver.com/p?p=QEl6U4FM6AxT6FI_2pzMpg,-93,-4,77,Float) · [24.12](https://map.naver.com/p?p=UXoRmecwh6uII10uIe3F3A,-92,-6,73,Float). 적갈색 돌과 띠를 두른 원기둥, 금색 주차장입구 판을 구현했다. 입구 옆 유리문을 차로로 넓히지 않았다. |
+| 15 하이페리온 · 메타폴리스로 남면 pts[2] 서→동 | 69% · 3.8m | [26.08](https://map.naver.com/p?p=Uf_0kghgCdn-MoPA-xhv6w,11,-4,43,Float) · [24.12](https://map.naver.com/p?p=FOIPvnBFH0v1pjIHNuIiMQ,8,-6,76,Float) · [A의 카카오 대조](https://map.kakao.com/?panoid=1214774421&pan=0&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW). 청색 안경점 오른쪽 출구, OUT 표기, 상부 유리와 실외기 격자를 반영했다. |
+| 15 하이페리온 · 동탄반석로 서면 pts[1] 북→남 | 9% · 3.8m | [26.06](https://map.naver.com/p?p=0A3Ks_2vobJVpOEYa0FW-g,82,-5,37,Float) · [24.12](https://map.naver.com/p?p=tu86_3-yhmHSPwE5Z71h1Q,93,-6,80,Float). 동물의료센터 쪽 P와 IN을 반영했다. 옆의 붉은 줄이 걸린 창은 통로에서 제외했다. |
+| 22 지웰 · 동탄반석로 서면 pts[1] 북→남 | 84% · 7.0m | [26.06](https://map.naver.com/p?p=rah_zyVayUxoD7c_iTVPFg,103,-6,65,Float) · [사선](https://map.naver.com/p?p=NqGf2KBjRwGos4pbR795ZA,83,-4,67,Float) · [24.12](https://map.naver.com/p?p=Qu_y4h6JqeUewTdmuU0J_g,116,-7,69,Float). 안쪽 OUT·IN 판과 중앙 기둥을 반영했다. 기둥을 포함한 총폭이다. |
+| 40 센트럴시티 · 동탄지성로 KT삼거리 서면 pts[0] 북→남 | 14% · 7.0m | [26.06](https://map.naver.com/p?p=3yKP8pUFaJ_3zLn4LdDbew,90,-4,69,Float) · [24.12](https://map.naver.com/p?p=mY7PxUx3ZMc3ZFQTLwxzMg,88,-6,73,Float). 가로 줄눈과 건물명, PARKING 아래 개구부를 반영했다. 북쪽 51번 사이의 차단기는 별도다. |
+
+### 보행과 차량 진입부 검사
+
+- `f3c628a`에서 여섯 곳을 추가한 뒤 A의 결합 검사에서 18번 보도 끝과 지지대가 8회 접촉했다. `4c6d83f`에서 나무와 양쪽 지지대를 외벽 진행 방향으로 0.8m 더 이식하고 등주도 0.2m 더 옮겼다. 9번은 같은 방향으로 4.6m 이식했다. 기존 나무와 지지대의 존재, 연석 1593에서 보도 쪽 1.94·2.70·3.44m를 간격 8cm 이하로 양방향 검사한다. 두 곳 모두 실패 0회였고 반경 0.29m를 뺀 최소 여유는 9번 1.93m, 18번 0.35m였다.
+- 4번은 B 단독 원본에서 이전 주차 차량과 검사점 21개가 겹쳤다. A가 지정한 차량 한 대의 6.45m 남쪽 이동만 원본 로컬 검사본에 임시 링크했다. 검사 범위와 충돌 조건은 유지했다. A의 차로·보도 및 다른 설비가 모두 결합된 결과는 A에서 별도 확인한다.
+- 원본 29개 진입부, 문 1,078개와 공개판 문 209개 검사 통과. 주간·야간 우천 전후 화면을 비교하고 양쪽 숨김 실행, 이동·날씨·충돌, 기존 간판 541개 픽셀과 632칸 상한·633번째 거부를 확인했다. 두 지도의 조명 수는 각각 1,400개와 389개다. 로컬 주소 연결과 상호 배정은 그대로 유지했다.
