@@ -1,12 +1,14 @@
 #pragma once
 #include "portals.hpp"
 #include "trim.hpp"
+#include "../mobility/whitearch.hpp"
 
 namespace village::places {
 // The sign and arm belong to the alley between two buildings. Neither
 // building has a fourth garage bay facing the street here.
 inline bool alleyBay(const World& w,const Feature& f,V u,float span,int j,int n){
     if(!w.localBuildings||!record(f))return false;
+    if(mobility::whitearch::sideWall(w,f,u,span))return true;
     return (f.name=="104-3"&&u.z<-.94f&&span>29&&span<31&&j<2)||
            (f.name=="104-2"&&u.z>.94f&&span>26&&span<28&&j+2>=n);
 }
