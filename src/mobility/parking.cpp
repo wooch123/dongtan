@@ -18,7 +18,9 @@ void World::parkedVehicles(){
     mobility::parkCar(*this,{-44.1f,1.19f},east,1);mobility::parkCar(*this,{-56.6f,.61f},east,3);
     mobility::parkCar(*this,{-68.f,1.31f},east,4);mobility::parkCar(*this,{-75.f,1.39f},east,3);
     mobility::parkCar(*this,{-2.92f,27.9f},north,1);mobility::parkCar(*this,{-2.93f,33.81f},north,0);mobility::parkCar(*this,{-2.88f,39.41f},north,3);
-    mobility::parkCar(*this,{-16.82f,32},-north,1);mobility::parkCar(*this,{-16.82f,45},-north,2);
+    mobility::parkCar(*this,{-16.82f,32},-north,1);
+    // Keep the original preview positions but free the Spes turning path.
+    mobility::parkCar(*this,{-16.82f,localBuildings?38.55f:45.f},-north,2);
 
     mobility::parkingLot(*this);
     mobility::parkCar(*this,{-17.46f,-10.75f},north,1);mobility::parkCar(*this,{-25.49f,-27.16f},-north,4);

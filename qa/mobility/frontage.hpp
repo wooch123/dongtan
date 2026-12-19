@@ -6,7 +6,7 @@
 namespace village::mobility::frontage {
 inline bool inspect(const World& w,bool vehicle){
     auto drives=locate(w);
-    bool ok=int(drives.size())==(w.localBuildings?22:0);
+    bool ok=int(drives.size())==(w.localBuildings?29:0);
     market::Lane lane(w);
     if(lane.active){
         auto zebra=lane.walk();
@@ -67,6 +67,22 @@ inline bool inspect(const World& w,bool vehicle){
                                <<" setback "<<dot(q-d.door,d.out)<<" clear "<<w.clear(q,.29f)<<"\n";
             ++failed;
         };
+        if(northSide(d.style)){
+            // Both car tracks must be clear through the walking strip.
+            // The narrow Hyperion exits take a single car down the centre.
+            for(float side:{-1.f,1.f}){
+                float x=d.half<2.f?0:side*d.half*.5f;
+                // The twin garage remains closed at the wall. Don't
+                // allow the shop glass collider in front of either door.
+                if(d.style==Style::Triumph&&w.clear(d.door+d.u*x,.09f))++failed;
+                for(float z=1.13f;z<d.distance(x)+.96f;z+=.09f)
+                    if(!w.clear(d.door+d.u*x+d.out*z,1.03f))++obstacles;
+                for(float inset:{.61f,1.47f,2.64f,3.45f}){
+                    V p=d.at(side*(d.half-.19f),inset);
+                    if(w.pixel(p).asphalt>127||w.pixel(p).path<128)++failed;
+                }
+            }
+        }
         if(d.style==Style::Blue){
             for(float x:{blueSide-2.9f,blueSide,blueSide+2.9f}){
                 if(d.lip(d.at(x,0))>.009f)++failed;
