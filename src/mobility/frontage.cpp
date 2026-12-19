@@ -15,7 +15,9 @@ constexpr Opening observed[]={
     {32,0,1596,.13f,3.5f},
     {39,0,1596,.72f,4.35f},
     {14,3,1590,.16f,5.6f,Style::Hotel},
-    {24,3,1590,.89f,3.7f,Style::Icon}
+    {24,3,1590,.89f,3.7f,Style::Icon},
+    {7,5,1590,.105f,3.7f,Style::Anycall},
+    {44,9,1590,.38f,6.4f,Style::Blue}
 };
 // Low modular black-and-yellow threshold, across the driveway only.
 // The public road and the pedestrian strip remain at grade.
@@ -53,6 +55,7 @@ vector<Drive> locate(const World& w){
         float lo=dot(a-p,u),hi=dot(b-p,u);
         if(min(-lo,hi)<s.width*.5f)continue;
         Drive d{s.id,p,u,out,.5f*s.width,24,lo,hi,s.style,{}};
+        if(s.style==Style::Blue)lo=blueSide-4.6f;
         // A curb may turn towards a ramp before running parallel to
         // the facade again. Preserve the bends across the full width.
         auto project=[&](V a){return V{dot(a-p,u),dot(a-p,out)};};
@@ -67,6 +70,59 @@ vector<Drive> locate(const World& w){
         if(d.depth<24)sites.push_back(std::move(d));
     }
     return sites;
+}
+
+// The public road centreline ends in a round bend here. The hotel ramp
+// and the parallel pedestrian alley both meet its north-east corner.
+// Work in metres along and out from the observed side of the building.
+void serviceCorner(World& w){
+    if(!w.localBuildings)return;
+    const Drive* site=nullptr;
+    auto drives=locate(w);
+    for(auto& d:drives)if(d.style==Style::Anycall)site=&d;
+    if(!site)return;
+    const auto& d=*site;
+    auto at=[&](float x,float z){return d.door+d.u*x+d.out*z;};
+    for(auto& feature:w.data)if(feature.type=='C'&&feature.id==1590){
+        auto& line=feature.pts;
+        auto anchor=[&](V p){
+            return std::find_if(line.begin(),line.end(),[&](V q){return (p-q).len()<.48f;});
+        };
+        auto a=anchor(at(4.36f,17.68f)),b=anchor(at(8.57f,4.04f));
+        if(b==line.end()||a>=b)return;
+        vector<V> turn={at(4.18f,16.52f),at(3.68f,15.94f),at(2.93f,15.68f),
+            at(-4.98f,15.68f),at(-5.58f,15.43f),at(-5.86f,14.77f),
+            at(-5.86f,5.16f),at(-5.65f,4.67f),at(-5.05f,4.4f),
+            at(6.93f,4.4f),at(7.84f,4.25f)};
+        // Rasterise only the added asphalt. Keep the existing roadway,
+        // shadows, gravel and footpath masks outside the small crescent.
+        vector<V> add{*a};
+        add.insert(add.end(),turn.begin(),turn.end());
+        for(auto it=b;it!=a;--it)add.push_back(*it);
+        float x0=640,x1=-640,z0=640,z1=-640;
+        for(V p:add){
+            x0=min(x0,p.x);x1=max(x1,p.x);
+            z0=min(z0,p.z);z1=max(z1,p.z);
+        }
+        constexpr float scale=maskN/1280.f;
+        auto pixel=[](float x){return clamp(int((x+640)*(maskN/1280.f)),0,maskN-1);};
+        for(int j=pixel(z0-.3f);j<=pixel(z1+.3f);++j)for(int i=pixel(x0-.3f);i<=pixel(x1+.3f);++i){
+            V p={(i+.5f)/scale-640,(j+.5f)/scale-640};
+            bool inside=false;
+            float dist=1;
+            V prev=add.back();
+            for(V q:add){
+                if((prev.z>p.z)!=(q.z>p.z)&&p.x<prev.x+(q.x-prev.x)*(p.z-prev.z)/(q.z-prev.z))inside=!inside;
+                dist=min(dist,(p-nearest(p,prev,q)).len());
+                prev=q;
+            }
+            auto& m=w.mask[j*maskN+i];
+            m.asphalt=max(m.asphalt,uint8_t(255*clamp(.5f+(inside?dist:-dist)*scale,0.f,1.f)));
+        }
+        auto pos=line.erase(a+1,b);
+        line.insert(pos,turn.begin(),turn.end());
+        break;
+    }
 }
 
 float Drive::distance(float x)const{
@@ -88,13 +144,119 @@ bool Drive::blocksBay(V p,float reach)const{
 }
 float Drive::lip(V p)const{
     float x=dot(p-door,u);
+    if(style==Style::Anycall&&x>=-5.68f&&x<=-2.66f){
+        float z=dot(p-door,out);
+        if(fabsf(z-4.4f)<.44f||fabsf(z-15.68f)<.44f)return .008f;
+    }
+    if(style==Style::Blue&&fabsf(x-blueSide)<4.6f&&fabsf(distance(x)-dot(p-door,out))<.5f)
+        return .008f+.114f*clamp((fabsf(x-blueSide)-3.48f)/1.06f,0.f,1.f);
     if(fabsf(x)>half+1.66f)return .122f;
     if(fabsf(distance(x)-dot(p-door,out))>.5f)return .122f;
     return .008f+.114f*clamp((fabsf(x)-half-.55f)/1.1f,0.f,1.f);
 }
 
+namespace {
+// The Blue garage and the side access into the block have separate
+// crossings. The latter stops in the courtyard, away from either facade.
+void blueCrossings(World& w,const Drive& d){
+    auto stripes=[&](float x){
+        for(int k=-3;k<=3;k++){
+            float u=x+k*.864f;
+            auto p=[&](float a,float b){
+                V q=d.at(u+a,b);
+                return P{q,w.ground(q)+.034f};
+            };
+            w.select(d.at(u,2.7f),1);
+            w.quad(p(-.206f,.49f),p(.206f,.49f),p(.206f,3.81f),p(-.206f,3.81f),{0xe7e7e1,RoadPaint});
+        }
+    };
+    stripes(0);
+    stripes(blueSide);
+    for(int i=0;i<32;i++){
+        auto point=[&](float dx,float t){
+            float x=blueSide+dx;
+            V q=d.at(x,.12f+(d.distance(x)+16.8f)*t/32);
+            return P{q,w.ground(q)+.018f};
+        };
+        for(int j=-3;j<3;j++){
+            float a=j*1.06f,b=a+1.06f;
+            w.select(d.at(blueSide,float(i)*.91f),1);
+            w.quad(point(a,float(i)),point(b,float(i)),point(b,float(i+1)),point(a,float(i+1)),
+                   {0x696769,Granite},1.06f,.87f,a,float(i)*.87f);
+        }
+    }
+    for(float s:{-1.f,1.f}){
+        // A low retaining edge with a metal top rail. The kerbside
+        // walking strip remains unobstructed across both drives.
+        float x=blueSide+s*3.37f;
+        for(int j=0;j<10;j++){
+            V p=d.at(x,5.18f+j*2.23f),q=p-d.out*2.23f;
+            float a=w.ground(p),b=w.ground(q);
+            w.select(p,1);
+            w.box((p+q)*.5f,d.out,2.221f,.263f,min(a,b)-.05f,.384f,{0x93918d,Granite});
+            w.pole({p,a+.30f},{p,a+.78f},.035f,{0x555551,Metal},7);
+            for(float h:{.50f,.78f})w.pole({p,a+h},{q,b+h},.029f,{0x696a68,Steel},7);
+            w.block(p,q,.138f);
+        }
+        V post=d.at(x,4.56f);
+        w.select(post,1);
+        float y=w.ground(post);
+        w.pole({post,y},{post,y+.82f},.069f,{0x22252a,Metal},9);
+        for(float h:{.54f,.68f})w.pole({post,y+h},{post,y+h+.064f},.071f,{0xd9bd45,CarPaint},9);
+        w.block(post,post,.072f);
+        // Red and grey pedestrian bands with a narrow raised guide.
+        float lo=s<0?blueSide+3.82f:d.half+.49f,hi=s<0?-d.half-.49f:d.hi;
+        for(float x0=lo;x0<hi-.1f;x0+=.30f){
+            auto guide=[&](float dx,float dz){
+                V q=d.at(min(x0+dx,hi),2.04f+dz);
+                return P{q,w.ground(q)+.028f};
+            };
+            w.select(d.at(x0,2.04f),1);
+            Paint mat(0xe4b944,x0-lo<.58f||hi-x0<.6f?Tactile:Guide);
+            w.quad(guide(0,0),guide(.296f,0),guide(.296f,.3f),guide(0,.3f),mat,.3f,.3f);
+        }
+    }
+}
+void alleyCrossing(World& w,const Drive& d){
+    auto at=[&](float x,float z){return d.door+d.u*x+d.out*z;};
+    // The stripes lead into the passage beside the hotel, clear of cars
+    // queued at the garage. Do not put posts across the two walking tracks.
+    for(int k=0;k<13;k++){
+        float z=4.98f+k*.842f;
+        w.marking(at(-5.45f,z),at(-3.46f,z),.413f,0xe4e1d7);
+    }
+    for(float z:{3.28f,16.24f}){
+        for(float x:{-5.67f,-3.19f}){
+            V p=at(x,z);
+            w.select(p,1);
+            float y=w.ground(p);
+            w.pole({p,y},{p,y+.77f},.078f,{0x222635,Metal},9);
+            for(float h:{.47f,.595f,.721f})
+                w.pole({p,y+h},{p,y+h+.047f},.08f,{0xdeb935,CarPaint},9);
+            w.block(p,p,.078f);
+        }
+    }
+    // Painted arrow and red delineators on the inside of the bend.
+    w.marking(at(6.95f,10.2f),at(4.23f,10.2f),.163f,0xdddcd8);
+    for(float s:{-1.f,1.f})w.marking(at(4.23f,10.2f),at(4.95f,10.2f+.36f*s),.136f,0xdddcd8);
+    for(int i=0;i<4;i++){
+        V p=at(4.52f+i*1.15f,7.42f-i*.35f);
+        if(!w.clear(p,.43f))continue;
+        float y=w.ground(p);
+        w.select(p,1);
+        w.pole({p,y},{p,y+.055f},.128f,{0xd05032,Metal},9);
+        w.pole({p,y},{p,y+.655f},.051f,{0xd05032,Metal},9);
+        for(float h:{.41f,.5f,.59f})
+            w.pole({p,y+h},{p,y+h+.044f},.054f,{0xd8d8cf,Metal},9);
+        w.block(p,p,.052f);
+    }
+}
+}
+
 void pave(World& w,const vector<Drive>& sites){
     for(auto& d:sites){
+        if(d.style==Style::Anycall)alleyCrossing(w,d);
+        if(d.style==Style::Blue)blueCrossings(w,d);
         // Grey roadside setts, a broad muted brick walking strip and
         // the forecourt beyond. Sweep parallel to the kerb, not the wall.
         auto panel=[&](float l,float r,float outer,float inner,Paint mat,float y){
@@ -108,6 +270,7 @@ void pave(World& w,const vector<Drive>& sites){
         };
         for(float s:{-1.f,1.f}){
             float l=s<0?d.lo:d.half+.48f,r=s<0?-d.half-.48f:d.hi;
+            if(d.style==Style::Blue&&s<0)l=blueSide+3.82f;
             if(l>=r)continue;
             if(d.style==Style::Icon){
                 // The walk continues right against the shop windows.
@@ -129,7 +292,7 @@ void pave(World& w,const vector<Drive>& sites){
                 panel(l,r,.095f,.42f,{0x777773,Granite},.014f);
                 continue;
             }
-            if(d.style==Style::Hotel){
+            if(d.style==Style::Hotel||d.style==Style::Anycall){
                 // The hotel service alley has a narrow stepped frontage.
                 panel(l,r,.105f,.43f,{0x857e77,Granite},.014f);
                 panel(l,r,.43f,1.31f,{0xafa398,BrickGrey},.014f);
@@ -163,10 +326,10 @@ void pave(World& w,const vector<Drive>& sites){
             w.select(d.at(0,d.depth*a),1);
             for(int j=-5;j<5;j++){
                 float l=.2f*j,r=l+.2f;
-                uint32_t color=d.style==Style::Icon?0x676768:d.id==41?0x926e64:d.id==47?0x655853:
+                uint32_t color=(d.style==Style::Icon||d.style==Style::Anycall||d.style==Style::Blue)?0x676768:d.id==41?0x926e64:d.id==47?0x655853:
                                d.style!=Style::Avenue?0xb8ac9e:0xab8b78;
                 w.quad(pt(a,l,.017f),pt(a,r,.017f),pt(b,r,.017f),pt(b,l,.017f),
-                       {color,d.style==Style::Icon?Granite:BrickGrey},d.half*.2f,d.depth/n,l*d.half,a*d.depth);
+                       {color,d.style==Style::Icon||d.style==Style::Blue?Granite:BrickGrey},d.half*.2f,d.depth/n,l*d.half,a*d.depth);
             }
             for(float sign:{-1.f,1.f}){
                 float l=sign>0?.956f:-1.f,r=sign>0?1.f:-.956f;

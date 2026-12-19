@@ -5,11 +5,30 @@
 namespace village::mobility::frontage {
 inline bool inspect(const World& w,bool vehicle){
     auto drives=locate(w);
-    bool ok=int(drives.size())==(w.localBuildings?9:0);
+    bool ok=int(drives.size())==(w.localBuildings?11:0);
     for(auto& d:drives){
         int failed=0,obstacles=0;
         for(auto& [id,mesh]:w.batches)
             if(mesh.parked&&d.blocksBay(mesh.center,2.43f))++failed;
+        auto walk=[&](V p,V q){
+            if(w.validSpawn(q)&&(w.step(p,q-p)-q).len()<=.003f)return;
+            if(!failed)std::cout<<"First blocked path "<<d.id<<" along "<<dot(q-d.door,d.u)
+                               <<" setback "<<dot(q-d.door,d.out)<<" clear "<<w.clear(q,.29f)<<"\n";
+            ++failed;
+        };
+        if(d.style==Style::Blue){
+            for(float x:{blueSide-2.9f,blueSide,blueSide+2.9f}){
+                if(d.lip(d.at(x,0))>.009f)++failed;
+                for(float z=1;z<26.f;z+=.1f)if(!w.clear(d.at(x,z),.16f))++obstacles;
+            }
+            for(float z:{1.19f,2.23f,3.44f})for(float sign:{-1.f,1.f}){
+                V p=d.at(blueSide-sign*4.81f,z);
+                for(int j=1;j<=120;++j){
+                    V q=d.at(blueSide+sign*(j*.08f-4.81f),z);
+                    walk(p,q);p=q;
+                }
+            }
+        }
         float lowest=1,highest=0;
         for(float x=-d.half;x<=d.half;x+=.1f){
             V edge=d.at(x,0);
@@ -17,12 +36,26 @@ inline bool inspect(const World& w,bool vehicle){
             if(!w.pixel(edge+d.out*.7f).asphalt||w.pixel(edge-d.out*.7f).asphalt)++failed;
         }
         for(float side:{-1.f,1.f}){
-            lowest=min(lowest,d.lip(d.at(side*(d.half+1.84f),0)));
+            if(side<0&&d.style==Style::Anycall){
+                for(float x:{-5.05f,-4.43f,-3.87f}){
+                    // Both ends of the pedestrian connection have their own ramp.
+                    for(float z:{4.4f,15.68f})
+                        if(d.lip(d.door+d.u*x+d.out*z)>.009f)++failed;
+                    for(float dir:{-1.f,1.f}){
+                        V p=d.door+d.u*x+d.out*(dir>0?1.4f:17.4f);
+                        for(int n=0;n<160;n++){
+                            V q=p+d.out*(dir*.1f);
+                            walk(p,q);
+                            p=q;
+                        }
+                    }
+                }
+            }else lowest=min(lowest,d.lip(d.at(side*(d.half+1.84f),0)));
             for(float inset:{1.94f,2.7f,3.44f}){
                 V p=d.at(-side*(d.half+.78f),inset);
                 for(float t=.08f;t<2*(d.half+.78f);t+=.08f){
                     V q=d.at(side*(t-d.half-.78f),inset);
-                    if(!w.validSpawn(q)||(w.step(p,q-p)-q).len()>.003f)++failed;
+                    walk(p,q);
                     p=q;
                 }
             }
