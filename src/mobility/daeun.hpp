@@ -14,6 +14,20 @@ inline bool crossing(V p){
     V q=local(p);
     return fabsf(q.z-walk)<1.98f&&walkEdge(q);
 }
+struct Passage {
+    V p,u;
+    float length;
+    // Fan away from the south shop corner before the first tree.
+    V at(float x,float z)const{
+        float t=clamp((x-1.f)/8.f,0.f,1.f);
+        return p+u*x+u.left()*(z+1.46f*t*t*(3.f-2.f*t));
+    }
+};
+inline Passage passage(const World& w){
+    V p=at(20.33f,walk),d=w.find(1460).pts.back()-p;
+    return {p,d.unit(),d.len()-1.1f};
+}
+inline constexpr float trees[]={11.7f,22.84f};
 struct Row {
     int side;
     float start,pitch;

@@ -29,6 +29,10 @@
 
 [골목 입구](https://map.naver.com/p?c=16,0,0,2,adh&p=ivNeOfWNUfKGxWNVjMOKlw,-8,-9,80,Float)와 [도로 진행 방향](https://map.naver.com/p?c=16,0,0,2,adh&p=wh67hjZAPTn35NN96ueojg,83,-11,80,Float)에서 2026년 6월 기준 양쪽 보도를 잇는 횡단보도, 낮은 턱과 유도 블록, 짙은 색 진입 방지 말뚝을 확인했다. 공개 도로 1081과 보행 경로 1383이 만나는 곳에서 동쪽 골목 중심으로 횡단부를 맞췄다. 양방향으로 걷고, 횡단 후 양옆 점포로 이동할 때와 각 보도에서 골목으로 들어갈 때 모두 통로가 비어 있는지 검사한다.
 
+### 다은 동쪽 횡단보도와 상가 사이 보행로
+
+[2026년 6월 보행로를 바라본 장면](https://map.naver.com/p?c=16,0,0,2,adh&p=RpNZ28Uhab6ztQBkrJZB1w,94,-11,78,Float)과 [북쪽 골목](https://map.naver.com/p?c=16,0,0,2,adh&p=O_0Ap3sr74x4Nq7ORisKFw,139,-11,76,Float), [남쪽 모서리](https://map.naver.com/p?c=16,0,0,2,adh&p=zZ22epav91oRgfZTMLjGbw,44,-10,76,Float)을 비교했다. 횡단보도 끝에서 낮은 턱과 청색 말뚝 사이를 지나 회색 판석으로 이어진다. 두 곳의 식재대를 중심에 두고 양쪽으로 걸을 수 있다. 공용 보행선 1460을 기준으로 원본 건물 24의 북서 모서리를 피해 첫 화단 전에 완만하게 방향을 바꾼다. 말뚝 간격과 포장 폭, 화단 크기는 장면과 보행 여유를 이용한 추정치다.
+
 ### 다은 지상주차장 동쪽 골목
 
 [2026년 6월 서면 정면](https://map.naver.com/p?c=16,0,0,2,adh&p=zXFYfvIwiKv9o0mQt5lywg,86,-9,79,Float)과 [북쪽 사선](https://map.naver.com/p?c=16,0,0,2,adh&p=kx5lSeaEwrvx5Grr-RW_-A,128,-8,77,Float)에서 호텔벨라 입구 아래 왼쪽 OUT, 오른쪽 IN, 검정과 노랑이 반복되는 문턱, 끊긴 노란 선을 확인했다. [호텔 공식 안내](https://www.hotelbella.store/)의 노작로 147 돌모루프라자와 현장 표기를 대조했다.

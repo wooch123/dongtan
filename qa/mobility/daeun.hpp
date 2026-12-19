@@ -24,6 +24,25 @@ inline int check(World& w){
         lane(at(-13,gate+s*2.48f),at(0,gate+s*2.48f),1.19f);
     }
     lane(at(-21,walk),at(21,walk),.68f);
+    if(w.localBuildings){
+        auto path=passage(w);
+        for(float z:{-2.76f,-.92f,.92f,2.76f})
+            if(w.validSpawn(at(20.68f,walk+z)))fail("missing post",at(20.68f,walk+z));
+        for(float d:trees)if(w.clear(path.at(d,0),.22f))fail("tree bed",path.at(d,0));
+        lane(at(19,walk),path.at(2,0),.63f);
+        for(float side:{-1.f,1.f}){
+            V turn=path.at(6,side*1.94f),end=path.at(path.length-.52f,side*1.94f);
+            lane(path.at(2,0),turn,.58f);
+            lane(turn,end,.58f);
+            for(int dir:{-1,1}){
+                V p=dir==1?turn:end,q=dir==1?end:turn;
+                int steps=int(ceilf((q-p).len()/.1f));
+                V increment=(q-p)*(1.f/steps);
+                for(int step=0;step<steps;step++)p=w.step(p,increment);
+                if((p-q).len()>.005f)fail("east passage",p);
+            }
+        }
+    }
     lane(at(-9.6f,-37),at(-9.6f,37),.30f);
     for(float x:{-20.1f,-11.49f,-8.49f,8.49f,13.32f,19.95f})
         for(float z:{walk-1.5f,walk,walk+1.5f})
