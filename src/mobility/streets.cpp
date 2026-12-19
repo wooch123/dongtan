@@ -11,6 +11,7 @@
 #include "platinum.hpp"
 #include "jiseong.hpp"
 #include "nojak.hpp"
+#include "metagate.hpp"
 #include "daeun.hpp"
 #include "district.hpp"
 namespace village {
@@ -40,6 +41,7 @@ void World::roads(){
     mobility::platinum::pave(*this);
     mobility::jiseong::fit(*this);
     mobility::nojak::prepare(*this);
+    mobility::metagate::fit(*this);
     mobility::curbs(*this);
     auto aprons=mobility::frontage::locate(*this);
     mobility::boulevard::Row shops(*this);
