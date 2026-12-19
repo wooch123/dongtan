@@ -4,6 +4,7 @@
 #include "estate.hpp"
 #include "daeun.hpp"
 #include "district.hpp"
+#include "levels.hpp"
 #include "pilot.hpp"
 #include "encounters.hpp"
 #include "shopping.hpp"
@@ -58,6 +59,7 @@ int main(int argc,char** argv){
     }
     int blocked=mobility::checkEstates(w)+mobility::daeun::check(w),walkHits=0,red=0,stops=0;
     blocked+=mobility::district::check(w);
+    blocked+=mobility::levels::verify(w);
     float gap=1000,lip=0,axleError=0;
     for(auto& c:mobility::crossings){
         // Require a 1.5 m corridor on the centre of the marked crossing.

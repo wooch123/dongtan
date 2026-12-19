@@ -34,7 +34,12 @@ inline float stairHeight(const World& w,float side,float d,float across){
 inline V ramp(float x,float z){return daeun::at(-23.5f-x,7.85f-z);}
 inline V garageLocal(V p){V q=daeun::local(p);return {-23.5f-q.x,7.85f-q.z};}
 constexpr float half=3.39f, cut=24.6f, run=29.f, back=126.f, farWall=19.6f;
-constexpr float room=run+.1f, divider=.214f;
+constexpr float room=run+.06f, divider=.214f;
+inline float apron(V p){
+    V q=garageLocal(p);
+    if(q.x< -6.6f||q.x>.1f)return .122f;
+    return .008f+.114f*clamp((fabsf(q.z)-4.48f)/1.12f,0.f,1.f);
+}
 inline float slab(const World& w){return w.ground(ramp(0,0))-4.85f;}
 inline float rampHeight(const World& w,float x,float z){
     // Smooth the two grade breaks with a 2m vertical curve.

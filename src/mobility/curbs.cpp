@@ -1,5 +1,6 @@
 #include "estate.hpp"
 #include "streets.hpp"
+#include "sections.hpp"
 
 namespace village::mobility {
 void curbs(World& w){
@@ -19,6 +20,7 @@ void curbs(World& w){
             bool close=(central&&mid.len()<250)||district::lip(mid)<.122f||
                        district::lip(p)<.122f||district::lip(q)<.122f;
             float hp=close?curbHeight(p):.122f,hq=close?curbHeight(q):.122f;
+            hp=min(hp,levels::apron(p));hq=min(hq,levels::apron(q));
             bool cut=min(hp,hq)<.121f;
             float yp=w.ground(p)+hp,yq=w.ground(q)+hq;
             Paint stone(0xbcb5a9+((j*7+f.id)%4)*0x030303,Granite);
