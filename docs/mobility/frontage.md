@@ -53,7 +53,7 @@
 
 [2026년 6월](https://map.naver.com/p?c=16,0,0,2,adh&p=45U5iS41V4JMkR-ixHLX3A,63,-2,83,Float)과 [2024년 12월](https://map.naver.com/p?c=16,0,0,2,adh&p=-nh_MQ4H8xYYcec2KVcZug,66,-3,75,Float)의 같은 면에서 왼쪽 OUT, 오른쪽 IN, 진입부 가로 흰색 7줄과 보도 유도 블록을 확인했다. 44번 서쪽 짧은 벽 북쪽에서 38% 지점, 폭 6.4m로 B와 맞췄다. [북서쪽에서 본 모습](https://map.naver.com/p?c=16,0,0,2,adh&p=Tzq70R200FhDLmcpdUlzWg,127,-4,50,Float)과 [남서쪽에서 본 모습](https://map.naver.com/p?c=16,0,0,2,adh&p=45U5iS41V4JMkR-ixHLX3A,41,6,54,Float), [겨울 시점](https://map.naver.com/p?c=16,0,0,2,adh&p=9h9xB0PgWE3qp0CFH2UZRg,116,-3,70,Float)에서 동일하이빌과 서해더블루 사이의 별도 차량 통로와 횡단 표시도 확인했다. 진입부와 양쪽 난간까지만 반영했다. 안쪽 건물의 지하 연결과 실제 종점은 확인하지 못해 차고로 집계하지 않았다.
 
-`build\mobility.exe --daeun`은 주차장 내부와 노상주차 열, 표지 기둥 옆 통로, 두 빈 구획의 차체 여유, 동쪽 식재대 양옆 보행을 검사한다. `--frontage`는 원본 지도에서 15곳을 검사한다. 동탄중심상가1길 횡단보도와 차로, 양쪽 연석 경계도 포함한다.
+`build\mobility.exe --daeun`은 주차장 내부와 노상주차 열, 표지 기둥 옆 통로, 두 빈 구획의 차체 여유, 동쪽 식재대 양옆 보행을 검사한다. `--frontage`는 원본 지도에서 18곳을 검사한다. 동탄중심상가1길 횡단보도와 차로, 양쪽 연석 경계도 포함한다.
 
 ### 동탄중심상가1길 북쪽 구간
 
@@ -67,3 +67,11 @@
 | 원영빌딩 | 남면 서→동 | 87% | 3.6m | [정면](https://map.naver.com/p?c=16,0,0,2,adh&p=60rufklh7S9ndurTuaHwaw,15,-6,65,Float), [측면](https://map.naver.com/p?c=16,0,0,2,adh&p=60rufklh7S9ndurTuaHwaw,42,-5,74,Float), [2024년 12월의 같은 위치](https://map.naver.com/p?c=16,0,0,2,adh&p=tV9P6-4-a-g_x0AyNiniVg,15,-6,65,Float)에서 붉은 포장과 오른쪽 단차 비교 |
 
 타래프라자 앞은 원본에서 공터처럼 넓었고 맞은편에서는 차도와 건물 사이가 지나치게 좁았다. 두 교차로의 접속부를 남기고 중간 구간의 연석과 아스팔트 경계, 노상주차 위치와 일방통행 표시를 같이 옮겼다. [북측 상가 사이 통로](https://map.naver.com/p?c=16,0,0,2,adh&p=F1JOHjqr2AT22nYba-BVGQ,-4,-7,80,Float)에서 [맞은편 보행로](https://map.naver.com/p?c=16,0,0,2,adh&p=F1JOHjqr2AT22nYba-BVGQ,177,-6,80,Float)로 이어지는 횡단보도, 회색과 밝은 색 바닥 패턴, 점자블록과 말뚝을 추가했다. 차고와 건물 사이 통행로를 막는 주차 칸은 생성하지 않는다.
+
+### 메타폴리스로와 파라곤Ⅱ
+
+- [파라곤Ⅱ 출입구](https://map.naver.com/p?c=16,0,0,2,adh&p=JzB1_AHTy7LGmHK5bLHcXg,-36,-4,80,Float)와 [맞은편 주차 열에서 본 방향](https://map.naver.com/p?c=16,0,0,2,adh&p=kx5lSeaEwrvx5Grr-RW_-A,-39,-3,65,Float)은 2026년 6월 촬영이다. 동탄중심상가1길에서 북쪽으로 진입한다. 남쪽 외벽의 가장 안쪽 면 중앙, 폭 약 7.2m다. 애니콜 옆 횡단보도에서 중앙 정산 설비, 입구의 황흑색 감속판과 양방향 화살표로 이어지도록 구성했다. 돌출된 양쪽 벽은 B에서 창을 정리했다.
+- 스타프라자는 [2025년 10월](https://map.naver.com/p?c=16,0,0,2,adh&p=4k2TR7gChhrLjpIteulEYg,74,-4,68,Float)과 [2024년 12월](https://map.naver.com/p?c=16,0,0,2,adh&p=FoHA1Ypc3APQOSH9W4YlRg,88,-5,77,Float) 화면 모두 서쪽의 북단에 차고가 보인다. 북쪽 끝에서 남쪽으로 16%, 폭 약 6.2m로 잡았다. 보도 위 흰색 줄무늬와 중앙 분리 설비, 남쪽 상점 앞의 보도 경계를 구분했다.
+- 신라스테이는 [2025년 10월](https://map.naver.com/p?c=16,0,0,2,adh&p=ghcd-vtm9QSC4mnpJnPPPg,114,-3,62,Float), [2024년 12월](https://map.naver.com/p?c=16,0,0,2,adh&p=mmls0Dq-G-4S6WKhgOAvVg,120,-4,80,Float)을 확인했다. 서쪽 면 북단에서 13%, 폭 약 5.8m의 진입부에 흰색 줄무늬를 반영했다. 중앙 정산 설비는 사진에서 확인되지 않아 두지 않았다.
+
+세 차고의 외벽, 정산 설비와 접근로는 외부에서 보는 범위로 한정했다. 파라곤Ⅱ와 스타프라자는 차단기를 닫힌 상태로 표현한다. 작동하는 입출차는 남광장 지하주차장에 있다. 두 차고에서 중앙 설비를 중심으로 양쪽 차로의 반경 1.03m 여유를 별도로 검사한다. 점포 유리벽과 수목까지 포함하는 `--frontage` 검사는 건물 작업 `34c27fc`가 적용된 통합본에서 실행한다.
