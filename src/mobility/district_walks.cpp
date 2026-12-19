@@ -100,6 +100,45 @@ void trail(World& w,int id,bool forest){
     }
 }
 
+// The road is narrow here. Keep the tactile routes parallel to the
+// storefronts and set the guard posts back from the dropped crossing.
+void plazaPassage(World& w){
+    auto r=plazaWalk;
+    for(float side:{-1.f,1.f}){
+        auto at=[&](float x,float z){return r.at(x,side*(3.29f+z));};
+        auto panel=[&](float x,float z,float width,float depth,Paint material,float h){
+            auto pt=[&](float i,float j){
+                V p=at(x+i*width,z+side*j*depth);return P{p,w.ground(p)+h};
+            };
+            w.select(at(x,z),1);
+            w.quad(pt(-.5f,-.5f),pt(.5f,-.5f),pt(.5f,.5f),pt(-.5f,.5f),material,width,depth);
+        };
+        for(int col=-5;col<=5;col++){
+            float x=col*.66f;
+            for(int row=0;row<6;row++){
+                auto color=(row+col*2+12)%5==0?0x8e8983u:0xbfbab4u;
+                panel(x,.39f+row*.49f,.66f,.49f,{color,Granite},.015f);
+            }
+            panel(x,2.23f,.66f,.3f,{0xe8b138,Guide},.024f);
+        }
+        for(int j=0;j<4;j++){
+            float z=1.04f+j*.3f;
+            panel(0,z,.3f,.30f,{0xe9b244,Tactile},.025f);
+        }
+        for(float x:{-2.28f,2.28f}){
+            V p=at(x,1.32f);
+            if(!w.clear(p,.52f)||!w.validSpawn(p))continue;
+            float y=w.ground(p);
+            w.select(p,1);
+            w.pole(P{p,y},P{p,y+.79f},.069f,{0x26292e,Metal},9);
+            for(float h:{.63f,.708f})
+                w.pole(P{p,y+h},P{p,y+h+.04f},.071f,{0xf6ba43},9);
+            w.block(p,p,.075f);
+        }
+        panel(.91f,.58f,.56f,.56f,{0x9c6450,Cover},.033f);
+    }
+}
+
 void service(World& w,int id){
     auto& path=w.find(id).pts;
     for(size_t i=1;i<path.size();++i){
@@ -159,6 +198,7 @@ void artsApproach(World& w){
 }
 void walks(World& w){
     for(auto& c:links)crossing(w,c);
+    plazaPassage(w);
     for(int id:{1235,1234})promenade(w,id,1.f);
     promenade(w,1163,.91f);
     promenade(w,1216,.93f);

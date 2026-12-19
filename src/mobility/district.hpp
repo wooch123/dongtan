@@ -39,7 +39,12 @@ void artsParking(World&);
 struct Walkway {Axis r;float half,width;int side=0;};
 // Local unsignalled geometry only. The downtown signal cycles and the
 // pedestrian phase table are not applicable to these approaches.
+// Intersection of the mapped south one-way road (1081) and footpath
+// 1383. The zebra lines up with the wider passage just east of the node.
+inline const Axis plazaNode=line({-60.99f,-164.04f},{-29.90f,-157.74f});
+inline const Axis plazaWalk{plazaNode.at(2.58f),plazaNode.u};
 inline const Walkway links[]={
+    {plazaWalk,3.29f,3.84f,-1},
     {line({-126.6f,382.2f},{-108,375}),4.97f,5.96f},
     {line({-99,372.4f},{-21,346}),4.97f,5.34f},
     {line({-111,364},{-108,375}),9.64f,5.4f},

@@ -51,6 +51,10 @@ inline int check(const World& w){
             ++trips;
         }
     }
+    for(float side:{-1.f,1.f}){
+        corridor("plaza landing",plazaWalk.at(0,side*3.3f),plazaWalk.at(0,side*7.6f),.66f);
+        corridor("shop path",plazaWalk.at(-3.42f,side*5.52f),plazaWalk.at(3.42f,side*5.52f),.41f);
+    }
     auto e=entrance(w,1476);
     for(float x:{-4.22f,0.f,4.22f})if(w.validSpawn(e.at(14.5f,x)))fail("pier",e.at(14.5f,x));
     for(float s:{1.f,-1.f}){
