@@ -1,5 +1,6 @@
 #include "autos.hpp"
 #include "trim.hpp"
+#include "sections.hpp"
 namespace village {
 namespace {
 struct Point {P pos,n;V uv;};
@@ -114,14 +115,9 @@ void World::car(V p,V u,uint32_t color,bool van){
     auto a=mobility::cars[model];
     vehicle(p,u,model,a.length,a.width,a.height,color);
 }
-void World::vehicle(V p,V u,int model,float length,float width,float height,uint32_t color,bool moving){
-    auto previous=active;
-    if(!moving){
-        // Give each parked model its own bounds instead of submitting the
-        // entire 64 m block when only a small part of it is in view.
-        active=&batches[500000+parkedCount++];
-        active->center=p;active->detail=1;active->parked=true;
-    }
+static void bodyMesh(World& world,V p,V u,int model,float length,float width,float height,
+                     uint32_t color,bool moving,float y,int seed){
+    auto active=world.active;
     // Body assets have separate cross-car, height, and longitudinal axes, in unit bounds.
     static std::array<Body,12> cars;
     auto& body=cars[model];
@@ -138,7 +134,6 @@ void World::vehicle(V p,V u,int model,float length,float width,float height,uint
         if(model<6)detail(body,model);
     }
     u=u.unit();V v=u.left();
-    float y=moving?0.f:ground(p);
     uint32_t start=(uint32_t)active->vert.size();
     for(const auto& src:body.vertices){
         float x=src.pos.x*width,z=src.pos.z*length;
@@ -157,8 +152,26 @@ void World::vehicle(V p,V u,int model,float length,float width,float height,uint
     // must have a low byte above 2 for the instanced vehicle shader.
     auto place=[&](P a){return P{p+v*(width*a.x)+u*(length*a.z),y+height*a.y};};
     for(auto& r:body.trim)if(!moving||!r.parkedOnly)
-        quad(place(r.a),place(r.b),place(r.c),place(r.d),r.finish);
-    mobility::trim(*this,p,u,model,length,y,moving?301+model:parkedCount);
+        world.quad(place(r.a),place(r.b),place(r.c),place(r.d),r.finish);
+    mobility::trim(world,p,u,model,length,y,seed);
+}
+void mobility::levels::indoorCar(World& w,V p,V u,float y,int id){
+    int model=id%5;
+    auto a=mobility::cars[model];
+    constexpr uint32_t colors[]={0xe3e6e1,0x28343c,0x53585e,0xb6c3ca,0x87312c,0xf8f7f1};
+    bodyMesh(w,p,u,model,a.length,a.width,a.height,colors[id%6],false,y,900+id);
+}
+void World::vehicle(V p,V u,int model,float length,float width,float height,uint32_t color,bool moving){
+    auto previous=active;
+    if(!moving){
+        // Give each surface model its own bounds for visibility and tyre sampling.
+        active=&batches[500000+parkedCount++];
+        active->center=p;active->detail=1;active->parked=true;
+    }
+    u=u.unit();
+    V v=u.left();
+    uint32_t start=(uint32_t)active->vert.size();
+    bodyMesh(*this,p,u,model,length,width,height,color,moving,moving?0.f:ground(p),moving?301+model:parkedCount);
     if(moving)return;
     if(model<6){
         auto a=mobility::cars[model];
