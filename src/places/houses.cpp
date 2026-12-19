@@ -1,6 +1,7 @@
 #include "elevations.hpp"
 #include "south.hpp"
 #include "doors.hpp"
+#include "portals.hpp"
 #include "square.hpp"
 #include "landmarks.hpp"
 #include "streetwall.hpp"
@@ -68,6 +69,73 @@ void positionDoor(const World& w,V q,V u,places::Front& f,bool signedEntry){
     }
     f.width=0;
 }
+
+// Cast letters on the low lintel. OUT is on the left when seen from
+// the street. These do not introduce a parking direction into the AI.
+void directionLetters(World& w,V p,V u,float y,float width){
+    const Paint bronze(0x59462b,Steel);
+    auto stroke=[&](float x,float h,float dx,float dh){
+        V d=p+u*x,e=d+u*dx;
+        w.quad({d,y+h},{d+u*.058f,y+h},{e+u*.058f,y+h+dh},{e,y+h+dh},bronze);
+    };
+    auto bar=[&](float x,float h){
+        w.face(p+u*(x+.11f),u,.22f,y+h,.055f,bronze);
+    };
+    float x=-width*.35f;
+    for(int j=0;j<2;++j,x+=.29f){
+        for(float d:{0.f,.162f})stroke(x+d,.055f,0,j?.27f:.215f);
+        bar(x,0);
+        if(!j)bar(x,.27f);
+    }
+    bar(x,.27f);
+    stroke(x+.081f,0,0,.27f);
+    x=width*.26f;
+    for(float d:{0.f,.13f,.32f})stroke(x+d,0,0,.325f);
+    stroke(x+.13f,.325f,.19f,-.325f);
+}
+
+void buildReveal(World& w,const Feature& f,places::Mouth m,V a,V u,float span,float bay,
+            float bottom,float top){
+    using namespace places;
+    const bool jeil=m.form==Reveal::Jeil;
+    const V v=-u.left(),p=a+u*(span*m.fraction);
+    const float y=w.ground(p),head=min(top-.32f,y+(jeil?3.07f:4.08f));
+    const float half=m.width*.5f;
+    constexpr float depth=3.35f,lip=.216f;
+    const V front=p+v*lip,back=p-v*depth;
+    const Paint stone(jeil?0xb68e7eu:0x77494bu,Granite);
+    const float start=bay*m.bay-span*m.fraction,finish=start+bay;
+    w.select(p);
+    // The original outer collision line is retained. The reveal replaces
+    // both the shop glazing and its wall, not the road or ramp underneath.
+    w.face(back,u,m.width,bottom,head-bottom,{0x1a1b20,Plain});
+    w.quad({front-u*half,head},{front+u*half,head},{back+u*half,head},{back-u*half,head},
+           {jeil?0x665554u:0xc7b79cu,Panels});
+    w.face(front+u*((start+finish)*.5f),u,bay,head,top-head,stone);
+    for(float side:{-1.f,1.f}){
+        float wing=(side>0?finish:-start)-half;
+        V q=front+u*(side*half);
+        w.face(q+u*(side*wing*.5f),u,wing,bottom,head-bottom,stone);
+        for(int j=0;j<3;++j){
+            float d=(lip+depth)/3;
+            V sidewall=q-v*((j+.5f)*d);
+            // Face normals point into the opening. Keep the light block
+            // lining on the west reveal of the taller mouth only.
+            constexpr uint32_t lining[]={0xede4d5,0xa29889,0x6d655e};
+            constexpr uint32_t shade[]={0x704d4b,0x533d40,0x30282e};
+            float split=!jeil&&side<0?y+1.64f:bottom;
+            if(split>bottom)w.face(sidewall,v*side,d,bottom,split-bottom,{lining[j],BrickGrey});
+            w.face(sidewall,v*side,d,split,head-split,{shade[j],Panels});
+        }
+        for(float h=y+.59f;h<head;h+=.58f)
+            w.face(q+u*(side*wing*.5f)+v*.012f,u,wing,h,.026f,{0x4b3837});
+    }
+    if(jeil){
+        float h=min(.52f,top-head-.55f);
+        if(h>.1f)plaque(w,front+v*.024f,u,h*7.7f,head+.49f,h,record(f)->title);
+        directionLetters(w,front+v*.025f,u,head+.085f,m.width);
+    }
+}
 }
 void World::house(const Feature& f){
     const int id=f.id;
@@ -103,6 +171,7 @@ void World::house(const Feature& f){
         select(p);roadMask(a,end,.25f,2,1.62f);
         const int n=bayCount(f,width);
         const float bay=width/n;
+        const auto opening=places::mouth(*this,f,u,width);
         const bool recess=k==portal&&highvillEntry(f,n);
         const Paint stone(color,id==1?BrickGrey:Panels);
         if(recess){
@@ -115,6 +184,12 @@ void World::house(const Feature& f){
                 block(l,r,.065f);
             }
             places::highvillReveal(*this,p,u,front,bottom-1.3f,y+e.first);
+        }else if(opening.bay>=0){
+            block(a,end,.065f);
+            float start=bay*opening.bay,finish=start+bay;
+            for(auto [l,r]:{std::pair{0.f,start},std::pair{finish,width}})if(r-l>.01f)
+                face(a+u*((l+r)*.5f),u,r-l,bottom-1.3f,y+e.first-bottom+1.3f,stone);
+            buildReveal(*this,f,opening,a,u,width,bay,bottom-1.3f,y+e.first);
         }else{
             // Water Valley's stationary gate keeps its full collision line.
             block(a,end,.065f);
@@ -148,6 +223,7 @@ void World::house(const Feature& f){
             if(j==0)box(pier,u,.32f,.44f,floor-.31f,4.92f,{color,Granite});
             else places::mounted(*this,pier,u,.32f,.44f,floor-.31f,4.92f,{color,Granite});
             block(pier,pier+v*.06f,.16f);
+            if(j==opening.bay)continue;
             V glass=q+v*.126f;
             if(recess&&j==n/2){
                 auto front=lobbyLayout(bay);
@@ -200,12 +276,14 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
         if(width<2.3f)continue;
         const int n=bayCount(f,width);
         const float bay=width/n;
+        const auto opening=places::mouth(w,f,u,width);
         // In the north view, the pub and convenience frontage share the
         // easternmost structural bay. The dark common entry is next to it.
         const int directory=k==entrance&&bay>=5.6f?(f.name=="107-2"&&n==5?1:n/2):-1;
         vector<int> slots;
         if(labels!=art.end())slots=places::signSlots(n,directory,labels->second);
         for(int j=0;j<n;++j){
+            if(j==opening.bay)continue;
             int label=slots.empty()?-1:slots[j];
             if(doorsOnly&&label<0)continue;
             V q=a+u*((j+.5f)*bay);

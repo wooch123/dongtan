@@ -1,4 +1,5 @@
 #include "places.hpp"
+#include "portals.hpp"
 #include "../mobility/streets.hpp"
 #include "../mobility/walk.hpp"
 #if __has_include("../mobility/district.hpp")
@@ -53,6 +54,19 @@ void sapling(World& w,V p,V u,int index,bool square){
 void roadsideRows(World& w){
     // Add last, once all parking, doors and existing tree pits are known.
     // Reject a station as a whole when there is no continuous bypass.
+    struct Approach { V centre,u; float half,length; };
+    vector<Approach> approaches;
+    if(w.localBuildings)for(const auto& f:w.data)if(f.type=='B'&&!f.name.empty()){
+        V a=f.pts.back();
+        for(V b:f.pts){
+            V u=(b-a).unit();
+            float span=(b-a).len();
+            auto m=mouth(w,f,u,span);
+            // Include the entire tree grate, not just the trunk.
+            if(m.width)approaches.push_back({a+u*(m.fraction*span),u,m.width*.5f+.68f,m.approach+.68f});
+            a=b;
+        }
+    }
     vector<V> added;
     auto row=[&](int id,float step){
         const auto& r=w.find(id);
@@ -76,6 +90,11 @@ void roadsideRows(World& w){
                     for(float offset:{.76f,1.07f,1.42f}){
                         V p=base+out*(r.width*.5f+offset);
                         if(p.len()>radius-1||w.pixel(p).asphalt||!w.pixel(p).path)continue;
+                        if(std::any_of(approaches.begin(),approaches.end(),[&](const Approach& s){
+                            V d=p-s.centre;
+                            float depth=dot(d,-s.u.left());
+                            return depth>-.68f&&depth<s.length&&fabsf(dot(d,s.u))<s.half;
+                        }))continue;
                         if(!w.validSpawn(p)||!w.clear(p,1.03f))continue;
                         if(std::any_of(added.begin(),added.end(),[&](V q){return (q-p).len()<6.f;}))continue;
                         if(std::any_of(w.grove.begin(),w.grove.end(),[&](const Plant& t){
