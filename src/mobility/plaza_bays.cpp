@@ -1,6 +1,7 @@
 #include "estate.hpp"
 #include "streets.hpp"
 #include "autos.hpp"
+#include "frontage.hpp"
 
 namespace village::mobility::district {
 namespace {
@@ -45,22 +46,28 @@ void oneWay(World& w,Axis a){
 // Work from the existing road polylines so the storefront layer can change.
 void plazaBays(World& w){
     const auto& path=w.find(1081).pts;
+    auto drives=frontage::locate(w);
     int n=0;
     auto group=[&](Axis road,int side,float start,int count){
         V normal=road.u.left()*float(side);
+        bool previous=false;
         for(int i=0;i<count;i++){
             float d=start+i*6.3f;
             int seq=++n;
             V p=road.at(d)+normal*2.315f;
+            bool begin=!previous;
+            previous=false;
+            if(std::any_of(drives.begin(),drives.end(),[&](auto& e){return e.blocksBay(p,3.15f);}))continue;
             bool free=true;
             for(float x:{-2.66f,0.f,2.66f})for(float z:{-.78f,.78f}){
                 V pos=p+road.u*x+normal*z;
                 if(!w.validSpawn(pos)||!w.pixel(pos).asphalt||!w.clear(pos,.29f))free=false;
             }
             if(!free)continue;
+            previous=true;
             V a=p-normal*.924f-road.u*3.146f,b=a+road.u*6.292f;
             w.marking(a,b,.112f,ivory);
-            if(i==0)w.marking(a,a+normal*1.758f,.097f,ivory);
+            if(begin)w.marking(a,a+normal*1.758f,.097f,ivory);
             w.marking(b,b+normal*1.758f,.097f,ivory);
             if(seq%4==1||seq%9==7)continue;
             int model=seq%5==0?4:seq%3==0?0:3;
