@@ -56,16 +56,25 @@ void operation(bool timed){
     p.seasonLight=2;p.weather=1;
     if(timed)app.prepareView();
     Pacer cap;
-    vector<double> gaps;gaps.reserve(5400);
+    vector<double> gaps;gaps.reserve(7200);
     double total=0;
     auto last=Clock::now();
-    int frames=0,paid=0;
-    for(int i=0;i<5400;i++){
-        int index=i<16*60?0:i<60*60?1:2;
+    int frames=0,paid=0,simultaneous=0,peak=0;
+    for(int i=0;i<7200;i++){
+        int index=i<16*60?0:i<45*60?1:i<48*60?0:i<64*60?1:i<91*60?2:i<95*60?0:i<111*60?1:2;
         if(index!=view)watch(index);
         float time=float(i)/60;
         p.simulate(w,time);
         if(g.out.screen==Display::Price)paid++;
+        int count=0;bool in=false,reverse=false,out=false;
+        for(const auto& r:g.slots)if(r.controlled()){
+            ++count;
+            in|=r.phase==village::mobility::ParkingPhase::Enter;
+            reverse|=r.phase==village::mobility::ParkingPhase::Reverse;
+            out|=r.phase==village::mobility::ParkingPhase::Depart;
+        }
+        peak=max(peak,count);
+        simultaneous+=in&&reverse&&out;
         if(timed){
             app.gpu.render(w,p,time,false,false,true,true);cap.wait();
             auto now=Clock::now();
@@ -80,7 +89,7 @@ void operation(bool timed){
                     cam.yaw=atan2f(d.x,d.z);cam.pitch=pitch*rad;
                 }
                 cam.seasonLight=light;cam.weather=weather;
-                wchar_t path[72];swprintf_s(path,L"local/garage-%02d.png",++photo);
+                wchar_t path[72];swprintf_s(path,L"local/multi-%02d.png",++photo);
                 app.gpu.lastLight=-1;
                 app.gpu.render(w,cam,time,false,false,false,false,path,0,false);
             };
@@ -93,20 +102,28 @@ void operation(bool timed){
             if(i==2330)shot(57,1,50,4,-7);
             if(i==2720)shot(49.9f,-2.89f,49.9f,5,-8);
             if(i==3260)shot(0,0,0,0,0);
+            if(i==3410)shot(44,-2.90f,60,1.35f,-4);
+            if(i==3545)shot(74,-2.9f,61,1.8f,-4);
+            if(i==3710)shot(24,-2.97f,38,.6f,-5);
             if(i==4140)shot(0,0,0,0,0);
             if(i==4170)shot(4.39f,1.37f,7.25f,0,-10);
             if(i==4340)shot(0,0,0,0,0,2,1);
             if(i==4955)shot(-2.7f,-3.03f,4,1,0,2,1);
             if(i==5120)shot(0,0,0,0,0);
+            if(i==5830)shot(92,-2.92f,106,.9f,-4);
+            if(i==6040)shot(97,-2.84f,105,1.12f,-4,2,1);
+            if(i==6540)shot(102.9f,-2.8f,102.9f,5,-6);
         }
         ++frames;
     }
-    std::cout<<"Garage trips "<<g.visit<<" entries "<<g.issued<<" paid "<<g.settled<<" fee frames "<<paid<<" photos "<<photo<<std::endl;
-    require(g.visit==1&&g.issued==1&&g.settled==1&&paid>130,"full ticket cycle");
+    std::cout<<"Garage trips "<<g.visit<<" entries "<<g.issued<<" paid "<<g.settled<<" fee frames "<<paid<<" photos "<<photo
+             <<" peak "<<peak<<" simultaneous frames "<<simultaneous<<std::endl;
+    require(g.visit>=1&&g.issued>=4&&g.settled>=2&&paid>260&&peak==4&&simultaneous>60,"parallel ticket cycles");
     if(timed){
         double first=gaps[0];std::sort(gaps.begin(),gaps.end());
         std::cout<<"Payment frames "<<frames<<" first "<<first<<" fps "<<frames*1000/total
                  <<" p99 "<<gaps[frames*99/100-1]<<" max "<<gaps.back()
+                 <<" over16.67 "<<gaps.end()-std::upper_bound(gaps.begin(),gaps.end(),16.67)
                  <<" over25 "<<gaps.end()-std::upper_bound(gaps.begin(),gaps.end(),25.)<<std::endl;
     }
 }
@@ -123,7 +140,7 @@ void trip(bool high,bool render){
     double total=0;
     float maxStep=0;
     vector<double> gaps;
-    gaps.reserve(5400);
+    gaps.reserve(7200);
     Pacer cap;
     auto last=Clock::now();
     auto go=[&](V dst,Layer expected,float pitch){
@@ -175,6 +192,7 @@ void trip(bool high,bool render){
         std::cout<<" first "<<gaps.front();
         std::sort(gaps.begin(),gaps.end());
         std::cout<<" fps "<<count*1000/total<<" p99 "<<gaps[count*99/100-1]<<" max "<<gaps.back()
+                 <<" over16.67 "<<gaps.end()-std::upper_bound(gaps.begin(),gaps.end(),16.67)
                  <<" over25 "<<gaps.end()-std::upper_bound(gaps.begin(),gaps.end(),25.);
     }
     std::cout<<std::endl;
