@@ -265,6 +265,9 @@ void portalCheck(){
                       "Triumph paired frontage width");
                 for(float side:{-1.f,1.f}){
                     V q=p+u*(side*span*.0625f);
+                    check(!world.clear(q,.04f),"missing Triumph wall");
+                    for(float d=1.13f;d<m.approach;d+=.08f)
+                        check(world.clear(q+v*d,1.03f),"Triumph vehicle axis blocked");
                     check(clearView({q-v*1.52f,v,2.8f,2.23f,-1},eye),"blocked Triumph passage");
                     check(!clearView({q-v*1.87f,v,2.8f,2.38f,-1},eye),"missing Triumph backing");
                 }

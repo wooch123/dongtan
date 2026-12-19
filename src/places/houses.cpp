@@ -497,7 +497,9 @@ void World::house(const Feature& f){
             if(j==0)box(pier,u,.32f,.44f,floor-.31f,4.92f,{color,Granite});
             else places::mounted(*this,pier,u,.32f,.44f,floor-.31f,4.92f,{color,Granite});
             block(pier,pier+v*.06f,.16f);
-            if(j==opening.bay)continue;
+            // The twin garage already replaces the first shop. Preserve
+            // the continuous wall and pier, but omit the phantom glazing.
+            if(j==opening.bay||(j==0&&places::twinPortals(*this,f,u,n)))continue;
             V glass=q+v*.126f;
             if(recess&&j==n/2){
                 auto front=lobbyLayout(bay);
