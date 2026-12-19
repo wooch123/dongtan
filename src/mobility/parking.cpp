@@ -175,5 +175,7 @@ void World::entranceParking(){
     mobility::residentialParking(*this);
     mobility::gardenEdges(*this);
     mobility::daeun::furnish(*this);
+    mobility::district::artsParking(*this);
+    mobility::district::plazaBays(*this);
 }
 }

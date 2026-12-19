@@ -1,6 +1,7 @@
 #pragma once
 #include "../world.hpp"
 #include "daeun.hpp"
+#include "district.hpp"
 
 namespace village::mobility {
 // Distances are signed metres on the left axis of the outbound road.
@@ -34,7 +35,7 @@ inline constexpr float guideX=61.34f;
 inline constexpr float doorZ(float offset){return center.z-offset;}
 }
 inline float curbHeight(V p){
-    float h=.122f;
+    float h=district::lip(p);
     V q=daeun::local(p);
     if(daeun::walkEdge(q))
         h=min(h,.008f+.114f*clamp((fabsf(q.z-daeun::walk)-2.02f)/1.2f,0.f,1.f));

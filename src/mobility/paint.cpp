@@ -127,10 +127,12 @@ void alleys(World& w){
     // Paint only continuous curb-side asphalt. The outer probe stops a stripe
     // across a side street, loading entrance or an intersecting carriageway.
     for(auto& f:w.data)if(f.type=='R'&&f.width<=7.5f){
-        if(daeun::internalRoad(f.id))continue;
+        if(daeun::internalRoad(f.id)||f.id==1063||f.id==1343||f.id==1345||
+           f.id==1194||f.id==1308||f.id==1359||f.id==1361)continue;
         if(f.id==1496||std::find(std::begin(entries),std::end(entries),f.id)!=std::end(entries))continue;
         for(size_t j=1;j<f.pts.size();j++){
             V a=f.pts[j-1],b=f.pts[j],u=(b-a).unit();
+            if(f.id==1081&&(j<=4||j+1==f.pts.size()))continue;
             if(nearest({},a,b).len()>365)continue;
             float length=(b-a).len();
             for(float s:{-1.f,1.f}){

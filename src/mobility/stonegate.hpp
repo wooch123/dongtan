@@ -2,6 +2,96 @@
 #include "estate.hpp"
 
 namespace village::mobility {
+template<class Point,class Box>
+inline void castleLetters(World& w,Point at,Box box,float y,bool twin){
+    // Raised plain lettering, no borrowed signage texture or emblem.
+    constexpr Paint bronze(0x342b29,Steel);
+    float x=twin?2.80f:2.658f;
+    for(char letter:std::string("LOTTE CASTLE")){
+        auto bar=[&](float dx,float dy,float width,float height){
+            box(x-dx,-.489f,width,.088f,7.22f+dy,height,bronze);
+        };
+        if(letter=='O'||letter=='C'){
+            int start=letter=='C'?2:0;
+            for(int i=start;i<16-start;i++){
+                auto end=[&](int j){
+                    float a=j*pi/8;
+                    return P(at(x-.16f*cosf(a),-.492f),y+7.467f+.212f*sinf(a));
+                };
+                w.pole(end(i),end(i+1),.047f,bronze,6);
+            }
+        }else if(letter=='T'){
+            bar(0,0,.092f,.454f);bar(0,.404f,.394f,.082f);bar(0,0,.194f,.036f);
+        }else if(letter=='L'||letter=='E'){
+            bar(-.137f,0,.091f,.488f);bar(0,0,.367f,.076f);
+            if(letter=='E'){bar(0,.41f,.365f,.077f);bar(-.023f,.209f,.319f,.065f);}
+            else bar(-.137f,.454f,.174f,.035f);
+        }else if(letter=='A'){
+            for(float s:{-1.f,1.f})w.pole({at(x+s*.17f,-.491f),y+7.231f},
+                {at(x,-.491f),y+7.696f},.046f,bronze,6);
+            bar(0,.147f,.25f,.052f);
+        }else if(letter=='S'){
+            for(int i=0;i<3;i++)bar(0,i*.205f,.302f,.078f);
+            bar(-.132f,.246f,.084f,.206f);bar(.132f,.04f,.084f,.203f);
+        }
+        if(twin&&letter==' '){
+            for(int k=0;k<5;k++)
+                box(x,-.491f,.096f+.088f*k,.077f,7.22f+.052f*k,.056f,{0xa12d36,CarPaint});
+            box(x,-.491f,.46f,.077f,7.48f,.24f,{0xa12d36,CarPaint});
+            box(x,-.538f,.074f,.026f,7.36f,.26f,{0xffd385,Steel});
+        }
+        x-=twin&&letter==' '?.72f:.532f;
+    }
+}
+
+// The side gate has two shallow archways and a common central pier.
+// Leave both 3.14 m traffic lanes and the paths outside the piers free.
+inline void sideGate(World& w,const Entrance& e){
+    V u=e.axis.left();
+    float y=w.ground(e.at(14.5f));
+    auto at=[&](float x,float z){return e.at(14.5f+z,x);};
+    auto box=[&](float x,float z,float width,float depth,float h,float height,Paint m){
+        w.box(at(x,z),u,width,depth,y+h,height,m);
+    };
+    constexpr Paint cream{0xe1c9a8,Plain},edge{0xffe6c4,Plain},base{0x746559,Granite},
+                    band{0xb99c7d,Plain},zinc{0xb7bcbb,Steel};
+    w.select(at(0,0));
+    for(float x:{-4.22f,0.f,4.22f}){
+        float floor=min(w.ground(at(x,0)),y)-y-.22f;
+        box(x,0,.78f,1.25f,floor,5.71f-floor,cream);
+        box(x,0,.87f,1.36f,floor,.53f-floor,base);
+        box(x,0,.88f,1.42f,3.94f,.16f,band);
+        box(x,0,.97f,1.53f,4.1f,.118f,edge);
+        w.solid(at(x,0),u,.87f,1.39f);
+        for(int i=1;i<8;i++)box(x,-.63f,.772f,.022f,.51f+i*.421f,.014f,band);
+    }
+    for(float s:{-1.f,1.f}){
+        auto sample=[&](int i,float z,float dy){
+            float t=(i-10)*.1f;
+            float h=4.73f-.58f*t*t;
+            return P{at(2.11f*s+1.74f*t,z),y+(dy<0?5.77f:h+dy)};
+        };
+        for(int i=0;i<20;i++){
+            for(float z:{-.617f,.617f}){
+                w.quad(sample(i,z,0),sample(i+1,z,0),sample(i+1,z,-1),sample(i,z,-1),cream);
+                z*=1.07f;
+                w.quad(sample(i,z,0),sample(i+1,z,0),sample(i+1,z,.122f),sample(i,z,.122f),edge);
+            }
+            w.quad(sample(i,-.66f,0),sample(i+1,-.66f,0),sample(i+1,.66f,0),sample(i,.66f,0),band);
+        }
+        box(2.11f*s,0,.31f,1.38f,4.695f,.27f,edge);
+    }
+    box(0,0,9.51f,1.45f,5.71f,.15f,edge);
+    box(0,0,9.65f,1.57f,5.86f,.08f,band);
+    box(0,0,9.84f,1.67f,5.94f,.116f,zinc);
+    w.select(at(0,0),1);
+    auto front=[&](float x,float z){return at(x,z-.176f);};
+    auto letter=[&](float x,float z,float a,float b,float h,float d,Paint m){
+        box(x,z-.176f,a,b,h-2.19f,d,m);
+    };
+    castleLetters(w,front,letter,y-2.19f,true);
+}
+
 // Metapolis-ro gateway, seen from the main road. All dimensions are fitted
 // to the two game lanes and the footpaths, independent of the lot outlines.
 inline void stoneGate(World& w,const Entrance& e){
@@ -101,38 +191,8 @@ inline void stoneGate(World& w,const Entrance& e){
             box(s*(i*1.552f+j*.084f),-.555f,.034f,.036f,6.01f,.44f,shade);
         w.light({at(6.53f*s,-1.21f),y+.29f},5.7f,4.1f,{1,.78f,.52f});
     }
-    // Raised plain lettering, no borrowed signage texture or emblem.
+    castleLetters(w,at,box,y,false);
     constexpr Paint bronze(0x342b29,Steel);
-    float x=2.658f;
-    for(char letter:std::string("LOTTE CASTLE")){
-        auto bar=[&](float dx,float dy,float width,float height){
-            box(x-dx,-.489f,width,.088f,7.22f+dy,height,bronze);
-        };
-        if(letter=='O'||letter=='C'){
-            int start=letter=='C'?2:0;
-            for(int i=start;i<16-start;i++){
-                auto end=[&](int j){
-                    float a=j*pi/8;
-                    return P(at(x-.16f*cosf(a),-.492f),y+7.467f+.212f*sinf(a));
-                };
-                w.pole(end(i),end(i+1),.047f,bronze,6);
-            }
-        }else if(letter=='T'){
-            bar(0,0,.092f,.454f);bar(0,.404f,.394f,.082f);bar(0,0,.194f,.036f);
-        }else if(letter=='L'||letter=='E'){
-            bar(-.137f,0,.091f,.488f);bar(0,0,.367f,.076f);
-            if(letter=='E'){bar(0,.41f,.365f,.077f);bar(-.023f,.209f,.319f,.065f);}
-            else bar(-.137f,.454f,.174f,.035f);
-        }else if(letter=='A'){
-            for(float s:{-1.f,1.f})w.pole({at(x+s*.17f,-.491f),y+7.231f},
-                {at(x,-.491f),y+7.696f},.046f,bronze,6);
-            bar(0,.147f,.25f,.052f);
-        }else if(letter=='S'){
-            for(int i=0;i<3;i++)bar(0,i*.205f,.302f,.078f);
-            bar(-.132f,.246f,.084f,.206f);bar(.132f,.04f,.084f,.203f);
-        }
-        x-=.532f;
-    }
     // A small stepped shield above the inscription.
     for(int i=0;i<5;i++)box(0,-.485f,.134f+.111f*i,.085f,7.887f+.061f*i,.063f,bronze);
     box(0,-.485f,.578f,.085f,8.19f,.264f,bronze);

@@ -202,6 +202,7 @@ void prepareEstates(World& w){
     }
 }
 void estateGates(World& w){
+    sideGate(w,entrance(w,1476));
     for(int id:entries)portal(w,entrance(w,id),id==Portal::id);
     boomMesh(w);
 }

@@ -1,7 +1,9 @@
 #include "streets.hpp"
+#include "district.hpp"
 #include "estate.hpp"
 namespace village {
 void World::sidewalks(){
+    mobility::district::walks(*this);
     const V E{1,0},N{0,1};
     auto tiles=[&](V start,V direction,int count,int width,bool path,bool check=true){
         V u=direction.unit(),v=u.left();

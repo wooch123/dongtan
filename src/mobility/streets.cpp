@@ -1,6 +1,7 @@
 #include "estate.hpp"
 #include "streets.hpp"
 #include "daeun.hpp"
+#include "district.hpp"
 namespace village {
 void World::marking(V a,V b,float width,uint32_t color,float gap){
     float len=(b-a).len(); V u=(b-a).unit(),v=u.left()*(width*.5f);
@@ -18,6 +19,7 @@ void World::roads(){
     constexpr uint32_t white=0xfffdf1,yellow=0xefae2e;
     mobility::prepareEstates(*this);
     mobility::daeun::pave(*this);
+    mobility::district::artsPaving(*this);
     mobility::curbs(*this);
     auto edgeLine=[&](V a,V b,float width){
         V u=(b-a).unit();float d=0,length=(b-a).len();
@@ -78,17 +80,21 @@ void World::roads(){
                 a=middle+south*6.7f;
             }
             marking(a,crossing-south*1.9f,width,yellow);
-            marking(crossing+south*1.9f,b,width,yellow);
+            marking(crossing+south*1.9f,b-south*2.82f,width,yellow);
         }
     }
     avenue({-163,-123},{-168,-66},9.3f,.16f,3);
     avenue({-168,-66},{-171,-9},9.3f,.16f,3);
     avenue({-171,25},{-169,82},9.3f,.16f,3);
     avenue({-169,82},{-161,147},9.3f,.16f,3);
-    for(auto& f:data)if(f.type=='R'&&f.id!=1256&&f.width>8&&f.name!="동탄반석로"&&f.name!="메타폴리스로"&&f.name!="동탄중심상가1길"&&f.name!="만남교"){
+    for(auto& f:data)if(f.type=='R'&&f.width>8&&f.name!="동탄반석로"&&f.name!="메타폴리스로"&&f.name!="동탄중심상가1길"&&f.name!="만남교"&&f.name!="동탄지성로"){
+        if((f.id>=1254&&f.id<=1258)||f.id==1375||f.id==1316)continue;
         for(size_t j=1;j<f.pts.size();j++){
             V a=f.pts[j-1],b=f.pts[j],u=(b-a).unit(),v=u.left();float len=(b-a).len();
-            if(f.width>15){avenue(a,b,9.04f,.14f,3);continue;}
+            if(f.width>15){
+                mobility::district::laneRuns(a,b,[&](V p,V q){avenue(p,q,9.04f,.14f,3);});
+                continue;
+            }
             // Split carriageways at the school junction end before each stop line.
             if(f.id==1351||f.id==1353){
                 if(a.z>-14.6f)a=a+u*((-14.6f-a.z)/u.z);
@@ -99,10 +105,12 @@ void World::roads(){
                 if(b.z<25.85f)b=b+u*((25.85f-b.z)/u.z);
             }
             if(dot(b-a,u)<.25f)continue;
-            for(float s:{-1.f,1.f}){
-                marking(a+v*(s*1.73f),b+v*(s*1.73f),.128f,white,6.2f);
-                marking(a+v*(s*5.07f),b+v*(s*5.07f),.139f,yellow);
-            }
+            mobility::district::laneRuns(a,b,[&](V p,V q){
+                for(float s:{-1.f,1.f}){
+                    marking(p+v*(s*1.73f),q+v*(s*1.73f),.128f,white,6.2f);
+                    marking(p+v*(s*5.07f),q+v*(s*5.07f),.139f,yellow);
+                }
+            });
         }
     }
     for(const auto& c:mobility::crossings){
@@ -125,6 +133,8 @@ void World::roads(){
     for(float z:{2.9f,10.66f})marking({-21,z},{-.7f,z-.15f},.14f,white,3.5f);
     mobility::laneDetails(*this);
     mobility::alleys(*this);
+    mobility::district::routes(*this);
+    mobility::district::bridges(*this);
     for(V p:vector<V>{{-14,2},{-3,8},{-8,-12},{7,10},{23,1},{-34,12},{-10,44},{-175,4},{-91,3},{69,-2},{79,6}}){
         V u{.36f,0},v=u.left();select(p,1);
         auto at=[&](V q){return P{q,ground(q)+.014f};};
