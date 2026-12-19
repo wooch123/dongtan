@@ -90,6 +90,10 @@ void World::house(const Feature& f){
     if(id==4)color=0x565e65;
     if(e.hotel)color=0x454247;
     if(e.office)color=0x7a8083;
+    if(!shops&&places::plazaVault(*this,f,c,y,bottom)){
+        rng=saved;
+        return;
+    }
     places::upperWalls(*this,f,e,c,y,color);
 
     for(size_t k=0;k<pts.size();++k){

@@ -984,8 +984,12 @@ void surveyedBuildings(){
             if(t.art>=0)check(places::frontage(world,f,t.outward)<f.pts.size(),"missing corner");
         }
     }
+    int vault=0,discs=0,baseBrick=0;
     int gables=0,transoms=0,vents=0,barred=0,brick=0,bend=0;
     for(auto& [key,b]:world.batches)for(auto& v:b.vert){
+        baseBrick+=v.color==Paint(0xa97959,Brick).code();
+        vault+=v.color==Paint(0x90999d,Steel).code();
+        discs+=v.color==Paint(0x686365,Grate).code();
         gables+=v.color==Paint(0xddae52,Panels).code();
         transoms+=v.color==Paint(0x46797b,CarPaint).code();
         vents+=v.color==Paint(0x34383a,Grate).code();
@@ -1018,6 +1022,11 @@ void surveyedBuildings(){
             corners.push_back(v.p);
         }
     }
+    std::cout<<"alley base vertices "<<baseBrick<<'\n';
+    check(baseBrick==(world.localBuildings?4:0),"east brick base missing or misplaced");
+    std::cout<<"vault and roundel vertices "<<vault<<' '<<discs<<'\n';
+    check(vault==(world.localBuildings?16*4:0),"plaza vault must span exactly one outline");
+    check(discs==(world.localBuildings?9*16*3:0),"forest lane roundels missing or duplicated");
     std::cout<<"frontage vertices "<<gables<<' '<<transoms<<' '<<vents<<' '<<barred<<' '<<brick<<' '<<bend<<'\n';
     if(world.localBuildings){
         check(gables==6&&barred==8,"gable pair or barred north windows");
