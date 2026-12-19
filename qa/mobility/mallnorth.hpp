@@ -30,6 +30,47 @@ inline bool inspect(const World& w){
         if(e.lip(p)>.009f||w.lineDistance(p,w.find(1599))>.13f)fail("kerb",p);
         ++lips;
     }
+    // Test both faces at the inside corner, including the side door
+    // that would silently disappear if there were too little clearance.
+    int returns=0;
+    float step=0;
+    auto link=[&](V a,V b){
+        for(int i=0;i<=160;i++){
+            V p=a+(b-a)*(float(i)/160);
+            if(!w.validSpawn(p)||!w.clear(p,.53f))fail("sidewalk",p);
+            if(i){
+                V prev=p-(b-a)*(1.f/160);
+                if((w.step(prev,p-prev)-p).len()>.003f)fail("step",p);
+                step=max(step,fabsf(w.ground(p)-w.ground(prev)));
+            }
+            ++returns;
+        }
+    };
+    link(e.at(8.51f,-13.84f),e.at(22.65f,-13.84f));
+    link(e.at(22.65f,-13.84f),e.at(22.65f,-10.37f));
+    link(e.at(22.65f,-10.37f),e.at(37.55f,-10.37f));
+    if(step>.04f)fail("sidewalk height",e.at(22.65f,-10.37f));
+    auto& wall=w.find(95).pts;
+    int leaves=0;
+    // A shop without a viable approach turns into a display window.
+    // Inspect the emitted doors as well as the unobstructed pavement.
+    for(auto& [key,batch]:w.batches){
+        if((batch.center-e.at(30)).len()>86)continue;
+        for(size_t i=0;i+3<batch.vert.size();++i){
+            const auto& a=batch.vert[i];
+            const auto& b=batch.vert[i+1];
+            if((a.color>>24)!=Shop||a.color!=b.color||a.uv.z!=0||b.uv.z!=0||
+               a.uv.x<=.001f||a.uv.x>=b.uv.x||b.uv.x>=.999f)continue;
+            V p=(a.p.flat()+b.p.flat())*.5f;
+            if((nearest(p,wall[16],wall[17])-p).len()>.4f||e.along(p)>40)continue;
+            V u=(b.p.flat()-a.p.flat()).unit();
+            for(float d:{.56f,1.06f,1.56f})for(float x:{-.31f,0.f,.31f}){
+                if(!w.clear(p+u*x-u.left()*d,.3f))fail("shop access",p);
+            }
+            ++leaves;
+        }
+    }
+    if(leaves<2)fail("missing side entrance",wall[17]);
     float y=w.ground(e.at(lintel))+3.71f-.192f;
     for(float lane:{-3.24f,2.17f,4.96f}){
         for(int i=0;i<=300;i++){
@@ -85,7 +126,7 @@ inline bool inspect(const World& w){
     }
     if(w.validSpawn(e.at(post))||w.clear(e.at(23),.12f))fail("divider",e.at(post));
     if(turns!=724||steps<4800||lips<240||portals<900||samples<9000)fail("coverage",e.at(0));
-    std::cout<<"Terrace A steps "<<steps<<" lips "<<lips<<" turns "<<turns
+    std::cout<<"Terrace A steps "<<steps<<" shop path "<<returns<<" doors "<<leaves<<" rise "<<step<<" lips "<<lips<<" turns "<<turns
              <<" vehicles "<<portals<<" wheel samples "<<samples<<" pitch "<<pitch
              <<" headroom "<<room<<" errors "<<errors<<"\n";
     return !errors;
