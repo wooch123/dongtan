@@ -13,6 +13,7 @@
 #include "nojak.hpp"
 #include "metagate.hpp"
 #include "mallramp.hpp"
+#include "mallnorth.hpp"
 #include "daeun.hpp"
 #include "district.hpp"
 namespace village {
@@ -44,6 +45,7 @@ void World::roads(){
     mobility::nojak::prepare(*this);
     mobility::metagate::fit(*this);
     mobility::mallramp::fit(*this);
+    mobility::mallnorth::fit(*this);
     mobility::curbs(*this);
     auto aprons=mobility::frontage::locate(*this);
     mobility::boulevard::Row shops(*this);

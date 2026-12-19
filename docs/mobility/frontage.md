@@ -251,3 +251,17 @@
 기존 도로 1105의 남단과 보행로 1270을 기준으로 삼았다. 높이와 폭, 경사, 지하 진입부의 길이는 실측치가 아니다. 거리뷰에서 확인되지 않은 주차장 내부의 층별 동선과 주차면, 요금 체계는 만들지 않았다. 지하에서는 확인 가능한 진입 구간 끝에 이동 경계가 있다. 남광장 다중 차량 시뮬레이션과 별개다.
 
 원본 모드에서 진입부의 공용 가로등과 나무는 같은 줄의 바깥쪽으로 옮겨야 한다. A의 `mallramp::Mouth::setback`은 서측 출구와 동측 입구에 맞춰 이격 위치를 정한다. 통합 브랜치에 이 함수를 호출하는 변경을 따로 분리했다. 양쪽 작업을 합칠 때 같은 위치에 공용 시설물을 다시 배치하지 않는다.
+
+## 동탄지성로 타임테라스 A 지하주차장 입구
+
+북측 진입로 1123과 보행로 1385가 만나는 지점을 확인했다. 메타폴리스 아파트 A·B동의 서쪽 입구와 구분한다. 남쪽 타임테라스 B와 글자의 형태는 비슷하지만 위쪽 덮개와 출입 방향이 다르다.
+
+| 관찰 지점 | 현장에서 보이는 단서와 적용 범위 |
+|---|---|
+| 네이버 2024년 4월 [입구를 바로 본 사진](https://map.naver.com/p?p=mhr9IctTqQIUTTUc9FZazw,187,-3,23,Float)과 [분리대 쪽](https://map.naver.com/p?p=mhr9IctTqQIUTTUc9FZazw,166,-7,61,Float) | **타임테라스 주차장 A** 독립 표지, 오른쪽 **A BLOCK 입구 IN ↓**, 왼쪽 **진입금지 OUT**. 노란 덮개 두 개, 각진 기둥과 뒤쪽 둥근 기둥 두 개, 입차 쪽에 더 길게 나온 건물 하부와 표지 위 창을 구분했다. |
+| [서쪽 모서리](https://map.naver.com/p?p=mhr9IctTqQIUTTUc9FZazw,239,-7,80,Float)와 [2026년 6월 북측](https://map.naver.com/p?p=UE9DMuIc0Lg6d-y89-Dalg,194,-7,80,Float) | 나무와 관목 아래 바위, 보도 포장과 노란 점자블록, 차도 쪽 흰 횡단 표시를 확인했다. 경계석을 양옆에서 낮추고 안쪽 배수구와 포장 경계를 그렸다. 공사 가림막은 위치가 달라 영구 벽으로 옮기지 않았다. |
+| 카카오 2026년 9월 [동탄지성로에서 남향](https://map.kakao.com/?panoid=1215015499&pan=204&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)과 [동쪽 모서리](https://map.kakao.com/?panoid=1215015509&pan=240&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW) | 출구와 입구가 표지를 사이에 두고 나란히 있는지 다시 확인했다. [서측 별도 입구](https://map.naver.com/p?p=qhUhSyFG95XxJX-3t-E-mQ,66,-7,80,Float)는 [다른 시기의 사진](https://map.kakao.com/?panoid=1215010664&pan=79&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)과 비교했다. 서측 진입부는 보행 경계 밖이며 여기서 구현한 진입부에 포함하지 않는다. |
+
+[교차로에서 동쪽](https://map.naver.com/p?p=mhr9IctTqQIUTTUc9FZazw,92,-12,80,Float), [서쪽 모서리](https://map.naver.com/p?p=mhr9IctTqQIUTTUc9FZazw,-84,-9,80,Float), [맞은편 도로](https://map.naver.com/p?p=mhr9IctTqQIUTTUc9FZazw,19,-7,80,Float)에서 흰색 곡선 유도선, 황색 빗금과 짧은 말뚝을 확인했다. 중앙선을 교차로 앞에서 끊고 모서리를 넓혔다. [동쪽에서 본 포장](https://map.naver.com/p?p=UE9DMuIc0Lg6d-y89-Dalg,-74,-11,80,Float)에는 초록 유도선과 붉은 띠가 남아 있다. 가림막과 공사용 철판을 제외하고 색띠가 이어지는 부분만 근사했다.
+
+기존 건물 옆의 좁은 막다른 길을 보행로와 직각으로 만나는 입구로 넓혔다. 차로 폭과 깊이, 경사, 기둥 사이 거리, 보도 폭과 경계석 높이는 시야와 기존 지형을 고려해 조정한 모델 치수다. 차량의 실제 회전 규칙, 지하층 내부, 정산 방식은 확인되지 않았다. 모델에서 확인 가능한 내리막 끝에 이동 경계를 뒀다.
