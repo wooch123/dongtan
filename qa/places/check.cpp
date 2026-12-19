@@ -179,7 +179,7 @@ void portalCheck(){
             check(!blocked,"blocked storefront approach");
         }
     }
-    check(mouths==(world.localBuildings?11:0)&&reveals==(world.localBuildings?10:0),
+    check(mouths==(world.localBuildings?15:0)&&reveals==(world.localBuildings?14:0),
           "wrong number of linked approaches / portals");
 }
 
@@ -1135,13 +1135,21 @@ void surveyedBuildings(){
     }
     for(int label=places::JoTitle;label<places::JoTitle+int(std::size(places::wallNames));++label){
         auto& p=directoryPanels[label];
-        check(p.size()==(world.localBuildings?4:0),"missing/duplicate west caption");
+        check(p.size()==(world.localBuildings?4:0),"missing/duplicate lane caption");
         if(p.size()!=4)continue;
         V v=-(p[1]-p[0]).flat().unit().left();
-        check(v.x<-.93f&&p[2].y>p[0].y+.3f,"west caption orientation");
+        float facing=label<=places::BlueParking?-v.x:
+                     label==places::PrimeHotel||label==places::GwangjangGarage?v.z:-v.z;
+        check(facing>.93f&&p[2].y>p[0].y+.3f,"lane caption orientation");
     }
     if(world.localBuildings){
         using namespace places;
+        auto& beef=directoryPanels[TaraeBeef];
+        auto& notice=directoryPanels[TaraeWarning];
+        if(beef.size()==4&&notice.size()==4){
+            V u=(beef[1]-beef[0]).flat().unit();
+            check(dot(notice[0].flat()-beef[1].flat(),u)>.1f,"restaurant into Tarae garage");
+        }
         auto& name=directoryPanels[JoTitle];
         auto& parking=directoryPanels[JoParking];
         auto& digits=directoryPanels[JoDigits];
