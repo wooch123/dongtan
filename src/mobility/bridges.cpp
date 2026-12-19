@@ -1,4 +1,4 @@
-#include "district.hpp"
+#include "sections.hpp"
 #include "streets.hpp"
 
 namespace village::mobility::district {
@@ -51,56 +51,84 @@ void deck(World& w,Axis a,float len,float edge){
 
 void blueArch(World& w){
     // The walkway follows F1026 across the paired Nojak-ro carriageways.
-    constexpr float span=45.54f,mid=span*.5f;
-    V u=footbridge.u,v=u.left(),center=footbridge.at(mid);
-    float y=w.ground(center);
-    for(float s:{-15.f,15.f})y=max(y,w.ground(center+u*s));
-    float floor=y+6.26f;
+    using namespace levels;
+    V u=footbridge.u,v=u.left(),center=footbridge.at(span*.5f);
+    float floor=levels::deck(w);
     w.select(center);
-    w.box(center,u,span,4.38f,floor-.74f,.68f,{0xb8b7b0,Granite});
-    w.box(center,u,span,4.67f,floor-.102f,.17f,cap);
+    w.box(center,u,span+2.44f,4.38f,floor-.81f,.68f,{0xb8b7b0,Granite});
+    w.box(center,u,span+2.44f,4.67f,floor-.17f,.17f,{0xc8bcaa,Stone});
+    for(int j=-14;j<=14;j++)w.box(center+u*(j*1.6f),u,.028f,4.3f,floor,.004f,shade);
+    w.box(center,u,span-2.4f,.29f,floor,.012f,{0xe4b548,Guide});
     for(float s:{-1.f,1.f}){
         V end=center+u*(s*21.07f);
         float h=w.ground(end);
         w.box(end,u,2.7f,4.48f,h-.08f,floor-h-.6f,base);
         w.solid(end,u,2.7f,4.48f);
         w.box(end,u,3.23f,4.64f,floor-.98f,.29f,shade);
-        V edge=center+v*(s*2.18f);
-        w.box(edge,u,span,.16f,floor+.05f,.138f,zinc);
-        w.box(edge,u,span,.105f,floor+1.246f,.095f,cap);
-        for(int i=-28;i<=28;i++){
-            V p=edge+u*(i*.799f);
-            w.box(p,u,.054f,.066f,floor+.152f,1.106f,zinc);
-            if(i%4==0)w.box(p,u,.105f,.105f,floor+1.32f,.042f,{0xffeccc,Lantern});
-        }
+        V edge=center+v*(s*deckHalf);
+        V axis=edge-u*(s*rail);
+        auto guard=[&](V p,V along,float length){
+            w.box(p,along,length,.16f,floor,.138f,zinc);
+            w.box(p,along,length,.105f,floor+1.18f,.095f,cap);
+            int n=int(ceilf(length/.214f));
+            for(int i=0;i<=n;i++){
+                V q=p+along*(length*(i/float(n)-.5f));
+                bool post=i%6==0;
+                w.box(q,along,post?.072f:.026f,post?.085f:.036f,floor+.13f,1.06f,zinc);
+                if(i%18==0)w.box(q,along,.119f,.12f,floor+1.277f,.042f,{0xffeccc,Lantern});
+            }
+        };
+        guard(axis,u,span);
+        guard(stair(s,0,s*rail),v,deckHalf*2);
         // Canted arches spring from the abutments and meet above the deck.
         auto curve=[&](float t){
-            return P{center+u*(t*20.98f)+v*(s*(.37f+2.4f*t*t)),
+            return P{center+u*(t*20.98f)+v*(s*(.37f+3.03f*t*t)),
                      floor+10.21f-13.96f*(.22f*fabsf(t)+.78f*t*t)};
         };
         for(int i=-24;i<24;++i){
             P a=curve(i/24.f),b=curve((i+1)/24.f);
             w.pole(a,b,.48f,blue,8);
             w.pole(a+P{0,.34f,0},b+P{0,.34f,0},.182f,sky,6);
-            if(i%6==0&&abs(i)<=18)
+            if(i%6==0&&abs(i)<=12)
                 w.pole(a,{edge+u*(20.98f*i/24.f),floor+.08f},.041f,shade,5);
         }
-        // The short approach flight lands on the verge, clear of traffic.
-        V start=end+u*(s*1.68f);
-        for(int i=0;i<32;i++){
-            V p=start+v*(s*(i*.342f+2.27f));
-            float ground=w.ground(p),top=floor+(ground-floor)*(i/32.f);
-            w.box(p,v,.346f,2.41f,top-.32f,.32f,base);
-            if(i%4==0)for(float side:{-1.f,1.f})
-                w.box(p+u*(side*1.145f),u,.068f,.07f,top-.02f,1.08f,zinc);
-            if(i==16)w.box(p,u,1.46f,.64f,ground-.04f,max(.05f,top-ground),base);
+        // Two flights with a flat rest. The eye follows the line through
+        // the tread noses rather than jumping vertically on every riser.
+        for(int k=0;k<2;k++){
+            float start=deckHalf+k*(flight+rest);
+            for(int i=0;i<steps;i++){
+                float d=start+i*tread;
+                V p=stair(s,d+tread*.5f);
+                float top=stairHeight(w,s,d+tread*.5f,0);
+                w.box(p,u,2.42f,tread+.003f,top-.39f,.39f,base);
+                w.box(p+v*(s*.112f),u,2.28f,.046f,top,.005f,{0xe3b45b,Plain});
+            }
         }
-        V a=start+v*(s*2.27f),b=a+v*(s*10.94f);
+        V landing=stair(s,deckHalf+flight+rest*.5f);
+        float y=stairHeight(w,s,deckHalf+flight,0);
+        w.box(landing,u,2.42f,rest,y-.39f,.39f,base);
+        w.box(landing,u,1.52f,.73f,w.ground(landing)-.1f,y-w.ground(landing),base);
         for(float side:{-1.f,1.f}){
-            V d=u*(side*1.145f);
-            w.pole({a+d,floor+1.04f},{b+d,w.ground(b)+1.04f},.062f,zinc,7);
+            for(int i=0;i<3;i++){
+                float d=deckHalf+(i?flight:0)+(i==2?rest:0);
+                float len=i==1?rest:flight;
+                auto pos=[&](float a,float h){return P{stair(s,a,side*rail),stairHeight(w,s,a,0)+h};};
+                for(float h:{.09f,.65f,1.08f})
+                    w.pole(pos(d,h),pos(d+len,h),h>1?.048f:.031f,zinc,7);
+                int n=i==1?6:24;
+                for(int j=0;j<=n;j++){
+                    float a=d+len*j/n;
+                    w.pole(pos(a,-.07f),pos(a,1.08f),j%4==0?.04f:.018f,zinc,5);
+                }
+            }
+            w.block(stair(s,deckHalf,side*rail),stair(s,bottom,side*rail),.072f);
         }
-        w.block(a,b,1.14f);
+        w.block(stair(s,deckHalf),stair(s,bottom-1.67f),1.14f);
+        w.roadMask(stair(s,bottom),stair(s,bottom+3),1.14f,1,.26f);
+        for(int j=0;j<5;j++){
+            V p=stair(s,bottom+.39f,(j-2)*.33f);
+            w.box(p,u,.32f,.38f,w.ground(p)-.041f,.054f,{0xf3bf43,Tactile});
+        }
     }
     w.roadMask(center-u*18,center+u*18,1.1f,2,4.8f);
 }
