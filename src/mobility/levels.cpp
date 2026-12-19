@@ -109,9 +109,9 @@ Layer viewpoint(const World& w,int index,V& p,float& yaw,float& pitch){
     V target;
     float stall=39.3f+Garage::bays[garage.visit%std::size(Garage::bays)]*2.65f;
     switch(index%3){
-    case 0:p=ramp(-1.32f,4.93f);target=ramp(3,-1);pitch=-7*rad;break;
+    case 0:p=ramp(-2.48f,4.35f);target=ramp(3.9f,-1);pitch=-9*rad;break;
     case 1:p=ramp(stall-6.25f,-2.96f);target=ramp(stall+.4f,3.5f);pitch=-5*rad;break;
-    default:p=ramp(1.19f,2.98f);target=ramp(6.8f,1.13f);pitch=-12*rad;break;
+    default:p=ramp(.82f,2.98f);target=ramp(5,.75f);pitch=-7*rad;break;
     }
     V d=target-p;yaw=atan2f(d.x,d.z);
     return index%3?Layer::garage:Layer::street;

@@ -60,6 +60,12 @@ void equipment(World& w){
         box(-side*.216f,.96f,.29f,.062f,.21f,ink);
         box(-side*.254f,1.041f,.214f,.018f,.031f,gold);
         for(float s:{1.f,-1.f})box(s*.21f,1.32f,.674f,.034f,.424f,ink);
+        if(side>0){
+            // Repeater above the camera, offset clear of the arm pivot.
+            w.box(ramp(x-.33f,0),u,.09f,.1f,y+2,.46f,ink);
+            w.box(ramp(x-.46f,0),u,.17f,1.09f,y+2.194f,.58f,ink);
+            w.box(ramp(x-.46f,0),u,.213f,1.11f,y+2.774f,.042f,gold);
+        }
         // Camera facing the approaching driver and two protective feet.
         V lens=ramp(x-side*.406f,0);
         w.box(lens,v,.33f,.12f,y+1.43f,.246f,ink);
@@ -92,11 +98,19 @@ void Garage::render(const World& w,V eye,vector<Pose>* queue)const{
         if((eye-marker.p.flat()).len()>31)continue;
         Display screen=w.live?g->screen:Display::Pass;
         int light=open||screen==Display::Paid?green:screen==Display::Idle?red:amber;
+        // The driver stops next to the upstream machine. Its far face
+        // carries the other lane's arm, with independent controls.
+        const auto& reader=g==&in?out:in;
         auto led=[&](float dx,float dy,float width,float height){
             Pose p;
             p.x=P(u*width,0);p.y={0,height,0};p.z=P(v*.014f,0);
-            p.p=P(ramp(g->x-dx*g->side,-g->side*.237f),g->arm.y+.471f+dy);
+            p.p=P(ramp(reader.x-dx*g->side,g->side*.238f),reader.arm.y+.471f+dy);
             queue[light].push_back(p);
+            if(g==&out)for(float side:{-1.f,1.f}){
+                p.x=P(v*(width*1.65f),0);p.y={0,height*1.65f,0};p.z=P(-u*.017f,0);
+                p.p=P(ramp(g->x-.46f+side*.097f,side*dx*1.65f),g->arm.y+1.41f+1.65f*dy);
+                queue[light].push_back(p);
+            }
         };
         // Four seven-segment digits face the exit lane at driver height.
         if(screen==Display::Price){
@@ -113,7 +127,13 @@ void Garage::render(const World& w,V eye,vector<Pose>* queue)const{
             for(int k=0;k<6;k++)led((k-2.5f)*.081f,0,.05f,k<=int(g->elapsed*7)%6?.136f:.035f);
         }else if(light==green){
             Pose tick=marker;
-            tick.p=P(ramp(g->x,-g->side*.243f),g->arm.y+.47f);
+            tick.p=P(ramp(reader.x,g->side*.243f),reader.arm.y+.47f);
+            if(g==&out){
+                Pose sign=tick;
+                sign.p=P(ramp(g->x-.56f,0),g->arm.y+1.41f);
+                sign.x=P(v*1.59f,0);sign.y={0,1.59f,0};sign.z=P(-u,0);
+                queue[Portal::go].push_back(sign);
+            }
             queue[Portal::go].push_back(tick);
         }else led(0,0,.27f,.038f);
         Pose lamp;
