@@ -297,7 +297,8 @@ void portalCheck(){
                 check(!clearView({p-v*1.4f,v,.55f,2.12f,-1},eye),"G Well central pier");
         }
     }
-    check(mouths==(world.localBuildings?29:0)&&reveals==(world.localBuildings?26:0),
+    std::cout<<"Parking approaches "<<mouths<<" recessed bays "<<reveals<<"\n";
+    check(mouths==(world.localBuildings?30:0)&&reveals==(world.localBuildings?27:0),
           "wrong number of linked approaches / portals");
 }
 
