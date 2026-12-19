@@ -130,6 +130,7 @@ void stripeRoad(World& w,int id,bool divided){
             if(b.z> -122)b=a+u*((-122-a.z)/u.z);
         }
         if(id==1069){
+            if(w.localBuildings&&j>4)continue;
             if(b.z> -146)continue;
             if(a.z> -146)a=a+u*((-146-a.z)/u.z);
         }

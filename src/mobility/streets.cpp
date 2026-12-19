@@ -3,6 +3,7 @@
 #include "levels.hpp"
 #include "frontage.hpp"
 #include "market.hpp"
+#include "culture.hpp"
 #include "daeun.hpp"
 #include "district.hpp"
 namespace village {
@@ -25,6 +26,7 @@ void World::roads(){
     mobility::district::artsPaving(*this);
     mobility::market::adjust(*this);
     mobility::frontage::serviceCorner(*this);
+    mobility::culture::align(*this);
     mobility::curbs(*this);
     auto aprons=mobility::frontage::locate(*this);
     auto edgeLine=[&](V a,V b,float width){
@@ -109,6 +111,7 @@ void World::roads(){
     avenue({-171,25},{-169,82},9.3f,.16f,3);
     avenue({-169,82},{-161,147},9.3f,.16f,3);
     for(auto& f:data)if(f.type=='R'&&f.width>8&&f.name!="동탄반석로"&&f.name!="메타폴리스로"&&f.name!="동탄중심상가1길"&&f.name!="만남교"&&f.name!="동탄지성로"){
+        if(localBuildings&&f.id==1069)continue;
         if((f.id>=1254&&f.id<=1258)||f.id==1375||f.id==1316)continue;
         for(size_t j=1;j<f.pts.size();j++){
             V a=f.pts[j-1],b=f.pts[j],u=(b-a).unit(),v=u.left();float len=(b-a).len();
@@ -155,6 +158,7 @@ void World::roads(){
     mobility::laneDetails(*this);
     mobility::alleys(*this);
     mobility::district::routes(*this);
+    mobility::culture::paving(*this);
     mobility::district::bridges(*this);
     mobility::levels::buildGarage(*this);
     for(V p:vector<V>{{-14,2},{-3,8},{-8,-12},{7,10},{23,1},{-34,12},{-10,44},{-175,4},{-91,3},{69,-2},{79,6}}){
