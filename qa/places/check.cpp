@@ -1,5 +1,6 @@
 #include "../../src/places/elevations.hpp"
 #include "../../src/places/doors.hpp"
+#include "../../src/places/streetwall.hpp"
 #include "../../src/places/south.hpp"
 #include "../../src/places/trim.hpp"
 #include "../../src/buildings.hpp"
@@ -939,13 +940,47 @@ void surveyedBuildings(){
         check(x>=4&&x<=892&&y>=74&&y<=250,"directory crop");
         int label=(tile-32)*places::labelsPerTile+(y-72)/places::labelHeight*4+x/places::labelWidth;
         seen.insert(label);
-        if(expected.count(label)){
+        if(expected.count(label)||label>=data.streetText){
             // Row vertices must stay on the reserved masonry strip, away
             // from the first-floor windows above and the address plate below.
             auto& corners=directoryPanels[label];
             corners.push_back(v.p);
         }
     }
+    // These are street photographs of fascia text, never directory listings
+    // or navigable doors. Check the built crop and its actual wall normal.
+    check(data.streetText>=497&&data.streetText+std::size(places::streetNames)==data.labels.size(),
+          "street text displaced a directory cell");
+    int named=0;
+    for(int i=0;i<int(std::size(places::streetNames));++i){
+        const auto& p=directoryPanels[data.streetText+i];
+        if(!world.localBuildings){check(p.empty(),"real alley name in preview");continue;}
+        check(p.size()==4,"missing or repeated alley fascia");
+        if(p.size()!=4)continue;
+        ++named;
+        V u=(p[1].flat()-p[0].flat()).unit(),v=-u.left();
+        V mid=(p[1].flat()+p[0].flat())*.5f;
+        check((i==0||i==3?v.x:-v.x)>.8f,"alley facing");
+        check(p[2].y>p[0].y+.1f&&p[2].y-p[0].y<.7f,"alley crop height");
+        int matched=0;
+        for(auto f:inDistrict){
+            if(f->levels!=(i==3?3:4)||!f->name.empty())continue;
+            float base=0;
+            for(auto q:f->pts)base+=world.ground(q);
+            base/=f->pts.size();
+            V a=f->pts.back();
+            for(auto b:f->pts){
+                if((nearest(mid,a,b)-mid+v*.206f).len()<.002f){
+                    check(p[0].y>=base+2.59f&&p[2].y<=base+3.41f,"alley storey");
+                    check(dot(p[0].flat()-a,u)>.09f&&dot(b-p[1].flat(),u)>.09f,"alley side margin");
+                    ++matched;
+                }
+                a=b;
+            }
+        }
+        check(matched==1,"alley sign detached from facade");
+    }
+    std::cout<<"alley fascias "<<named<<'\n';
     for(int label:expected){
         check(seen.count(label)==1,"missing directory row");
         const auto& p=directoryPanels[label];
