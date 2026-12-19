@@ -112,7 +112,6 @@ key	tenant	floor	unit	facing	entry	signFloor:tile	floorStatus	source	asOf	note	r
 106-3	피에스와이이앤씨	-	-	-	-	-	unknown	S	-	-	1	과학·기술	-	-
 106-3	필라테스빛나	2	-	-	-	-	listed	S	-	-	1	교육	index	-
 106-3	한길구조E&C	6	-	-	-	-	listed	S	-	-	1	과학·기술	-	-
-106-3	호텔벨라	-	-	-	-	-	unknown	S	-	-	1	숙박	-	-
 106-3	홍동	-	-	-	-	-	unknown	S	-	-	1	과학·기술	-	-
 106-3	화성에어컨청소가스충전누수점검맑은숨연구소	-	-	-	-	-	unknown	S	-	-	1	수리·개인	-	-
 106-3	화인투어	-	-	-	-	-	unknown	S	-	-	1	시설관리·임대	-	-
@@ -2311,3 +2310,4 @@ key	tenant	floor	unit	facing	entry	signFloor:tile	floorStatus	source	asOf	note	r
 106-6	남광장공인중개사사무소	1	112	W	서면 유리문	1F:33	checked	S+NW1+NW2+RA4+RB4	2026-06	후대화로와 고기의즐거움 사이	1	부동산	entry	-
 106-6	4B미술학원	2	203·204·205-1·205-2	E	-	2F:43	checked	MA4+MB4+NE2+NN2	2026-08	동면 북측과 북면 2층 표기 / 아래 유리문 전용 여부 보류	0	교육	sign	-
 107-2	강남대패무한리필	1	113·114	-	-	-	checked	S+VG4+VD4+B4shabu0+B4shabu1+B4shabu2	2026-11-23	골목 안쪽 / 정면 오른쪽 제주꽃돈 단서 / 절대 방위 보류	1	음식	index	-
+106-3	호텔벨라	8	-	-	-	-	checked	S+HB7+HB7W	2026-12-20	공식 안내 8~10층 / 서면 차고 위 8F 표기와 보행 출입구 구분	1	숙박	index	10
