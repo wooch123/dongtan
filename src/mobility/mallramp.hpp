@@ -1,5 +1,6 @@
 #pragma once
 #include "district.hpp"
+#include <string_view>
 
 // The southern crossing on Metapolis-ro is the open end of the
 // existing road 1105. Only reserve the local entrance, never the
@@ -37,6 +38,9 @@ float curb(float z);
 float track(float z);
 float lip(const Mouth&,V);
 float roof(const World&,const Mouth&);
+void descend(World&,district::Axis,float start,float length,float edge);
+void lettering(World&,V mid,V right,float top,float size,std::wstring_view,Paint);
+void parkingPost(World&,V p,V direction,std::wstring_view block);
 void fit(World&);
 void paint(World&);
 }

@@ -136,6 +136,11 @@ void stripeRoad(World& w,int id,bool divided){
             if(b.z> -146)continue;
             if(a.z> -146)a=a+u*((-146-a.z)/u.z);
         }
+        if(w.localBuildings){
+            // Leave the signed A ramp junction open in both directions.
+            if(id==1312&&j+1==path.size())b=b-u*6.35f;
+            if(id==1124&&j==1)a=a+u*19.86f;
+        }
         laneRuns(a,b,[&](V p,V q){
             for(float s:{-1.f,1.f}){
                 V v=u.left()*s;

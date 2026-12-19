@@ -20,29 +20,28 @@ float lip(const Mouth& e,V p){
 float roof(const World& w,const Mouth& e){
     return w.ground(e.at(entrance))+3.72f;
 }
-namespace {
-void grade(World& w,const Mouth& e){
+void descend(World& w,district::Axis road,float start,float length,float edge){
     // The original 2 m terrain already descends slightly. Continue
     // the grade under the sign beam and level out at the far end.
     // Blend into the surroundings behind the end walls and on both
     // sides of the cut. Keep the service road at its original grade.
     auto ground=[&](int x,int z)->float&{return w.terrain[(320+z/2)*641+320+x/2];};
-    V mid=e.at(34);
+    V mid=road.at(start+length*.5f+3.5f);
     int x0=int(mid.x/2)*2,z0=int(mid.z/2)*2;
-    float crest=w.ground(e.at(18));
+    float crest=w.ground(road.at(start));
     auto margin=[&](V p){
-        float s=e.into(p),z=fabsf(e.west(p));
-        return min(min((s-13.8f)/6.42f,(51.43f-s)/5.42f),(11.81f-z)/3.9f);
+        float s=dot(p-road.p,road.u),z=fabsf(cross(road.u,p-road.p));
+        return min(min((s-start+4.2f)/6.42f,(start+length+8.43f-s)/5.42f),(edge-z)/(edge-7.91f));
     };
     for(int z=z0-24;z<=z0+24;z+=2)for(int x=x0-24;x<=x0+24;x+=2){
         V p{float(x),float(z)};
         float t=clamp(margin(p),0.f,1.f);
         if(t<=0)continue;
-        float s=e.into(p)-18;
+        float s=dot(p-road.p,road.u)-start;
         // Ease away from the level apron; the lowest portion remains
         // behind the walls. No extra basement or car park is assumed.
-        float d=clamp(s,0.f,25.f);
-        float run=d<3?d*d/6:d<22?d-1.5f:22-(25-d)*(25-d)/6;
+        float d=clamp(s,0.f,length);
+        float run=d<3?d*d/6:d<length-3?d-1.5f:length-3-(length-d)*(length-d)/6;
         float floor=crest-.146f*run;
         ground(x,z)+=(floor-ground(x,z))*t*t*(3-2*t);
     }
@@ -55,7 +54,6 @@ void grade(World& w,const Mouth& e){
             a.n=P{ground(x-2,z)-ground(x+2,z),4,ground(x,z-2)-ground(x,z+2)}.unit();
         }
     }
-}
 }
 void fit(World& w){
     if(!w.localBuildings)return;
@@ -78,7 +76,7 @@ void fit(World& w){
         f.pts.insert(it,west.begin(),west.end());
         break;
     }
-    grade(w,e);
+    descend(w,{e.origin,e.north},18,25,11.81f);
     constexpr float scale=maskN/1280.f;
     auto px=[](float v){return clamp(int((v+640)*(maskN/1280.f)),0,maskN-1);};
     V p=e.origin;
@@ -99,15 +97,15 @@ namespace {
 using namespace parking_sign;
 constexpr Paint granite{0xa7a19b,Granite},stone{0xdcd9cf,Cladding},steel{0x878889,Steel},
                 dark{0x3f3839,Metal},yellow{0xe9aa33,Metal},ivory{0xf6f4ed};
+}
 void lettering(World& w,V mid,V right,float top,float size,std::wstring_view name,Paint ink){
     for(size_t j=0;j<name.size();j++){
         V p=mid+right*((float(j)-.5f*(name.size()-1))*size*1.15f);
-        if(name[j]!=L' ')Letter{w,p,right,top,size,ink}.glyph(name[j]);
+        if(name[j]!=L' ')parking_sign::Letter{w,p,right,top,size,ink}.glyph(name[j]);
     }
 }
-void sign(World& w,const Mouth& e){
-    V n=e.north,right=-n.left();
-    V p=e.at(post);
+void parkingPost(World& w,V p,V n,std::wstring_view block){
+    V right=-n.left();
     float y=w.ground(p);
     w.select(p,1);
     w.solid(p,n,.583f,1.04f);
@@ -118,8 +116,13 @@ void sign(World& w,const Mouth& e){
     lettering(w,face,right,y+2.83f,.146f,L"타임테라스",dark);
     lettering(w,face,right,y+2.61f,.218f,L"주차장",dark);
     w.box(face,n,.021f,.59f,y+1.31f,.756f,dark);
-    lettering(w,face-n*.014f,right,y+1.98f,.415f,L"B",ivory);
+    lettering(w,face-n*.014f,right,y+1.98f,.415f,block,ivory);
     lettering(w,face-n*.014f,right,y+1.521f,.087f,L"BLOCK",ivory);
+}
+namespace {
+void sign(World& w,const Mouth& e){
+    V n=e.north;
+    parkingPost(w,e.at(post),n,L"B");
     // Two yellow equipment covers and the long back edge of the divider.
     for(float x:{19.16f,21.92f}){
         V q=e.at(x);
