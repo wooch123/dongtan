@@ -41,6 +41,7 @@ struct Garage {
     ParkingPlan plans[capacity];
     Reservation slots[capacity];
     PayGate in,out;
+    vector<float> eligibleAfter;
     V pedestrian{800,800};
     int bookings=0,visit=0,issued=0,settled=0,fee=0,next=0;
     bool accepting=true;
@@ -54,6 +55,7 @@ struct Garage {
     int focus()const;
     void build(const World&);
     void reset(const World&);
+    void leftSurfaceLot(const Driver& c);
     void constrain(const Driver&,float&,float&)const;
     int advance(World&,float dt,V player);
     bool obstructs(const World&,V p)const;
