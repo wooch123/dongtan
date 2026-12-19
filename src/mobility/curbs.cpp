@@ -1,9 +1,11 @@
 #include "estate.hpp"
 #include "streets.hpp"
 #include "sections.hpp"
+#include "frontage.hpp"
 
 namespace village::mobility {
 void curbs(World& w){
+    auto drives=frontage::locate(w);
     vector<Entrance> gates;
     for(int id:entries)gates.push_back(entrance(w,id));
     // Split at slab joints, not every texture repeat. The upper bevel follows
@@ -12,15 +14,19 @@ void curbs(World& w){
         V a=f.pts[i-1],b=f.pts[i],u=(b-a).unit(),v=u.left();
         float length=(b-a).len();
         bool central=nearest({},a,b).len()<250;
-        int count=max(1,int(ceilf(length/(central?1.16f:2.05f))));
+        bool portals=std::any_of(drives.begin(),drives.end(),[&](const auto& d){
+            V p=d.at(0,0);return (nearest(p,a,b)-p).len()<d.half+2;
+        });
+        int count=max(1,int(ceilf(length/(portals?.56f:central?1.16f:2.05f))));
         for(int j=0;j<count;j++){
             V p=a+u*(length*j/count),q=a+u*(length*(j+1)/count);
             V mid=(p+q)*.5f;
             if(parkPavement(mid)||std::any_of(gates.begin(),gates.end(),[&](auto e){return e.contains(mid,1);}))continue;
-            bool close=(central&&mid.len()<250)||district::lip(mid)<.122f||
+            bool close=portals||(central&&mid.len()<250)||district::lip(mid)<.122f||
                        district::lip(p)<.122f||district::lip(q)<.122f;
             float hp=close?curbHeight(p):.122f,hq=close?curbHeight(q):.122f;
             hp=min(hp,levels::apron(p));hq=min(hq,levels::apron(q));
+            if(portals)for(auto& d:drives){hp=min(hp,d.lip(p));hq=min(hq,d.lip(q));}
             bool cut=min(hp,hq)<.121f;
             float yp=w.ground(p)+hp,yq=w.ground(q)+hq;
             Paint stone(0xbcb5a9+((j*7+f.id)%4)*0x030303,Granite);
