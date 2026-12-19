@@ -40,7 +40,7 @@ void Garage::build(const World& w){
         // Keep the rear axle short of the wheel stops. Use an open bay on
         // the left to clear the inside rear corner when pulling out.
         float x=39.3f+bays[i]*2.65f;
-        V parked=ramp(x,6.83f);
+        V parked=ramp(x,6.61f);
         trip.enter.bend(a,south,down,4.06f);
         // Move out from the wall before backing. The nose swings towards
         // the north kerb while the rear axle turns into the space.
@@ -95,7 +95,7 @@ void Garage::advance(World& w,float dt,V player){
     if(!car)return;
     if(!hadTicket&&in.accepted)++issued;
     if(in.accepted&&out.screen==Display::Idle)duration+=dt;
-    if(out.screen!=Display::Idle&&!fee)fee=500*max(1,int(ceilf(duration/30.f)));
+    if(out.screen!=Display::Idle&&!fee)fee=500*clamp(int(ceilf(duration/30.f)),1,19);
     if(!paid&&out.accepted)++settled;
     auto& c=*car;
     if(phase==Phase::Approach){
@@ -169,7 +169,7 @@ void Garage::advance(World& w,float dt,V player){
     }
 }
 bool Garage::obstructs(const World& w,V p)const{
-    if(!w.live||w.lastTime<0)return false;
+    if(!w.live)return false;
     if(in.blocks(p)||out.blocks(p))return true;
     if(controlled()<0)return false;
     auto& c=w.fleet[owner];

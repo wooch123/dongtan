@@ -9,6 +9,7 @@
 #include "encounters.hpp"
 #include "shopping.hpp"
 #include "gate-walk.hpp"
+#include "garage.hpp"
 #include <iostream>
 
 using namespace village;
@@ -41,6 +42,11 @@ bool traverse(World& w,const mobility::Crossing& c,float sign,bool run,mobility:
 int main(int argc,char** argv){
     auto& w=app.world;
     w.build();
+    if(argc>=2&&std::string(argv[1])=="--garage-cycle"){
+        int hz=argc>=3?atoi(argv[2]):60,seconds=argc>=4?atoi(argv[3]):600;
+        if(hz<24||hz>144||seconds<320||seconds>7200)return 2;
+        return mobility::levels::garageTrial(w,hz,seconds)?1:0;
+    }
     if(argc>=3&&std::string(argv[1])=="--shopper-encounters"){
         int count=atoi(argv[2]),start=argc>=4?atoi(argv[3]):0;
         if(count<1||count>1000000||start<0||start>1000000)return 2;
@@ -180,6 +186,7 @@ int main(int argc,char** argv){
     ok&=mobility::parkingQA::obstruction(w,true);
     ok&=mobility::parkingQA::encounters(w);
     ok&=mobility::parkingQA::encounters(w,0,0,true);
+    ok&=mobility::levels::garageTrial(w,30,330)==0;
     std::cout<<(ok?"PASS":"FAIL")<<"\n";
     return ok?0:1;
 }
