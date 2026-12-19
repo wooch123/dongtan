@@ -994,6 +994,21 @@ int main(){
     }
     for(auto [key,count]:planted)std::cout<<"G"<<key<<" tree pits "<<count<<"\n";
     for(int key:{12,13,43,51,52,53,54})check(planted[key]>0,"missing roadside row");
+    int vault=0,slots=0,backs=0,apron=0;
+    for(const auto& [key,b]:world.batches)if(!b.detail)for(const auto& v:b.vert){
+        vault+=v.color==Paint(0xcbbfb4,Panels).code();
+        slots+=v.color==Paint(0x33323a,Grate).code();
+        backs+=v.color==Paint(0x151920,Plain).code();
+        apron+=v.color==Paint(0xa9aeab,Steel).code();
+    }
+    bool arches=false,deck=false;
+    for(const auto& f:world.data)if(world.localBuildings&&f.type=='B'){
+        arches|=f.name=="93-3";
+        deck|=f.name=="93-7";
+    }
+    check(vault==(arches?80:0),"single arch soffit");
+    check(backs==(deck?8:0)&&slots==(deck?480:0),"twin portals and four rows of grilles");
+    check(world.localBuildings?apron>0:apron==0,"arts hall rolled apron");
     int films=0,green=0,red=0,grey=0,condenser=0;
     for(const auto& [key,b]:world.batches)if(!b.detail)for(const auto& v:b.vert){
         films+=v.color==Paint(0xb22b70,CarPaint).code();
