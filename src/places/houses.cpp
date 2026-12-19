@@ -3,6 +3,7 @@
 #include "doors.hpp"
 #include "square.hpp"
 #include "landmarks.hpp"
+#include "streetwall.hpp"
 #include "trim.hpp"
 #include "places.hpp"
 #include "../buildings.hpp"
@@ -132,7 +133,8 @@ void World::house(const Feature& f){
                 for(int j=0;j<n;j++)
                     places::mounted(*this,a+u*(width*j/n)+v*.053f,u,.076f,.12f,
                                     y-.23f,e.first+.23f,{0x475053,Steel});
-            }else if(width>5)wallSkin(id,p+v*.02f,u,width-.42f,2.7f,y+.54f,1,Tower,0xadb0b2);
+            }else if(width>5&&places::streetSkin(*this,f,c,v,width)==places::Skin::Generic)
+                wallSkin(id,p+v*.02f,u,width-.42f,2.7f,y+.54f,1,Tower,0xadb0b2);
             continue;
         }
         for(int j=0;j<n;++j){
