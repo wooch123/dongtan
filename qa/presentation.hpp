@@ -4,11 +4,38 @@
 #include <iostream>
 
 namespace village {
+// Tags count test submissions, not swap-chain presents. The initial view
+// may already have presented before the first tagged frame. Map two fresh
+// counter samples only if the submission and tag deltas agree.
+struct RefreshPairs {
+    vector<UINT> byTag;
+    UINT priorTag=0,priorPoll=0,priorSent=0,priorShown=0,priorRefresh=0;
+    void observe(UINT poll,const DXGI_FRAME_STATISTICS& f,bool known,UINT sent){
+        byTag.push_back(0); // 0 means unavailable, never a zero-refresh frame.
+        if(poll!=byTag.size()||!f.PresentCount||!f.PresentRefreshCount){
+            priorTag=0;return;
+        }
+        if(priorTag&&priorShown==f.PresentCount){
+            if(f.PresentRefreshCount!=priorRefresh)priorTag=0;
+            return;
+        }
+        UINT age=sent-f.PresentCount;
+        if(!known||age>=poll||age>1000){priorTag=0;return;}
+        UINT tag=poll-age,delta=f.PresentRefreshCount-priorRefresh;
+        if(priorTag&&tag==priorTag+1&&f.PresentCount-priorShown==1&&
+           sent-priorSent==poll-priorPoll&&delta&&delta<=1000)
+            byTag[tag-1]=delta;
+        priorTag=tag;priorPoll=poll;priorSent=sent;
+        priorShown=f.PresentCount;priorRefresh=f.PresentRefreshCount;
+    }
+};
+
 // The frame limiter controls submissions. DXGI can additionally tell us
 // which refresh carried a presented image on a visible flip-model chain.
 // Count only consecutive presents. Occlusion, gaps and unsupported
 // counters must not masquerade as an interval of a single displayed frame.
 struct Presentation {
+    RefreshPairs pairs;
     DXGI_FRAME_STATISTICS last{};
     unsigned long long one=0,two=0,three=0,longer=0,missing=0,errors=0;
     unsigned maxRefresh=0,maxAhead=0,unchanged=0,repeat=0,longestRepeat=0;
@@ -18,7 +45,7 @@ struct Presentation {
     float bearing=0;
     int owner=-1;
     bool started=false;
-    void observe(Renderer& r,const World& w,const Player& p){
+    void observe(Renderer& r,const World& w,const Player& p,UINT tag=0){
         const auto& a=w.crowd->aisle;
         if(started){
             step=max(step,(p.p-prior).len());
@@ -34,6 +61,7 @@ struct Presentation {
         UINT submitted=0;
         bool known=f.PresentCount&&f.PresentCount!=last.PresentCount&&
                    SUCCEEDED(r.swap->GetLastPresentCount(&submitted));
+        if(tag)pairs.observe(tag,f,known,submitted);
         record(f,known,submitted);
     }
     void record(const DXGI_FRAME_STATISTICS& f,bool known,UINT submitted){
@@ -89,6 +117,24 @@ struct Presentation {
 inline bool checkPresentation(){
     Presentation p;
     DXGI_FRAME_STATISTICS f{};
+    RefreshPairs pairs;
+    auto sample=[&](UINT sent,UINT shown,UINT refresh){
+        f.PresentCount=shown;f.PresentRefreshCount=refresh;
+        pairs.observe(UINT(pairs.byTag.size()+1),f,sent!=0,sent);
+    };
+    sample(12,11,32); // Untagged loading image.
+    sample(13,12,34);
+    sample(0,12,34);  // Stale reading, then a fresh pair for tags 1 and 2.
+    sample(15,13,36);
+    sample(16,15,40); // Missing 14. No inferred interval for that gap.
+    sample(17,16,43);
+    sample(0,0,0);
+    sample(19,17,45); // No interval across a failed poll.
+    sample(20,18,46);
+    sample(0,19,48);  // Submitted ID missing.
+    sample(22,20,50);
+    sample(26,21,52); // Inconsistent offset.
+    if(pairs.byTag!=vector<UINT>{0,2,0,0,3,0,1,0,0,0,0,0})return false;
     f.PresentCount=7;f.PresentRefreshCount=14;
     p.record(f,true,8);
     for(UINT i=9;i<509;i++)p.record(f,true,i);

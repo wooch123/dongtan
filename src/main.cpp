@@ -40,11 +40,30 @@ struct DisplayTiming {
         // the target, keep the normal gradual corrections from frame 1.
         return refreshes==2&&std::abs(errorNs)>period.count()/8.;
     }
-    Ns trim(double delta,bool previous=false,bool acquiring=false)const{
+    static constexpr unsigned acquisitionFrames=18;
+    Ns trim(double delta,bool previous=false,unsigned remaining=0,double openingMs=0.)const{
         // A half-refresh of initial error at 120 Hz takes up to 112 frames
         // to correct at 150 us every fourth frame. Shorten only acquisition.
-        double limit=acquiring&&refreshes==2&&!previous?250000.:150000.;
-        return Ns(llround(clamp(phaseError(delta,previous),-limit,limit)));
+        double error=phaseError(delta,previous);
+        const bool acquiring=remaining&&refreshes==2&&!previous;
+        double limit=acquiring?250000.:150000.;
+        // At a large positive offset, a slow approach can straddle the
+        // composition deadline for several frames. Only delay the target
+        // by up to 1 ms on the first two corrections, never on a sign flip.
+        if(acquiring&&remaining>acquisitionFrames-2&&openingMs>2.6&&error>0)limit=1e6;
+        return Ns(llround(clamp(error,-limit,limit)));
+    }
+    // Offset from the *actual* wake time to the next frame's time base.
+    // A fixed 1 ms repayment can leave the new base right on a vblank
+    // for dozens of frames. Keep the target on the same side of that
+    // boundary as the wake and limit the change to one input interval.
+    Ns wakeOffset(Ns late,bool locked)const{
+        if(late<=Ns(1000000))return -late;
+        if(!locked||refreshes!=2)return Ns(-1000000);
+        const double tick=period.count()/2.;
+        double offset=-std::fmod(double(late.count()),tick);
+        if(offset<-(1.-phase(false))*tick)offset+=tick;
+        return Ns(llround(clamp(offset,-2000000.,1000000.)));
     }
 };
 static bool previousPacing(){
@@ -56,7 +75,12 @@ static void showPlayWindow(HWND wnd,int how){
     BOOL disable=TRUE;
     bool reset=!previousPacing()&&
         SUCCEEDED(DwmSetWindowAttribute(wnd,DWMWA_TRANSITIONS_FORCEDISABLED,&disable,sizeof disable));
-    ShowWindow(wnd,how);
+    // A non-activating ShowWindow can still raise a test over other apps.
+    // Show and lower it in one operation, before the first visible frame.
+    if(how==SW_SHOWNOACTIVATE)
+        SetWindowPos(wnd,HWND_BOTTOM,0,0,0,0,
+                     SWP_SHOWWINDOW|SWP_NOACTIVATE|SWP_NOOWNERZORDER|SWP_NOMOVE|SWP_NOSIZE);
+    else ShowWindow(wnd,how);
     UpdateWindow(wnd);
     if(reset){
         disable=FALSE;
@@ -115,6 +139,8 @@ struct Pacer {
     ClockRead opening=ClockRead::Skipped;
     const bool quickRetry=fastStart&&!wcsstr(GetCommandLineW(),L"--phase8")&&
                           !wcsstr(GetCommandLineW(),L"--phase9");
+    bool quickPhase=quickRetry&&!wcsstr(GetCommandLineW(),L"--phase10");
+    const bool recoverWake=quickPhase&&!wcsstr(GetCommandLineW(),L"--phase11");
     explicit Pacer(Renderer* r=nullptr,QueryClock query=DwmGetCompositionTimingInfo):queryClock(query){
         SYSTEM_POWER_STATUS power{};
         guard.start(!previous&&timer&&GetSystemPowerStatus(&power)&&
@@ -159,10 +185,10 @@ struct Pacer {
                 if(!sampled){
                     auto error=timing.phaseError(delta,previous);
                     initialErrorMs=error*1e-6;
-                    if(fastStart&&timing.largeOffset(error))acquire=18;
+                    if(fastStart&&timing.largeOffset(error))acquire=DisplayTiming::acquisitionFrames;
                     sampled=true;
                 }
-                next+=timing.trim(delta,previous,acquire!=0);
+                next+=timing.trim(delta,previous,acquire,quickPhase?initialErrorMs:0.);
             }
         }
         return status;
@@ -176,6 +202,7 @@ struct Pacer {
     Pacer& operator=(const Pacer&)=delete;
     void suspend(){
         poll=0;
+        quickPhase=false;
         if(output)output->syncInterval=0;
         if(raised&&SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_NORMAL)){
             raised=false;
@@ -183,6 +210,13 @@ struct Pacer {
         }
     }
     ~Pacer(){suspend();if(timer)CloseHandle(timer);}
+    void finishWait(Clock::time_point now){
+        // Preserve the absolute target through ordinary timer jitter.
+        if(now-next>std::chrono::milliseconds(1)){
+            auto late=std::chrono::duration_cast<DisplayTiming::Ns>(now-next);
+            next=now+timing.wakeOffset(late,recoverWake&&sampled&&!acquire);
+        }
+    }
     PaceSample wait(){
         using namespace std::chrono;
         if(requestBoost){
@@ -191,7 +225,9 @@ struct Pacer {
                 raised=SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_ABOVE_NORMAL)!=0;
         }
         if(output&&!poll){
+            if(opening!=ClockRead::Ready)quickPhase=false;
             const bool missing=alignDisplay()==ClockRead::Missing;
+            if(!sampled)quickPhase=false;
             if(acquire&&timing.refreshes==2){
                 --acquire;
                 poll=acquire?1:4;
@@ -232,9 +268,7 @@ struct Pacer {
         while(now<next){YieldProcessor();now=Clock::now();}
         p.spin=ms(now-wake);
         p.late=ms(now-next);
-        // Do not repay an entire missed refresh in the next input sample.
-        // Preserve phase through ordinary sub-millisecond timer jitter.
-        if(now-next>milliseconds(1))next=now-milliseconds(1);
+        finishWait(now);
         return p;
     }
 };
@@ -286,6 +320,7 @@ struct App {
     Adaptive adaptive;
     HWND window=nullptr;
     bool keys[256]{},paused=true,map=false,show=true,ready=false,quit=false,full=false;
+    bool resizing=false;
     RECT saved{};
     World world;
     Renderer gpu;
@@ -364,8 +399,25 @@ struct App {
             player.move(world,dt,float(keys['W'])-keys['S'],float(keys['D'])-keys['A'],keys[VK_SHIFT]);
         }
     }
+    void prepareMap(){
+        const auto start=Clock::now();
+        if(!gpu.prepareMap(world))return;
+        char line[112];
+        sprintf_s(line,"MAP background ms=%.3f bytes=%zu",
+                  std::chrono::duration<double,std::milli>(Clock::now()-start).count(),
+                  gpu.canvas->mapBase.size()*sizeof(uint32_t));
+        logbook.event(line);
+    }
     void prepareView(){
         logbook.event("LOAD first view");
+        if(gpu.uiKey<0&&gpu.reuseHelp&&!wcsstr(GetCommandLineW(),L"--phase10")){
+            const auto start=Clock::now();
+            gpu.canvas->prepareLabels(gpu.prepareRoads?&world:nullptr);
+            char line[80];
+            sprintf_s(line,"LOAD HUD labels ms=%.3f",std::chrono::duration<double,std::milli>(Clock::now()-start).count());
+            logbook.event(line);
+        }
+        prepareMap();
         // Preload the movement HUD and the second dynamic upload while
         // loading. No presentation, player motion or simulation time
         // elapses between this view and the real starting pose.
@@ -464,12 +516,17 @@ static LRESULT CALLBACK proc(HWND wnd,UINT m,WPARAM w,LPARAM l){
     case WM_KEYUP:if(w<256)app.keys[w]=false;return 0;
     case WM_LBUTTONDOWN:if(app.paused)app.pause(false);return 0;
     case WM_KILLFOCUS:app.pause(true);return 0;
-    case WM_ENTERSIZEMOVE:logbook.event("WINDOW move/resize begin");break;
-    case WM_EXITSIZEMOVE:logbook.event("WINDOW move/resize end");break;
+    case WM_ENTERSIZEMOVE:app.resizing=true;logbook.event("WINDOW move/resize begin");break;
+    case WM_EXITSIZEMOVE:
+        app.resizing=false;app.prepareMap();logbook.event("WINDOW move/resize end");break;
     case WM_ENTERMENULOOP:logbook.event("WINDOW menu begin");break;
     case WM_EXITMENULOOP:logbook.event("WINDOW menu end");break;
     case WM_SIZE:
-        if(w!=SIZE_MINIMIZED){app.gpu.resize(LOWORD(l),HIWORD(l));if(!app.paused)app.capture(true);}
+        if(w!=SIZE_MINIMIZED){
+            app.gpu.resize(LOWORD(l),HIWORD(l));
+            if(!app.resizing)app.prepareMap();
+            if(!app.paused)app.capture(true);
+        }
         else app.pause(true);return 0;
     case WM_GETMINMAXINFO:((MINMAXINFO*)l)->ptMinTrackSize={864,542};return 0;
     case WM_CLOSE:case WM_DESTROY:app.quit=true;return 0;

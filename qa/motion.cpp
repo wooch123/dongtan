@@ -1,5 +1,7 @@
 #include "../src/main.cpp"
 #include <iostream>
+#include <charconv>
+#include <string_view>
 #include "corner-play.hpp"
 #include "scanout.hpp"
 #include "parking-play.hpp"
@@ -16,15 +18,35 @@ static bool checkDisplay(){
     if(cold.interval(true)!=30||cold.interval(true)!=30||
        unsupported.interval(false)!=30||unsupported.interval(true)!=30)return false;
     auto primary=DisplayTiming::choose(8341700.);
+    using Ns=DisplayTiming::Ns;
+    // Test both sides of the refresh boundary, whole missed refreshes
+    // and bounded recovery after stalls much longer than a game frame.
+    if(primary.wakeOffset(Ns(900000),true)!=Ns(-900000)||
+       primary.wakeOffset(Ns(1000001),false)!=Ns(-1000000)||
+       primary.wakeOffset(Ns(5565000),true)!=Ns(-2000000)||
+       primary.wakeOffset(Ns(5630647),true)!=Ns(-2000000)||
+       primary.wakeOffset(Ns(5630648),true)!=Ns(1000000)||
+       primary.wakeOffset(Ns(8341700),true)!=Ns(0)||
+       primary.wakeOffset(Ns(8341700*2+350000),true)!=Ns(-350000))return false;
+    for(double hz:{60.,144.,180.,240.})
+        if(DisplayTiming::choose(1e9/hz).wakeOffset(Ns(5565000),true)!=Ns(-1000000))return false;
+    for(int i=0;i<=100000000;i+=1000){
+        auto offset=primary.wakeOffset(Ns(i),true).count();
+        if(offset < -2000000||offset>1000000||offset < -i)return false;
+        if(i<=2000000&&offset != -i)return false;
+    }
     if(primary.largeOffset(2085425.)||!primary.largeOffset(-2085426.)||
        !primary.largeOffset(2085426.)||DisplayTiming::choose(1e9/60).largeOffset(6000000.))return false;
     // Sweep initial offsets through a full refresh, including the wrap.
     // With no other jitter the bounded acquisition must finish in 18 steps.
-    for(int i=-500;i<=500;++i){
+    for(bool quick:{false,true})for(int i=-500;i<=500;++i){
         double delta=i*8341.7;
-        for(int frame=0;frame<18;++frame){
-            auto step=primary.trim(delta,false,true).count();
-            if(std::abs(step)>250000)return false;
+        double opening=quick?primary.phaseError(delta,false)*1e-6:0.;
+        for(unsigned frame=0;frame<DisplayTiming::acquisitionFrames;++frame){
+            auto step=primary.trim(delta,false,DisplayTiming::acquisitionFrames-frame,opening).count();
+            if(frame<2&&opening>2.6){
+                if(step!=1000000)return false;
+            }else if(std::abs(step)>250000)return false;
             delta-=step;
         }
         if(std::abs(primary.phaseError(delta,false))>.51)return false;
@@ -47,8 +69,9 @@ static bool checkDisplay(){
            !DisplayTiming::choose(1e9/165).refreshes&&!DisplayTiming::choose(0).refreshes&&
            DisplayTiming::choose(1e9/60).phase(false)==.575&&primary.phase(false)==.325&&
            primary.phase(true)==.575&&primary.trim(0,true).count()==-150000&&
-           primary.trim(0,false,true).count()==250000&&primary.trim(2000000,false,true).count()==-250000&&
-           primary.trim(0,true,true).count()==-150000&&DisplayTiming::choose(1e9/60).trim(0,false,true).count()==-150000&&
+           primary.trim(0,false,18,2.6).count()==250000&&primary.trim(2000000,false,18,3.).count()==-250000&&
+           primary.trim(0,false,17,2.601).count()==1000000&&primary.trim(0,false,16,4.).count()==250000&&
+           primary.trim(0,true,18,3.).count()==-150000&&DisplayTiming::choose(1e9/60).trim(0,false,18,3.).count()==-150000&&
            DisplayTiming::choose(0).period.count()==16666667&&primary.trim(0).count()==150000&&
            primary.trim(2000000).count()==-150000&&primary.trim(-4000000).count()==-150000&&
            primary.trim(-2711053).count()==primary.trim(8341700-2711053).count();
@@ -58,9 +81,7 @@ int main(int argc,char** argv){
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
     WNDCLASS wc{};wc.lpfnWndProc=DefWindowProcW;wc.hInstance=GetModuleHandleW(nullptr);wc.lpszClassName=L"DongtanRenderCheck";RegisterClass(&wc);
-    bool pinned=wcsstr(GetCommandLineW(),L"--test-strip")||wcsstr(GetCommandLineW(),L"--probe-window");
-    DWORD style=pinned?WS_EX_NOACTIVATE|WS_EX_TOPMOST:0;
-    auto wnd=CreateWindowEx(style,wc.lpszClassName,L"Dongtan checks",WS_OVERLAPPEDWINDOW,
+    auto wnd=CreateWindowEx(WS_EX_NOACTIVATE,wc.lpszClassName,L"Dongtan checks",WS_OVERLAPPEDWINDOW,
                             20,20,1230,768,nullptr,nullptr,wc.hInstance,nullptr);
     if(!wnd)return 1;
     app.window=wnd;
@@ -71,6 +92,21 @@ int main(int argc,char** argv){
     bool play=flag("--corner-play"),estates=flag("--estates"),closeups=flag("--closeups");
     bool gate=flag("--gate-play"),south=flag("--south-play"),startup=flag("--startup-play");
     bool firstSouth=flag("--startup-south"),firstGate=flag("--startup-gate"),driver=flag("--driver-play");
+    ProbeOptions probeOptions{flag("--output-probe"),flag("--probe-after-show"),flag("--simulate-late-wake"),flag("--map-onoff"),{}};
+    if(probeOptions.afterShow&&!probeOptions.monitor)return 2;
+    auto& probePhase=probeOptions.phase;
+    for(int i=1;i<argc;++i){
+        std::string_view arg=argv[i];
+        constexpr std::string_view option="--probe-phase-us=";
+        if(!arg.starts_with("--probe-phase-us"))continue;
+        if(probePhase||!arg.starts_with(option)||!firstGate||!flag("--probe-window")||
+           flag("--simulate-clock-miss")||flag("--fixed-60"))return 2;
+        int us=0;
+        const char* end=arg.data()+arg.size();
+        auto parsed=std::from_chars(arg.data()+option.size(),end,us);
+        if(parsed.ec!=std::errc{}||parsed.ptr!=end||us < -4100||us > 4100)return 2;
+        probePhase=us;
+    }
     bool memory=flag("--geometry-memory"),fromFirst=flag("--from-first");
     bool exercise=flag("--exercise-repair");
     if(flag("--delay-retry")&&!flag("--simulate-clock-miss"))return 2;
@@ -84,13 +120,18 @@ int main(int argc,char** argv){
     bool fixed=flag("--fixed-sky"),rapid=flag("--rapid-sky");
     if((fixed&&rapid)||((fixed||rapid)&&!gate))return 2;
     bool parking=flag("--parking-play")||gate||south||startup||driver;
-    if(flag("--probe-window")&&(!flag("--output-probe")||flag("--test-strip")))return 2;
-    if((flag("--output-probe")||pinned)&&(!parking||startup||play||flag("--hidden")))return 2;
+    if(flag("--probe-window")&&(!probeOptions.monitor||flag("--test-strip")))return 2;
+    if((probeOptions.monitor||flag("--test-strip")||flag("--probe-window"))&&
+       (!parking||startup||play||flag("--hidden")))return 2;
     if(exercise&&(!fromFirst||!memory||!estates||closeups||play||parking))return 2;
     if((driver&&(gate||south||startup))||(gate&&south)||(startup&&(south||gate)))return 2;
     int minutes=10;
     for(int i=1;i<argc;i++)if(std::string(argv[i]).starts_with("--minutes="))minutes=atoi(argv[i]+10);
     if(minutes<1||minutes>480)return 2;
+    if(probeOptions.mapTest&&(!flag("--parking-play")||gate||south||startup||play||driver||
+       minutes!=1||(!flag("--hidden")&&!flag("--probe-window"))))return 2;
+    if(probeOptions.forceLate&&(!gate||!fixed||minutes!=1||firstGate||flag("--fixed-60")||
+        !flag("--probe-window")||play||flag("--parking-play")))return 2;
     if(firstGate)minutes=1;
     const char* test=driver?"driver-play":startup?"startup-play":gate?"gate-play":south?"south-play":parking?"parking-play":"corner-play";
     if((play||parking)&&!logbook.open(test))return 1;
@@ -109,7 +150,7 @@ int main(int argc,char** argv){
              <<(app.gpu.startupUsage<0?-1:app.gpu.startupUsage/1048576)<<"\n";
     if(play||parking){
         bool success=startup?startupPlay():parking?
-            parkingPlay(wnd,minutes,flag("--hidden"),gate,south?&shops:nullptr,firstSouth||firstGate,driver,flag("--sound"),fixed?0:rapid?2:20):cornerPlay(wnd);
+            parkingPlay(wnd,minutes,flag("--hidden"),gate,south?&shops:nullptr,firstSouth||firstGate,driver,flag("--sound"),fixed?0:rapid?2:20,probeOptions):cornerPlay(wnd);
         app.sound.close();logbook.finish(!success);
         if(IsWindow(wnd))DestroyWindow(wnd);
         CoUninitialize();

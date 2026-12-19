@@ -24,11 +24,25 @@ struct Canvas {
     void text(const wchar_t* txt,int x,int y,int size,int c,bool centered=false,int weight=600);
     void signs();
     void chart(const World&);
+    void prepareLabels(const World* roads=nullptr);
+    // The world is immutable after build, and resize creates a new canvas.
+    const World* mapWorld=nullptr;
+    vector<uint32_t> mapBase;
+    void drawMap(const World&,const Player*);
+    void prepareMap(const World&);
     // The walking overlay ends at y=132; help starts at h-82. Include room
     // for glyphs and decorations. Keep the same row limits for GPU copies.
     static constexpr int topRows=160,bottomRows=100;
-    enum class HudUpdate { Full, BothEdges, Top };
-    void hud(const World&,const Player&,bool map,bool paused,bool help,bool silent,HudUpdate update=HudUpdate::Full);
+    // Compare what will be drawn, including the rounded numbers. Movement
+    // within a metre or a small FPS change need not change a single pixel.
+    struct Header {
+        wchar_t street[64]{},course[96]{},sky[96]{};
+        int pace=0;
+        bool muted=false,edge=false;
+        bool operator==(const Header&)const=default;
+    } lastHeader;
+    enum class HudUpdate { Full, BothEdges, Top, TopIfChanged };
+    bool hud(const World&,const Player&,bool map,bool paused,bool help,bool silent,HudUpdate update=HudUpdate::Full);
 };
 struct Frame {
     XMMATRIX view,localLight,farLight,mobileLight;
@@ -121,7 +135,7 @@ struct Renderer{
     ComPtr<ID3D11ShaderResourceView> ambient;
     void daylight(const World&);
     std::unique_ptr<Canvas> canvas;
-    bool fullHudUpload=false,reuseHelp=true;
+    bool fullHudUpload=false,reuseHelp=true,prepareRoads=true,reuseHeader=true;
     int width=0,height=0,samples=4,scale=1,fullSamples=4;
     int renderWidth=0,renderHeight=0,percent=100;
     // Pixel scaling by itself does not reduce instance or vertex work.
@@ -157,6 +171,7 @@ struct Renderer{
     void colorBuffer(int w,int h,DXGI_FORMAT,ComPtr<ID3D11RenderTargetView>&,ComPtr<ID3D11ShaderResourceView>&);
     void makeCube();
     void resize(int,int);
+    bool prepareMap(const World&);
     void depth(Depth&,int,int,bool);
     void texture(ComPtr<ID3D11ShaderResourceView>&,int,int,DXGI_FORMAT,void*,int);
     void render(World&,const Player&,float,bool,bool,bool,bool,const wchar_t* save=nullptr,float altitude=0,bool present=true,FrameMarks* trace=nullptr);

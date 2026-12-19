@@ -1,4 +1,5 @@
 #pragma once
+#include <optional>
 #include "south-walk.hpp"
 #include "presentation.hpp"
 
@@ -43,9 +44,67 @@ inline HRESULT WINAPI skipOpeningClock(HWND wnd,DWM_TIMING_INFO* data){
     return DwmGetCompositionTimingInfo(wnd,data);
 }
 
+// QA-only. Start within one refresh of the requested offset, before
+// timing the first input. Keep the real DWM samples and all 120 frames.
+inline bool positionProbe(const Pacer& cap,int us){
+    if(cap.timing.refreshes!=2)return false;
+    std::cout<<"Target phase us "<<us<<std::endl;
+    DWM_TIMING_INFO f{};f.cbSize=sizeof f;
+    LARGE_INTEGER hz{},q{};
+    if(FAILED(DwmGetCompositionTimingInfo(nullptr,&f))||!f.qpcVBlank||
+       !QueryPerformanceFrequency(&hz)||hz.QuadPart<=0||!QueryPerformanceCounter(&q))return false;
+    auto tick=static_cast<LONGLONG>(f.qpcRefreshPeriod);
+    auto delta=static_cast<LONGLONG>(f.qpcVBlank)-q.QuadPart;
+    if(DisplayTiming::choose(tick*1e9/hz.QuadPart).refreshes!=2||
+       std::abs(delta)>hz.QuadPart/10)return false;
+    auto ahead=delta+llround(tick*cap.timing.phase(cap.previous)-us*1e-6*hz.QuadPart);
+    auto target=q.QuadPart+(ahead%tick+tick)%tick;
+    while(q.QuadPart<target){
+        YieldProcessor();
+        if(!QueryPerformanceCounter(&q))return false;
+    }
+    return true;
+}
+
+// QA only. Reproduce a late return to the game thread without changing
+// the system clock or delaying the game executable. Leave 139 ordinary
+// frames between trials. Rotate the second pass along the walking route.
+struct WakeTrial {
+    static constexpr int delays[]={2400,3900,4200,4450,4850,5250,5565,5700,6000,6500,7000,13500};
+    static constexpr size_t n=std::size(delays);
+    static constexpr size_t frame(size_t i){return 180+140*i;}
+    static constexpr int target(size_t i){return delays[(i+(i<n?0:5))%n];}
+    double actual[2*n]{};
+    size_t count=0;
+    bool advance(size_t id,Pacer& cap,PaceSample& sample){
+        if(count>=std::size(actual)||id!=frame(count))return true;
+        // If wait already moved the target, the trial would pay twice.
+        if(sample.late>1.||cap.timing.refreshes!=2||!cap.sampled||cap.acquire)return false;
+        const auto release=cap.next+std::chrono::microseconds(target(count));
+        auto now=Clock::now();
+        while(now<release){YieldProcessor();now=Clock::now();}
+        double elapsed=std::chrono::duration<double,std::milli>(now-cap.next).count();
+        sample.spin+=elapsed-sample.late;
+        sample.late=actual[count++]=elapsed;
+        cap.finishWait(now);
+        return true;
+    }
+    bool report()const{
+        for(size_t i=0;i<count;++i)
+            printf("Forced after=%zu late_ms=%.6f target_us=%d\n",frame(i),actual[i],target(i));
+        return count==std::size(actual);
+    }
+};
+
+struct ProbeOptions {
+    bool monitor=false,afterShow=false,forceLate=false,mapTest=false;
+    std::optional<int> phase;
+};
+
 // Exercise the same App::tick, presentation, diagnostics and 60 Hz timer
 // as play. No cursor capture or injected desktop input.
-inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthWalk* south,bool firstOnly=false,bool driver=false,bool audio=false,int interval=20){
+inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthWalk* south,bool firstOnly=false,
+                        bool driver=false,bool audio=false,int interval=20,ProbeOptions options={}){
     using namespace mobility;
     using Phase=ParkingPhase;
     auto& p=app.player; auto& w=app.world; auto& aisle=residential?w.crowd->gate:w.crowd->aisle;
@@ -55,7 +114,9 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         if(wcsstr(GetCommandLineW(),L"--test-strip"))width=min(width,1024);
         RECT r{0,0,width,width*9/16};
         AdjustWindowRect(&r,WS_OVERLAPPEDWINDOW,FALSE);
-        SetWindowPos(wnd,nullptr,20,20,r.right-r.left,r.bottom-r.top,SWP_NOACTIVATE|SWP_NOZORDER);
+        const bool right=wcsstr(GetCommandLineW(),L"--test-strip")||wcsstr(GetCommandLineW(),L"--probe-window");
+        SetWindowPos(wnd,nullptr,right?GetSystemMetrics(SM_CXSCREEN)-width-40:20,right?64:20,
+                     r.right-r.left,r.bottom-r.top,SWP_NOACTIVATE|SWP_NOZORDER);
         SetWindowTextW(wnd,driver?L"Dongtan Plus   /   Market visit   /   Walking test":
                            residential?L"Dongtan Plus   /   Estate gate   /   Walking test":
                            south?L"Dongtan Plus   /   South shops   /   Walking test":
@@ -75,13 +136,16 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         if(!app.sound.start())return false;
         app.gpu.silent=app.muted=false;
     }
+    const auto& [monitor,afterShow,forceLate,mapTest,probePhase]=options;
+    OutputProbe probe;
+    if(monitor&&!afterShow){
+        auto hr=probe.prepare(app.gpu);
+        if(FAILED(hr)){std::cerr<<"Probe preparation failed "<<std::hex<<hr<<"\n";return false;}
+    }
     app.prepareView();
     if(!hidden){
-        if(GetWindowLongPtr(wnd,GWL_EXSTYLE)&WS_EX_TOPMOST){
-            SetWindowPos(wnd,HWND_TOPMOST,GetSystemMetrics(SM_CXSCREEN)-app.gpu.width-40,64,0,0,
-                         SWP_NOACTIVATE|SWP_NOSIZE);
-        }
         showPlayWindow(wnd,SW_SHOWNOACTIVATE);
+        if(monitor)QueryPerformanceCounter(&probe.shown);
     }
     std::cout<<(driver?"Market visit ":residential?"Estate gate ":south?"South shops ":"Lot 2 ")<<(hidden?"hidden":"visible")<<" "<<app.gpu.width<<"x"<<app.gpu.height
              <<(firstOnly?" frames ":" minutes ")<<(firstOnly?120:minutes)<<" auto quality, "<<(audio?"sound on":"muted")<<std::endl;
@@ -100,8 +164,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
                      {lot2::walkX,-14.74f}};
     int frames=0,minute=0,late=0;
     Presentation display;
-    OutputProbe probe;
-    bool monitor=!hidden&&wcsstr(GetCommandLineW(),L"--output-probe");
+    if(monitor)display.pairs.byTag.reserve(size_t(minutes)*3650);
     if(monitor){
         auto hr=probe.open(app.gpu,minutes);
         if(FAILED(hr)){std::cerr<<"Probe setup failed "<<std::hex<<hr<<"\n";return false;}
@@ -115,7 +178,10 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     uint64_t triangles=0,culled=0;
     double worst=0,slowest=1000;
     const bool simulate=wcsstr(GetCommandLineW(),L"--simulate-clock-miss")!=nullptr;
+    WakeTrial trial;
+    if(forceLate)logbook.event("QA synthetic late wake");
     Pacer cap(hidden?nullptr:&app.gpu,simulate?skipOpeningClock:DwmGetCompositionTimingInfo);
+    if(wcsstr(GetCommandLineW(),L"--gradual-phase"))cap.quickPhase=false;
     // Delay only the retry in the control. Leave HUD and rendering identical.
     const bool delayRetry=simulate&&wcsstr(GetCommandLineW(),L"--delay-retry");
     if(delayRetry)cap.retry.remaining=0;
@@ -123,6 +189,10 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     bool lastSync=false;
     char target[160]{};cap.describe(target);logbook.event(target);
     std::cout<<target<<std::endl;
+    if(probePhase&&!positionProbe(cap,*probePhase)){
+        std::cerr<<"A phase trial needs the primary display running at about 120 Hz\n";
+        return false;
+    }
     cap.next=Clock::now();
     vector<double> lates;lates.reserve(size_t(minutes)*3650);
     double spinTotal=0;
@@ -133,6 +203,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     struct LateFrame {size_t frame;double lead,pump,steer,audit,display,log;};
     struct Pump {size_t frame;unsigned count,id;double dispatch,peek;};
     vector<Pump> pumps;pumps.reserve(128);
+    int mapChanges=0;
     vector<LateFrame> context;context.reserve(128);
     auto ms=[](auto elapsed){return std::chrono::duration<double,std::milli>(elapsed).count();};
     while(firstOnly?gaps.size()<120:last-start<std::chrono::minutes(minutes)){
@@ -149,6 +220,14 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         if(!IsWindow(wnd)||(!hidden&&(!IsWindowVisible(wnd)||IsIconic(wnd))))return false;
         if(monitor)probe.beginInput();
         auto input=Clock::now();
+        if(mapTest&&mapChanges<12){
+            // Use the ordinary M key handler after the input timestamp.
+            size_t id=180+540*(mapChanges/2)+90*(mapChanges%2);
+            if(gaps.size()+1==id){
+                app.action('M');++mapChanges;
+                if(app.map!=(mapChanges%2==1))return false;
+            }
+        }
         if(ms(input-pumping)>12&&pumps.size()<128)
             pumps.push_back({gaps.size()+1,count,longId,dispatch,max(peek,ms(input-began))});
         float elapsed=std::chrono::duration<float>(last-start).count();
@@ -212,6 +291,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         app.tick(dt);
         auto inspect=Clock::now();
         const auto& work=app.gpu.work;
+        if(mapTest&&app.map&&(p.p-prev).len()>.0001f)return false;
         farBakes+=work.farBakes;
         maxFaces=max(maxFaces,work.faces);
         overlap+=work.faces&&(work.localBakes||work.farBakes);
@@ -227,9 +307,13 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         audit.inspect(w,dt);other.inspect(w,dt);
         fleet.inspect(w,p.p,dt);
         auto counters=Clock::now();
-        if(!hidden)display.observe(app.gpu,w,p);
+        if(!hidden)display.observe(app.gpu,w,p,monitor?probe.issued:0);
         auto pace=Clock::now();
         auto result=cap.wait();
+        if(forceLate&&!trial.advance(gaps.size()+1,cap,result)){
+            std::cerr<<"Late wake trial needs stable 120 Hz timing and an undelayed sample\n";
+            return false;
+        }
         if(!firstTrim&&cap.sampled)firstTrim=gaps.size()+1;
         lates.push_back(result.late);spinTotal+=result.spin;
         auto logging=Clock::now();
@@ -320,7 +404,19 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
              <<" over1 "<<lates.end()-std::upper_bound(lates.begin(),lates.end(),1.)
              <<" mean_spin "<<spinTotal/lates.size()<<"\n";
     if(!hidden)display.report();
-    if(monitor&&!probe.report())return false;
+    if(mapTest){
+        std::cout<<"Map exercise changes "<<mapChanges<<" active "<<app.map<<"\n";
+        if(mapChanges!=12||app.map)return false;
+    }
+    if(monitor){
+        std::cout<<"Output preparation "<<(afterShow?"after-show":"before-view")<<"\n";
+        if(!probe.report(firstOnly,display.pairs.byTag))return false;
+    }
+    if(forceLate&&(!trial.report()||synced!=gaps.size()||changes))return false;
+    if(probePhase&&(firstTrim!=1||synced!=120||cap.timing.refreshes!=2)){
+        std::cerr<<"A phase trial needs uninterrupted display timing for all 120 frames\n";
+        return false;
+    }
     if(simulate){
         const size_t expected=cap.quickRetry&&!delayRetry?3:32;
         if(cap.opening!=Pacer::ClockRead::Missing||forcedMisses!=2||firstSync!=expected||firstTrim+1!=firstSync||

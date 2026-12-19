@@ -193,7 +193,8 @@ void glass(World& w,Front front,V q,V u,float floor,unsigned params,Header art,b
                   art==Hair?4u:art==Seafood||art==Chicken?3u:art==Grill?6u:2u;
     params=(params&0xff0000u)|(min(255u,unsigned(width*16))<<8)|room;
     w.select(q);
-    storefront(w,front,q,u,floor,-1,params,0x3e3c36,false,0,false,false);
+    const DisplayCase tank=art==Fish?DisplayCase{min(width*.79f,4.89f),1.144f}:DisplayCase{};
+    storefront(w,front,q,u,floor,-1,params,0x3e3c36,false,0,false,false,tank);
     w.select(q);
     w.box(mid+v*.143f,u,width,.223f,floor+3.105f,1.64f,art==Fire?timber:iron);
     float height=art==Port||art==Agency?.81f:1.06f;
@@ -254,7 +255,7 @@ void glass(World& w,Front front,V q,V u,float floor,unsigned params,Header art,b
         }
     }else if(art==Port||art==Puff||art==Fish||art==Seafood||art==Pub){
         foldedShade(w,mid,u,width,floor,art);
-        if(art==Fish)valleyTank(w,mid,u,width,floor);
+        if(art==Fish)valleyTank(w,mid,u,tank,floor);
         if(art==Seafood||art==Pub){
             Paint accent(art==Seafood?0xbd392e:0x633129,Steel);
             w.select(mid);
@@ -286,6 +287,9 @@ void glass(World& w,Front front,V q,V u,float floor,unsigned params,Header art,b
     }else if(art==Noodles){
         eastCounter(w,mid,u,width,floor);
     }else if(art==Mart){
+        // Keep the two colours together. The neighbouring awning still
+        // masks the upper strip when viewed along the shop row.
+        w.select(mid);
         for(float y:{.87f,2.89f}){
             w.box(mid+v*.203f,u,width,.023f,floor+y,.073f,{0x24875d,Plain});
             w.face(mid+v*.215f,u,width,floor+y-.039f,.029f,{0xe68137,Plain});
