@@ -126,6 +126,14 @@ struct Letter {
         case L'.':line(4.5f,8.9f,5.5f,8.9f);break;
         case L'4':line(7,1,1,6.5f);line(1,6.5f,8.85f,6.5f);line(7,1,7,9.45f);break;
         case L'H':line(1.55f,1,1.55f,9);line(8.45f,1,8.45f,9);line(1.55f,5,8.45f,5);break;
+        case L'D':
+            line(1.67f,1,1.67f,9);
+            for(float s:{-1.f,1.f}){
+                line(1.67f,5+4*s,5.47f,5+4*s);
+                line(5.47f,5+4*s,7.79f,5+2.31f*s);
+                line(7.79f,5+2.31f*s,8.42f,5);
+            }
+            break;
         case L'E':line(1.68f,1,1.68f,9);for(float y:{1.f,5.f,9.f})line(1.68f,y,y==5?7.21f:8.34f,y);break;
         case L'S':
             line(8,2.25f,6.8f,1);line(6.8f,1,3.22f,1);line(3.22f,1,1.8f,2.2f);

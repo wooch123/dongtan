@@ -20,7 +20,7 @@
 namespace village::mobility::frontage {
 inline bool inspect(const World& w,bool vehicle){
     auto drives=locate(w);
-    bool ok=int(drives.size())==(w.localBuildings?29:0);
+    bool ok=int(drives.size())==(w.localBuildings?30:0);
     ok&=culture::inspect(w);
     ok&=boulevard::inspect(w);
     ok&=northshops::inspect(w);
@@ -95,6 +95,23 @@ inline bool inspect(const World& w,bool vehicle){
                                <<" setback "<<dot(q-d.door,d.out)<<" clear "<<w.clear(q,.29f)<<"\n";
             ++failed;
         };
+        if(d.style==Style::Bandal){
+            if(w.clear(d.door,.09f))++failed;
+            float rise=w.ground(d.door+d.out*4.11f)-w.ground(d.door);
+            if(rise<.397f||rise>.626f)++failed;
+            if(w.clear(d.door+d.u*3.36f+d.out*4.295f,.044f))++failed;
+            std::cout<<"Bandal approach drop "<<rise<<" m\n";
+            for(float offset:{-.46f,0.f,.46f})
+                for(float z=1.43f;z<d.depth+1.2f;z+=.08f)
+                    if(!w.clear(d.door+d.u*offset+d.out*z,1.03f))++obstacles;
+            for(float inset:{1.94f,2.7f,3.44f})for(float side:{-1.f,1.f}){
+                V p=d.at(-side*8.f,inset);
+                for(int j=1;j<=200;++j){
+                    V q=d.at(side*(.08f*j-8),inset);
+                    walk(p,q);p=q;
+                }
+            }
+        }
         if(northSide(d.style)){
             // Both car tracks must be clear through the walking strip.
             // The narrow Hyperion exits take a single car down the centre.

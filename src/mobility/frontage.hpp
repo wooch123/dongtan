@@ -5,7 +5,7 @@ namespace village::mobility::frontage {
 // Measure along an actual edge of the loaded building. Mouth width is
 // estimated from the photograph, pavement depth from the mapped curb.
 enum class Style { Avenue, Lane, Hotel, Icon, Anycall, Blue, Paragon, Star, Stay, Passage, Lift, Pharmacy,
-                   Spes, Triumph, STown, HyperionOut, HyperionWest, Gwell, City };
+                   Spes, Triumph, STown, HyperionOut, HyperionWest, Gwell, City, Bandal };
 inline bool northSide(Style s){
     return s==Style::Spes||s==Style::Triumph||s==Style::STown||s==Style::HyperionOut||
            s==Style::HyperionWest||s==Style::Gwell||s==Style::City;
@@ -24,6 +24,8 @@ struct Drive {
     float lip(V p)const;
 };
 void serviceCorner(World&);
+void fitBandal(World&);
+void bandal(World&,const Drive&);
 void northApproach(World&,const Drive&);
 vector<Drive> locate(const World&);
 void pave(World&,const vector<Drive>&);
