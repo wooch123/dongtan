@@ -14,6 +14,7 @@
 #include "metagate.hpp"
 #include "mallramp.hpp"
 #include "mallnorth.hpp"
+#include "mirae.hpp"
 #include "daeun.hpp"
 #include "district.hpp"
 namespace village {
@@ -46,6 +47,7 @@ void World::roads(){
     mobility::metagate::fit(*this);
     mobility::mallramp::fit(*this);
     mobility::mallnorth::fit(*this);
+    mobility::mirae::fit(*this);
     mobility::curbs(*this);
     auto aprons=mobility::frontage::locate(*this);
     mobility::boulevard::Row shops(*this);
@@ -89,6 +91,13 @@ void World::roads(){
                 V offset=v*(s*(median+(half-median)*j/count));
                 if(j==count&&driveway&&s<0){
                     // West edge of the south approach opens into the parking lot.
+                    if(localBuildings){
+                        for(auto edge:{offset,offset-v*(s*.21f)}){
+                            marking(a+edge,a+edge+u*(mobility::mirae::enter-8.44f),.107f,yellow);
+                            marking(a+edge+u*(mobility::mirae::leave-5.49f),b+edge,.107f,yellow);
+                        }
+                        continue;
+                    }
                     for(auto edge:{offset,offset-v*(s*.21f)}){
                         marking(a+edge,a+edge+u*7.4f,.107f,yellow);
                         marking(a+edge+u*16.14f,b+edge,.107f,yellow);

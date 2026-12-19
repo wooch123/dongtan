@@ -10,6 +10,7 @@
 #include "metagate.hpp"
 #include "mallramp.hpp"
 #include "mallnorth.hpp"
+#include "mirae.hpp"
 #include "hanbit.hpp"
 #include "hanbitlot.hpp"
 #include "hanbitarch.hpp"
@@ -27,6 +28,7 @@ inline bool inspect(const World& w,bool vehicle){
     ok&=metagate::inspect(w);
     ok&=mallramp::inspect(w);
     ok&=mallnorth::inspect(w);
+    ok&=mirae::inspect(w);
     ok&=hanbit::inspect(w);
     ok&=hanbitlot::inspect(w);
     ok&=hanbitarch::inspect(w);

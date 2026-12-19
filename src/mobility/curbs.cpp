@@ -12,6 +12,7 @@
 #include "metagate.hpp"
 #include "mallramp.hpp"
 #include "mallnorth.hpp"
+#include "mirae.hpp"
 #include <optional>
 
 namespace village::mobility {
@@ -21,6 +22,7 @@ void curbs(World& w){
     metagate::Entry tower(w);
     mallramp::Mouth mall(w);
     mallnorth::Entry mallA(w);
+    mirae::Edge marketLot(w);
     northshops::Lane north(w);
     jiseong::Street avenue(w);
     hanbit::Street northLot(w);
@@ -62,7 +64,8 @@ void curbs(World& w){
         bool northBlock=w.localBuildings&&f.id==1599&&
             min(mallA.along(a),mallA.along(b))<13&&max(mallA.along(a),mallA.along(b))>5&&
             max(fabsf(mallA.across(a)),fabsf(mallA.across(b)))<10;
-        bool portals=northBlock||terrace||towers||service||arch||row||axis||plaza||passage||std::any_of(drives.begin(),drives.end(),[&](const auto& d){
+        bool store=w.localBuildings&&f.id==1597&&marketLot.local(a)&&marketLot.local(b);
+        bool portals=store||northBlock||terrace||towers||service||arch||row||axis||plaza||passage||std::any_of(drives.begin(),drives.end(),[&](const auto& d){
             if(d.style==frontage::Style::Blue){
                 V q=d.at(frontage::blueSide,0);
                 if((nearest(q,a,b)-q).len()<5.f)return true;
@@ -84,6 +87,7 @@ void curbs(World& w){
                        district::lip(p)<.122f||district::lip(q)<.122f;
             float hp=close?curbHeight(p):.122f,hq=close?curbHeight(q):.122f;
             hp=min(hp,levels::apron(p));hq=min(hq,levels::apron(q));
+            if(store){hp=min(hp,marketLot.lip(p));hq=min(hq,marketLot.lip(q));}
             if(northBlock){hp=min(hp,mallA.lip(p));hq=min(hq,mallA.lip(q));}
             if(terrace){hp=min(hp,mallramp::lip(mall,p));hq=min(hq,mallramp::lip(mall,q));}
             if(towers){hp=min(hp,tower.lip(p));hq=min(hq,tower.lip(q));}

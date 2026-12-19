@@ -6,7 +6,7 @@
 
 | 주소 또는 건물 | 거리뷰·로드뷰 대조 | 도로 쪽 판단 |
 |---|---|---|
-| 미래마켓24 | [동면](https://map.naver.com/p?p=xiD6JKfd9EArMg1t0FWNDg,-67,-6,73,Float)과 [남면](https://map.naver.com/p?p=8tpbizVFHHu4H7wkV4lMZQ,-32,-6,70,Float) | 붉은 측벽과 노상 주차면, 가로수 사이 보도. 북측 지상 주차 차량을 지하 진입의 근거로 쓰지 않는다. |
+| 미래마켓24 | [동면](https://map.naver.com/p?p=xiD6JKfd9EArMg1t0FWNDg,-67,-6,73,Float)과 [남면](https://map.naver.com/p?p=8tpbizVFHHu4H7wkV4lMZQ,-32,-6,70,Float) | [붉은 측벽과 노상 주차면, 가로수 사이 보도](frontage.md)를 맞췄다. 북측 지상 주차 차량을 지하 진입의 근거로 쓰지 않는다. |
 | 거성프라자 | [교차로 방향](https://map.naver.com/p?p=UCMY3vSA0wx_PF8sPhGCzw,136,-5,78,Float)과 [카카오 사선](https://map.kakao.com/?panoid=1214774406&pan=136&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW) | [나무 사이 정면](https://map.naver.com/p?p=TzR-BujyKVSQnGcEMn_w3A,172,-6,47,Float)에서 동쪽 끝의 주차 표지와 내리막을 확인했다. [사선](https://map.naver.com/p?p=fRjci15jSc_TglGWSzuFPQ,207,-6,62,Float)에는 담과 경사로가 보인다. 황색 횡단 띠 앞 중앙분리대 일부가 녹지다. |
 | 디앤씨빌딩·천년프라자 | [북동쪽](https://map.naver.com/p?p=gmwFRX4jtROZDxSUl7mNKQ,212,-6,62,Float), [북서쪽](https://map.naver.com/p?p=fXOIlxUBQm-aFbBvY0m5ig,158,-6,43,Float), [맞은편](https://map.kakao.com/?panoid=1214774421&pan=179&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW) | 검은 간판 옆과 붉은 간판 아래에 나란한 별도 개구가 있다. 보도 쪽 난간과 차로의 붉은 포장이 끊긴다. |
 | 동탄중심상가1길 34 | [차도에서 본 남면](https://map.naver.com/p?p=uRtBVYErLeHIc5oyYOiegQ,-40,-5,80,Float)과 [상가 사이 보행로](https://map.kakao.com/?panoid=1214774941&pan=0&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW) | 차량이 늘어선 노상 구획과 골목 볼라드를 구분한다. 상가 출입구와 차고는 추가 대조 대상이다. |
