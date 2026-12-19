@@ -302,7 +302,9 @@ void parkBays(World& w){
 
 void parkingDetails(World& w){
     kiosk(w,{-38.14f,-14.85f},north);
-    parkingSign(w,{-15.5f,-13.84f},east);
+    // In the local street view this space carries the tactile guide
+    // between the tree pit and the first parked car.
+    if(!w.localBuildings)parkingSign(w,{-15.5f,-13.84f},east);
     stripeDrain(w,{-15.83f,-23.2f},{-15.83f,-14.2f});
     // Keep the blue transfer aisle and the delivery vehicle clear.
     parked(w,{-30.62f,-10.68f},north,2,3);

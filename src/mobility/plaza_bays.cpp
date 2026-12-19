@@ -101,6 +101,9 @@ void plazaBays(World& w){
             group(edge,int(s),0,1);
         }
     }
+    // The short row behind Mirae starts beyond the return, leaving
+    // the side street and the next building's driveway open.
+    if(lane.active)row(-1,14.49f,3);
     for(float d:{20.f,52.f,79.f})arrow(w,south.at(d),south.u,0,true,.81f);
     for(float d:{33.f,75.f,105.f,136.f}){
         bool end=lane.active&&d==136.f;
