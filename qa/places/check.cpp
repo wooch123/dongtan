@@ -141,7 +141,41 @@ bool clearView(const places::Door& door,float height){
     }
     return true;
 }
+// Match precisely the closed separator in the three paired portals. A
+// point can touch multiple barriers. World::clear returning false alone
+// cannot tell us whether a second obstacle is hidden inside that island.
+bool onlyPayIsland(const vector<Barrier>& barriers,places::Reveal form,V p,V v,V q){
+    using places::Reveal;
+    if(form!=Reveal::Paragon&&form!=Reveal::Star&&form!=Reveal::HOne)return false;
+    const V nearEnd=p+v*.50f,farEnd=p+v*2.38f;
+    bool found=false;
+    for(const auto& b:barriers){
+        if((q-nearest(q,b.a,b.b)).len()>=.09f+b.r)continue;
+        if(found||fabsf(b.r-.24f)>.001f)return false;
+        auto matches=[&](V a,V z){return (a-nearEnd).len()<=.001f&&(z-farEnd).len()<=.001f;};
+        if(!matches(b.a,b.b)&&!matches(b.b,b.a))return false;
+        found=true;
+    }
+    return found;
+}
+
+void payIslandCheck(){
+    using places::Reveal;
+    const V p={1,2},v={.6f,.8f},q=p+v*1.54f;
+    const Barrier island{p+v*.50f,p+v*2.38f,.24f},post{q,q,.05f};
+    for(auto form:{Reveal::Paragon,Reveal::Star,Reveal::HOne}){
+        auto sole=[&](vector<Barrier> b){return onlyPayIsland(b,form,p,v,q);};
+        check(sole({island,{p,p,.05f}}),"exact island with remote post");
+        check(!sole({island,post})&&!sole({post,island})&&!sole({island,island}),"overlapping island obstacles");
+        check(!sole({{island.a,island.b,.242f}})&&!sole({{island.a+v*.002f,island.b,.24f}})&&
+              !sole({{island.a,island.b-v*.002f,.24f}}),"island tolerance");
+        check(!sole({post})&&!sole({}),"missing island");
+    }
+    check(!onlyPayIsland({island},Reveal::Stay,p,v,q),"unrelated portal island");
+}
+
 void portalCheck(){
+    payIslandCheck();
     using namespace places;
     int mouths=0,reveals=0;
     for(auto& f:world.data)if(f.type=='B'&&record(f)){
@@ -160,27 +194,38 @@ void portalCheck(){
                 const float radius=m.form==Reveal::Star?1.03f:.66f;
                 check(fabsf(dot(u,d))>m.width*.5f+radius,"tree pit across vehicle approach");
             }
+            if(m.form==Reveal::Mirae){
+                check(m.fraction>1.f&&approach(p+v*6.f,-v,9.98f,m.width*.5f),"blocked Mirae alley");
+                check(!world.clear(p-v*4.44f,.12f),"Mirae gate missing");
+                continue;
+            }
             if(m.bay<0)continue;
             ++reveals;
             float eye=world.ground(p)+1.64f;
             check(!world.clear(p,.1f),"visual parking reveal opened an unmodelled route");
-            check(clearView({p-v*3.14f,v,m.width,4.05f,-1},eye),"front or return through portal");
+            const bool shutter=m.form==Reveal::Hansol;
+            if(shutter){
+                check(clearView({p-v*.28f,v,m.width,3.8f,-1},eye),"obscured car lift");
+                check(!clearView({p-v*.66f,v,m.width,3.8f,-1},eye),"missing car lift shutter");
+            }else check(clearView({p-v*3.14f,v,m.width,4.05f,-1},eye),"front or return through portal");
             check(!clearView({p-v*3.55f,v,m.width,4.12f,-1},eye),"missing portal end");
             for(float side:{-1.f,1.f}){
                 float edge=m.width*.5f;
                 V inside=p+u*(side*(edge-.12f)),outside=p+u*(side*(edge+.13f));
-                check(clearView({inside-v*1.76f,v,.2f,2.47f,-1},eye),"jamb too wide");
+                check(clearView({inside-v*(shutter?.24f:1.76f),v,.2f,2.47f,-1},eye),"jamb too wide");
                 check(!clearView({outside-v*.4f,v,.2f,1.2f,-1},eye),"missing jamb");
             }
             int blocked=0;
             for(float x=.16f-m.width*.5f;x<m.width*.5f-.1f;x+=.12f)
-                for(float d=1.1f;d<m.approach;d+=.12f)
-                    if(!world.clear(p+u*x+v*d,.09f))++blocked;
+                for(float d=1.1f;d<m.approach;d+=.12f){
+                    V q=p+u*x+v*d;
+                    if(!world.clear(q,.09f)&&!onlyPayIsland(world.barriers,m.form,p,v,q))++blocked;
+                }
             std::cout<<f.name<<" approach obstructions "<<blocked<<'\n';
             check(!blocked,"blocked storefront approach");
         }
     }
-    check(mouths==(world.localBuildings?18:0)&&reveals==(world.localBuildings?17:0),
+    check(mouths==(world.localBuildings?22:0)&&reveals==(world.localBuildings?20:0),
           "wrong number of linked approaches / portals");
 }
 
@@ -1140,7 +1185,8 @@ void surveyedBuildings(){
         if(p.size()!=4)continue;
         V v=-(p[1]-p[0]).flat().unit().left();
         float facing=label<=places::BlueParking||label==places::StarP||label==places::StayP?-v.x:
-                     label==places::PrimeHotel||label==places::GwangjangGarage?v.z:-v.z;
+                     label==places::PrimeHotel||label==places::GwangjangGarage||
+                     (label>=places::MiraeTop&&label<=places::HansolP)||label==places::HOneP?v.z:-v.z;
         check(facing>.93f&&p[2].y>p[0].y+.3f,"lane caption orientation");
     }
     if(world.localBuildings){
@@ -1200,6 +1246,19 @@ int main(int argc,char** argv){
     // Count actual coarse geometry, including the dry/rain shared canopy.
     // A preview building with a matching shape must not acquire these rows.
     std::map<int,int> planted;
+    int rows[2]={};
+    const auto& road=world.find(1081).pts;
+    V start=road[road.size()-2],axis=(road.back()-start).unit();
+    V zebra=road.back()-axis*13.92f;
+    for(float x:{-1.26f,0.f,1.26f})for(float side:{-1.f,1.f}){
+        V step=axis.left()*side;
+        V p=zebra+axis*x-step*5.45f;
+        for(int j=0;j<109;++j){
+            V q=p+step*.1f;
+            check(world.validSpawn(q)&&(world.step(p,q-p)-q).len()<.003f,"west market crossing");
+            p=q;
+        }
+    }
     for(const auto& [key,b]:world.batches)if(b.detail==1){
         for(size_t i=0;i+3<b.vert.size();i++){
             auto& a=b.vert[i];
@@ -1211,8 +1270,21 @@ int main(int argc,char** argv){
             check(std::any_of(world.grove.begin(),world.grove.end(),[&](const Plant& t){
                 return (t.pose.p.flat()-p).len()<.003f;
             }),"street crown");
+            float station=dot(p-start,axis),side=cross(axis,p-start);
+            if(world.localBuildings&&station>7&&station<(road.back()-start).len()-7&&fabsf(side)<9){
+                const auto& edge=world.find(side>0?1596:1597);
+                float gap=world.lineDistance(p,edge);
+                check(gap>.69f&&gap<1.45f&&world.lineDistance(p-axis.left()*copysignf(.5f,side),edge)<gap,
+                      "tree pit not on footway side of market kerb");
+                check(fabsf(dot(p-world.find(1449).pts.back(),axis))>=5.99f,"tree at market crossing");
+                ++rows[side>0];
+            }
             ++planted[11+10*int((500-p.z)/200)+int((500+p.x)/200)];
         }
+    }
+    if(world.localBuildings){
+        std::cout<<"Market kerb trees 1596/1597 "<<rows[1]<<"/"<<rows[0]<<"\n";
+        check(rows[0]>=2&&rows[1]>=2,"missing market kerb plantings");
     }
     for(auto [key,count]:planted)std::cout<<"G"<<key<<" tree pits "<<count<<"\n";
     for(int key:{12,13,43,51,52,53,54})check(planted[key]>0,"missing roadside row");
