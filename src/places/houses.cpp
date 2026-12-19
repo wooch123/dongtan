@@ -1,6 +1,7 @@
 #include "elevations.hpp"
 #include "south.hpp"
 #include "doors.hpp"
+#include "square.hpp"
 #include "trim.hpp"
 #include "places.hpp"
 #include "../buildings.hpp"
@@ -266,6 +267,7 @@ static void glaze(World& w,const Feature& f){
         if(south&&!lobby&&places::streetBay(w,f,*b,front,q,u,bay,floor,index,count,street,params))return;
         V pier=q-u*(bay*.5f-.13f)+v*.055f;
         places::mounted(w,q+v*.142f,u,bay,.47f,floor+4.52f,.22f,{0x55595c,Steel});
+        const bool dressed=label<0&&!lobby&&places::squareHeader(w,f,q,u,bay,floor,index,count);
         if(prime){
             places::primeFascia(w,centre,u,span,floor,label);
         }else if(label>=0){
@@ -290,7 +292,7 @@ static void glaze(World& w,const Feature& f){
             w.wallPanel(centre+v*.17f,u,signWidth,floor+base,height,label);
             w.select(q,1);
             places::hangingSign(w,pier,u,floor+3.36f,label,false);
-        }else{
+        }else if(!dressed){
             // Recessed unlettered fascia, capping and downlight. No random
             // tenant names, freestanding price boards or fake upstairs ads.
             w.box(q+v*.164f,u,bay-.3f,.22f,floor+3.114f,1.385f,{trim,Panels});
@@ -325,7 +327,7 @@ static void glaze(World& w,const Feature& f){
         else if(study)places::arcade(w,front,q,u,floor,label,variant,b->form==places::Form::Mixed);
         else if(street&&f.name=="107-2"&&label<0)places::valleyWindow(w,front,q,u,floor,index);
         else if(street&&f.name=="106-6"&&label<0)places::highvillWindow(w,front,q,u,floor,index);
-        else if(south&&!prime)places::southWindow(w,front,q,u,floor,variant);
+        else if(south&&!prime&&!dressed)places::southWindow(w,front,q,u,floor,variant);
     });
 }
 void places::finishFronts(World& w){

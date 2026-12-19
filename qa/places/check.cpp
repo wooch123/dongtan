@@ -975,6 +975,24 @@ int main(){
         }
     planting();
     world.build();
+    // Count actual coarse geometry, including the dry/rain shared canopy.
+    // A preview building with a matching shape must not acquire these rows.
+    int films=0,green=0,red=0,grey=0,condenser=0;
+    for(const auto& [key,b]:world.batches)if(!b.detail)for(const auto& v:b.vert){
+        films+=v.color==Paint(0xb22b70,CarPaint).code();
+        green+=v.color==Paint(0x79a540,CarPaint).code();
+        red+=v.color==Paint(0xab3346,Cloth).code();
+        grey+=v.color==Paint(0x988d86,Cloth).code();
+        condenser+=v.color==Paint(0x575c60,Grate).code();
+    }
+    bool square=false,valley=false;
+    for(const auto& f:world.data)if(world.localBuildings&&f.type=='B'){
+        square|=f.name=="104-11";
+        valley|=f.name=="107-2";
+    }
+    check(films==(square?12:0)&&green==films,"square upper glazing");
+    check(red==grey&&(square?red>=8:red==0),"square fascia pair");
+    check(condenser==(valley?4:0),"square north condenser");
     size_t vertices=0,indices=0;
     for(const auto& [key,batch]:world.batches){
         vertices+=batch.vert.size();

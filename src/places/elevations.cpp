@@ -1,5 +1,6 @@
 #include "elevations.hpp"
 #include "south.hpp"
+#include "square.hpp"
 #include "../buildings.hpp"
 
 namespace village::places {
@@ -126,7 +127,8 @@ void upperWalls(World& w,const Feature& f,const Elevation& e,V centre,float y,ui
             for(size_t j=0;j<upper.size();++j){
                 V a=upper[j],b=upper[(j+1)%upper.size()],p=(a+b)*.5f;
                 w.select(p);
-                w.wallSkin(f.id,p,(b-a).unit(),(b-a).len(),top-low,low,t.hi-t.lo+1,Facade,t.colour);
+                if(t.lo!=2||!squareUpper(w,f,p,(b-a).unit(),(b-a).len(),y,e))
+                    w.wallSkin(f.id,p,(b-a).unit(),(b-a).len(),top-low,low,t.hi-t.lo+1,Facade,t.colour);
                 valleyStep(w,a,b,top,t.hi==9);
             }
             w.select(centre);
@@ -153,8 +155,8 @@ void upperWalls(World& w,const Feature& f,const Elevation& e,V centre,float y,ui
             w.quad({a,y+e.first},{b,y+e.first},{b,ledge},{a,ledge},
                    {color,Facade},float(max(1,int(roundf(width/4.05f)))),1);
         }
-        else if(retail>1)w.wallSkin(f.id,p,u,width,e.slab(retail+1)-e.first,y+e.first,
-                               retail-1,Facade,color);
+        else if(retail>1&&!squareUpper(w,f,p,u,width,y,e))
+            w.wallSkin(f.id,p,u,width,e.slab(retail+1)-e.first,y+e.first,retail-1,Facade,color);
         if(highvill){
             highvillWall(w,e,p,u,width,y);
             continue;
