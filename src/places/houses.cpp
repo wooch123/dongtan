@@ -24,7 +24,9 @@ vector<int> places::signSlots(int count,int lobby,const vector<int>& ordered){
 }
 namespace {
 bool pilot(const Feature& f){return f.name=="92-7"||f.name=="106-1";}
-int bayCount(const Feature& f,float width){
+int bayCount(const Feature& f,float width,places::Reveal form){
+    if(form==places::Reveal::Dream)return 2;
+    if(form==places::Reveal::Jo)return 4;
     // Both construction passes need the same piers. Keep the corner glazing
     // intact, use narrower modules on the pilot's long shop windows.
     return max(1,int(width/(pilot(f)&&width>=14.f?5.65f:6.5f)));
@@ -72,7 +74,7 @@ void positionDoor(const World& w,V q,V u,places::Front& f,bool signedEntry){
 
 // Cast letters on the low lintel. OUT is on the left when seen from
 // the street. These do not introduce a parking direction into the AI.
-void directionLetters(World& w,V p,V u,float y,float width,Paint bronze={0x59462b,Steel}){
+void directionLetters(World& w,V p,V u,float y,float width,Paint bronze={0x59462b,Steel},bool blue=false){
     auto stroke=[&](float x,float h,float dx,float dh){
         V d=p+u*x,e=d+u*dx;
         w.quad({d,y+h},{d+u*.058f,y+h},{e+u*.058f,y+h+dh},{e,y+h+dh},bronze);
@@ -88,6 +90,7 @@ void directionLetters(World& w,V p,V u,float y,float width,Paint bronze={0x59462
     }
     bar(x,.27f);
     stroke(x+.081f,0,0,.27f);
+    if(blue)bronze={0x366cb8,Steel};
     x=width*.26f;
     for(float d:{0.f,.13f,.32f})stroke(x+d,0,0,.325f);
     stroke(x+.13f,.325f,.19f,-.325f);
@@ -100,13 +103,14 @@ void buildReveal(World& w,const Feature& f,places::Mouth m,V a,V u,float span,fl
     const V v=-u.left(),p=a+u*(span*m.fraction);
     const float y=w.ground(p);
     const bool bella=m.form==Reveal::Bella,icon=m.form==Reveal::Icon;
-    const float rise=bella||icon?3.82f:m.form==Reveal::Asia?4.08f:m.form==Reveal::Ginseng?3.32f:
+    const bool jo=m.form==Reveal::Jo,blue=m.form==Reveal::Blue;
+    const float rise=jo?2.73f:blue?3.17f:bella||icon?3.82f:m.form==Reveal::Asia?4.08f:m.form==Reveal::Ginseng?3.32f:
                      m.form==Reveal::WorldPlaza?3.79f:3.07f;
     const float head=min(top-.32f,y+rise);
     const float half=m.width*.5f;
     constexpr float depth=3.35f,lip=.216f;
     const V front=p+v*lip,back=p-v*depth;
-    const Paint stone(bella?0x42454c:icon?0xc9bca8:jeil?0xb68e7eu:m.form==Reveal::Centre?0xc1bdba:
+    const Paint stone(jo?0x22242a:blue?0x383337:bella?0x42454c:icon?0xc9bca8:jeil?0xb68e7eu:m.form==Reveal::Centre?0xc1bdba:
                       m.form==Reveal::Dream?0xa8776b:m.form==Reveal::Ginseng?0x42444e:
                       m.form==Reveal::WorldPlaza?0x835d51:0x77494b,Granite);
     const float start=bay*m.bay-span*m.fraction,finish=start+bay;
@@ -135,7 +139,32 @@ void buildReveal(World& w,const Feature& f,places::Mouth m,V a,V u,float span,fl
         for(float h=y+.59f;h<head;h+=.58f)
             w.face(q+u*(side*wing*.5f)+v*.012f,u,wing,h,.026f,{0x4b3837});
     }
-    if(bella||icon){
+    if(jo){
+        // North end of the west wall. The 7080 plate is physically higher,
+        // but provides no evidence of the club's floor or entrance.
+        w.face(front+v*.021f,u,m.width+.38f,head+.04f,.135f,{0xb4afa5,Steel});
+        plaque(w,front+v*.034f,u,3.66f,head+.22f,.43f,JoParking);
+        plaque(w,front+v*.047f,u,4.32f,head+.71f,.68f,JoTitle);
+        V upper=front-u*.8f;
+        mounted(w,upper+v*.09f,u,3.15f,.16f,top+.11f,1.16f,{0x27232b,Panels});
+        plaque(w,upper+v*.194f,u,3.08f,top+.31f,.7f,JoDigits);
+        float wing=finish-half;
+        V wingMid=front+u*(half+wing*.5f);
+        w.face(wingMid+v*.025f,u,wing-.05f,y+.12f,top-y-.15f,{0xdad9d2,Panels});
+        w.face(wingMid+v*.046f,u,wing-.27f,y+.42f,2.49f,{0x5787a8,Cloth});
+    }else if(blue){
+        // Only this mixed building's low podium is in the B pass. Leave
+        // the exit/entry pair separate from the brass glazing to the south.
+        w.face(front+v*.023f,u,m.width+.72f,head+.1f,1.17f,{0x302d2c,Granite});
+        directionLetters(w,front+v*.048f,u,head+.36f,m.width,{0xc83d37,Steel},true);
+        plaque(w,front+v*.048f,u,3.03f,head+.32f,.6f,BlueParking);
+        float glass=finish-half-.88f;
+        V pane=front+u*(half+.64f+glass*.5f)+v*.026f;
+        w.face(pane,u,glass,y+.12f,3.f,{0x3b4541,CarPaint});
+        for(float s:{-1.f,0.f,1.f})
+            w.face(pane+u*(s*(glass*.5f-.045f))+v*.024f,u,.083f,y+.12f,3.f,{0xb48d52,Steel});
+        for(float h:{.12f,2.59f,3.05f})w.face(pane+v*.043f,u,glass,h+y,.068f,{0xb48d52,Steel});
+    }else if(bella||icon){
         // The marker belongs to the garage. It is not an additional lobby.
         float h=min((m.width-.19f)/7.f,top-head-.18f);
         plaque(w,front+v*.024f,u,m.width-.19f,head+.096f,h,bella?BellaTitle:IconTitle);
@@ -258,7 +287,7 @@ void World::house(const Feature& f){
         if(width<.02f)continue;
         select(p);roadMask(a,end,.25f,2,1.62f);
         const auto opening=places::mouth(*this,f,u,width);
-        const int n=opening.form==places::Reveal::Dream?2:bayCount(f,width);
+        const int n=bayCount(f,width,opening.form);
         const float bay=width/n;
         const bool recess=k==portal&&highvillEntry(f,n);
         const Paint stone(color,id==1?BrickGrey:Panels);
@@ -369,11 +398,12 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
         float width=(a-end).len();
         if(width<2.3f)continue;
         const auto opening=places::mouth(w,f,u,width);
-        const int n=opening.form==places::Reveal::Dream?2:bayCount(f,width);
+        const int n=bayCount(f,width,opening.form);
         const float bay=width/n;
         // In the north view, the pub and convenience frontage share the
         // easternmost structural bay. The dark common entry is next to it.
-        const int directory=k==entrance&&bay>=5.6f?(f.name=="107-2"&&n==5?1:n/2):-1;
+        const bool jo=opening.form==places::Reveal::Jo;
+        const int directory=k!=entrance||bay<5.6f?-1:jo?n-1:f.name=="107-2"&&n==5?1:n/2;
         vector<int> slots;
         if(labels!=art.end())slots=places::signSlots(n,directory,labels->second);
         for(int j=0;j<n;++j){
@@ -382,7 +412,7 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
             if(doorsOnly&&label<0)continue;
             V q=a+u*((j+.5f)*bay);
             bool lobby=j==directory;
-            bool display=label<0&&!lobby&&(market||(e.hotel&&j!=n/2)||bay<3.1f||
+            bool display=label<0&&!lobby&&((jo&&j==2)||market||(e.hotel&&j!=n/2)||bay<3.1f||
                 (id==3&&v.z>.6f&&j!=n/2));
             if(label>=0)display=std::any_of(b->directory.begin(),b->directory.end(),
                 [&](const auto& t){return t.art==label&&t.signOnly;});
@@ -462,6 +492,21 @@ static void glaze(World& w,const Feature& f){
             places::mounted(w,q+v*.104f,u,bay-.16f,.27f,floor+3.14f,1.48f,
                             {f.use==3101?0xc5cacdu:0x747d84u,Panels});
             places::storefront(w,front,q,u,floor,-1,(params&~255u)|9u,0x65757d,false,0,false,false);
+            return;
+        }
+        if(w.localBuildings&&f.name=="106-2"&&v.x<-.93f&&count==4&&(index==1||index==2)){
+            // One restaurant fascia across two shop modules. Keep a single
+            // glazed entrance and no separate door in the south pane.
+            places::storefront(w,front,q,u,floor,-1,params,0xd5d1bf,false,0,false,false);
+            if(index==1){
+                V mid=q+u*(bay*.5f);
+                places::mounted(w,mid+v*.19f,u,2*bay-.08f,.28f,floor+3.11f,1.43f,{0xe2e0d8,Panels});
+                places::plaque(w,mid+v*.354f,u,7.83f,floor+3.37f,.92f,places::JoRestaurant);
+                V c=q+u*(bay*.18f),d=u*(bay*.66f),edge=c+v*1.07f;
+                w.quad({c-d+v*.35f,floor+3.13f},{edge-d,floor+2.82f},
+                       {edge+d,floor+2.82f},{c+d+v*.35f,floor+3.13f},{0xc7bfae,Sunshade});
+                w.face(edge,u,bay*1.32f,floor+2.69f,.13f,{0xbab7ac,Sunshade});
+            }
             return;
         }
         if(w.localBuildings&&f.name=="104-13"&&v.z<-.94f&&count==2&&!index&&!lobby){

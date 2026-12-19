@@ -179,7 +179,7 @@ void portalCheck(){
             check(!blocked,"blocked storefront approach");
         }
     }
-    check(mouths==(world.localBuildings?9:0)&&reveals==(world.localBuildings?8:0),
+    check(mouths==(world.localBuildings?11:0)&&reveals==(world.localBuildings?10:0),
           "wrong number of linked approaches / portals");
 }
 
@@ -952,6 +952,8 @@ int atlasTest(int requested){
         check(r.tile==tiles[j/32]&&r.x==224*(j%4)&&r.y==8+30*(j%32/4),"bank layout");
         if(j<int(std::size(portalNames)))check(data.labels[id]==portalNames[j],"parking caption order");
         else if(id==IconParking+1)check(data.labels[id]=="8~10F   호텔벨라","Bella directory floor span");
+        else if(id>=JoTitle&&id<JoTitle+int(std::size(wallNames)))
+            check(data.labels[id]==wallNames[id-JoTitle],"wall caption order");
         else check(data.labels[id]=="1F   검증"+std::to_string(id+1),"appended text order");
         int x=r.tile%4*896+r.x,y=r.tile/4*256+r.y;
         int ink=0,bleed=0;
@@ -1064,7 +1066,8 @@ void surveyedBuildings(){
               (y-cell.y==2||y-cell.y==places::labelHeight-2),"directory crop or full-tile alias");
         seen.insert(label);
         if(expected.count(label)||(label>=data.streetText&&
-           label<places::legacyLabels+int(std::size(places::portalNames)))){
+           label<places::legacyLabels+int(std::size(places::portalNames)))||
+           (label>=places::JoTitle&&label<places::JoTitle+int(std::size(places::wallNames)))){
             // Row vertices must stay on the reserved masonry strip, away
             // from the first-floor windows above and the address plate below.
             auto& corners=directoryPanels[label];
@@ -1128,6 +1131,25 @@ void surveyedBuildings(){
             float facing=label>=places::BellaTitle?-v.x:label==places::CentreTitle?v.z:-v.z;
             check(facing>.93f&&p[j+2].y>p[j].y,"portal text facing");
             if(stacked&&j)check(p[j+2].y<p[j-4].y,"portal text overlaps");
+        }
+    }
+    for(int label=places::JoTitle;label<places::JoTitle+int(std::size(places::wallNames));++label){
+        auto& p=directoryPanels[label];
+        check(p.size()==(world.localBuildings?4:0),"missing/duplicate west caption");
+        if(p.size()!=4)continue;
+        V v=-(p[1]-p[0]).flat().unit().left();
+        check(v.x<-.93f&&p[2].y>p[0].y+.3f,"west caption orientation");
+    }
+    if(world.localBuildings){
+        using namespace places;
+        auto& name=directoryPanels[JoTitle];
+        auto& parking=directoryPanels[JoParking];
+        auto& digits=directoryPanels[JoDigits];
+        auto& shop=directoryPanels[JoRestaurant];
+        if(name.size()==4&&parking.size()==4&&digits.size()==4&&shop.size()==4){
+            V u=(name[1]-name[0]).flat().unit();
+            check(digits[0].y>name[2].y&&name[0].y>parking[2].y,"Jo vertical sign order");
+            check(dot(shop[0].flat()-name[1].flat(),u)>1.f,"restaurant must be south of garage");
         }
     }
     std::cout<<"street captions "<<named<<'\n';

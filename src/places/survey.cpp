@@ -95,10 +95,13 @@ Survey readSurvey(){
     constexpr int firstCaption=497;
     static_assert(firstCaption+std::size(streetNames)==legacyLabels);
     auto captions=[&]{
-        if(data.labels.size()!=firstCaption)return;
-        data.streetText=firstCaption;
-        for(auto name:streetNames)data.labels.emplace_back(name);
-        for(auto name:portalNames)data.labels.emplace_back(name);
+        if(data.labels.size()==firstCaption){
+            data.streetText=firstCaption;
+            for(auto name:streetNames)data.labels.emplace_back(name);
+            for(auto name:portalNames)data.labels.emplace_back(name);
+        }
+        if(data.labels.size()==JoTitle)
+            for(auto name:wallNames)data.labels.emplace_back(name);
     };
     auto add=[&](const string& text){
         captions();
