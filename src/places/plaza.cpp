@@ -147,5 +147,6 @@ void World::terraces(){
     for(float x:{8.2f,21.6f,33.7f})planter({x,-8.22f},east);
     for(float x:{10.f,18.f,25.f,32.f,45.f})planter({x,22.42f},east);
     places::finishFronts(*this);
+    places::roadsideRows(*this);
 }
 }
