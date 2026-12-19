@@ -1,5 +1,6 @@
 #pragma once
 #include "aisle.hpp"
+#include "garage.hpp"
 #include "../places/doors.hpp"
 
 namespace village::mobility {
@@ -17,7 +18,8 @@ struct Pedestrian {
 struct Crowd {
     static constexpr size_t count=std::size(walks);
     Aisle aisle,gate{.portal=Portal{}};
-    bool onRoad(int id)const{return aisle.onRoad(id)&&gate.onRoad(id);}
+    levels::Garage garage;
+    bool onRoad(int id)const{return aisle.onRoad(id)&&gate.onRoad(id)&&garage.onRoad(id);}
     std::array<Visit,count> visits;
     std::array<Pedestrian,count> people{};
     std::array<V,count> offset{};

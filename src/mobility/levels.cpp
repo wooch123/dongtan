@@ -1,5 +1,6 @@
 #include "sections.hpp"
 #include "autos.hpp"
+#include "crowd.hpp"
 
 namespace village::mobility::levels {
 namespace {
@@ -46,13 +47,15 @@ V single(const World& w,Layer& layer,V p,V delta){
         }
         if(p.x>-20&&p.x<0&&p.z<-85&&p.z>-119){
             V a=garageLocal(p),b=garageLocal(q);
-            if(a.x<=0&&b.x>0&&lane(b.z)){layer=Layer::garage;return q;}
+            if(a.x<=0&&b.x>0&&lane(b.z)&&!w.crowd->garage.obstructs(w,q)){layer=Layer::garage;return q;}
         }
         return w.step(p,delta);
     }
     bool high=layer==Layer::bridge;
     V a=high?bridgeLocal(p):garageLocal(p),b=high?bridgeLocal(q):garageLocal(q);
-    auto open=high?bridgeFree:basementFree;
+    auto open=[&](V pos){
+        return high?bridgeFree(pos):basementFree(pos)&&!w.crowd->garage.obstructs(w,ramp(pos.x,pos.z));
+    };
     bool end=high?fabsf(b.z)>bottom&&fabsf(b.x-(b.z<0?0:span))<=entry:b.x<0&&lane(b.z);
     if(end){
         if(w.validSpawn(q)&&!w.touchesCar(q)){layer=Layer::street;return q;}
@@ -100,6 +103,18 @@ bool garageVisible(const World& w,V eye,float height){
     if(a.x<=cut)return a.x> -32&&fabsf(a.z)<half+1.f+max(0.f,-a.x);
     return a.x<back+1&&a.z> -half-1&&a.z<farWall+1&&height<w.ground(eye);
 }
-V approach(bool bridge){return bridge?stair(-1,bottom+1.76f):ramp(-2.15f,-1.7f);}
+V approach(bool bridge){return bridge?stair(-1,bottom+1.76f):ramp(-.58f,-2.99f);}
+Layer viewpoint(const World& w,int index,V& p,float& yaw,float& pitch){
+    const auto& garage=w.crowd->garage;
+    V target;
+    float stall=39.3f+Garage::bays[garage.visit%std::size(Garage::bays)]*2.65f;
+    switch(index%3){
+    case 0:p=ramp(-1.32f,4.93f);target=ramp(3,-1);pitch=-7*rad;break;
+    case 1:p=ramp(stall-6.25f,-2.96f);target=ramp(stall+.4f,3.5f);pitch=-5*rad;break;
+    default:p=ramp(1.19f,2.98f);target=ramp(6.8f,1.13f);pitch=-12*rad;break;
+    }
+    V d=target-p;yaw=atan2f(d.x,d.z);
+    return index%3?Layer::garage:Layer::street;
+}
 V direction(bool bridge){return bridge?footbridge.u.left():-daeun::east;}
 }

@@ -100,7 +100,13 @@ int main(int argc,char** argv){
                 auto a=mobility::cars[c.model];
                 for(float z:{-a.rear,a.front})for(float x:{-a.track,a.track}){
                     P q=c.pose.p+c.pose.x*x+c.pose.z*z;
-                    axleError=max(axleError,fabsf(q.y+.004f-w.ground(q.flat())));
+                    float floor=w.ground(q.flat());
+                    if(c.id==crowd.garage.controlled()){
+                        using namespace mobility::levels;
+                        V a=garageLocal(q.flat());
+                        if(a.x>0)floor=a.x<run?rampHeight(w,a.x,a.z):slab(w);
+                    }
+                    axleError=max(axleError,fabsf(q.y+.004f-floor));
                 }
             }
             for(size_t j=0;j<lane.stops.size();j++){

@@ -14,7 +14,8 @@ float clearance(Axle a,float rear,V p){
     float corner=V{max(0.f,x-2.345f),max(0.f,y-.96f)}.len()-.30f;
     return min(capsule,corner);
 }
-float playerLimit(const Path& path,float s,float rear,V observer,float speed){
+}
+float parkingLimit(const Path& path,float s,float rear,V observer,float speed,float margin){
     auto here=path.at(s);
     if((here.rear-observer).len()>13)return 100;
     float d=clearance(here,rear,observer);
@@ -24,11 +25,12 @@ float playerLimit(const Path& path,float s,float rear,V observer,float speed){
     for(float t=0;t<limit;){
         t=min(limit,t+(d<.17f?.014f:.09f));
         float next=clearance(path.at(s+t),rear,observer);
-        if(next<.46f&&next<d-.0001f)return max(0.f,t-.10f);
+        if(next<margin&&next<d-.0001f)return max(0.f,t-.10f);
         d=next;
     }
     return 100;
 }
+namespace {
 void brake(Driver& car,float speed,float dt){
     bool slow=speed+.005f<car.speed||speed<.22f;
     car.brake+=((slow?1.f:0.f)-car.brake)*min(1.f,dt*12);
@@ -208,8 +210,8 @@ void Aisle::advance(World& w,float dt,V observer){
         if(!clear)yield(mouth-s,Hold::Traffic);
         else if(s>=mouth-.03f&&(!portal||!crossingNow))committed=true;
     }
-    if(nearby)yield(playerLimit(path,s,rear,walkerPos,car.speed),Hold::Walker);
-    yield(playerLimit(path,s,rear,observer,car.speed),Hold::Player);
+    if(nearby)yield(parkingLimit(path,s,rear,walkerPos,car.speed),Hold::Walker);
+    yield(parkingLimit(path,s,rear,observer,car.speed),Hold::Player);
     float cruise=backing?1.24f:entering?turningSpeed:2.38f;
     if(backing&&!portal)cruise-=.037f*((car.id*11)%5);
     if(portal&&!backing){

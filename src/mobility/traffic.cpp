@@ -97,12 +97,13 @@ void World::motorPool(){
         if(sign<0)std::reverse(p.begin(),p.end());
         road(p,false,{{-171,sign<0?24.8f:-8.88f}},10.74f,102,{-171,sign<0?57.f:-34.f});
     }
+    crowd->garage.reset(*this);
 }
 bool World::touchesCar(V p)const{
     if(!live)return false;
     for(auto& c:fleet){
         V d=p-c.center();
-        if(c.hidden||dot(d,d)>9.f)continue;
+        if(c.hidden||dot(d,d)>9.f||crowd->garage.underground(c.id))continue;
         V u=c.forward()*1.46f;
         if((nearest(p,c.center()-u,c.center()+u)-p).len()<1.24f||c.fromBody(p).len()<.285f)return true;
     }
@@ -131,8 +132,11 @@ void World::drive(float dt,float now,V observer){
     // substep. Allow the lane controller to take over on the next one.
     const int lotDriver=aisle.controlledDriver();
     const int gateDriver=gate.controlledDriver();
+    auto& garage=crowd->garage;
+    const int basementDriver=garage.controlled();
     aisle.advance(*this,dt,observer);
     gate.advance(*this,dt,observer);
+    garage.advance(*this,dt,observer);
     const float t=fmodf(now,40.f);
     // A player can step onto the stripes at any point in the cycle. Reserve
     // the full crossing before the car reaches it, including the other lane.
@@ -161,6 +165,7 @@ void World::drive(float dt,float now,V observer){
             crossing[count++]={at.p,at.dir*route.speed};
     }
     for(auto& c:fleet){
+        if(c.id==basementDriver||c.id==garage.controlled())continue;
         if(c.id==lotDriver||c.id==gateDriver||aisle.controls(c.id)||gate.controls(c.id))continue;
         auto& lane=lanes[c.route];
         float v=c.preferred,limit=1e5f;
@@ -245,6 +250,7 @@ void World::drive(float dt,float now,V observer){
         float entryLimit=1e5f;
         aisle.constrain(c,v,entryLimit);
         gate.constrain(c,v,entryLimit);
+        garage.constrain(c,v,entryLimit);
         float wanted=min(v,sqrtf(2*2.94f*max(0.f,limit)));
         if(limit<.75f)wanted=min(wanted,max(.061f,limit*3.24f));
         float speed=clamp(wanted,c.speed-6.24f*dt,c.speed+2.48f*dt);
@@ -258,6 +264,7 @@ void World::drive(float dt,float now,V observer){
         locate(*this,c,lane);
         if(c.id==aisle.owner)aisle.lamps(c);
         if(c.id==gate.owner)gate.lamps(c);
+        if(c.id==garage.owner)c.pose.flags+=8;
     }
 }
 void World::simulate(float time,V observer){
@@ -268,6 +275,7 @@ void World::simulate(float time,V observer){
         crowd->last=-1;
         crowd->aisle.reset(*this);
         crowd->gate.reset(*this);
+        crowd->garage.reset(*this);
         // Turning traffic back on, or loading a view directly beneath an
         // arm, must not trap a pedestrian in the newly activated barrier.
         auto& portal=*crowd->gate.portal;
@@ -286,6 +294,7 @@ void World::simulate(float time,V observer){
     if(dt>0)for(int k=1;k<=steps;k++)drive(dt/steps,lastTime+dt*k/steps,observer);
     nearCars.clear();
     for(auto& c:fleet){
+        if(crowd->garage.underground(c.id))continue;
         V u=c.forward()*1.47f;
         if(jump||(lastObserver-observer).len()>2){
             if((observer-nearest(observer,c.center()-u,c.center()+u)).len()<1.38f)c.hidden=true;
