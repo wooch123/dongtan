@@ -94,7 +94,7 @@ int main(int argc,char** argv){
     bool play=flag("--corner-play"),estates=flag("--estates"),closeups=flag("--closeups");
     bool gate=flag("--gate-play"),south=flag("--south-play"),startup=flag("--startup-play");
     bool firstSouth=flag("--startup-south"),firstGate=flag("--startup-gate"),driver=flag("--driver-play");
-    ProbeOptions probeOptions{flag("--output-probe"),flag("--probe-after-show"),flag("--simulate-late-wake"),{}};
+    ProbeOptions probeOptions{flag("--output-probe"),flag("--probe-after-show"),flag("--simulate-late-wake"),flag("--map-onoff"),{}};
     if(probeOptions.afterShow&&!probeOptions.monitor)return 2;
     auto& probePhase=probeOptions.phase;
     for(int i=1;i<argc;++i){
@@ -129,6 +129,8 @@ int main(int argc,char** argv){
     int minutes=10;
     for(int i=1;i<argc;i++)if(std::string(argv[i]).starts_with("--minutes="))minutes=atoi(argv[i]+10);
     if(minutes<1||minutes>480)return 2;
+    if(probeOptions.mapTest&&(!flag("--parking-play")||gate||south||startup||play||driver||
+       minutes!=1||!flag("--probe-window")||!probeOptions.monitor))return 2;
     if(probeOptions.forceLate&&(!gate||!fixed||minutes!=1||firstGate||flag("--fixed-60")||
         !flag("--probe-window")||play||flag("--parking-play")))return 2;
     if(firstGate)minutes=1;

@@ -25,6 +25,11 @@ struct Canvas {
     void signs();
     void chart(const World&);
     void prepareLabels(const World* roads=nullptr);
+    // The world is immutable after build, and resize creates a new canvas.
+    const World* mapWorld=nullptr;
+    vector<uint32_t> mapBase;
+    void drawMap(const World&,const Player*);
+    void prepareMap(const World&);
     // The walking overlay ends at y=132; help starts at h-82. Include room
     // for glyphs and decorations. Keep the same row limits for GPU copies.
     static constexpr int topRows=160,bottomRows=100;
@@ -166,6 +171,7 @@ struct Renderer{
     void colorBuffer(int w,int h,DXGI_FORMAT,ComPtr<ID3D11RenderTargetView>&,ComPtr<ID3D11ShaderResourceView>&);
     void makeCube();
     void resize(int,int);
+    bool prepareMap(const World&);
     void depth(Depth&,int,int,bool);
     void texture(ComPtr<ID3D11ShaderResourceView>&,int,int,DXGI_FORMAT,void*,int);
     void render(World&,const Player&,float,bool,bool,bool,bool,const wchar_t* save=nullptr,float altitude=0,bool present=true,FrameMarks* trace=nullptr);

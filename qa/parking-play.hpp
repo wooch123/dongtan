@@ -97,7 +97,7 @@ struct WakeTrial {
 };
 
 struct ProbeOptions {
-    bool monitor=false,afterShow=false,forceLate=false;
+    bool monitor=false,afterShow=false,forceLate=false,mapTest=false;
     std::optional<int> phase;
 };
 
@@ -134,7 +134,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         if(!app.sound.start())return false;
         app.gpu.silent=app.muted=false;
     }
-    const auto& [monitor,afterShow,forceLate,probePhase]=options;
+    const auto& [monitor,afterShow,forceLate,mapTest,probePhase]=options;
     OutputProbe probe;
     if(monitor&&!afterShow){
         auto hr=probe.prepare(app.gpu);
@@ -166,6 +166,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
                      {lot2::walkX,-14.74f}};
     int frames=0,minute=0,late=0;
     Presentation display;
+    if(monitor)display.pairs.byTag.reserve(size_t(minutes)*3650);
     if(monitor){
         auto hr=probe.open(app.gpu,minutes);
         if(FAILED(hr)){std::cerr<<"Probe setup failed "<<std::hex<<hr<<"\n";return false;}
@@ -204,6 +205,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     struct LateFrame {size_t frame;double lead,pump,steer,audit,display,log;};
     struct Pump {size_t frame;unsigned count,id;double dispatch,peek;};
     vector<Pump> pumps;pumps.reserve(128);
+    int mapChanges=0;
     vector<LateFrame> context;context.reserve(128);
     auto ms=[](auto elapsed){return std::chrono::duration<double,std::milli>(elapsed).count();};
     while(firstOnly?gaps.size()<120:last-start<std::chrono::minutes(minutes)){
@@ -220,6 +222,14 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         if(!IsWindow(wnd)||(!hidden&&(!IsWindowVisible(wnd)||IsIconic(wnd))))return false;
         if(monitor)probe.beginInput();
         auto input=Clock::now();
+        if(mapTest&&mapChanges<12){
+            // Use the ordinary M key handler after the input timestamp.
+            size_t id=180+540*(mapChanges/2)+90*(mapChanges%2);
+            if(gaps.size()+1==id){
+                app.action('M');++mapChanges;
+                if(app.map!=(mapChanges%2==1))return false;
+            }
+        }
         if(ms(input-pumping)>12&&pumps.size()<128)
             pumps.push_back({gaps.size()+1,count,longId,dispatch,max(peek,ms(input-began))});
         float elapsed=std::chrono::duration<float>(last-start).count();
@@ -283,6 +293,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         app.tick(dt);
         auto inspect=Clock::now();
         const auto& work=app.gpu.work;
+        if(mapTest&&app.map&&(p.p-prev).len()>.0001f)return false;
         farBakes+=work.farBakes;
         maxFaces=max(maxFaces,work.faces);
         overlap+=work.faces&&(work.localBakes||work.farBakes);
@@ -298,7 +309,7 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         audit.inspect(w,dt);other.inspect(w,dt);
         fleet.inspect(w,p.p,dt);
         auto counters=Clock::now();
-        if(!hidden)display.observe(app.gpu,w,p);
+        if(!hidden)display.observe(app.gpu,w,p,monitor?probe.issued:0);
         auto pace=Clock::now();
         auto result=cap.wait();
         if(forceLate&&!trial.advance(gaps.size()+1,cap,result)){
@@ -395,9 +406,13 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
              <<" over1 "<<lates.end()-std::upper_bound(lates.begin(),lates.end(),1.)
              <<" mean_spin "<<spinTotal/lates.size()<<"\n";
     if(!hidden)display.report();
+    if(mapTest){
+        std::cout<<"Map exercise changes "<<mapChanges<<" active "<<app.map<<"\n";
+        if(mapChanges!=12||app.map)return false;
+    }
     if(monitor){
         std::cout<<"Output preparation "<<(afterShow?"after-show":"before-view")<<"\n";
-        if(!probe.report(firstOnly))return false;
+        if(!probe.report(firstOnly,display.pairs.byTag))return false;
     }
     if(forceLate&&(!trial.report()||synced!=gaps.size()||changes))return false;
     if(probePhase&&(firstTrim!=1||synced!=120||cap.timing.refreshes!=2)){

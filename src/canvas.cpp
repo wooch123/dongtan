@@ -73,32 +73,24 @@ static Canvas::Header walkingHeader(const World& world,const Player& pl,bool pau
     out.edge=radius>493;
     return out;
 }
-bool Canvas::hud(const World& world,const Player& pl,bool map,bool paused,bool help,bool silent,HudUpdate update){
-    if(map||paused||h<=topRows+bottomRows)update=HudUpdate::Full;
-    if(map)lastHeader={};
-    else{
-        auto head=walkingHeader(world,pl,paused,silent);
-        if(update==HudUpdate::TopIfChanged&&head==lastHeader)return false;
-        lastHeader=head;
-    }
-    auto visibleRows=[&](auto visit){
-        if(update!=HudUpdate::Full){
-            visit(pixels,w*topRows);
-            if(update==HudUpdate::BothEdges)visit(pixels+w*(h-bottomRows),w*bottomRows);
-        }else visit(pixels,w*h);
-    };
-    visibleRows([](uint32_t* p,int n){std::fill_n(p,n,0u);});
+// The map underneath the player is constant for the lifetime of a HUD
+// canvas. Keep raw DIB pixels so alpha and the attribution still layer
+// over the marker exactly as in a full repaint near the southern edge.
+void Canvas::drawMap(const World& world,const Player* player){
     const int dark=0x142427,cream=0xf6f4e8,teal=0x93e6c3;
-    wchar_t txt[184]{};
-    if(map){
-        int size=min(h-104,w-116),x=w/2,y=h/2+10;
+    int size=min(h-104,w-116),x=w/2,y=h/2+10;
+    auto xy=[&](V p){return POINT{LONG(x+roundf(p.x*size/1000)),LONG(y-roundf(p.z*size/1000))};};
+    if(player&&mapWorld==&world){
+        std::copy(mapBase.begin(),mapBase.end(),pixels);
+    }else{
+        std::fill_n(pixels,w*h,0u);
+        wchar_t txt[184]{};
         rect(x-size/2-34,y-size/2-55,size+68,size+91,dark,34);
         text(L"동탄    /    반경 500 m",x-size/2,y-size/2-44,22,cream);
         text(L"북 ↑",x+size/2-57,y-size/2-42,20,teal);
         oval(x,y,size/2,size/2,0x344c43);
         HRGN clip=CreateEllipticRgn(x-size/2,y-size/2,x+size/2,y+size/2);
         SelectClipRgn(dc,clip);
-        auto xy=[&](V p){return POINT{LONG(x+roundf(p.x*size/1000)),LONG(y-roundf(p.z*size/1000))};};
         for(auto& f:world.data)if(f.type=='W'||f.type=='B'){
             vector<POINT> p;for(V v:f.pts)p.push_back(xy(v));
             SetDCBrushColor(dc,rgb(f.type=='W'?0x5fb5cd:0x9a9c86));Polygon(dc,p.data(),int(p.size()));
@@ -117,11 +109,45 @@ bool Canvas::hud(const World& world,const Player& pl,bool map,bool paused,bool h
             rect(x0-5,y0-14,126,28,dark,7);
             swprintf_s(txt,L"%d   %s",i+1,spots[i].name);text(txt,x0,y0-11,15,i==0?0xffcf80:cream);
         }
-        auto m=xy(pl.p),tip=xy(pl.p+pl.forward()*36),l=xy(pl.p+pl.forward().left()*10),r=xy(pl.p-pl.forward().left()*10);
+        if(!player){
+            GdiFlush();
+            std::copy_n(pixels,mapBase.size(),mapBase.begin());
+            mapWorld=&world;
+        }
+    }
+    if(player){
+        auto m=xy(player->p),tip=xy(player->p+player->forward()*36),l=xy(player->p+player->forward().left()*10),r=xy(player->p-player->forward().left()*10);
         oval(m.x,m.y,10,10,dark);oval(m.x,m.y,7,7,0xff774e);
         POINT arrow[]={l,r,tip};SetDCBrushColor(dc,rgb(0xff774e));Polygon(dc,arrow,3);
-        text(L"1 – 9   지점 이동      M   지도 닫기      © OpenStreetMap contributors",x,y+size/2+5,14,cream,true);
-    }else{
+    }
+    text(L"1 – 9   지점 이동      M   지도 닫기      © OpenStreetMap contributors",x,y+size/2+5,14,cream,true);
+}
+void Canvas::prepareMap(const World& world){
+    mapWorld=nullptr;
+    try{mapBase.resize(size_t(w)*h);}
+    catch(const std::bad_alloc&){return;} // Keep full repainting available.
+    drawMap(world,nullptr);
+    GdiFlush();
+    lastHeader={};
+}
+bool Canvas::hud(const World& world,const Player& pl,bool map,bool paused,bool help,bool silent,HudUpdate update){
+    if(map||paused||h<=topRows+bottomRows)update=HudUpdate::Full;
+    if(map)lastHeader={};
+    else{
+        auto head=walkingHeader(world,pl,paused,silent);
+        if(update==HudUpdate::TopIfChanged&&head==lastHeader)return false;
+        lastHeader=head;
+    }
+    auto visibleRows=[&](auto visit){
+        if(update!=HudUpdate::Full){
+            visit(pixels,w*topRows);
+            if(update==HudUpdate::BothEdges)visit(pixels+w*(h-bottomRows),w*bottomRows);
+        }else visit(pixels,w*h);
+    };
+    const int dark=0x142427,cream=0xf6f4e8,teal=0x93e6c3;
+    if(map)drawMap(world,&pl);
+    else{
+        visibleRows([](uint32_t* p,int n){std::fill_n(p,n,0u);});
         rect(24,24,244,71,dark,19);rect(39,39,3,41,teal);
         text(lastHeader.street,54,34,21,cream);
         if(lastHeader.pace){

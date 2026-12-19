@@ -205,6 +205,10 @@ static bool hudUpdates(int w,int h){
     if(gpu.reuseHelp&&!wcsstr(GetCommandLineW(),L"--phase10"))
         gpu.canvas->prepareLabels(gpu.prepareRoads?&app.world:nullptr);
     int count=0,errors=0,skipped=0;
+    const bool useMap=gpu.prepareRoads&&!wcsstr(GetCommandLineW(),L"--redraw-map");
+    gpu.prepareMap(app.world);
+    if((gpu.canvas->mapWorld==&app.world)!=useMap||gpu.prepareMap(app.world))++errors;
+    if(useMap&&gpu.canvas->mapBase.size()!=size_t(full.w)*full.h)++errors;
     float t=20;
     auto draw=[&](bool bands,bool map=false,bool paused=false,bool help=false,bool retained=false,bool same=false){
         gpu.render(app.world,p,t+=.25f,map,paused,help,true,nullptr,0,false);
@@ -237,6 +241,12 @@ static bool hudUpdates(int w,int h){
     p.p={0,0};p.weather=2;p.seasonLight=2;p.speed=0;
     draw(true,false,false,true);
     draw(false,true);
+    // The marker can overlap the legend, map border and attribution.
+    // A fresh canvas never uses the prepared background.
+    p.p=spots[3].p;p.yaw=1.8f;draw(false,true);
+    p.p={0,-499};p.yaw=pi;draw(false,true);
+    p.p={492,0};p.yaw=pi/2;draw(false,true,true);
+    p.p={0,0};p.yaw=2.3f;draw(false,true);
     gpu.minimal=true;
     gpu.render(app.world,p,t+=.25f,false,false,false,true,nullptr,0,false);
     if(gpu.work.hudRows)++errors;

@@ -92,6 +92,13 @@ void Renderer::quality(bool light,int resolution){
     percent=light?clamp(resolution,50,100):100;
     resize(width,height);
 }
+bool Renderer::prepareMap(const World& world){
+    if(!canvas||!prepareRoads||canvas->mapWorld==&world||wcsstr(GetCommandLineW(),L"--redraw-map"))
+        return false;
+    uiKey=-1; // The first HUD update must replace the entire preparation image.
+    canvas->prepareMap(world);
+    return canvas->mapWorld==&world;
+}
 void Renderer::resize(int w,int h){
     if(!swap||w<8||h<8)return;
     int factor=supersample&&int64_t(w)*h<=2100000&&w<=8192?2:1;

@@ -147,14 +147,14 @@ struct OutputProbe {
     }
     void join(){stop=true;if(observer.joinable())observer.join();}
     ~OutputProbe(){if(owner)owner->frameTag=nullptr;join();}
-    bool report(bool startup){
+    bool report(bool startup,const vector<UINT>& refresh){
         owner->frameTag=nullptr;
         Sleep(48);join();
         LARGE_INTEGER hz{};QueryPerformanceFrequency(&hz);
         auto path="logs/display-"+std::to_string(GetCurrentProcessId())+".csv";
         std::ofstream trace(path);
         std::cout<<"Output file "<<path<<"\n";
-        if(painting.size()!=issued||input.size()!=issued||submit.size()!=issued)return false;
+        if(painting.size()!=issued||input.size()!=issued||submit.size()!=issued||refresh.size()!=issued)return false;
         if(!input.empty())std::cout<<"Output show to input "<<1000.*(input.front()-shown.QuadPart)/hz.QuadPart<<" ms\n";
         auto hudPath="logs/hud-"+std::to_string(GetCurrentProcessId())+".csv";
         std::ofstream hud(hudPath);
@@ -170,6 +170,7 @@ struct OutputProbe {
         trace<<"id,qpc,frequency,accumulated,submit_qpc,input_qpc\n";
         vector<double> intervals,individual,latency,fromInput;
         UINT lost=0,coalesced=0,backwards=0;
+        size_t paired=0,outliers=0,unmatched=0;
         Sample last{};
         for(auto& sample:samples){
             LONGLONG sent=sample.id&&sample.id<=submit.size()?submit[sample.id-1]:0;
@@ -186,6 +187,13 @@ struct OutputProbe {
                 else if(sample.id==last.id+1){
                     double elapsed=1000.*(sample.time-last.time)/hz.QuadPart;
                     intervals.push_back(elapsed);
+                    UINT count=sample.id&&sample.id<=refresh.size()?refresh[sample.id-1]:0;
+                    if(count)++paired;
+                    if(elapsed<12.5||elapsed>=20.8){
+                        if(!count)++unmatched;
+                        if(++outliers<=64)
+                            std::cout<<"Output pair end="<<sample.id<<" ms="<<elapsed<<" refreshes="<<count<<"\n";
+                    }
                     if(sample.accumulated==1&&last.accumulated==1)individual.push_back(elapsed);
                 }
                 else lost+=sample.id-last.id-1;
@@ -215,6 +223,7 @@ struct OutputProbe {
         std::sort(intervals.begin(),intervals.end());
         auto below=[&](double ms){return std::lower_bound(intervals.begin(),intervals.end(),ms)-intervals.begin();};
         auto n=intervals.size();
+        std::cout<<"Output paired "<<paired<<" intervals "<<n<<" outliers "<<outliers<<" unmatched "<<unmatched<<"\n";
         std::cout<<"Output consecutive "<<n<<" median "<<intervals[n/2]<<" p99 "<<intervals[(n*99-1)/100]
                  <<" max "<<intervals.back()<<" short "<<below(12.5)<<" normal "<<below(20.8)-below(12.5)
                  <<" long "<<n-below(20.8)<<" over25 "<<intervals.end()-std::upper_bound(intervals.begin(),intervals.end(),25.)<<"\n";

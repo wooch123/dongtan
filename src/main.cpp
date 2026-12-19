@@ -315,6 +315,7 @@ struct App {
     Adaptive adaptive;
     HWND window=nullptr;
     bool keys[256]{},paused=true,map=false,show=true,ready=false,quit=false,full=false;
+    bool resizing=false;
     RECT saved{};
     World world;
     Renderer gpu;
@@ -393,6 +394,15 @@ struct App {
             player.move(world,dt,float(keys['W'])-keys['S'],float(keys['D'])-keys['A'],keys[VK_SHIFT]);
         }
     }
+    void prepareMap(){
+        const auto start=Clock::now();
+        if(!gpu.prepareMap(world))return;
+        char line[112];
+        sprintf_s(line,"MAP background ms=%.3f bytes=%zu",
+                  std::chrono::duration<double,std::milli>(Clock::now()-start).count(),
+                  gpu.canvas->mapBase.size()*sizeof(uint32_t));
+        logbook.event(line);
+    }
     void prepareView(){
         logbook.event("LOAD first view");
         if(gpu.uiKey<0&&gpu.reuseHelp&&!wcsstr(GetCommandLineW(),L"--phase10")){
@@ -402,6 +412,7 @@ struct App {
             sprintf_s(line,"LOAD HUD labels ms=%.3f",std::chrono::duration<double,std::milli>(Clock::now()-start).count());
             logbook.event(line);
         }
+        prepareMap();
         // Preload the movement HUD and the second dynamic upload while
         // loading. No presentation, player motion or simulation time
         // elapses between this view and the real starting pose.
@@ -500,12 +511,17 @@ static LRESULT CALLBACK proc(HWND wnd,UINT m,WPARAM w,LPARAM l){
     case WM_KEYUP:if(w<256)app.keys[w]=false;return 0;
     case WM_LBUTTONDOWN:if(app.paused)app.pause(false);return 0;
     case WM_KILLFOCUS:app.pause(true);return 0;
-    case WM_ENTERSIZEMOVE:logbook.event("WINDOW move/resize begin");break;
-    case WM_EXITSIZEMOVE:logbook.event("WINDOW move/resize end");break;
+    case WM_ENTERSIZEMOVE:app.resizing=true;logbook.event("WINDOW move/resize begin");break;
+    case WM_EXITSIZEMOVE:
+        app.resizing=false;app.prepareMap();logbook.event("WINDOW move/resize end");break;
     case WM_ENTERMENULOOP:logbook.event("WINDOW menu begin");break;
     case WM_EXITMENULOOP:logbook.event("WINDOW menu end");break;
     case WM_SIZE:
-        if(w!=SIZE_MINIMIZED){app.gpu.resize(LOWORD(l),HIWORD(l));if(!app.paused)app.capture(true);}
+        if(w!=SIZE_MINIMIZED){
+            app.gpu.resize(LOWORD(l),HIWORD(l));
+            if(!app.resizing)app.prepareMap();
+            if(!app.paused)app.capture(true);
+        }
         else app.pause(true);return 0;
     case WM_GETMINMAXINFO:((MINMAXINFO*)l)->ptMinTrackSize={864,542};return 0;
     case WM_CLOSE:case WM_DESTROY:app.quit=true;return 0;
