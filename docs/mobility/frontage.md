@@ -45,4 +45,12 @@
 
 [횡단보도에서 남쪽](https://map.naver.com/p?c=16,0,0,2,adh&p=RpNZ28Uhab6ztQBkrJZB1w,-137,-14,88,Float), [주차 열 정면](https://map.naver.com/p?c=16,0,0,2,adh&p=aqCijwdT7jvoBhPhLesuzQ,-83,-16,84,Float), [남쪽에서 북쪽](https://map.naver.com/p?c=16,0,0,2,adh&p=AnrYMrWBQafCx0VjJMcoQw,-16,-15,85,Float)을 대조했다. 차단기가 있는 지상 주차장의 52면과 별도로 보도 쪽에 직각 주차 열, 정지턱, 입구 쪽 흰색 빗금, 빨간 탄력봉이 있다. 횡단보도와 코너를 비우고 6면을 배치해 중간 두 칸을 비웠다. 주차 열 전체의 공식 면수와 실측 치수는 확인하지 못했다. 탑차와 SUV 등의 위치는 관찰한 시점의 예시다.
 
-`build\mobility.exe --daeun`은 주차장 내부와 노상주차 열, 표지 기둥 옆 통로, 두 빈 구획의 차체 여유, 동쪽 식재대 양옆 보행을 검사한다. `--frontage`는 원본 지도에서 9곳을 검사한다.
+### JO프라자 북서 모서리
+
+[2026년 6월 호텔애니콜 주차장](https://map.naver.com/p?c=16,0,0,2,adh&p=JzB1_AHTy7LGmHK5bLHcXg,80,-6,85,Float), [도로가 꺾이는 방향](https://map.naver.com/p?c=16,0,0,2,adh&p=ItmG3HmYPnfMGC5FOvUQeQ,103,-9,83,Float), [골목을 향한 시선](https://map.naver.com/p?c=16,0,0,2,adh&p=ox7d1gjyXBzWMRwz_kLgbg,96,-6,83,Float)에서 주차장, 7080 표기, 짬뽕집과 주상복합 사이 보행 통로의 순서를 확인했다. [숙소 주소](https://www.yeogi.com/domestic-accommodations/317)도 대조했다. 서쪽 벽 북단에서 10.5%, 입구 폭 3.7m로 추정했다. 차도 끝에 회전 공간을 확보하고 진입로와 나란한 골목 횡단부를 따로 낮췄다. 말뚝과 탄력봉은 보행 통로와 차고 사이를 구분한다. 통과 검사 범위는 지상 진입로와 입구 문턱까지다.
+
+### 동탄문화센터로 서해더블루 서측
+
+[2026년 6월](https://map.naver.com/p?c=16,0,0,2,adh&p=45U5iS41V4JMkR-ixHLX3A,63,-2,83,Float)과 [2024년 12월](https://map.naver.com/p?c=16,0,0,2,adh&p=-nh_MQ4H8xYYcec2KVcZug,66,-3,75,Float)의 같은 면에서 왼쪽 OUT, 오른쪽 IN, 진입부 가로 흰색 7줄과 보도 유도 블록을 확인했다. 44번 서쪽 짧은 벽 북쪽에서 38% 지점, 폭 6.4m로 B와 맞췄다. [북서쪽에서 본 모습](https://map.naver.com/p?c=16,0,0,2,adh&p=Tzq70R200FhDLmcpdUlzWg,127,-4,50,Float)과 [남서쪽에서 본 모습](https://map.naver.com/p?c=16,0,0,2,adh&p=45U5iS41V4JMkR-ixHLX3A,41,6,54,Float), [겨울 시점](https://map.naver.com/p?c=16,0,0,2,adh&p=9h9xB0PgWE3qp0CFH2UZRg,116,-3,70,Float)에서 동일하이빌과 서해더블루 사이의 별도 차량 통로와 횡단 표시도 확인했다. 진입부와 양쪽 난간까지만 반영했다. 안쪽 건물의 지하 연결과 실제 종점은 확인하지 못해 차고로 집계하지 않았다.
+
+`build\mobility.exe --daeun`은 주차장 내부와 노상주차 열, 표지 기둥 옆 통로, 두 빈 구획의 차체 여유, 동쪽 식재대 양옆 보행을 검사한다. `--frontage`는 원본 지도에서 11곳을 검사한다.

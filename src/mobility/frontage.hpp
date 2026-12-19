@@ -4,7 +4,8 @@
 namespace village::mobility::frontage {
 // Measure along an actual edge of the loaded building. Mouth width is
 // estimated from the photograph, pavement depth from the mapped curb.
-enum class Style { Avenue, Lane, Hotel, Icon };
+enum class Style { Avenue, Lane, Hotel, Icon, Anycall, Blue };
+inline constexpr float blueSide=-14.f;
 struct Drive {
     int id;
     V door,u,out;
@@ -17,6 +18,7 @@ struct Drive {
     bool blocksBay(V p,float reach)const;
     float lip(V p)const;
 };
+void serviceCorner(World&);
 vector<Drive> locate(const World&);
 void pave(World&,const vector<Drive>&);
 }

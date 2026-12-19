@@ -15,6 +15,14 @@ void curbs(World& w){
         float length=(b-a).len();
         bool central=nearest({},a,b).len()<250;
         bool portals=std::any_of(drives.begin(),drives.end(),[&](const auto& d){
+            if(d.style==frontage::Style::Blue){
+                V q=d.at(frontage::blueSide,0);
+                if((nearest(q,a,b)-q).len()<5.f)return true;
+            }
+            if(d.style==frontage::Style::Anycall){
+                V q=d.door-d.u*4.48f+d.out*15.68f;
+                if((nearest(q,a,b)-q).len()<2.2f)return true;
+            }
             V p=d.at(0,0);return (nearest(p,a,b)-p).len()<d.half+2;
         });
         int count=max(1,int(ceilf(length/(portals?.56f:central?1.16f:2.05f))));
