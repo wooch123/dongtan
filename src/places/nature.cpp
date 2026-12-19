@@ -1,4 +1,5 @@
 #include "../world.hpp"
+#include "portals.hpp"
 #include "../mobility/streets.hpp"
 namespace village {
 // Each twig is anchored in the crown. Its orientation stays fixed while the viewer moves.
@@ -105,7 +106,33 @@ static void bush(World& w,V p,float height,int count){
 namespace {
 struct PlantingClearance {
     const Feature *roads[3];
-    explicit PlantingClearance(const World& w):roads{&w.find(1274),&w.find(1269),&w.find(1476)}{}
+    V star{},along{};
+    float half=0,reach=0;
+    explicit PlantingClearance(const World& w):roads{&w.find(1274),&w.find(1269),&w.find(1476)}{
+        if(!w.localBuildings)return;
+        const auto& f=w.find(2);
+        if(f.name!="92-7"||f.pts.empty())return;
+        V a=f.pts.back();
+        for(V b:f.pts){
+            float span=(b-a).len();
+            V u=(b-a).unit();
+            auto m=places::mouth(w,f,u,span);
+            if(m.form==places::Reveal::Star){
+                star=a+u*(span*m.fraction);
+                along=u;
+                half=m.width*.5f+1.03f; // include both corners of the large street grille
+                reach=m.approach+1.03f;
+                break;
+            }
+            a=b;
+        }
+    }
+    bool starDrive(V p)const{
+        if(!half)return false;
+        V d=p-star;
+        float out=dot(d,-along.left());
+        return out>0&&out<reach&&fabsf(dot(d,along))<half;
+    }
     bool reserved(V p,bool hedge=false)const{
         if(!hedge&&p.x>=113&&p.x<=157&&p.z>=12&&p.z<=31)return true;
         for(auto road:roads)if(road->type=='R'){
@@ -124,6 +151,7 @@ void World::landscaping(V a,V b,float spacing,float height,bool hedge){
     V u=(b-a).unit();
     for(float s=0;s<(b-a).len();s+=spacing){
         V p=a+u*s;if(clearance.reserved(p,hedge)||!clear(p,.57f))continue;
+        if(hedge&&clearance.starDrive(p))continue;
         if(hedge){select(p,1);bush(*this,p,height*rand(.84f,1.16f),27);roadMask(p,p,.43f,2,1.72f);}
         else{
             // Keep the whole tree pit clear of boarding passengers. Move a tree
@@ -136,10 +164,18 @@ void World::landscaping(V a,V b,float spacing,float height,bool hedge){
                 for(const auto& f:data)if(f.type=='S'&&(q-f.pts[0]).len()<3.6f)return true;
                 return false;
             };
+            if(clearance.starDrive(p)){
+                // Move the one affected station along its own row. Keep
+                // height, species and all subsequent random draws in order.
+                V q=p+u*((dot(u,clearance.along)>0?1.f:-1.f)*spacing*.48f);
+                if(clearance.starDrive(q)||clearance.reserved(q)||nearStop(q)||
+                   !pixel(q).path||pixel(q).asphalt||!clear(q,1.06f))continue;
+                p=q;
+            }
             if(nearStop(p)){
                 for(float side:{1.f,-1.f}){
                     V candidate=p+u*(side*min(3.8f,spacing*.44f));
-                    if(!clearance.reserved(candidate)&&!nearStop(candidate)&&pixel(candidate).path&&!pixel(candidate).asphalt&&clear(candidate,1.f)){
+                    if(!clearance.reserved(candidate)&&!clearance.starDrive(candidate)&&!nearStop(candidate)&&pixel(candidate).path&&!pixel(candidate).asphalt&&clear(candidate,1.f)){
                         p=candidate;
                         break;
                     }

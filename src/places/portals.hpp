@@ -5,7 +5,7 @@ namespace village::places {
 // Fractions along the CCW wall, matching the adjacent curb work.
 // Keep these features off stand-in buildings, even those of the same size.
 enum class Reveal { None, Asia, Jeil, Valley, Centre, Ginseng, WorldPlaza, Dream, Bella, Icon, Jo, Blue,
-                    Tarae, Prime, Gwangjang, Wonyoung };
+                    Tarae, Prime, Gwangjang, Wonyoung, Paragon, Star, Stay };
 // Text observed above or inside the parking reveals. These are neither
 // registry names nor tenant locations. Append without renumbering.
 enum PortalText { CentreTitle=legacyLabels, RedPanel, Basement, DreamTitle,
@@ -15,9 +15,11 @@ inline constexpr const char* portalNames[]={"센타프라자","정관장","지�
 // The Bella directory row followed IconParking at 512. Keep its position
 // while extending the wall captions independently of the registry.
 enum WallText { JoTitle=IconParking+2, JoParking, JoDigits, JoRestaurant, BlueParking,
-                TaraeWarning, TaraeBeef, PrimeHotel, GwangjangGarage, WonyoungNotice };
+                TaraeWarning, TaraeBeef, PrimeHotel, GwangjangGarage, WonyoungNotice,
+                ParagonP, Tailor, StarP, StayP };
 inline constexpr const char* wallNames[]={"호텔애니콜","주 차 장","7080","불티나 꼬막짬뽕","Parking",
-                                          "정기주차","3STAR 한우","COZY HOTEL  8F","지 하 주 차 장","진입금지"};
+                                          "정기주차","3STAR 한우","COZY HOTEL  8F","지 하 주 차 장","진입금지",
+                                          "P  Parking","옷  수  선","스타프라자 주차장 입구","PARKING"};
 static_assert(legacyLabels+std::size(portalNames)+1==JoTitle);
 static_assert(JoTitle+std::size(wallNames)<=labelCount);
 struct Mouth {
@@ -29,6 +31,8 @@ struct Mouth {
 inline Mouth mouth(const World& w,const Feature& f,V u,float span){
     if(!w.localBuildings||f.type!='B'||!record(f))return {};
     if(u.z<-.93f){
+        if(f.name=="92-7"&&span>23&&span<25)return {Reveal::Star,.16f,6.2f,7.2f,0};
+        if(f.name=="92-6"&&span>28&&span<30)return {Reveal::Stay,.13f,5.8f,7.2f,0};
         if(f.name=="106-2"&&span>25&&span<27)return {Reveal::Jo,.105f,3.7f,3.4f,0};
         if(f.name=="106-7"&&span>11&&span<12)return {Reveal::Blue,.38f,6.4f,3.4f,0};
         if(f.name=="106-3"&&span>22&&span<24)return {Reveal::Bella,.16f,5.6f,3.4f,0};
@@ -39,6 +43,7 @@ inline Mouth mouth(const World& w,const Feature& f,V u,float span){
         if(f.name=="104-5")return {Reveal::Gwangjang,.13f,3.7f,5.4f,0};
     }
     if(u.x>.94f){
+        if(f.name=="106-1"&&span>9.5f&&span<10.5f)return {Reveal::Paragon,.5f,7.2f,11.f,0};
         if(f.name=="103-8"&&span>21&&span<23)return {Reveal::Tarae,.87f,3.9f,5.4f,2};
         if(f.name=="103-10"&&span>23&&span<25)return {Reveal::Wonyoung,.87f,3.6f,5.4f,2};
         if(f.name=="107-7"&&span>33&&span<36)return {Reveal::Asia,.10f,5.5f,10.f,0};
