@@ -1,11 +1,48 @@
 #pragma once
 #include "../../src/mobility/frontage.hpp"
+#include "../../src/mobility/market.hpp"
 #include <iostream>
 
 namespace village::mobility::frontage {
 inline bool inspect(const World& w,bool vehicle){
     auto drives=locate(w);
-    bool ok=int(drives.size())==(w.localBuildings?11:0);
+    bool ok=int(drives.size())==(w.localBuildings?15:0);
+    market::Lane lane(w);
+    if(lane.active){
+        auto zebra=lane.walk();
+        int failures=0;
+        auto fail=[&](const char* what,V p){
+            if(!failures)std::cout<<"Market "<<what<<" at "<<p.x<<","<<p.z<<"\n";
+            ++failures;
+        };
+        for(auto& [id,mesh]:w.batches)
+            if(mesh.parked&&lane.blocks(mesh.center,2.43f))fail("parked on crossing",mesh.center);
+        for(float s:{1.f,-1.f}){
+            for(float x:{-1.45f,0.f,1.45f}){
+                V lip=zebra.r.at(x,s*zebra.half);
+                if(lane.lip(lip)>.009f)fail("kerb",lip);
+                V p=zebra.r.at(x,-s*13);
+                for(int j=1;j<=325;j++){
+                    V q=zebra.r.at(x,s*(j*.08f-13));
+                    if(!w.validSpawn(q)||(w.step(p,q-p)-q).len()>.003f)fail("passage",q);
+                    p=q;
+                }
+            }
+            // Sample both sides of both mapped kerbs including the two
+            // blends. The virtual drive line must stay inside the asphalt.
+            const auto& curb=w.find(s>0?1596:1597);
+            for(float x=lane.east;x<lane.west;x+=.25f){
+                V p=lane.center(x);
+                if(!w.clear(p,1.04f)||w.pixel(p).asphalt<128)fail("centre",p);
+                float h=w.lineDistance(p,curb);
+                if(h<3.04f||h>3.84f)fail("half width",p);
+                auto paved=[&](float t){return w.pixel(p+lane.base.u.left()*(s*t)).asphalt>127;};
+                if(!paved(h-.43f)||paved(h+.43f))fail("paint",p);
+            }
+        }
+        std::cout<<"Market crossing and lane errors "<<failures<<"\n";
+        ok&=!failures;
+    }
     for(auto& d:drives){
         int failed=0,obstacles=0;
         for(auto& [id,mesh]:w.batches)

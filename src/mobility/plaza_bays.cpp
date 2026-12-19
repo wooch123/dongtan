@@ -2,6 +2,7 @@
 #include "streets.hpp"
 #include "autos.hpp"
 #include "frontage.hpp"
+#include "market.hpp"
 
 namespace village::mobility::district {
 namespace {
@@ -47,6 +48,7 @@ void oneWay(World& w,Axis a){
 void plazaBays(World& w){
     const auto& path=w.find(1081).pts;
     auto drives=frontage::locate(w);
+    market::Lane lane(w);
     int n=0;
     auto group=[&](Axis road,int side,float start,int count){
         V normal=road.u.left()*float(side);
@@ -57,6 +59,7 @@ void plazaBays(World& w){
             V p=road.at(d)+normal*2.315f;
             bool begin=!previous;
             previous=false;
+            if(lane.blocks(p,3.15f))continue;
             if(std::any_of(drives.begin(),drives.end(),[&](auto& e){return e.blocksBay(p,3.15f);}))continue;
             bool free=true;
             for(float x:{-2.66f,0.f,2.66f})for(float z:{-.78f,.78f}){
@@ -79,18 +82,26 @@ void plazaBays(World& w){
             }else parkCar(w,pos,u,model);
         }
     };
-    Axis south=line(path[0],path[1]),north=line(path[path.size()-2],path.back());
+    Axis south=line(path[0],path[1]);
     group(south,1,21,3);group(south,-1,28,4);
     group(south,1,59,3);group(south,-1,65,3);
     group(line(path[1],path[2]),1,10,2);
     group(line(path[2],path[3]),-1,8,2);
-    group(north,1,27,3);group(north,-1,33,2);
-    group(north,1,68,3);group(north,-1,60,3);
-    group(north,1,102,3);group(north,-1,109,3);
+    auto row=[&](int side,float start,int count){
+        auto edge=lane.at(start);
+        if(lane.active)edge.p=edge.at(0,side*(lane.half-3.3f));
+        group(edge,side,0,count);
+    };
+    row(1,27,3);row(-1,33,2);
+    row(1,lane.active?70.f:68.f,3);row(-1,60,3);
+    row(1,102,3);row(-1,109,3);
     for(float d:{20.f,52.f,79.f})arrow(w,south.at(d),south.u,0,true,.81f);
-    for(float d:{33.f,75.f,105.f,136.f})arrow(w,north.at(d),north.u,0,true,.81f);
+    for(float d:{33.f,75.f,105.f,136.f}){
+        auto r=lane.at(d);
+        arrow(w,r.p,r.u,0,true,.81f);
+    }
     oneWay(w,{south.at(63),south.u});
-    oneWay(w,{north.at(45),north.u});
+    oneWay(w,lane.at(45));
     arrow(w,line(path[2],path[3]).at(14),line(path[2],path[3]).u,0,true,.8f);
 }
 }

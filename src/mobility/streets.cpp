@@ -2,6 +2,7 @@
 #include "streets.hpp"
 #include "levels.hpp"
 #include "frontage.hpp"
+#include "market.hpp"
 #include "daeun.hpp"
 #include "district.hpp"
 namespace village {
@@ -22,6 +23,7 @@ void World::roads(){
     mobility::prepareEstates(*this);
     mobility::daeun::pave(*this);
     mobility::district::artsPaving(*this);
+    mobility::market::adjust(*this);
     mobility::frontage::serviceCorner(*this);
     mobility::curbs(*this);
     auto edgeLine=[&](V a,V b,float width){

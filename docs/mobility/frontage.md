@@ -53,4 +53,17 @@
 
 [2026년 6월](https://map.naver.com/p?c=16,0,0,2,adh&p=45U5iS41V4JMkR-ixHLX3A,63,-2,83,Float)과 [2024년 12월](https://map.naver.com/p?c=16,0,0,2,adh&p=-nh_MQ4H8xYYcec2KVcZug,66,-3,75,Float)의 같은 면에서 왼쪽 OUT, 오른쪽 IN, 진입부 가로 흰색 7줄과 보도 유도 블록을 확인했다. 44번 서쪽 짧은 벽 북쪽에서 38% 지점, 폭 6.4m로 B와 맞췄다. [북서쪽에서 본 모습](https://map.naver.com/p?c=16,0,0,2,adh&p=Tzq70R200FhDLmcpdUlzWg,127,-4,50,Float)과 [남서쪽에서 본 모습](https://map.naver.com/p?c=16,0,0,2,adh&p=45U5iS41V4JMkR-ixHLX3A,41,6,54,Float), [겨울 시점](https://map.naver.com/p?c=16,0,0,2,adh&p=9h9xB0PgWE3qp0CFH2UZRg,116,-3,70,Float)에서 동일하이빌과 서해더블루 사이의 별도 차량 통로와 횡단 표시도 확인했다. 진입부와 양쪽 난간까지만 반영했다. 안쪽 건물의 지하 연결과 실제 종점은 확인하지 못해 차고로 집계하지 않았다.
 
-`build\mobility.exe --daeun`은 주차장 내부와 노상주차 열, 표지 기둥 옆 통로, 두 빈 구획의 차체 여유, 동쪽 식재대 양옆 보행을 검사한다. `--frontage`는 원본 지도에서 11곳을 검사한다.
+`build\mobility.exe --daeun`은 주차장 내부와 노상주차 열, 표지 기둥 옆 통로, 두 빈 구획의 차체 여유, 동쪽 식재대 양옆 보행을 검사한다. `--frontage`는 원본 지도에서 15곳을 검사한다. 동탄중심상가1길 횡단보도와 차로, 양쪽 연석 경계도 포함한다.
+
+### 동탄중심상가1길 북쪽 구간
+
+2026년 6월 네이버 거리뷰의 양방향 화면에서 차량용 개구부와 매장 출입구, 인접 계단을 구분했다. 방향은 원본 외곽선을 따라 정하고 차로 중심은 그 면의 시작점부터 잰 비율로 표시했다. 폭, 포장 구간, 이격과 색상은 사진에서 추정한 값이다. 건물별 주차 가능 대수, 단지 안의 회전 방식과 차량 통행 허용 방향까지는 확인하지 못했다.
+
+| 건물 | 측정 방향 | 중심 | 폭 | 판독 근거 |
+|---|---|---|---|---|
+| 타래프라자 | 남면 서→동 | 87% | 3.9m | [한우 식당 오른쪽과 붉은색 외벽 사이](https://map.naver.com/p?c=16,0,0,2,adh&p=U6SgEOjJCu1pnTiD7FKL6g,-4,-7,80,Float)에서 차로 옆 계단 제외 |
+| 프라임빌딩 | 북면 동→서 | 87% | 3.7m | [COZY 표지 아래](https://map.naver.com/p?c=16,0,0,2,adh&p=U6SgEOjJCu1pnTiD7FKL6g,177,-6,80,Float)의 회색 진입판 |
+| 광장타워 | 북면 동→서 | 13% | 3.7m | [지하 주차장 표기](https://map.naver.com/p?c=16,0,0,2,adh&p=h73rn_WaJJBZQsLjiNdH9g,177,-6,80,Float)와 낮은 경고 띠, 인접 진입부와의 간격 |
+| 원영빌딩 | 남면 서→동 | 87% | 3.6m | [정면](https://map.naver.com/p?c=16,0,0,2,adh&p=60rufklh7S9ndurTuaHwaw,15,-6,65,Float), [측면](https://map.naver.com/p?c=16,0,0,2,adh&p=60rufklh7S9ndurTuaHwaw,42,-5,74,Float), [2024년 12월의 같은 위치](https://map.naver.com/p?c=16,0,0,2,adh&p=tV9P6-4-a-g_x0AyNiniVg,15,-6,65,Float)에서 붉은 포장과 오른쪽 단차 비교 |
+
+타래프라자 앞은 원본에서 공터처럼 넓었고 맞은편에서는 차도와 건물 사이가 지나치게 좁았다. 두 교차로의 접속부를 남기고 중간 구간의 연석과 아스팔트 경계, 노상주차 위치와 일방통행 표시를 같이 옮겼다. [북측 상가 사이 통로](https://map.naver.com/p?c=16,0,0,2,adh&p=F1JOHjqr2AT22nYba-BVGQ,-4,-7,80,Float)에서 [맞은편 보행로](https://map.naver.com/p?c=16,0,0,2,adh&p=F1JOHjqr2AT22nYba-BVGQ,177,-6,80,Float)로 이어지는 횡단보도, 회색과 밝은 색 바닥 패턴, 점자블록과 말뚝을 추가했다. 차고와 건물 사이 통행로를 막는 주차 칸은 생성하지 않는다.

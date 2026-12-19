@@ -1,5 +1,6 @@
 #include "district.hpp"
 #include "frontage.hpp"
+#include "market.hpp"
 #include "streets.hpp"
 
 namespace village::mobility::district {
@@ -199,6 +200,11 @@ void artsApproach(World& w){
 void walks(World& w){
     for(auto& c:links)crossing(w,c);
     plazaPassage(w);
+    if(w.localBuildings){
+        market::Lane lane(w);
+        crossing(w,lane.walk());
+        market::landings(w,lane);
+    }
     for(int id:{1235,1234})promenade(w,id,1.f);
     promenade(w,1163,.91f);
     promenade(w,1216,.93f);

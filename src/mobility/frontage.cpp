@@ -17,7 +17,11 @@ constexpr Opening observed[]={
     {14,3,1590,.16f,5.6f,Style::Hotel},
     {24,3,1590,.89f,3.7f,Style::Icon},
     {7,5,1590,.105f,3.7f,Style::Anycall},
-    {44,9,1590,.38f,6.4f,Style::Blue}
+    {44,9,1590,.38f,6.4f,Style::Blue},
+    {6,0,1597,.87f,3.9f},
+    {10,3,1596,.87f,3.7f},
+    {12,2,1596,.13f,3.7f},
+    {20,0,1597,.87f,3.6f}
 };
 // Low modular black-and-yellow threshold, across the driveway only.
 // The public road and the pedestrian strip remain at grade.
@@ -327,6 +331,7 @@ void pave(World& w,const vector<Drive>& sites){
             for(int j=-5;j<5;j++){
                 float l=.2f*j,r=l+.2f;
                 uint32_t color=(d.style==Style::Icon||d.style==Style::Anycall||d.style==Style::Blue)?0x676768:d.id==41?0x926e64:d.id==47?0x655853:
+                               d.id==20?0xaa7460:d.id==12?0x806b60:d.id==6?0x96938c:
                                d.style!=Style::Avenue?0xb8ac9e:0xab8b78;
                 w.quad(pt(a,l,.017f),pt(a,r,.017f),pt(b,r,.017f),pt(b,l,.017f),
                        {color,d.style==Style::Icon||d.style==Style::Blue?Granite:BrickGrey},d.half*.2f,d.depth/n,l*d.half,a*d.depth);
