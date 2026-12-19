@@ -107,6 +107,7 @@ inline int garageTrial(World& w,int hz,int seconds){
             ++reserved;
             tickets+=r.ticket;paid+=r.paid;
             expect(g.find(r.owner)==&r&&(!r.paid||r.ticket),"duplicate driver or stale payment");
+            if(r.phase==Phase::Approach)expect(w.fleet[r.owner].travel>=g.eligibleAfter[r.owner],"shopper reparks immediately");
             if(!r.controlled())continue;
             auto& c=w.fleet[r.owner];
             ++num;

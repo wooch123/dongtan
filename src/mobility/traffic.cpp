@@ -143,6 +143,7 @@ void World::drive(float dt,float now,V observer){
     const int gateDriver=gate.controlledDriver();
     auto& garage=crowd->garage;
     aisle.advance(*this,dt,observer);
+    if(lotDriver>=0&&!aisle.controls(lotDriver))garage.leftSurfaceLot(fleet[lotDriver]);
     gate.advance(*this,dt,observer);
     const int returned=garage.advance(*this,dt,observer);
     const float t=fmodf(now,40.f);

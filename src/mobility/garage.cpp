@@ -61,6 +61,7 @@ void Garage::reset(const World& w){
     if(plans[0].enter.nodes.empty())build(w);
     for(auto& r:slots)r={};
     bookings=visit=issued=settled=fee=next=0;
+    eligibleAfter.assign(w.fleet.size(),0.f);
     accepting=true;
     in.setup(w,mouthIn,-1);out.setup(w,mouthOut,1);
 }
@@ -78,6 +79,11 @@ int Garage::focus()const{
     }
     return selected;
 }
+void Garage::leftSurfaceLot(const Driver& c){
+    // A returning shopper passes the underground entrance on the same
+    // road. Keep this driver in traffic until beyond the next junction.
+    eligibleAfter[c.id]=c.travel+138.f;
+}
 void Garage::reserve(const World& w){
     if(!accepting||bookings-visit>=capacity)return;
     // Leave the next driver in normal traffic until the short entrance
@@ -91,7 +97,7 @@ void Garage::reserve(const World& w){
     const Driver* lead=nullptr;
     float nearest=19.f,start=0;
     for(const auto& c:w.fleet){
-        if(c.route!=lot2::lane||c.hidden||find(c.id)||
+        if(c.route!=lot2::lane||c.hidden||find(c.id)||c.travel<eligibleAfter[c.id]||
            w.crowd->aisle.owner==c.id||w.crowd->aisle.staged==c.id)continue;
         float position=lane.onRoad(plan.enter.at(0).centre(cars[c.model].rear));
         float gap=position-c.s;
@@ -270,7 +276,7 @@ void Garage::drive(World& w,int i,float dt,V player){
         ++visit;r={};
     }else{
         c.speed=0;phase=entering?Phase::Shift:Phase::Parked;
-        r.wait=entering?1.17f:13.f+float(c.id%5)*1.65f;
+        r.wait=entering?1.17f:(i==0?21.f:13.f)+float(c.id%5)*1.65f;
     }
 }
 bool Garage::obstructs(const World& w,V p)const{
