@@ -153,7 +153,7 @@ void hangingSign(World& w,V anchor,V u,float y,unsigned sign,bool tall){
 }
 
 void storefront(World& w,const Front& f,V q,V u,float floor,int shop,unsigned room,
-                uint32_t trim,bool poster,unsigned advert,bool canopy,bool arch){
+                uint32_t trim,bool poster,unsigned advert,bool canopy,bool arch,DisplayCase display){
     V v=-u.left();
     bool cafe=shop==1||shop==22||shop==42,convenience=shop==0||shop==21;
     Paint frame=cafe?Paint(0x3a3028,Steel):iron,handle=cafe?bronze:aluminium;
@@ -188,13 +188,19 @@ void storefront(World& w,const Front& f,V q,V u,float floor,int shop,unsigned ro
         bar(mid,.218f,span,.017f,2.72f,.186f,{shop==0?0x2394a7u:0x745489u,Illuminated});
     }
     for(float x:{f.left,f.right})inset(x,.11f,.087f,.232f,-.08f,3.2f,frame);
-    w.select(q,1);
+    // The display rests on the plinth, so keep the two at the same distance.
+    w.select(q,display.width?0:1);
     auto window=[&](float l,float r){
         int count=max(1,int(roundf((r-l)/(cafe?1.38f:1.62f))));
         float pitch=(r-l)/count;
-        bar((l+r)*.5f,.11f,r-l,.22f,-.085f,cafe?.55f:.26f,cafe?Paint(0x7a5036,Wood):frame);
-        // Mullions terminate inside the plinth and the continuous top rail.
-        for(int i=1;i<count;i++)inset(l+pitch*i,.169f,.052f,.078f,.12f,2.97f,frame,Fit::BetweenRails);
+        bar((l+r)*.5f,display.width?.109f:.11f,r-l,.22f,-.085f,cafe?.55f:.26f,cafe?Paint(0x7a5036,Wood):frame);
+        if(display.width)w.select(q,1);
+        for(int i=1;i<count;i++){
+            const float x=l+pitch*i;
+            const bool onCase=display.width>0&&fabsf(x-mid)+.026f<=display.width*.5f;
+            const float bottom=onCase?display.top:.12f;
+            inset(x,.169f,.052f,.078f,bottom,onCase?3.09f-bottom:2.97f,frame,Fit::BetweenRails);
+        }
         w.select(q,2);
         if(cafe)bar((l+r)*.5f,.201f,r-l,.07f,.445f,.036f,bronze);
         if(convenience||shop==3){

@@ -426,7 +426,78 @@ void valleyPrints(const vector<DisplayFace>& prints,const vector<ShopPanel>& pan
     std::cout<<"Valley entrance prints "<<prints.size()<<" min gap "<<minGap<<" min margin "<<minSide<<'\n';
 }
 
-void valleyFront(const Feature& f,const vector<V>& glass,bool checkCards=true){
+// Use the emitted water faces and trim, including after a distance cut.
+void valleyWindows(V a,V u,float bay,vector<DisplayFace> panes,
+                   const vector<ShopPanel>& panels,bool closeDetails){
+    V v=-u.left();
+    auto across=[&](const DisplayFace& f){return dot(f.p-a,u);};
+    auto depth=[&](const DisplayFace& f){return dot(f.p-a,v);};
+    auto byHeight=[](const DisplayFace& l,const DisplayFace& r){return l.lo<r.lo;};
+    auto byStation=[&](const DisplayFace& l,const DisplayFace& r){return across(l)<across(r);};
+    vector<DisplayFace> base,rails,posts,vents,mullions,green,orange;
+    for(const auto& item:panels){
+        const auto& f=item.face;
+        float station=across(f)/bay;
+        if(item.rise.len()>.001f||dot(f.axis,u)<.999f)continue;
+        auto keep=[&](vector<DisplayFace>& group){
+            check(!item.detail,"Valley display or stripe lost at distance");
+            group.push_back(f);
+        };
+        if(station>0&&station<.5f){
+            if(item.color==Paint(0x24875d,Plain).code())keep(green);
+            if(item.color==Paint(0xe68137,Plain).code())keep(orange);
+        }
+        if(station<=3||station>=4||depth(f)>.22f)continue;
+        if(item.color==Paint(0x174872,Panels).code())keep(base);
+        if(item.color==Paint(0x547881,Steel).code())keep(posts);
+        if(item.color==Paint(0x707a80,Steel).code()&&f.half>1)keep(rails);
+        if(item.color==Paint(0x30363a,Steel).code()&&fabsf(f.half-.23f)<.001f)vents.push_back(f);
+        if(fabsf(f.half-.026f)<.001f&&f.hi-f.lo>1.5f)mullions.push_back(f);
+    }
+    check(green.size()==2&&orange.size()==2,"Valley convenience stripe count");
+    std::sort(green.begin(),green.end(),byHeight);
+    std::sort(orange.begin(),orange.end(),byHeight);
+    for(size_t i=0;i<min(green.size(),orange.size());++i){
+        auto g=green[i],o=orange[i];
+        check(fabsf(g.lo-o.hi-.010f)<.001f&&fabsf(g.half-o.half)<.001f&&
+              (g.p-o.p).len()<.001f&&g.half>1,"Valley glass stripe gap or alignment");
+    }
+    if(panes.size()!=3||posts.size()!=4||rails.size()!=2||base.size()!=1){
+        check(false,"Valley three tanks and frame");return;
+    }
+    std::sort(rails.begin(),rails.end(),byHeight);
+    std::sort(posts.begin(),posts.end(),byStation);
+    std::sort(panes.begin(),panes.end(),byStation);
+    const auto& panel=base.front();
+    check(fabsf(panel.hi-rails[0].lo)<.001f,"Valley cabinet rail joint");
+    for(const auto& m:mullions)if(fabsf(across(m)-across(panel))<panel.half)
+        check(fabsf(m.lo-rails[1].hi)<.001f,"Valley window mullion crosses cabinet");
+    check(!closeDetails||!mullions.empty(),"Valley mullions missing above tank");
+    int slots[2]{};
+    for(auto slot:vents){
+        float gap=depth(slot)-depth(panel);
+        ++slots[across(slot)>across(panel)];
+        check(gap>.018f&&gap<.022f&&depth(slot)<.219f&&
+              slot.lo>panel.lo+.015f&&slot.hi<panel.hi-.015f,"Valley vent clearance");
+    }
+    if(closeDetails||!vents.empty())check(slots[0]==5&&slots[1]==5,"Valley vent rows");
+    for(auto post:posts)
+        check(fabsf(post.lo-rails[0].hi)<.001f&&fabsf(post.hi-rails[1].lo)<.001f&&
+              depth(post)<.219f,"Valley post rail joint");
+    for(size_t i=0;i<panes.size();++i){
+        auto p=panes[i];
+        check(rails[0].hi>p.lo&&rails[1].lo<p.hi&&rails[1].lo-rails[0].hi>.60f&&
+              depth(rails[0])>depth(p)&&depth(rails[1])>depth(p),"Valley rail masking");
+        for(int j:{0,1}){
+            auto post=posts[i+j];
+            float d=depth(post)-depth(p),offset=across(p)+(j?1:-1)*p.half-across(post);
+            for(float slope:{-1.732051f,-1.f,1.f,1.732051f})
+                check(d>0&&fabsf(offset+d*slope)<post.half,"Valley seam visible at oblique angle");
+        }
+    }
+}
+
+void valleyFront(const Feature& f,const vector<V>& glass,bool closeDetails=true){
     using namespace places;
     size_t k=frontage(world,f);
     if(k==f.pts.size()){check(false,"missing Water Valley north frontage");return;}
@@ -451,8 +522,8 @@ void valleyFront(const Feature& f,const vector<V>& glass,bool checkCards=true){
         check(approach(p+v*.56f,v,1.f,.85f),"Water Valley common door approach");
     }
     check(leaves==1,"expected one common entrance on Water Valley north");
-    int tanks=0,upper=0,glyphs=0,number=0,gold=0,parking=0,blade=0;
-    vector<DisplayFace> prints;
+    int upper=0,glyphs=0,number=0,gold=0,parking=0,blade=0;
+    vector<DisplayFace> prints,tanks;
     PortalRun ceiling,returns[2],beam,posts[2];
     struct Notices {int headers=0,lines=0;float area=0;} cards[2];
     float floor=world.ground(q)+.036f,half=bay*.665f*.5f;
@@ -524,17 +595,21 @@ void valleyFront(const Feature& f,const vector<V>& glass,bool checkCards=true){
             // The tank and wayfinding crops start one pixel above the header UV.
             if(l.uv.z!=195/256.f||l.uv.z!=r.uv.z||l.uv.x>=r.uv.x)continue;
             check(dot(face.axis,u)>.999f&&d>0&&d<.5f,"Water Valley print direction");
-            if(art==Fish&&x>3&&x<4&&d<=.219f&&h<.7f)++tanks;
+            if(art==Fish&&x>3&&x<4&&d<=.219f&&h<.7f){
+                check(!batch.detail,"Valley tank face lost at distance");
+                tanks.push_back(face);
+            }
             if(art!=Parking)continue;
             if(x>3&&x<4&&h>5&&h<7.4f)++upper;
             if(x>4&&x<5&&h>.5f&&h<2)++glyphs;
             if(x>1&&x<2&&h>2.3f&&h<3)++number;
         }
     }
-    check(tanks==3&&upper==1&&glyphs==3&&number==1,"Water Valley display and wayfinding");
+    valleyWindows(a,u,bay,tanks,panels,closeDetails);
+    check(upper==1&&glyphs==3&&number==1,"Water Valley display and wayfinding");
     check(gold==3&&parking==1&&blade==2,"Valley gold names, P and projecting title");
     valleyPrints(prints,panels);
-    if(checkCards)for(auto card:cards)
+    if(closeDetails)for(auto card:cards)
         check(card.headers==3&&card.lines==9&&fabsf(card.area-3*.276f*.395f)<.001f,
               "Valley window cards or ink missing");
     ceiling.verify(-3.28f,.195f,0,"Valley ceiling gap or overlap");

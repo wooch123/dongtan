@@ -87,14 +87,16 @@ void valleyPortal(World& w,V q,V u,float bay,float bottom,float top){
 
 // A shallow display against the fixed glass. The front rail stays inside
 // the existing 0.219 m glazing collision envelope.
-void valleyTank(World& w,V q,V u,float span,float floor){
+void valleyTank(World& w,V q,V u,DisplayCase tank,float floor){
     V v=-u.left();
-    float width=min(span*.79f,4.89f),pitch=width/3;
+    const float width=tank.width,pitch=width/3;
+    constexpr float base=.175f,lower=.397f,rail=.066f,panel=.194f;
+    const float upper=tank.top-rail;
     constexpr Paint rim(0x547881,Steel);
     w.select(q);
-    w.box(q+v*.153f,u,width,.11f,floor+.018f,.41f,{0x174872,Panels});
-    for(float h:{.397f,1.078f})
-        w.box(q+v*.166f,u,width+.045f,.105f,floor+h,.066f,steel);
+    mounted(w,q+v*(panel-.05f),u,width,.10f,floor+base,lower-base,{0x174872,Panels},Fit::BetweenRails);
+    for(float h:{lower,upper})
+        w.box(q+v*.166f,u,width+.045f,.105f,floor+h,rail,steel);
     for(int i=0;i<3;++i){
         V mid=q+u*(pitch*(i-1))+v*.211f;
         V l=mid-u*(pitch*.5f),r=mid+u*(pitch*.5f);
@@ -103,14 +105,17 @@ void valleyTank(World& w,V q,V u,float span,float floor){
         w.quad({l,floor+.455f},{r,floor+.455f},{r,floor+1.08f},{l,floor+1.08f},
                {Fish,Sign},151/896.f,56/256.f,(i==1?728:17)/896.f,195/256.f);
     }
-    w.select(q,1);
+    // Keep the posts between the rails, including both seams in the print.
     for(int i=0;i<=3;++i)
-        w.box(q+u*(pitch*(i-1.5f))+v*.188f,u,.039f,.06f,floor+.442f,.638f,rim);
+        mounted(w,q+u*(pitch*(i-1.5f))+v*.188f,u,.039f,.06f,
+                floor+lower+rail,upper-lower-rail,rim,Fit::BetweenRails);
+    w.select(q,1);
     for(float s:{-1.f,1.f}){
-        V at=q+u*(s*(width*.5f-.38f))+v*.21f;
+        V at=q+u*(s*(width*.5f-.38f));
+        // Five solid louvres clear both the plinth and lower rail.
         for(int j=0;j<5;++j)
-            w.face(at,u,.46f,floor+.122f+j*.041f,.018f,edge);
-        V elbow=at-v*.019f;
+            mounted(w,at+v*(panel+.010f),u,.46f,.020f,floor+.195f+j*.041f,.018f,edge);
+        V elbow=at+v*.191f;
         w.pole({elbow,floor+1.14f},{elbow,floor+1.33f},.022f,steel,6);
         w.pole({elbow,floor+1.33f},{elbow+u*(s*.189f),floor+1.33f},.022f,steel,6);
     }
