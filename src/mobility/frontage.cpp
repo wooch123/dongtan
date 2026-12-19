@@ -2,19 +2,39 @@
 
 namespace village::mobility::frontage {
 namespace {
-struct Opening { int id,edge,curb; float fraction,width; };
+struct Opening { int id,edge,curb; float fraction,width; Style style=Style::Lane; };
 // Dongtan Munhwa Center-ro, looking from the road towards the shops.
 // Measure both portals separately to preserve their different setbacks.
 constexpr Opening observed[]={
-    {53,0,1595,.875f,5.4f},
-    {50,0,1595,.10f,5.5f},
+    {53,0,1595,.875f,5.4f,Style::Avenue},
+    {50,0,1595,.10f,5.5f,Style::Avenue},
     // One-way lane. The north-facing edges run from east to west.
     {41,2,1595,.89f,5.6f},
     {47,2,1595,.12f,5.6f},
     {34,0,1596,.87f,3.5f},
     {32,0,1596,.13f,3.5f},
-    {39,0,1596,.72f,4.35f}
+    {39,0,1596,.72f,4.35f},
+    {14,3,1590,.16f,5.6f,Style::Hotel}
 };
+// Low modular black-and-yellow threshold, across the driveway only.
+// The public road and the pedestrian strip remain at grade.
+void speedPlate(World& w,const Drive& d){
+    int count=max(4,int(2*d.half/.45f));
+    float width=(2*d.half-.28f)/count;
+    constexpr float relief[]={0,.022f,.033f,.033f,.022f,0};
+    for(int i=0;i<count;i++){
+        float x=width*(i-count*.5f);
+        auto surface=[&](float dx,int k){
+            V p=d.door+d.u*(x+dx)+d.out*(3.05f-.164f*k);
+            return P{p,w.ground(p)+.021f+relief[k]};
+        };
+        w.select(d.door+d.u*x,1);
+        for(int k=0;k<5;k++){
+            Paint m((i%2==0&&k>0&&k<4)?0xe1b636:0x272726,Groove);
+            w.quad(surface(0,k),surface(width-.004f,k),surface(width-.004f,k+1),surface(0,k+1),m,width,.164f);
+        }
+    }
+}
 const Feature* feature(const World& w,char type,int id){
     for(auto& f:w.data)if(f.type==type&&f.id==id)return &f;
     return nullptr;
@@ -31,21 +51,32 @@ vector<Drive> locate(const World& w){
         V p=a+(b-a)*s.fraction,u=(b-a).unit(),out=-u.left();
         float lo=dot(a-p,u),hi=dot(b-p,u);
         if(min(-lo,hi)<s.width*.5f)continue;
-        float dist=24,grade=0;
+        Drive d{s.id,p,u,out,.5f*s.width,24,lo,hi,s.style,{}};
+        // A curb may turn towards a ramp before running parallel to
+        // the facade again. Preserve the bends across the full width.
+        auto project=[&](V a){return V{dot(a-p,u),dot(a-p,out)};};
         for(size_t i=1;i<curb->pts.size();++i){
-            V start=curb->pts[i-1],edge=curb->pts[i]-start;
-            float along=dot(u,edge);
-            if(fabsf(along)<.86f*edge.len()||fabsf(along)<.001f)continue;
-            float t=dot(p-start,u)/along;
-            if(t<0||t>1)continue;
-            float span=dot(start+edge*t-p,out);
-            if(span>=2.6f&&span<dist){dist=span;grade=dot(edge,out)/along;}
+            V l=project(curb->pts[i-1]),r=project(curb->pts[i]);
+            if(l.x>r.x)std::swap(l,r);
+            if(r.x<lo-2||l.x>hi+2||r.x-l.x<.001f)continue;
+            if(max(l.z,r.z)<2.6f||min(l.z,r.z)>24)continue;
+            d.segments.push_back({l,r});
         }
-        if(dist<24)sites.push_back({s.id,p,u,out,.5f*s.width,dist,grade,lo,hi});
+        d.depth=d.distance(0);
+        if(d.depth<24)sites.push_back(std::move(d));
     }
     return sites;
 }
 
+float Drive::distance(float x)const{
+    float result=24.f;
+    for(auto [a,b]:segments){
+        if(x<a.x-.0001f||x>b.x+.0001f)continue;
+        float z=a.z+(b.z-a.z)*((x-a.x)/(b.x-a.x));
+        if(z>=2.6f)result=min(result,z);
+    }
+    return result<24?result:depth;
+}
 bool Drive::covers(V p)const{
     float x=dot(p-door,u),inset=distance(x)-dot(p-door,out);
     return x>=lo&&x<=hi&&inset>=0&&inset<5.35f;
@@ -56,6 +87,7 @@ bool Drive::blocksBay(V p,float reach)const{
 }
 float Drive::lip(V p)const{
     float x=dot(p-door,u);
+    if(fabsf(x)>half+1.66f)return .122f;
     if(fabsf(distance(x)-dot(p-door,out))>.5f)return .122f;
     return .008f+.114f*clamp((fabsf(x)-half-.55f)/1.1f,0.f,1.f);
 }
@@ -76,7 +108,13 @@ void pave(World& w,const vector<Drive>& sites){
         for(float s:{-1.f,1.f}){
             float l=s<0?d.lo:d.half+.48f,r=s<0?-d.half-.48f:d.hi;
             if(l>=r)continue;
-            if(d.alley()){
+            if(d.style==Style::Hotel){
+                // The hotel service alley has a narrow stepped frontage.
+                panel(l,r,.105f,.43f,{0x857e77,Granite},.014f);
+                panel(l,r,.43f,1.31f,{0xafa398,BrickGrey},.014f);
+                continue;
+            }
+            if(d.style==Style::Lane){
                 // Narrow shopfront, without the boulevard cycle strip.
                 panel(l,r,.103f,.37f,{0x918981,Granite},.014f);
                 panel(l,r,.37f,1.38f,{0xb4a695,BrickGrey},.014f);
@@ -105,7 +143,7 @@ void pave(World& w,const vector<Drive>& sites){
             for(int j=-5;j<5;j++){
                 float l=.2f*j,r=l+.2f;
                 uint32_t color=d.id==41?0x926e64:d.id==47?0x655853:
-                               d.alley()?0xb8ac9e:0xab8b78;
+                               d.style!=Style::Avenue?0xb8ac9e:0xab8b78;
                 w.quad(pt(a,l,.017f),pt(a,r,.017f),pt(b,r,.017f),pt(b,l,.017f),
                        {color,BrickGrey},d.half*.2f,d.depth/n,l*d.half,a*d.depth);
             }
@@ -114,7 +152,8 @@ void pave(World& w,const vector<Drive>& sites){
                 w.quad(pt(a,l,.021f),pt(a,r,.021f),pt(b,r,.021f),pt(b,l,.021f),{0x786c60,Granite});
             }
         }
-        if(d.alley()){
+        if(d.style==Style::Hotel)speedPlate(w,d);
+        if(d.style==Style::Lane){
             // Broken yellow paint on the carriageway, outside the granite.
             for(float x=-d.half+.1f;x<d.half;x+=1.45f)
                 w.marking(d.at(x,-.32f),d.at(min(d.half,x+.82f),-.32f),.118f,0xe7b440);
