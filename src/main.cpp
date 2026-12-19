@@ -372,6 +372,9 @@ struct App {
         if(paused&&key=='Q'){quit=true;return;}
         if(paused&&(key==VK_RETURN||key=='W'||key=='A'||key=='S'||key=='D'))pause(false);
         if(key=='M'){if(paused)pause(false);map=!map;}
+        if(key=='B'||key=='U'){
+            player.approach(key=='B');map=false;pause(false);return;
+        }
         if(key=='R'||(key>='1'&&key<='9')){
             player.reset(key=='R'?0:key-'1');pause(false);
         }
@@ -445,7 +448,7 @@ struct App {
     void tick(float dt){
         auto* t=logbook.begin({paused,map,full,show,world.live,!muted&&sound.device},player);
         update(dt);
-        world.simulate(float(clock),player.p);
+        world.simulate(float(clock),player.observer());
         if(t)t->audio=Clock::now();
         sound.stream(world,player,!paused&&!map&&!muted);
         gpu.silent=muted||!sound.device;
@@ -576,7 +579,7 @@ void App::tour(bool audioOnly,bool storyboard){
         float pan=ease((s-.12f)/5.21f);
         player.yaw=rad*(shot.from+(shot.to-shot.from)*pan);
         player.pitch=rad*(shot.pitch+(shot.tilt-shot.pitch)*ease((s-.36f)/4.7f));
-        int16_t samples[1600];world.simulate(t,player.p);
+        int16_t samples[1600];world.simulate(t,player.observer());
         sound.mix(world,player,true,samples,800);
         audio.write((char*)samples,sizeof(samples));
         if(i%30==0)trace<<i<<"  "<<player.p.x<<"  "<<player.p.z<<"   "<<player.speed<<'\n';

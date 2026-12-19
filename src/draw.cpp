@@ -518,13 +518,14 @@ void Renderer::render(World& w,const Player& player,float time,bool map,bool pau
     work={};
     if(trace)trace->mark(ctx.Get(),FrameMarks::Begin);
     const auto& p=player.p;
-    w.simulate(time,p);
+    w.simulate(time,player.observer());
+    bool sheltered=mobility::levels::covered(player.layer,p);
     int tod=player.seasonLight;
     float fit=min(height/1080.f,width/1580.f);
     frame.navigation={fit,show&&!map&&!paused?(minimal?2.f:1.f):0.f,p.x,p.z};
-    frame.probeMix.y=float(player.weather);
+    frame.probeMix.y=sheltered?0.f:float(player.weather);
     frame.probeMix.w=samples==1?1.f:0.f;
-    frame.probeMix.z=player.weather==1&&!economy&&altitude<10?1.f:0.f;
+    frame.probeMix.z=!sheltered&&player.weather==1&&!economy&&altitude<10?1.f:0.f;
     bool first=lastLight<0;
     bool lightChanged=lastLight!=tod;
     work.changed=lightChanged||lastWeather!=player.weather;
@@ -617,7 +618,7 @@ void Renderer::render(World& w,const Player& player,float time,bool map,bool pau
     if(trace)trace->finish(FrameMarks::MobileDepth);
     float aspect=float(width)/height,tanfov=tanf((62.f+min(2.5f,player.speed*.45f))*rad*.5f);
     V f=player.forward();float tilt=player.pitch;
-    XMVECTOR eye=XMVectorSet(p.x,w.foot(p)+1.68f+player.bob*sinf(player.stride)+altitude,p.z,1);
+    XMVECTOR eye=XMVectorSet(p.x,player.feet(w)+1.68f+player.bob*sinf(player.stride)+altitude,p.z,1);
     XMVECTOR at=XMVectorSet(f.x*cosf(tilt),sinf(tilt),f.z*cosf(tilt),0);
 
 
@@ -643,7 +644,7 @@ void Renderer::render(World& w,const Player& player,float time,bool map,bool pau
         ctx->VSSetShader(screen.Get(),nullptr,0);ctx->PSSetShader(sky.Get(),nullptr,0);ctx->Draw(3,0);
         ctx->OMSetDepthStencilState(nullptr,0);
         if(!pass&&trace)trace->mark(ctx.Get(),FrameMarks::SkyPass);
-        if(!pass&&player.weather){
+        if(!pass&&!sheltered&&player.weather){
             ctx->OMSetDepthStencilState(readZ.Get(),0);ctx->OMSetBlendState(alpha.Get(),nullptr,~0u);
             ctx->VSSetShader(fall.Get(),nullptr,0);ctx->PSSetShader(fallPS.Get(),nullptr,0);
             ctx->Draw((economy?3:6)*(player.weather==1?22800:16100),0);

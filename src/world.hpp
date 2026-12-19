@@ -1,4 +1,5 @@
 #pragma once
+#include "mobility/levels.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -210,6 +211,16 @@ struct World {
 };
 struct Player {
     V p,velocity;
+    mobility::levels::Layer layer=mobility::levels::Layer::street;
+    V observer()const{return mobility::levels::observer(layer,p);}
+    float feet(const World& w)const{return mobility::levels::floor(w,layer,p);}
+    void approach(bool bridge){
+        reset(0);
+        p=mobility::levels::approach(bridge);
+        V look=mobility::levels::direction(bridge);
+        yaw=atan2f(look.x,look.z);
+        pitch=(bridge?20.f:-8.f)*rad;
+    }
     int seasonLight=0,weather=0;
     float fps=0;
     float yaw=0,pitch=0,stride=0,bob=0,speed=0;
@@ -223,7 +234,7 @@ struct Player {
         for(int i=0;i<n;i++){
             float t=dt/n;
             velocity=velocity+(want-velocity)*(1-expf(-t*15));
-            V q=w.step(p,velocity*t);
+            V q=mobility::levels::step(w,layer,p,velocity*t);
             speed=(q-p).len()/t;
             stride+=(q-p).len()*(run?3.55f:5.7f);
             bob+=(min(1.f,speed/1.4f)*(.019f+.005f*speed)-bob)*(1-expf(-t*10));
