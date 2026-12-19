@@ -96,6 +96,75 @@ void directionLetters(World& w,V p,V u,float y,float width,Paint bronze={0x59462
     stroke(x+.13f,.325f,.19f,-.325f);
 }
 
+// Details confined to the building side of the four facing garages.
+// No parked props, pavement, vehicle paths or inferred signal state.
+void laneTrim(World& w,places::Mouth m,V front,V back,V u,float y,float head,float top,
+              float start,float finish){
+    using namespace places;
+    const V v=-u.left();
+    const float half=m.width*.5f,depth=dot(front-back,v);
+    if(m.form==Reveal::Tarae){
+        // Black square tiles above light reveals. Behind the right pier
+        // the stair rail is visible, but the landing is not accessible.
+        for(float h=head+.54f;h<top;h+=.54f)
+            w.face(front+u*((start+finish)*.5f)+v*.013f,u,finish-start,h,.023f,{0x605e60});
+        for(float x=start+.67f;x<finish;x+=.67f)
+            w.face(front+u*x+v*.016f,u,.022f,head,top-head,{0x605e60});
+        const V side=front-u*(half+.84f)+v*.025f;
+        w.face(side,u,1.48f,y+1.09f,1.34f,{0x292856,Panels});
+        plaque(w,side+v*.022f,u,1.39f,y+1.57f,.32f,TaraeWarning);
+        const V stair=back+u*(half-.93f)+v*.048f;
+        for(int i=0;i<7;++i){
+            const V pos=stair-u*(.12f*i);
+            w.face(pos,u,.12f,y+1.04f,.16f*i+.17f,{0x888076,Granite});
+            if(!(i%2))w.face(pos+v*.028f,u,.032f,y+1.17f+.16f*i,.76f,{0xadb0a9,Steel});
+        }
+        w.pole({stair+v*.028f,y+1.93f},{stair-u*.72f+v*.028f,y+2.89f},.026f,{0xbcbdb6,Steel},6);
+    }else if(m.form==Reveal::Prime){
+        // Separate P and blue hotel plate. The nearby Bukchangdong glass
+        // and the surveyed pedestrian door on the east are independent.
+        V sign=front+u*.44f+v*.049f;
+        w.face(sign,u,2.61f,head+.14f,.95f,{0xc9b18b,Steel});
+        w.face(sign+v*.018f,u,2.53f,head+.18f,.87f,{0x243657,Panels});
+        plaque(w,sign+v*.041f,u,2.44f,head+.4f,.43f,PrimeHotel);
+        const V letter=front-u*1.52f+v*.051f;
+        for(float h:{.5f,.85f})w.face(letter,u,.4f,head+h,.077f,{0xdcdada,Steel});
+        w.face(letter-u*.161f,u,.078f,head+.2f,.65f,{0xdcdada,Steel});
+        w.face(letter+u*.161f,u,.078f,head+.57f,.28f,{0xdcdada,Steel});
+        w.face(front-v*.049f,u,m.width,head-.16f,.16f,{0x522727,Steel});
+    }else if(m.form==Reveal::Gwangjang){
+        plaque(w,front+v*.026f,u,m.width-.16f,head+.32f,.56f,GwangjangGarage);
+        for(float s:{-1.f,1.f}){
+            V panel=front+u*(s*(half+.32f))+v*.026f;
+            w.face(panel,u,.49f,y+1.62f,1.14f,{0x25272b,Steel});
+            w.face(panel+v*.022f,u,.36f,y+2.48f,.048f,{0xc5b87c,Steel});
+        }
+        w.face(front+u*(half+.98f)+v*.026f,u,.56f,y+2.79f,top-y-2.88f,{0x9d492d,Cladding});
+    }else{
+        // The opening next to Emoi shows a no-entry plate, not an IN arrow.
+        V board=back+v*.064f;
+        w.face(board,u,m.width,y+2.05f,.65f,{0xd6b534,Panels});
+        plaque(w,board+v*.027f,u,3.04f,y+2.13f,.48f,WonyoungNotice);
+        w.face(front+u*(half+.41f)+v*.027f,u,.44f,y+2.09f,.26f,{0x263f6c,Panels});
+    }
+    for(float side:{-1.f,1.f}){
+        V lining=front+u*(side*(half-.022f))-v*(depth*.5f);
+        if(m.form==Reveal::Wonyoung||m.form==Reveal::Tarae){
+            for(int i=0;i<3;++i){
+                const uint32_t paint[]={0xd3cabe,0xa19889,0x61594f};
+                w.face(lining+v*((1-i)*depth/3),v*side,depth/3,y-.4f,head-y+.399f,{paint[i],Panels});
+            }
+            w.face(lining-u*(side*.02f),v*side,depth,y+.63f,.148f,
+                   {m.form==Reveal::Tarae?0xa56228u:0x467d31u,Steel});
+        }else{
+            int n=12;
+            for(int j=0;j<n;++j)
+                w.face(lining+v*(depth*((j+.5f)/n-.5f)),v*side,depth/n,y+.055f,.196f,
+                       {j%2?0xd6a82cu:0x272628u,Steel});
+        }
+    }
+}
+
 void buildReveal(World& w,const Feature& f,places::Mouth m,V a,V u,float span,float bay,
             float bottom,float top){
     using namespace places;
@@ -104,13 +173,17 @@ void buildReveal(World& w,const Feature& f,places::Mouth m,V a,V u,float span,fl
     const float y=w.ground(p);
     const bool bella=m.form==Reveal::Bella,icon=m.form==Reveal::Icon;
     const bool jo=m.form==Reveal::Jo,blue=m.form==Reveal::Blue;
-    const float rise=jo?2.73f:blue?3.17f:bella||icon?3.82f:m.form==Reveal::Asia?4.08f:m.form==Reveal::Ginseng?3.32f:
+    const bool tarae=m.form==Reveal::Tarae,prime=m.form==Reveal::Prime;
+    const bool square=m.form==Reveal::Gwangjang,won=m.form==Reveal::Wonyoung;
+    const float rise=tarae?3.29f:prime?3.42f:square?2.71f:won?3.73f:
+                     jo?2.73f:blue?3.17f:bella||icon?3.82f:m.form==Reveal::Asia?4.08f:m.form==Reveal::Ginseng?3.32f:
                      m.form==Reveal::WorldPlaza?3.79f:3.07f;
     const float head=min(top-.32f,y+rise);
     const float half=m.width*.5f;
     constexpr float depth=3.35f,lip=.216f;
     const V front=p+v*lip,back=p-v*depth;
-    const Paint stone(jo?0x22242a:blue?0x383337:bella?0x42454c:icon?0xc9bca8:jeil?0xb68e7eu:m.form==Reveal::Centre?0xc1bdba:
+    const Paint stone(tarae?0x36363c:prime?0x885d56:square?0x9d706a:won?0xb0a38f:
+                      jo?0x22242a:blue?0x383337:bella?0x42454c:icon?0xc9bca8:jeil?0xb68e7eu:m.form==Reveal::Centre?0xc1bdba:
                       m.form==Reveal::Dream?0xa8776b:m.form==Reveal::Ginseng?0x42444e:
                       m.form==Reveal::WorldPlaza?0x835d51:0x77494b,Granite);
     const float start=bay*m.bay-span*m.fraction,finish=start+bay;
@@ -139,7 +212,9 @@ void buildReveal(World& w,const Feature& f,places::Mouth m,V a,V u,float span,fl
         for(float h=y+.59f;h<head;h+=.58f)
             w.face(q+u*(side*wing*.5f)+v*.012f,u,wing,h,.026f,{0x4b3837});
     }
-    if(jo){
+    if(tarae||prime||square||won){
+        laneTrim(w,m,front,back,u,y,head,top,start,finish);
+    }else if(jo){
         // North end of the west wall. The 7080 plate is physically higher,
         // but provides no evidence of the club's floor or entrance.
         w.face(front+v*.021f,u,m.width+.38f,head+.04f,.135f,{0xb4afa5,Steel});
@@ -403,7 +478,8 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
         // In the north view, the pub and convenience frontage share the
         // easternmost structural bay. The dark common entry is next to it.
         const bool jo=opening.form==places::Reveal::Jo;
-        const int directory=k!=entrance||bay<5.6f?-1:jo?n-1:f.name=="107-2"&&n==5?1:n/2;
+        const int directory=k!=entrance||bay<5.6f?-1:jo?n-1:opening.form==places::Reveal::Tarae?0:
+                            f.name=="107-2"&&n==5?1:n/2;
         vector<int> slots;
         if(labels!=art.end())slots=places::signSlots(n,directory,labels->second);
         for(int j=0;j<n;++j){
@@ -492,6 +568,22 @@ static void glaze(World& w,const Feature& f){
             places::mounted(w,q+v*.104f,u,bay-.16f,.27f,floor+3.14f,1.48f,
                             {f.use==3101?0xc5cacdu:0x747d84u,Panels});
             places::storefront(w,front,q,u,floor,-1,(params&~255u)|9u,0x65757d,false,0,false,false);
+            return;
+        }
+        if(w.localBuildings&&f.name=="103-8"&&v.z<-.94f&&index==1&&!lobby){
+            // The photographed wood screen sits between the common entry
+            // and the east-end ramp. Do not add an extra door to the API.
+            places::storefront(w,front,q,u,floor,-1,params,0x593526,false,0,false,false);
+            places::mounted(w,q+v*.185f,u,bay-.13f,.32f,floor+3.14f,1.43f,{0xdbd4c9,Panels});
+            places::plaque(w,q+v*.368f,u,bay-.63f,floor+3.44f,.79f,places::TaraeBeef);
+            for(float s:{-1.f,1.f})for(int i=0;i<5;++i){
+                V screen=q+u*(s*(bay*.5f-.38f-.138f*i))+v*.282f;
+                w.face(screen,u,.075f,floor+.1f,2.93f,{0x804329,Wood});
+            }
+            V d=u*(bay*.5f-.45f),lip=q+v*.86f;
+            w.quad({q-d+v*.35f,floor+3.16f},{lip-d,floor+2.86f},
+                   {lip+d,floor+2.86f},{q+d+v*.35f,floor+3.16f},{0xdccba8,Sunshade});
+            w.face(lip,u,bay-.90f,floor+2.71f,.15f,{0xd7c293,Sunshade});
             return;
         }
         if(w.localBuildings&&f.name=="106-2"&&v.x<-.93f&&count==4&&(index==1||index==2)){

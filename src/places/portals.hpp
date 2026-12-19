@@ -4,7 +4,8 @@
 namespace village::places {
 // Fractions along the CCW wall, matching the adjacent curb work.
 // Keep these features off stand-in buildings, even those of the same size.
-enum class Reveal { None, Asia, Jeil, Valley, Centre, Ginseng, WorldPlaza, Dream, Bella, Icon, Jo, Blue };
+enum class Reveal { None, Asia, Jeil, Valley, Centre, Ginseng, WorldPlaza, Dream, Bella, Icon, Jo, Blue,
+                    Tarae, Prime, Gwangjang, Wonyoung };
 // Text observed above or inside the parking reveals. These are neither
 // registry names nor tenant locations. Append without renumbering.
 enum PortalText { CentreTitle=legacyLabels, RedPanel, Basement, DreamTitle,
@@ -13,8 +14,10 @@ inline constexpr const char* portalNames[]={"센타프라자","정관장","지�
                                              "호텔벨라  8F","Parking","HOTEL ICON","P  주 차 장"};
 // The Bella directory row followed IconParking at 512. Keep its position
 // while extending the wall captions independently of the registry.
-enum WallText { JoTitle=IconParking+2, JoParking, JoDigits, JoRestaurant, BlueParking };
-inline constexpr const char* wallNames[]={"호텔애니콜","주 차 장","7080","불티나 꼬막짬뽕","Parking"};
+enum WallText { JoTitle=IconParking+2, JoParking, JoDigits, JoRestaurant, BlueParking,
+                TaraeWarning, TaraeBeef, PrimeHotel, GwangjangGarage, WonyoungNotice };
+inline constexpr const char* wallNames[]={"호텔애니콜","주 차 장","7080","불티나 꼬막짬뽕","Parking",
+                                          "정기주차","3STAR 한우","COZY HOTEL  8F","지 하 주 차 장","진입금지"};
 static_assert(legacyLabels+std::size(portalNames)+1==JoTitle);
 static_assert(JoTitle+std::size(wallNames)<=labelCount);
 struct Mouth {
@@ -31,7 +34,13 @@ inline Mouth mouth(const World& w,const Feature& f,V u,float span){
         if(f.name=="106-3"&&span>22&&span<24)return {Reveal::Bella,.16f,5.6f,3.4f,0};
         if(f.name=="106-5"&&span>26&&span<28)return {Reveal::Icon,.89f,3.7f,3.4f,3};
     }
+    if(u.x<-.94f&&span>19&&span<21){
+        if(f.name=="104-6")return {Reveal::Prime,.87f,3.7f,5.4f,2};
+        if(f.name=="104-5")return {Reveal::Gwangjang,.13f,3.7f,5.4f,0};
+    }
     if(u.x>.94f){
+        if(f.name=="103-8"&&span>21&&span<23)return {Reveal::Tarae,.87f,3.9f,5.4f,2};
+        if(f.name=="103-10"&&span>23&&span<25)return {Reveal::Wonyoung,.87f,3.6f,5.4f,2};
         if(f.name=="107-7"&&span>33&&span<36)return {Reveal::Asia,.10f,5.5f,10.f,0};
         if(f.name=="107-8"&&span>26&&span<29)return {Reveal::Jeil,.875f,5.4f,12.f,3};
         if(f.name=="104-12"&&span>21&&span<24)return {Reveal::Ginseng,.87f,3.5f,6.f,2};

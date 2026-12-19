@@ -99,8 +99,11 @@ void Canvas::signs(){
                 text(L"짬뽕",x+164,y+3,21,0xff6652,true,800);
             }
         }else{
+            if(i==places::PrimeHotel)rect(x+7,y+2,210,26,0x233355);
+            if(i==places::TaraeWarning)rect(x+7,y+2,210,26,0x292856);
             if(i==places::RedPanel)rect(x+7,y+2,210,26,0x9b2633);
-            int ink=i==places::JoDigits?0xff5544:i==places::BlueParking?0xffbe4f:0xffedce;
+            int ink=i==places::JoDigits?0xff5544:i==places::BlueParking||i==places::GwangjangGarage?0xffbe4f:
+                    i==places::WonyoungNotice?0xffca45:0xffedce;
             text(title,x+112,y+(places::labelHeight-2-size)/2,size,ink,true,650);
         }
         RestoreDC(dc,saved);
