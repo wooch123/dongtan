@@ -97,6 +97,15 @@ void World::motorPool(){
         if(sign<0)std::reverse(p.begin(),p.end());
         road(p,false,{{-171,sign<0?24.8f:-8.88f}},10.74f,102,{-171,sign<0?57.f:-34.f});
     }
+    // Add two southbound arrivals in the existing free intervals. Keep
+    // every earlier fleet ID stable for the other parking controllers.
+    const auto& south=lanes[mobility::lot2::lane];
+    for(float z:{-22.f,-67.f}){
+        float s=south.onRoad(mobility::levels::ramp(-5.5f,z));
+        bool clear=true;
+        for(auto& c:fleet)if(c.route==mobility::lot2::lane&&fabsf(c.s-s)<11)clear=false;
+        if(clear)fleet.push_back({int(fleet.size()),mobility::lot2::lane,z< -40?2:0,s,s,7.3f,7.3f});
+    }
     crowd->garage.reset(*this);
 }
 bool World::touchesCar(V p)const{
@@ -133,10 +142,9 @@ void World::drive(float dt,float now,V observer){
     const int lotDriver=aisle.controlledDriver();
     const int gateDriver=gate.controlledDriver();
     auto& garage=crowd->garage;
-    const int basementDriver=garage.controlled();
     aisle.advance(*this,dt,observer);
     gate.advance(*this,dt,observer);
-    garage.advance(*this,dt,observer);
+    const int returned=garage.advance(*this,dt,observer);
     const float t=fmodf(now,40.f);
     // A player can step onto the stripes at any point in the cycle. Reserve
     // the full crossing before the car reaches it, including the other lane.
@@ -165,7 +173,7 @@ void World::drive(float dt,float now,V observer){
             crossing[count++]={at.p,at.dir*route.speed};
     }
     for(auto& c:fleet){
-        if(c.id==basementDriver||c.id==garage.controlled())continue;
+        if(c.id==returned||garage.controls(c.id))continue;
         if(c.id==lotDriver||c.id==gateDriver||aisle.controls(c.id)||gate.controls(c.id))continue;
         auto& lane=lanes[c.route];
         float v=c.preferred,limit=1e5f;
@@ -264,7 +272,7 @@ void World::drive(float dt,float now,V observer){
         locate(*this,c,lane);
         if(c.id==aisle.owner)aisle.lamps(c);
         if(c.id==gate.owner)gate.lamps(c);
-        if(c.id==garage.owner)c.pose.flags+=8;
+        if(garage.find(c.id))c.pose.flags+=8;
     }
 }
 void World::simulate(float time,V observer){

@@ -39,17 +39,17 @@ void Garage::build(const World& w){
         auto& trip=plans[i];
         // Keep the rear axle short of the wheel stops. Use an open bay on
         // the left to clear the inside rear corner when pulling out.
-        float x=39.3f+bays[i]*2.65f;
+        float x=stall(int(i));
         V parked=ramp(x,6.61f);
         trip.enter.bend(a,south,down,4.06f);
         // Move out from the wall before backing. The nose swings towards
         // the north kerb while the rear axle turns into the space.
-        V start=ramp(32.8f,inLane),finish=ramp(40,-.69f);
+        V start=ramp(32.8f,inLane),finish=ramp(42,-.91f);
         V diagonal=(finish-start).unit();
-        trip.enter.bend(start,down,diagonal,9.f);
-        trip.enter.bend(finish,diagonal,down,9.f);
+        trip.enter.bend(start,down,diagonal,15.f);
+        trip.enter.bend(finish,diagonal,down,15.f);
         trip.reverse.gear=-1;
-        trip.reverse.bend(ramp(x,-.69f),-down,across,4.62f);
+        trip.reverse.bend(ramp(x,-.91f),-down,across,4.62f);
         trip.enter.straight(trip.reverse.at(0).rear,down);
         trip.reverse.straight(parked,-across);
         trip.depart.straight(parked,-across);
@@ -59,62 +59,144 @@ void Garage::build(const World& w){
 }
 void Garage::reset(const World& w){
     if(plans[0].enter.nodes.empty())build(w);
-    owner=-1;visit=issued=settled=fee=0;
-    phase=Phase::Free;hold=Hold::None;
-    merging=below=false;wait=duration=s=0;
+    for(auto& r:slots)r={};
+    bookings=visit=issued=settled=fee=next=0;
+    accepting=true;
     in.setup(w,mouthIn,-1);out.setup(w,mouthOut,1);
 }
-bool Garage::onRoad(int id)const{
-    if(id!=controlled())return true;
-    return (phase==Phase::Enter&&s<7.5f)||(phase==Phase::Depart&&merging);
+int Garage::focus()const{
+    // Follow the next parking manoeuvre, then the oldest occupied bay.
+    int selected=next,rank=100;
+    for(int i=0;i<capacity;i++){
+        const auto& r=slots[i];
+        if(r.owner<0)continue;
+        int priority=r.phase==Phase::Reverse?0:r.phase==Phase::Shift?1:r.phase==Phase::Enter?2:
+            r.phase==Phase::Parked?3:r.phase==Phase::Approach?4:5;
+        if(priority<rank||(priority==rank&&r.number<slots[selected].number)){
+            selected=i;rank=priority;
+        }
+    }
+    return selected;
+}
+void Garage::reserve(const World& w){
+    if(!accepting||bookings-visit>=capacity)return;
+    // Leave the next driver in normal traffic until the short entrance
+    // throat has cleared. Do not form a queue across the sidewalk.
+    for(const auto& r:slots)if(r.phase==Phase::Approach||
+        (r.phase==Phase::Enter&&garageLocal(w.fleet[r.owner].center()).x<2.9f))return;
+    int bay=next;
+    while(slots[bay].owner>=0)bay=(bay+1)%capacity;
+    const auto& lane=w.lanes[lot2::lane];
+    const auto& plan=plans[bay];
+    const Driver* lead=nullptr;
+    float nearest=19.f,start=0;
+    for(const auto& c:w.fleet){
+        if(c.route!=lot2::lane||c.hidden||find(c.id)||
+           w.crowd->aisle.owner==c.id||w.crowd->aisle.staged==c.id)continue;
+        float position=lane.onRoad(plan.enter.at(0).centre(cars[c.model].rear));
+        float gap=position-c.s;
+        if(gap<.05f||gap>nearest)continue;
+        lead=&c;start=position;nearest=gap;
+    }
+    if(!lead)return;
+    auto& r=slots[bay];
+    r.owner=lead->id;r.phase=Phase::Approach;r.number=++bookings;
+    r.entry=start;
+    r.join=lane.onRoad(plan.depart.nodes.back().pose.centre(cars[lead->model].rear));
+    next=(bay+1)%capacity;
 }
 void Garage::constrain(const Driver& c,float& speed,float& limit)const{
-    if(owner!=c.id||phase!=Phase::Approach)return;
-    float remaining=max(0.f,entry-c.s);
+    const auto* r=find(c.id);
+    if(!r||r->phase!=Phase::Approach)return;
+    float remaining=max(0.f,r->entry-c.s);
     speed=min(speed,sqrtf(2.5f*2.5f+3.8f*remaining));
     limit=min(limit,remaining);
 }
-void Garage::advance(World& w,float dt,V player){
-    const auto& lane=w.lanes[lot2::lane];
-    if(phase==Phase::Free&&in.arm.angle==0&&out.arm.angle==0){
-        for(auto& c:w.fleet){
-            if(c.hidden||c.route!=lot2::lane||c.id==w.crowd->aisle.owner||c.id==w.crowd->aisle.staged)continue;
-            float rear=cars[c.model].rear;
-            float start=lane.onRoad(plan().enter.at(0).centre(rear));
-            if(start-c.s<.05f||start-c.s>19)continue;
-            entry=start;join=lane.onRoad(plan().depart.nodes.back().pose.centre(rear));
-            owner=c.id;phase=Phase::Approach;duration=0;fee=0;
-            in.setup(w,mouthIn,-1);out.setup(w,mouthOut,1);
-            break;
-        }
+void Garage::operate(const World& w,PayGate& gate,float dt){
+    bool arrival=gate.side<0;
+    if(gate.passed&&gate.arm.angle==0){
+        gate.setup(w,gate.x,gate.side);
+        if(!arrival)fee=0;
     }
-    auto car=owner<0?nullptr:&w.fleet[owner];
-    bool hadTicket=in.accepted,paid=out.accepted;
-    in.update(dt,pedestrian,phase==Phase::Enter?car:nullptr,true);
-    out.update(dt,pedestrian,phase==Phase::Depart?car:nullptr,in.accepted&&in.passed);
-    if(!car)return;
-    if(!hadTicket&&in.accepted)++issued;
-    if(in.accepted&&out.screen==Display::Idle)duration+=dt;
-    if(out.screen!=Display::Idle&&!fee)fee=500*clamp(int(ceilf(duration/30.f)),1,19);
-    if(!paid&&out.accepted)++settled;
-    auto& c=*car;
+    // Reuse the reader only after the previous vehicle's tail has
+    // cleared and the arm has closed. Never inherit another car's payment.
+    Reservation* active=nullptr;
+    float closest=15.f;
+    for(auto& r:slots){
+        if(r.owner<0)continue;
+        if(gate.driver>=0){
+            if(r.owner==gate.driver)active=&r;
+            continue;
+        }
+        if(arrival?r.phase!=Phase::Enter||r.ticket:r.phase!=Phase::Depart||!r.ticket||r.paid)continue;
+        float d=gate.side*(garageLocal(w.fleet[r.owner].center()).x-gate.x);
+        if(d>0&&d<closest){active=&r;closest=d;}
+    }
+    if(active&&gate.driver<0)gate.driver=active->owner;
+    const Driver* c=active?&w.fleet[active->owner]:nullptr;
+    gate.update(dt,pedestrian,c,arrival||(active&&active->ticket));
+    if(!active)return;
+    if(arrival){
+        if(gate.accepted&&!active->ticket){active->ticket=true;++issued;}
+    }else{
+        if(gate.screen!=Display::Idle&&!active->fee)
+            fee=active->fee=500*clamp(int(ceilf(active->duration/30.f)),1,19);
+        if(gate.accepted&&!active->paid){active->paid=true;++settled;}
+    }
+}
+bool Garage::turningClear(const World& w,int i,bool departing)const{
+    // The nose crosses the opposite lane at the stall. A straight car
+    // already in this interval passes first. The neighbouring stalls
+    // are far enough apart to operate their own turns concurrently.
+    for(int k=0;k<capacity;k++){
+        const auto& other=slots[k];
+        if(k==i||!other.controlled()||other.phase==Phase::Parked)continue;
+        float dx=garageLocal(w.fleet[other.owner].center()).x-stall(i);
+        if(other.phase==Phase::Depart&&dx> -8.f&&dx<(departing?6.5f:12.8f))return false;
+        if(departing&&other.phase==Phase::Enter&&dx> -11.8f&&dx<5.f)return false;
+    }
+    return true;
+}
+int Garage::advance(World& w,float dt,V player){
+    reserve(w);
+    operate(w,in,dt);operate(w,out,dt);
+    int returned=-1;
+    for(int i=0;i<capacity;i++){
+        auto& r=slots[i];
+        if(r.owner<0)continue;
+        if(r.ticket&&!r.fee)r.duration+=dt;
+        int id=r.owner;
+        drive(w,i,dt,player);
+        if(r.owner<0)returned=id;
+    }
+    return returned;
+}
+void Garage::drive(World& w,int i,float dt,V player){
+    auto& r=slots[i];
+    auto& c=w.fleet[r.owner];
+    auto& phase=r.phase;
+    auto& hold=r.hold;
+    auto& s=r.s;
+    const auto& plan=plans[i];
+    const auto& lane=w.lanes[lot2::lane];
     if(phase==Phase::Approach){
-        if(c.s<entry-.001f)return;
+        if(c.s<r.entry-.001f)return;
         phase=Phase::Enter;s=0;
     }
     if(phase==Phase::Shift||phase==Phase::Parked){
-        wait-=dt;
+        r.wait=max(0.f,r.wait-dt);
         bool gear=phase==Phase::Shift;
         hold=gear?Hold::Gear:Hold::Stay;
-        c.brake=gear||wait<1?1.f:0.f;
-        c.pose.flags=1+c.brake+(gear?16+(wait<.68f?4.f:0.f):wait>1?32.f:0.f);
-        if(wait>0)return;
+        c.brake=gear||r.wait<1?1.f:0.f;
+        c.pose.flags=1+c.brake+(gear?16+(r.wait<.68f?4.f:0.f):r.wait>1?32.f:0.f);
+        if(r.wait>0)return;
+        if(!turningClear(w,i,!gear)){hold=Hold::Traffic;return;}
         phase=gear?Phase::Reverse:Phase::Depart;s=0;
     }
     bool entering=phase==Phase::Enter,backing=phase==Phase::Reverse,leaving=phase==Phase::Depart;
     float rear=cars[c.model].rear;
     V here=garageLocal(c.center());
-    auto& route=path();
+    const auto& route=entering?plan.enter:backing?plan.reverse:plan.depart;
     float left=route.length()-s;
     float limit=leaving?100.f:left;
     hold=Hold::None;
@@ -122,23 +204,46 @@ void Garage::advance(World& w,float dt,V player){
         if(gap<limit){limit=max(0.f,gap);hold=reason;}
     };
     if(!backing){
-        auto& gate=entering?in:out;
+        const auto& gate=entering?in:out;
         float until=gate.side*(here.x-gate.x);
-        if(!gate.passed&&(!gate.accepted||gate.arm.angle<.999f))
+        bool released=entering?r.ticket:r.paid;
+        if(!released||(gate.driver==r.owner&&!gate.passed&&gate.arm.angle<.999f))
             yield(until-stop,Hold::Access);
     }
-    if(leaving&&!merging){
+    for(int k=0;k<capacity;k++){
+        const auto& other=slots[k];
+        if(k==i||!other.controlled()||other.phase==Phase::Parked)continue;
+        const auto& ahead=w.fleet[other.owner];
+        float x=garageLocal(ahead.center()).x;
+        if(entering){
+            if(other.number<r.number&&(other.phase==Phase::Enter||other.phase==Phase::Shift||other.phase==Phase::Reverse)){
+                // Leave space behind the stall before the leader reverses.
+                float end=plans[k].enter.length()-6.59f-6.f;
+                float safe=other.phase==Phase::Enter?min(end,other.s-6.18f):end;
+                yield(safe-s,Hold::Traffic);
+            }
+            if(other.phase==Phase::Depart&&other.s<11.5f&&here.x<stall(k))
+                yield(stall(k)-12.25f-here.x,Hold::Traffic);
+        }
+        if(leaving){
+            if(other.phase==Phase::Depart&&x<here.x)
+                yield(here.x-x-6.25f,Hold::Traffic);
+            if(other.phase==Phase::Reverse&&here.x>stall(k))
+                yield(here.x-stall(k)-13.f,Hold::Traffic);
+        }
+    }
+    if(leaving&&!r.merging){
         // Hold above the change of grade until a full gap is available.
         // Once committed, reserve the portion of the lane swept by the turn.
         bool clear=true;
         for(auto& other:w.fleet){
-            if(other.route!=c.route||other.id==owner||other.hidden||!w.crowd->onRoad(other.id))continue;
-            float gap=other.s-join;
+            if(other.route!=c.route||other.id==r.owner||other.hidden||!w.crowd->onRoad(other.id))continue;
+            float gap=other.s-r.join;
             if(gap> -54&&gap<8.8f){clear=false;break;}
         }
         constexpr float refuge=2.95f;
         if(!clear)yield(here.x-refuge,Hold::Traffic);
-        else if(here.x<=refuge+.05f)merging=true;
+        else if(here.x<=refuge+.05f)r.merging=true;
     }
     auto protect=[&](V p){yield(parkingLimit(route,s,rear,p,c.speed,.074f),Hold::Player);};
     if(here.x<4.5f)protect(player);
@@ -155,25 +260,27 @@ void Garage::advance(World& w,float dt,V player){
     auto a=route.at(s);
     alignCar(w,c,a);
     c.s=lane.onRoad(c.center());
-    below=garageLocal(c.center()).x>3.f;
+    r.below=garageLocal(c.center()).x>3.f;
     bool right=(entering&&s<9)||(leaving&&left<16);
     bool leftLamp=backing||(entering&&left<8)||(leaving&&s<6);
     c.pose.flags=1+c.brake+4.f*(int(backing)+2*int(right)+4*int(leftLamp));
     if(s<route.length()-.0001f)return;
     if(leaving){
-        c.s=join;c.pose.flags=1+c.brake;
-        ++visit;owner=-1;phase=Phase::Free;merging=below=false;
+        c.s=r.join;c.pose.flags=1+c.brake;
+        ++visit;r={};
     }else{
         c.speed=0;phase=entering?Phase::Shift:Phase::Parked;
-        wait=entering?1.17f:9.f+float(c.id%5);
+        r.wait=entering?1.17f:13.f+float(c.id%5)*1.65f;
     }
 }
 bool Garage::obstructs(const World& w,V p)const{
     if(!w.live)return false;
     if(in.blocks(p)||out.blocks(p))return true;
-    if(controlled()<0)return false;
-    auto& c=w.fleet[owner];
-    return !c.hidden&&c.fromBody(p).len()<.30f;
+    for(auto& r:slots)if(r.controlled()){
+        const auto& c=w.fleet[r.owner];
+        if(!c.hidden&&c.fromBody(p).len()<.30f)return true;
+    }
+    return false;
 }
 void follow(World& w,float time,Layer layer,V p){
     auto& g=w.crowd->garage;
