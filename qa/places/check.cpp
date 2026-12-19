@@ -951,6 +951,8 @@ void surveyedBuildings(){
     // or navigable doors. Check the built crop and its actual wall normal.
     check(data.streetText>=497&&data.streetText+std::size(places::streetNames)==data.labels.size(),
           "street text displaced a directory cell");
+    constexpr int storeys[]={4,4,4,3,3,2,3};
+    static_assert(std::size(storeys)==std::size(places::streetNames));
     int named=0;
     for(int i=0;i<int(std::size(places::streetNames));++i){
         const auto& p=directoryPanels[data.streetText+i];
@@ -960,18 +962,19 @@ void surveyedBuildings(){
         ++named;
         V u=(p[1].flat()-p[0].flat()).unit(),v=-u.left();
         V mid=(p[1].flat()+p[0].flat())*.5f;
-        check((i==0||i==3?v.x:-v.x)>.8f,"alley facing");
+        check((i==5?v.z:i==0||i==3||i==4?v.x:-v.x)>.8f,"street text facing");
         check(p[2].y>p[0].y+.1f&&p[2].y-p[0].y<.7f,"alley crop height");
         int matched=0;
         for(auto f:inDistrict){
-            if(f->levels!=(i==3?3:4)||!f->name.empty())continue;
+            if(f->levels!=storeys[i]||!f->name.empty())continue;
             float base=0;
             for(auto q:f->pts)base+=world.ground(q);
             base/=f->pts.size();
             V a=f->pts.back();
             for(auto b:f->pts){
                 if((nearest(mid,a,b)-mid+v*.206f).len()<.002f){
-                    check(p[0].y>=base+2.59f&&p[2].y<=base+3.41f,"alley storey");
+                    float low=base+(i<5?2.59f:3.65f+3.35f*(storeys[i]-1)-1.46f);
+                    check(p[0].y>=low&&p[2].y<=low+.82f,"street text storey");
                     check(dot(p[0].flat()-a,u)>.09f&&dot(b-p[1].flat(),u)>.09f,"alley side margin");
                     ++matched;
                 }
@@ -980,7 +983,7 @@ void surveyedBuildings(){
         }
         check(matched==1,"alley sign detached from facade");
     }
-    std::cout<<"alley fascias "<<named<<'\n';
+    std::cout<<"street captions "<<named<<'\n';
     for(int label:expected){
         check(seen.count(label)==1,"missing directory row");
         const auto& p=directoryPanels[label];

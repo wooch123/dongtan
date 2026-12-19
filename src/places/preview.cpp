@@ -62,5 +62,19 @@ static void addPreviewBuildings(World& w){
 void prepareBuildings(World& w){
     if(!w.localBuildings)addPreviewBuildings(w);
     applySurvey(w);
+    if(!w.localBuildings)return;
+    // The literary museum is one two-storey building. Use the reviewed
+    // height only for a unique unlinked cultural building in G14.
+    Feature* museum=nullptr;
+    for(auto& f:w.data){
+        if(f.type!='B'||f.use!=21999||!f.name.empty()||f.pts.empty())continue;
+        V c{};
+        for(auto p:f.pts)c=c+p;
+        c=c*(1.f/f.pts.size());
+        if(c.x<100||c.x>=300||c.z<300||c.z>500)continue;
+        if(museum)return;
+        museum=&f;
+    }
+    if(museum&&museum->levels==1)museum->levels=2;
 }
 }
