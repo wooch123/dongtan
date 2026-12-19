@@ -75,7 +75,12 @@ static void showPlayWindow(HWND wnd,int how){
     BOOL disable=TRUE;
     bool reset=!previousPacing()&&
         SUCCEEDED(DwmSetWindowAttribute(wnd,DWMWA_TRANSITIONS_FORCEDISABLED,&disable,sizeof disable));
-    ShowWindow(wnd,how);
+    // A non-activating ShowWindow can still raise a test over other apps.
+    // Show and lower it in one operation, before the first visible frame.
+    if(how==SW_SHOWNOACTIVATE)
+        SetWindowPos(wnd,HWND_BOTTOM,0,0,0,0,
+                     SWP_SHOWWINDOW|SWP_NOACTIVATE|SWP_NOOWNERZORDER|SWP_NOMOVE|SWP_NOSIZE);
+    else ShowWindow(wnd,how);
     UpdateWindow(wnd);
     if(reset){
         disable=FALSE;

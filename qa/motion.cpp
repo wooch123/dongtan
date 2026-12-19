@@ -81,9 +81,7 @@ int main(int argc,char** argv){
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
     WNDCLASS wc{};wc.lpfnWndProc=DefWindowProcW;wc.hInstance=GetModuleHandleW(nullptr);wc.lpszClassName=L"DongtanRenderCheck";RegisterClass(&wc);
-    bool pinned=wcsstr(GetCommandLineW(),L"--test-strip")||wcsstr(GetCommandLineW(),L"--probe-window");
-    DWORD style=pinned?WS_EX_NOACTIVATE|WS_EX_TOPMOST:0;
-    auto wnd=CreateWindowEx(style,wc.lpszClassName,L"Dongtan checks",WS_OVERLAPPEDWINDOW,
+    auto wnd=CreateWindowEx(WS_EX_NOACTIVATE,wc.lpszClassName,L"Dongtan checks",WS_OVERLAPPEDWINDOW,
                             20,20,1230,768,nullptr,nullptr,wc.hInstance,nullptr);
     if(!wnd)return 1;
     app.window=wnd;
@@ -123,14 +121,15 @@ int main(int argc,char** argv){
     if((fixed&&rapid)||((fixed||rapid)&&!gate))return 2;
     bool parking=flag("--parking-play")||gate||south||startup||driver;
     if(flag("--probe-window")&&(!probeOptions.monitor||flag("--test-strip")))return 2;
-    if((probeOptions.monitor||pinned)&&(!parking||startup||play||flag("--hidden")))return 2;
+    if((probeOptions.monitor||flag("--test-strip")||flag("--probe-window"))&&
+       (!parking||startup||play||flag("--hidden")))return 2;
     if(exercise&&(!fromFirst||!memory||!estates||closeups||play||parking))return 2;
     if((driver&&(gate||south||startup))||(gate&&south)||(startup&&(south||gate)))return 2;
     int minutes=10;
     for(int i=1;i<argc;i++)if(std::string(argv[i]).starts_with("--minutes="))minutes=atoi(argv[i]+10);
     if(minutes<1||minutes>480)return 2;
     if(probeOptions.mapTest&&(!flag("--parking-play")||gate||south||startup||play||driver||
-       minutes!=1||!flag("--probe-window")||!probeOptions.monitor))return 2;
+       minutes!=1||(!flag("--hidden")&&!flag("--probe-window"))))return 2;
     if(probeOptions.forceLate&&(!gate||!fixed||minutes!=1||firstGate||flag("--fixed-60")||
         !flag("--probe-window")||play||flag("--parking-play")))return 2;
     if(firstGate)minutes=1;

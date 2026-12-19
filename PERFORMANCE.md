@@ -31,7 +31,8 @@ Start-Process -FilePath .\DongtanPlus.exe -ArgumentList '--diagnose','--compact-
 ```
 
 - `build\motion.exe --startup-gate --probe-window --output-probe`는 정문을 걸으며 첫 120장을 검사합니다. `Initial phase error`는 처음 측정한 목표와의 시차(ms)입니다. 검사마다 새 프로세스를 사용하고 `--phase7`과 `--phase8`을 번갈아 실행하세요. `python -B qa/display_report.py --require-startup <CSV 경로>`는 첫 120장의 번호가 모두 있는지 검사합니다. 첫 120장 중 연속한 두 장의 간격만 모아 `first_120`에 표시합니다. `short`는 12.5ms 미만, `long`은 20.8ms 이상, `over25`는 25ms 초과 횟수입니다.
-- `--test-strip`은 포커스를 가져오지 않는 작은 검사 창을 오른쪽 위에 표시합니다. 일반 표시 창으로 검사할 때는 이 옵션을 뺍니다. 다른 창에 가려져 표식 검사에 실패하면 `--test-strip` 대신 `--probe-window`를 `--output-probe`와 함께 사용하세요. 게임과 같은 창 크기를 유지하면서 검사 창만 오른쪽 위에 표시합니다. 검사 중에는 창을 움직이거나 가리지 마세요.
+- 모든 이동 검사 창은 포커스를 가져오지 않고 기존 창 뒤에 열립니다. `--test-strip`은 작은 창을, `--probe-window`는 게임 크기의 창을 오른쪽 위에 배치합니다. 두 옵션 모두 항상 위 표시를 사용하지 않습니다. 일반 게임 창의 시작 동작은 그대로입니다.
+- 다른 앱이 가린 부분에서는 바탕화면 표식을 읽을 수 없습니다. `obscured`와 누락된 번호를 확인하고, 표식이 보이지 않은 구간은 표시 간격 판정에서 제외하세요. 창 없이 주행과 충돌만 확인하려면 `build\motion.exe --gate-play --minutes=2 --hidden`을 사용합니다. 이때는 바탕화면 표시 간격을 측정하지 않습니다.
 - [DXGI 표시 통계](https://learn.microsoft.com/en-us/windows/win32/api/dxgi/ns-dxgi-dxgi_frame_statistics)의 `2=`는 표시 번호가 연속인 두 장의 차이가 모니터 갱신 두 번이었던 횟수입니다. 같은 번호를 다시 받은 횟수와 번호가 건너뛴 구간은 별도입니다. 일부 창에서는 통계가 오랫동안 갱신되지 않습니다.
 - `--output-probe`는 검사 때만 게임 화면에 48×1픽셀로 프레임 번호를 표시합니다. 별도 스레드가 [Windows 바탕화면 갱신 시각](https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_2/ns-dxgi1_2-dxgi_outdupl_frame_info)과 게임 창의 표식을 대조합니다. `logs/display-프로세스번호.csv`에 표식 번호, 시각, 초당 틱 수와 합쳐진 갱신 수만 저장합니다. 이미지 저장은 없습니다. 일반 플레이에서는 이 기능을 켜지 않습니다.
 - `Output consecutive`는 연속 번호 사이의 시간입니다. 12.5ms 미만, 12.5ms 이상 20.8ms 미만, 20.8ms 이상의 세 범위와 25ms 초과를 집계합니다. 창 가림이나 누락으로 연속 구간이 제출 수의 90% 미만이면 해당 검사를 실패로 처리합니다. 관측 자체가 GPU 작업을 추가하고 다른 창의 합성도 영향을 줍니다. 게임 처리 시간과 별도로 보며 물리 패널의 발광 시각까지 보증할 수 없습니다.
@@ -85,6 +86,7 @@ Start-Process -FilePath .\DongtanPlus.exe -ArgumentList '--diagnose','--compact-
 
 - 현재 지도와 HUD 크기에 맞춰 물, 건물, 도로와 지점 이름을 로딩 중에 그려 둡니다. M을 누르면 이 배경을 복사한 뒤 현재 위치와 방향, 출처를 원래 순서로 그립니다. 창 크기를 바꿀 때는 새 크기로 준비하고, 드래그 중에는 마지막 크기가 결정될 때까지 기다립니다. 준비 비용은 로그에 `MAP background ms=… bytes=…`로 기록합니다. 1728×972에서는 CPU 메모리를 약 6.41MiB 더 씁니다.
 - `build\motion.exe --parking-play --minutes=1 --probe-window --output-probe --map-onoff`로 지도 전환을 검사합니다. 180번째 입력부터 540프레임마다 M으로 열고 90프레임 후에 닫는 동작을 6번 실행합니다. `--redraw-map`을 추가하면 매번 전체 지도를 그립니다. 지도 전환 검사는 일반 주행과 분리합니다.
+- 다른 작업 중에는 `build\motion.exe --parking-play --minutes=1 --hidden --map-onoff`로 창을 열지 않고 게임 내부의 프레임 간격, 지도 전환 횟수와 지도에서의 정지 상태를 확인할 수 있습니다.
 - 연속 표식만 집계하면 지도를 처음 열 때 생기는 지연을 놓칠 수 있습니다. 누락 번호, 앞뒤에 관측된 두 표식의 전체 간격, 입력부터 제출까지 걸린 시간과 HUD 그리기 시간을 함께 확인합니다. 관측이 빠진 구간은 개별 프레임의 표시 시간으로 단정할 수 없습니다.
 
 ### 바탕화면 표시 간격과 DXGI 갱신 횟수 대조

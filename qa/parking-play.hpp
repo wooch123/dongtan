@@ -114,7 +114,9 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
         if(wcsstr(GetCommandLineW(),L"--test-strip"))width=min(width,1024);
         RECT r{0,0,width,width*9/16};
         AdjustWindowRect(&r,WS_OVERLAPPEDWINDOW,FALSE);
-        SetWindowPos(wnd,nullptr,20,20,r.right-r.left,r.bottom-r.top,SWP_NOACTIVATE|SWP_NOZORDER);
+        const bool right=wcsstr(GetCommandLineW(),L"--test-strip")||wcsstr(GetCommandLineW(),L"--probe-window");
+        SetWindowPos(wnd,nullptr,right?GetSystemMetrics(SM_CXSCREEN)-width-40:20,right?64:20,
+                     r.right-r.left,r.bottom-r.top,SWP_NOACTIVATE|SWP_NOZORDER);
         SetWindowTextW(wnd,driver?L"Dongtan Plus   /   Market visit   /   Walking test":
                            residential?L"Dongtan Plus   /   Estate gate   /   Walking test":
                            south?L"Dongtan Plus   /   South shops   /   Walking test":
@@ -142,10 +144,6 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     }
     app.prepareView();
     if(!hidden){
-        if(GetWindowLongPtr(wnd,GWL_EXSTYLE)&WS_EX_TOPMOST){
-            SetWindowPos(wnd,HWND_TOPMOST,GetSystemMetrics(SM_CXSCREEN)-app.gpu.width-40,64,0,0,
-                         SWP_NOACTIVATE|SWP_NOSIZE);
-        }
         showPlayWindow(wnd,SW_SHOWNOACTIVATE);
         if(monitor)QueryPerformanceCounter(&probe.shown);
     }

@@ -50,8 +50,8 @@ inline bool cornerPlay(HWND wnd){
     int crossings=0;
     p.pitch=.07f;app.gpu.silent=app.muted;
     app.prepareView();
-    ShowWindow(wnd,SW_SHOWNOACTIVATE);
-    if(!IsWindowVisible(wnd))ShowWindow(wnd,SW_SHOWNOACTIVATE);
+    showPlayWindow(wnd,SW_SHOWNOACTIVATE);
+    if(!IsWindowVisible(wnd))return false;
     std::cout<<"Corner walk, visible "<<width<<"x"<<width*9/16<<", 600 s, auto quality, muted\n";
     logbook.beginCase("Corner walk");
     Pacer cap;
