@@ -63,6 +63,7 @@ void fifty(World& w,Axis r){
         pen(.46f+.336f*cosf(a),1.32f*sinf(a),.46f+.336f*cosf(b),1.32f*sinf(b));
     }
 }
+}
 void hump(World& w,Axis r,float width){
     // Worn alternating diagonals clipped to the two edges of the pad.
     auto pos=[&](float x,float z){
@@ -76,6 +77,7 @@ void hump(World& w,Axis r,float width){
                {i%2?amber:ivory,RoadPaint});
     }
 }
+namespace {
 void busway(World& w){
     const auto& east=w.find(1367).pts;
     for(size_t i=1;i<east.size();i++){
@@ -227,10 +229,10 @@ void routes(World& w){
     for(int id:{1069,1345,1343,1312,1124,1018,1344})stripeRoad(w,id,false);
     // Lane markings at both ends of Changjo Bridge.
     for(float s:{-1.f,1.f})for(int j=0;j<3;j++)
-        fifty(w,{creative.at(s<0?62:9,-s*(1.69f+j*3.06f)),creative.u*s});
+        fifty(w,{creative.at(s<0?62.f:9.f,-s*(1.69f+j*3.06f)),creative.u*s});
     for(float s:{-1.f,1.f}){
         diamond(w,{center.at(36,-s*2.24f),center.u*s});
-        hump(w,{center.at(s<0?20:23,-s*4.05f),center.u*s},7.38f);
+        hump(w,{center.at(s<0?20.f:23.f,-s*4.05f),center.u*s},7.38f);
     }
     // Keep breaks at the three estate gates and at the pedestrian crossings.
     railing(w,{-468,9.89f},{-431,9.65f});
