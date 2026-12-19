@@ -21,8 +21,10 @@ inline Front layout(float bay,int shop,bool display,unsigned variant){
     return {left,right,centre,width,automatic?2.46f:2.59f,automatic};
 }
 
+// A fixed display centred on the glazing can replace the lower mullions.
+struct DisplayCase {float width=0,top=0;};
 void storefront(World&,const Front&,V q,V u,float floor,int shop,unsigned room,uint32_t trim,
-                bool poster,unsigned advert,bool canopy,bool arch);
+                bool poster,unsigned advert,bool canopy,bool arch,DisplayCase display={});
 void hangingSign(World&,V anchor,V u,float y,unsigned sign,bool tall);
 void arcade(World&,const Front&,V q,V u,float floor,int art,unsigned variant,bool stone);
 void roofPlant(World&,const Feature&,V centre,float top);
