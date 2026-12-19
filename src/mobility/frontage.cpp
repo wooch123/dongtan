@@ -2,7 +2,7 @@
 
 namespace village::mobility::frontage {
 namespace {
-struct Opening { int id,edge,curb; float fraction,width; Style style=Style::Lane; };
+struct Opening { int id,edge,curb; float fraction,width; Style style=Style::Lane; float beyond=0; };
 // Dongtan Munhwa Center-ro, looking from the road towards the shops.
 // Measure both portals separately to preserve their different setbacks.
 constexpr Opening observed[]={
@@ -24,7 +24,13 @@ constexpr Opening observed[]={
     {20,0,1597,.87f,3.6f},
     {1,4,1590,.5f,7.2f,Style::Paragon},
     {2,0,1586,.16f,6.2f,Style::Star},
-    {8,0,1586,.13f,5.8f,Style::Stay}
+    {8,0,1586,.13f,5.8f,Style::Stay},
+    // The Miraedo ramp runs between two buildings. Its axis is offset
+    // beyond the west end of the wall, not carved through a shop window.
+    {17,2,1596,1.f,3.4f,Style::Passage,2.05f},
+    {23,2,1596,.86f,3.f,Style::Lift},
+    {28,0,1597,.87f,3.5f},
+    {30,2,1596,.20f,6.4f,Style::Pharmacy}
 };
 // Low modular black-and-yellow threshold, across the driveway only.
 // The public road and the pedestrian strip remain at grade.
@@ -58,8 +64,18 @@ vector<Drive> locate(const World& w){
         if(!building||!curb||s.edge>=int(building->pts.size()))continue;
         auto& wall=building->pts;
         V a=s.edge?wall[s.edge-1]:wall.back(),b=wall[s.edge];
-        V p=a+(b-a)*s.fraction,u=(b-a).unit(),out=-u.left();
+        V u=(b-a).unit(),out=-u.left();
+        V p=a+(b-a)*s.fraction+u*s.beyond;
         float lo=dot(a-p,u),hi=dot(b-p,u);
+        if(s.style==Style::Passage){
+            auto other=feature(w,'B',23);
+            if(!other||other->pts.size()<3||s.beyond<s.width*.5f)continue;
+            // Find the opposite wall on the far side of the gap. The
+            // adjacent shop starts farther back from the street.
+            float farSide=dot(other->pts[1]-p,u);
+            if(farSide<s.width*.5f||farSide>3.2f)continue;
+            hi=farSide;
+        }
         if(min(-lo,hi)<s.width*.5f)continue;
         Drive d{s.id,p,u,out,.5f*s.width,24,lo,hi,s.style,{}};
         if(s.style==Style::Blue)lo=blueSide-4.6f;
@@ -224,12 +240,12 @@ void blueCrossings(World& w,const Drive& d){
         }
     }
 }
-// Three side-by-side details share a curb setback but not the crossing.
+void paymentIsland(World&,const Drive&,bool);
+// The two hotel driveways have different crossing widths.
 // The Paragon zebra already lies on the carriageway at the Anycall bend.
 void centerApproach(World& w,const Drive& d){
     const bool inset=d.style==Style::Paragon;
     const bool star=d.style==Style::Star;
-    auto at=[&](float x,float z){return d.door+d.u*x+d.out*z;};
     if(!inset){
         const int count=star?7:8;
         float spacing=(d.half*2-.18f)/count;
@@ -248,8 +264,13 @@ void centerApproach(World& w,const Drive& d){
         }
     }
     if(!inset&&!star)return;
-    // Narrow payment island. Both booms are set behind the wall plane,
-    // inside the closed garage. Keep the two public approaches walkable.
+    paymentIsland(w,d,inset);
+}
+void paymentIsland(World& w,const Drive& d,bool inset){
+    auto at=[&](float x,float z){return d.door+d.u*x+d.out*z;};
+    const bool pharmacy=d.style==Style::Pharmacy;
+    // Keep booms behind the wall plane and leave the footway in front
+    // of the payment island clear. Only OUT has a boom at the pharmacy.
     auto block=[&](float x,float z,float width,float depth,float y,float h,Paint m){
         V p=at(x,z);
         w.select(p,1);
@@ -258,13 +279,14 @@ void centerApproach(World& w,const Drive& d){
     Paint yellow(0xd49a2e,CarPaint),steel(0x45474b,Steel);
     block(0,1.44f,.48f,2.36f,.01f,.16f,yellow);
     block(0,1.44f,.41f,2.30f,.17f,.046f,{0xbeb29a,Granite});
-    block(0,1.61f,.37f,.51f,.21f,1.04f,steel);
-    block(0,1.88f,.33f,.042f,.25f,.96f,{0xa9ada9,Metal});
+    block(0,1.61f,.37f,.51f,.21f,1.04f,pharmacy?yellow:steel);
+    block(0,1.88f,.33f,.042f,.25f,.96f,pharmacy?yellow:Paint(0xa9ada9,Metal));
     block(0,1.91f,.26f,.024f,.91f,.21f,{0x161a1d,Glass});
     block(0,1.93f,.055f,.018f,.78f,.038f,{0x3fb688});
     block(0,1.61f,.43f,.6f,1.25f,.068f,steel);
     w.block(at(0,.50f),at(0,2.38f),.24f);
     for(float s:{-1.f,1.f}){
+        if(pharmacy&&s>0)continue;
         block(s*.18f,-.29f,.27f,.34f,0,1.02f,steel);
         float section=(d.half-.49f)/8;
         for(int i=0;i<8;i++){
@@ -289,6 +311,46 @@ void centerApproach(World& w,const Drive& d){
             paint(x,3.68f+s*.69f,x,tip,.148f);
             for(float h:{-.33f,.33f})paint(x,tip,x+h,tip+s*.44f,.132f);
         }
+    }
+}
+// Distinguish the gated slot between buildings from the flush parking
+// lift in the next shopfront. Keep both passages level at the footway.
+void westApron(World& w,const Drive& d){
+    auto at=[&](float x,float z){return d.door+d.u*x+d.out*z;};
+    auto panel=[&](float x0,float x1,float z0,float z1,float h,Paint material){
+        auto pt=[&](float x,float z){V p=at(x,z);return P{p,w.ground(p)+h};};
+        w.select(at(x0,z0),1);
+        w.quad(pt(x0,z0),pt(x1,z0),pt(x1,z1),pt(x0,z1),material,x1-x0,z1-z0,x0,z0);
+    };
+    if(d.style==Style::Passage){
+        for(int i=-8;i<6;i++){
+            float z=i*.72f;
+            for(int j=-2;j<2;j++)
+                panel(j*.84f,(j+1)*.84f,z,z+.72f,.022f,{0x959392,Granite});
+        }
+        panel(-1.65f,1.65f,-.62f,-.46f,.03f,{0x433f3c,Grate});
+        V lid=at(.04f,2.24f);
+        float y=w.ground(lid);
+        w.select(lid,1);
+        w.pole({lid,y-.026f},{lid,y+.036f},.34f,{0x534f49,Metal},18);
+        w.pole({lid,y+.036f},{lid,y+.041f},.301f,{0x444341,Cover},18);
+        return;
+    }
+    if(d.style!=Style::Lift)return;
+    // A round light plate in a brick forecourt, directly in front of
+    // the rolling shutter. The image does not establish its operation.
+    for(int i=0;i<9;i++)for(int j=-3;j<3;j++){
+        float a=i*.71f+.08f;
+        panel(j*.87f,(j+1)*.87f,a,a+.71f,.023f,{0x846a60,BrickGrey});
+    }
+    w.select(at(0,2.79f),1);
+    for(int j=0;j<36;j++){
+        auto pt=[&](float t,float r){
+            V offset=dir(2*pi*t/36)*r,p=at(offset.x,2.79f+offset.z);
+            return P{p,w.ground(p)+.035f};
+        };
+        w.tri(pt(0,0),pt(float(j),2.03f),pt(j+1.f,2.03f),{0xacaaa6,Granite});
+        w.quad(pt(float(j),2.03f),pt(float(j),2.10f),pt(j+1.f,2.10f),pt(j+1.f,2.03f),{0x504e4a,Steel});
     }
 }
 void alleyCrossing(World& w,const Drive& d){
@@ -331,8 +393,12 @@ void pave(World& w,const vector<Drive>& sites){
     for(auto& d:sites){
         if(d.style==Style::Anycall)alleyCrossing(w,d);
         if(d.style==Style::Blue)blueCrossings(w,d);
-        bool centre=d.style==Style::Star||d.style==Style::Stay||d.style==Style::Paragon;
+        const bool lane=d.style==Style::Lane||d.style==Style::Passage||
+                        d.style==Style::Lift||d.style==Style::Pharmacy;
+        const bool centre=d.style==Style::Star||d.style==Style::Stay||d.style==Style::Paragon;
         if(centre)centerApproach(w,d);
+        if(d.style==Style::Pharmacy)paymentIsland(w,d,false);
+        if(d.style==Style::Passage||d.style==Style::Lift)westApron(w,d);
         // Grey roadside setts, a broad muted brick walking strip and
         // the forecourt beyond. Sweep parallel to the kerb, not the wall.
         auto panel=[&](float l,float r,float outer,float inner,Paint mat,float y){
@@ -386,7 +452,7 @@ void pave(World& w,const vector<Drive>& sites){
                 panel(l,r,.43f,1.31f,{0xafa398,BrickGrey},.014f);
                 continue;
             }
-            if(d.style==Style::Lane){
+            if(lane){
                 // Narrow shopfront, without the boulevard cycle strip.
                 panel(l,r,.103f,.37f,{0x918981,Granite},.014f);
                 panel(l,r,.37f,1.38f,{0xb4a695,BrickGrey},.014f);
@@ -414,7 +480,7 @@ void pave(World& w,const vector<Drive>& sites){
             w.select(d.at(0,d.depth*a),1);
             for(int j=-5;j<5;j++){
                 float l=.2f*j,r=l+.2f;
-                uint32_t color=centre?0x706f70:(d.style==Style::Icon||d.style==Style::Anycall||d.style==Style::Blue)?0x676768:d.id==41?0x926e64:d.id==47?0x655853:
+                uint32_t color=d.style==Style::Lift?0x846a60:centre?0x706f70:(d.style==Style::Icon||d.style==Style::Anycall||d.style==Style::Blue)?0x676768:d.id==41?0x926e64:d.id==47?0x655853:
                                d.id==20?0xaa7460:d.id==12?0x806b60:d.id==6?0x96938c:
                                d.style!=Style::Avenue?0xb8ac9e:0xab8b78;
                 w.quad(pt(a,l,.017f),pt(a,r,.017f),pt(b,r,.017f),pt(b,l,.017f),
@@ -436,7 +502,7 @@ void pave(World& w,const vector<Drive>& sites){
             w.pole({lid,y-.03f},{lid,y+.024f},.352f,{0x46403f,Metal},16);
             w.pole({lid,y+.024f},{lid,y+.028f},.302f,{0x594f47,Grate},16);
         }
-        if(d.style==Style::Lane){
+        if(lane){
             // Broken yellow paint on the carriageway, outside the granite.
             for(float x=-d.half+.1f;x<d.half;x+=1.45f)
                 w.marking(d.at(x,-.32f),d.at(min(d.half,x+.82f),-.32f),.118f,0xe7b440);

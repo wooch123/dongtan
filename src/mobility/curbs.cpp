@@ -17,7 +17,8 @@ void curbs(World& w){
         float length=(b-a).len();
         bool central=nearest({},a,b).len()<250;
         bool passage=market.active&&(f.id==1596||f.id==1597)
-            &&(nearest(market.walk().r.p,a,b)-market.walk().r.p).len()<6;
+            &&((nearest(market.walk().r.p,a,b)-market.walk().r.p).len()<6||
+               (nearest(market.exit().r.p,a,b)-market.exit().r.p).len()<6);
         bool portals=passage||std::any_of(drives.begin(),drives.end(),[&](const auto& d){
             if(d.style==frontage::Style::Blue){
                 V q=d.at(frontage::blueSide,0);

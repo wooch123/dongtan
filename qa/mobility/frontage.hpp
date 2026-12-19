@@ -6,7 +6,7 @@
 namespace village::mobility::frontage {
 inline bool inspect(const World& w,bool vehicle){
     auto drives=locate(w);
-    bool ok=int(drives.size())==(w.localBuildings?18:0);
+    bool ok=int(drives.size())==(w.localBuildings?22:0);
     market::Lane lane(w);
     if(lane.active){
         auto zebra=lane.walk();
@@ -17,7 +17,17 @@ inline bool inspect(const World& w,bool vehicle){
         };
         for(auto& [id,mesh]:w.batches)
             if(mesh.parked&&lane.blocks(mesh.center,2.43f))fail("parked on crossing",mesh.center);
+        auto end=lane.exit();
         for(float s:{1.f,-1.f}){
+            for(float x:{-1.26f,0.f,1.26f}){
+                V p=end.r.at(x,s*5.45f);
+                if(lane.lip(end.r.at(x,s*end.half))>.009f)fail("west lip",p);
+                for(int n=1;n<=109;n++){
+                    V q=end.r.at(x,s*(5.45f-n*.10f));
+                    if(!w.validSpawn(q)||(w.step(p,q-p)-q).len()>.003f)fail("west walk",q);
+                    p=q;
+                }
+            }
             for(float x:{-1.45f,0.f,1.45f}){
                 V lip=zebra.r.at(x,s*zebra.half);
                 if(lane.lip(lip)>.009f)fail("kerb",lip);
@@ -70,7 +80,16 @@ inline bool inspect(const World& w,bool vehicle){
                 }
             }
         }
-        if(vehicle&&(d.style==Style::Paragon||d.style==Style::Star)){
+        if(d.style==Style::Passage){
+            for(float x:{-1.08f,0.f,1.08f}){
+                V p=d.door+d.u*x+d.out*2.f;
+                for(int j=0;j<48;j++){
+                    V q=p-d.out*.08f;
+                    walk(p,q);p=q;
+                }
+            }
+        }
+        if(vehicle&&(d.style==Style::Paragon||d.style==Style::Star||d.style==Style::Pharmacy)){
             if(w.clear(d.door+d.out*1.65f,.09f))++failed;
             for(float s:{-1.f,1.f})
                 for(float z=1.18f;z<d.depth+.9f;z+=.12f){
