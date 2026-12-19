@@ -95,6 +95,42 @@ void bollard(World& w,float x,float z){
     w.box(p,east,.12f,.12f,y+.82f,.01f,steel);
     w.block(p,p,.085f);
 }
+// Follow the public pedestrian link from the dropped curb towards Nojak-ro.
+// Keep the path through the posts open, then split around both tree beds.
+void eastPassage(World& w){
+    if(!w.localBuildings)return;
+    auto path=passage(w);
+    for(float z:{-2.76f,-.92f,.92f,2.76f})bollard(w,20.68f,walk+z);
+    int count=int(path.length/.67f);
+    float pitch=path.length/count;
+    for(int i=0;i<count;i++){
+        w.select(path.at(i*pitch,0),1);
+        for(int j=-5;j<5;j++){
+            auto corner=[&](int dx,int dz){
+                V p=path.at((i+dx)*pitch-.011f*dx,(j+dz)*.612f-.009f*dz);
+                return P{p,w.ground(p)+.017f};
+            };
+            uint32_t color=i%9==0?0xd2cfc8u:(i%9==1?0x999a9bu:((i+j*3)%4?0xb5b5b4u:0xb0afadu));
+            w.quad(corner(0,0),corner(1,0),corner(1,1),corner(0,1),{color,Granite},pitch,.612f);
+        }
+    }
+    auto saved=w.rng;
+    V u=path.u,v=u.left();
+    for(float x:trees){
+        V center=path.at(x,0);
+        w.select(center,1);
+        for(float s:{-1.f,1.f}){
+            V p=center+v*(s*.88f),q=center+u*(s*1.13f);
+            w.box(p,u,2.36f,.118f,w.ground(p)-.034f,.158f,{0x8e8d85,Granite});
+            w.box(q,v,1.64f,.118f,w.ground(q)-.034f,.158f,{0x8e8d85,Granite});
+            w.landscaping(p-v*(s*.23f)-u*.85f,p-v*(s*.23f)+u*.85f,.2f,.37f,false);
+        }
+        w.box(center,u,2.16f,1.64f,w.ground(center)-.038f,.115f,{0x655744,Stone});
+        w.tree(center,5.46f,false);
+        w.block(center-u*.34f,center+u*.34f,.92f);
+    }
+    w.rng=saved;
+}
 void stripes(World& w,float x0,float x1){
     for(float x=x0+.45f;x<x1-.15f;x+=.83f)
         w.marking(at(x,walk-1.52f),at(x,walk+1.52f),.405f,0xe3e0d5);
@@ -162,6 +198,7 @@ void walks(World& w){
 void furnish(World& w){
     bays(w);
     walks(w);
+    eastPassage(w);
     control(w);
     // Short paired dashes leave the junction and the footway unobstructed.
     for(float x:{-1.74f,1.74f}){

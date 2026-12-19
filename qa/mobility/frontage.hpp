@@ -5,7 +5,7 @@
 namespace village::mobility::frontage {
 inline bool inspect(const World& w,bool vehicle){
     auto drives=locate(w);
-    bool ok=int(drives.size())==(w.localBuildings?7:0);
+    bool ok=int(drives.size())==(w.localBuildings?8:0);
     for(auto& d:drives){
         int failed=0,obstacles=0;
         for(auto& [id,mesh]:w.batches)
@@ -37,7 +37,9 @@ inline bool inspect(const World& w,bool vehicle){
             }
         }
         std::cout<<"Frontage "<<d.id<<" drop "<<highest*1000<<" mm return "<<lowest*1000
-                 <<" mm, walk/edge errors "<<failed<<" driveway obstructions "<<obstacles<<"\n";
+                 <<" mm, walk/edge errors "<<failed;
+        if(vehicle)std::cout<<" driveway obstructions "<<obstacles;
+        std::cout<<"\n";
         ok&=highest<.009f&&lowest>.12f&&!failed&&!obstacles;
     }
     return ok;
