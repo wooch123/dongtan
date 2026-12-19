@@ -107,7 +107,7 @@ void sidewalk(World& w,const Street& street,int arm,float side){
         band(.34f,1.31f,{0x827f7d,BrickGrey},.013f);
         band(1.31f,2.69f,{0xaaa59d,BrickGrey},.013f);
         band(2.69f,back,{0xb2aea3,Granite},.013f);
-        bool guide=true;
+        bool guide=arm!=3||side>0||m<27.71f;
         if(arm==0&&side>0&&fabsf(m-street.hotel)<2.06f)guide=false;
         for(auto c:zebras)if(c.arm==arm&&fabsf(m-c.station)<c.half+.32f)guide=false;
         if(arm==0&&side<0&&s<8.68f){

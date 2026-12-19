@@ -8,6 +8,7 @@
 #include "hanbit.hpp"
 #include "hanbitlot.hpp"
 #include "hanbitarch.hpp"
+#include "platinum.hpp"
 
 namespace village::mobility::frontage {
 inline bool inspect(const World& w,bool vehicle){
@@ -19,6 +20,7 @@ inline bool inspect(const World& w,bool vehicle){
     ok&=hanbit::inspect(w);
     ok&=hanbitlot::inspect(w);
     ok&=hanbitarch::inspect(w);
+    ok&=platinum::inspect(w);
     market::Lane lane(w);
     if(lane.active){
         auto zebra=lane.walk();

@@ -8,6 +8,7 @@
 #include "northshops.hpp"
 #include "hanbitlot.hpp"
 #include "hanbitarch.hpp"
+#include "platinum.hpp"
 #include "daeun.hpp"
 #include "district.hpp"
 namespace village {
@@ -34,6 +35,7 @@ void World::roads(){
     mobility::northshops::fit(*this);
     mobility::hanbitlot::fit(*this);
     mobility::hanbitarch::fit(*this);
+    mobility::platinum::pave(*this);
     mobility::curbs(*this);
     auto aprons=mobility::frontage::locate(*this);
     mobility::boulevard::Row shops(*this);

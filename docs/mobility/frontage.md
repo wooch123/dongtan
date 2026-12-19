@@ -156,3 +156,11 @@
 - [진입부 정면](https://map.naver.com/p?p=MhR1sCUQEigwER1XkPP41Q,-63,-7,62,Float)과 [차단기 앞](https://map.naver.com/p?p=MhR1sCUQEigwER1XkPP41Q,-70,-2,36,Float)에서 중앙의 검정 안내판, 정산기, 탄력봉 세 개, 황색과 검정의 경계, 양쪽 차단기 위치 차이를 확인했다. 황색 차단기 안내판의 ‘신용카드 결제전용 주차장’도 반영했다. 금속 아치 안에 작은 녹색 지붕이 두 갈래로 나뉜다.
 - [수성프라자 방향 모서리](https://map.naver.com/p?p=yOyVmffr_akrTAvVNXx6zQ,-21,-6,52,Float), [건너편 모서리](https://map.naver.com/p?p=1etJML-cGkrxd_CDocLUzA,-93,-8,63,Float)와 [북쪽 상가 보도](https://map.naver.com/p?p=PAV13GqjeSVVFuthCbtKCg,-88,-6,72,Float)에서 보도 경계와 난간이 이어지는 방향을 비교했다. 차도 끝에 남던 원형 연석을 열고 건물 쪽 기존 지붕까지 왕복 차로를 연장했다. 양쪽 보행로에 회색과 적갈색이 섞인 포장을 잇고 북쪽에 낮은 차량 진입 방지대를 두었다.
 - 원본 건물 외곽과 골목 중심선을 기준으로 했다. 원본의 낮은 해상도 지형에서 북쪽 지붕이 보도 가까이 내려와 주차장 바닥의 경사를 완화했다. 연결부의 41개 위치에서 지면부터 지붕 곡면까지 모형의 거리를 검사한다. 아치 높이, 난간 간격, 차단기 위치와 포장 모듈 크기는 사진 비례로 추정했다. 이 시설의 차단기는 닫힌 상태로 고정한다. 아래층 경사로와 요금 정산은 이곳에서 재현하지 않았다. 동시 차량 동작은 남광장 지하에서 따로 검사한다.
+
+## 동탄지성로 2 동탄플래티넘 주거동
+
+[KB 단지 정보](https://kbland.kr/se/c/16068)와 거리뷰에서 보이는 쌍용플래티넘 표기를 대조했다. 원본 지도에서 이 건물은 주거동으로 분류된다. 동쪽 호텔 구획과 구분했다. 아래는 주거동을 받치는 구조체와 보행·차량 접근부다. 내부 상업시설 점포별 간판 배치와 호수 조사는 별도다.
+
+- 2026년 6월 네이버 거리뷰 [북쪽 꺾이는 지점](https://map.naver.com/p?p=Jdjou_CROoa_X1Lm-n6eRA,164,6,82,Float), [주차장 정면](https://map.naver.com/p?p=LJZ3llQkxD1oqh5uNyQlDw,-156,-5,59,Float), [길 건너](https://map.naver.com/p?p=Wb9K2-tQMhyQyDkd6G9N0g,-132,15,79,Float)에서 검은 기둥 사이 차량 출입구와 안쪽 중앙 분리대, 양쪽 차단기, 입구의 요금 안내판과 탄력봉, 굽은 노란 경계를 확인했다. 북쪽의 자동 배치 보행 출입문을 걷어냈다. 안쪽은 주거 건물 경계에서 이동이 멈춘다.
+- [서쪽 보행 입구](https://map.naver.com/p?p=98cvLxreqgRDow2K4ICVVQ,113,-7,80,Float)에는 계단, 손잡이를 갖춘 옆 경사로와 유리문이 보인다. [8월 남쪽 보행 입구](https://map.naver.com/p?p=SWNRHnZtBYDD-mFdZAXFyQ,18,19,78,Float)는 어두운 벽 안쪽으로 들어간다. 두 입구 위에 PLATINUM 글자가 있다. 보행 통로와 자동차 진입로를 분리했다.
+- [남서쪽](https://map.naver.com/p?p=EJUKRO5v8KxGo23ebZ56Ww,57,23,80,Float)에는 모서리를 자른 벽, [남동쪽](https://map.naver.com/p?p=nUAau-YPEuNY5LlXzYBL8A,-41,21,75,Float)과 [동쪽](https://map.naver.com/p?p=DKJVnkN3axiBLgjLvYYNGA,-87,20,80,Float)에는 둥근 벽과 띠창이 있다. 타워와 도로 사이 빈 땅에 하부 구조와 포장, 보행 통로, 난간을 배치했다. 현장 사진과 원본 지도에서 보이는 도로 폭을 기준으로 경사로 길이, 개구 폭, 모서리 반경을 추정했다. 실측도와 지하 내부는 확인하지 못했다.
