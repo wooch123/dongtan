@@ -141,7 +141,41 @@ bool clearView(const places::Door& door,float height){
     }
     return true;
 }
+// Match precisely the closed separator in the three paired portals. A
+// point can touch multiple barriers. World::clear returning false alone
+// cannot tell us whether a second obstacle is hidden inside that island.
+bool onlyPayIsland(const vector<Barrier>& barriers,places::Reveal form,V p,V v,V q){
+    using places::Reveal;
+    if(form!=Reveal::Paragon&&form!=Reveal::Star&&form!=Reveal::HOne)return false;
+    const V nearEnd=p+v*.50f,farEnd=p+v*2.38f;
+    bool found=false;
+    for(const auto& b:barriers){
+        if((q-nearest(q,b.a,b.b)).len()>=.09f+b.r)continue;
+        if(found||fabsf(b.r-.24f)>.001f)return false;
+        auto matches=[&](V a,V z){return (a-nearEnd).len()<=.001f&&(z-farEnd).len()<=.001f;};
+        if(!matches(b.a,b.b)&&!matches(b.b,b.a))return false;
+        found=true;
+    }
+    return found;
+}
+
+void payIslandCheck(){
+    using places::Reveal;
+    const V p={1,2},v={.6f,.8f},q=p+v*1.54f;
+    const Barrier island{p+v*.50f,p+v*2.38f,.24f},post{q,q,.05f};
+    for(auto form:{Reveal::Paragon,Reveal::Star,Reveal::HOne}){
+        auto sole=[&](vector<Barrier> b){return onlyPayIsland(b,form,p,v,q);};
+        check(sole({island,{p,p,.05f}}),"exact island with remote post");
+        check(!sole({island,post})&&!sole({post,island})&&!sole({island,island}),"overlapping island obstacles");
+        check(!sole({{island.a,island.b,.242f}})&&!sole({{island.a+v*.002f,island.b,.24f}})&&
+              !sole({{island.a,island.b-v*.002f,.24f}}),"island tolerance");
+        check(!sole({post})&&!sole({}),"missing island");
+    }
+    check(!onlyPayIsland({island},Reveal::Stay,p,v,q),"unrelated portal island");
+}
+
 void portalCheck(){
+    payIslandCheck();
     using namespace places;
     int mouths=0,reveals=0;
     for(auto& f:world.data)if(f.type=='B'&&record(f)){
@@ -183,8 +217,10 @@ void portalCheck(){
             }
             int blocked=0;
             for(float x=.16f-m.width*.5f;x<m.width*.5f-.1f;x+=.12f)
-                for(float d=1.1f;d<m.approach;d+=.12f)
-                    if(!world.clear(p+u*x+v*d,.09f))++blocked;
+                for(float d=1.1f;d<m.approach;d+=.12f){
+                    V q=p+u*x+v*d;
+                    if(!world.clear(q,.09f)&&!onlyPayIsland(world.barriers,m.form,p,v,q))++blocked;
+                }
             std::cout<<f.name<<" approach obstructions "<<blocked<<'\n';
             check(!blocked,"blocked storefront approach");
         }
