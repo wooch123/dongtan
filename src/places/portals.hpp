@@ -6,7 +6,7 @@ namespace village::places {
 // Keep these features off stand-in buildings, even those of the same size.
 enum class Reveal { None, Asia, Jeil, Valley, Centre, Ginseng, WorldPlaza, Dream, Bella, Icon, Jo, Blue,
                     Tarae, Prime, Gwangjang, Wonyoung, Paragon, Star, Stay, Mirae, Hansol, EnterPrime, HOne,
-                    Spes, STown, HyperExit, HyperEntry, GWell, CentralCity, Triumph };
+                    Spes, STown, HyperExit, HyperEntry, GWell, CentralCity, Triumph, Bandal };
 // Text observed above or inside the parking reveals. These are neither
 // registry names nor tenant locations. Append without renumbering.
 enum PortalText { CentreTitle=legacyLabels, RedPanel, Basement, DreamTitle,
@@ -41,6 +41,9 @@ struct Mouth {
 
 inline Mouth mouth(const World& w,const Feature& f,V u,float span){
     if(!w.localBuildings||f.type!='B'||!record(f))return {};
+    // The hotel drive is recessed behind the two short return walls.
+    if(f.id==25&&f.name=="104-8"&&u.x>.98f&&span>5.1f&&span<5.5f)
+        return {Reveal::Bandal,.50f,4.20f,8.3f,0,1,3.14f,0x405949};
     // Triumph has two existing passages in the first eastern bay. Width
     // spans the pair including the centre pier. Keep garageFront in charge.
     if(f.name=="93-7"&&u.z>.94f&&int(span/6.5f)==4)

@@ -9,6 +9,7 @@ namespace village::places {
 inline bool alleyBay(const World& w,const Feature& f,V u,float span,int j,int n){
     if(!w.localBuildings||!record(f))return false;
     if(mobility::whitearch::sideWall(w,f,u,span))return true;
+    if(f.id==25&&f.name=="104-8"&&fabsf(u.z)>.96f&&span>3.55f&&span<4.41f)return true;
     return (f.name=="104-3"&&u.z<-.94f&&span>29&&span<31&&j<2)||
            (f.name=="104-2"&&u.z>.94f&&span>26&&span<28&&j+2>=n);
 }

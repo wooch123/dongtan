@@ -136,6 +136,7 @@ struct PlantingClearance {
 void World::landscaping(V a,V b,float spacing,float height,bool hedge){
     const PlantingClearance clearance(*this);
     const mobility::mallramp::Mouth mall(*this);
+    const places::DriveStrip bandal(*this,25,places::Reveal::Bandal);
     V u=(b-a).unit();
     for(float s=0;s<(b-a).len();s+=spacing){
         V p=a+u*s;
@@ -171,6 +172,12 @@ void World::landscaping(V a,V b,float spacing,float height,bool hedge){
                     }
                 }
                 if(nearStop(p))continue;
+            }
+            if(bandal.covers(p,1.04f)){
+                V q=p+bandal.u*2.634f;
+                if(!nearStop(q)&&!clearance.reserved(q)&&!bandal.covers(q,1.04f)&&
+                   pixel(q).path&&!pixel(q).asphalt&&clear(q,1.11f))p=q;
+                else{rng.discard(2);continue;}
             }
             if(clearance.northDrive(p)){
                 // Stay on the same pavement. Move away from the closest
