@@ -1,6 +1,7 @@
 #include "autos.hpp"
 #include "crowd.hpp"
 #include "streets.hpp"
+#include "culture.hpp"
 
 namespace village {
 V Lane::point(float s)const{
@@ -91,6 +92,7 @@ void World::motorPool(){
     for(float sign:{1.f,-1.f}){
         auto p=middle;
         for(auto& v:p)v.x+=sign*(v.z>180?1.65f:2.12f);
+        if(localBuildings)mobility::culture::Street(*this).lanes(p,sign);
         if(sign<0)std::reverse(p.begin(),p.end());
         road(p,false,{{-9,sign<0?23.79f:-6.76f}},7.61f,97,{-10,sign<0?41.f:-23.f});
         p=west;for(auto& v:p)v.x+=sign*4.71f;

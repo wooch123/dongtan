@@ -2,11 +2,13 @@
 #include "../../src/mobility/frontage.hpp"
 #include "../../src/mobility/market.hpp"
 #include <iostream>
+#include "culture.hpp"
 
 namespace village::mobility::frontage {
 inline bool inspect(const World& w,bool vehicle){
     auto drives=locate(w);
     bool ok=int(drives.size())==(w.localBuildings?29:0);
+    ok&=culture::inspect(w);
     market::Lane lane(w);
     if(lane.active){
         auto zebra=lane.walk();
