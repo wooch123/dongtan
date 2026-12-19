@@ -5,6 +5,43 @@ namespace village {
 namespace {
 constexpr Paint basalt(0x575953,Granite),trim(0x363e41,Steel),limestone(0xc6c0b4,Granite),
                 copper(0x947459,Steel),glazing(0x384950,Glass);
+// Four tall residential towers above the west shopping district. The
+// rectangular roof is suspended inside an open, pointed steel frame.
+void roofFrame(World& w,V p,float top){
+    constexpr Paint white{0xe3e9ec,Plain},silver{0xb1bcc4,Steel},under{0x657788,Steel};
+    V u=V{.955f,.297f}.unit(),v=u.left();
+    w.box(p,u,15.2f,14.1f,top,6.95f,{0x8da0a8,Cladding});
+    for(float s:{-1.f,1.f}){
+        w.box(p+v*(s*7.f),u,15.5f,.37f,top+1,4.82f,under);
+        for(int i=-4;i<=4;i++)
+            w.box(p+v*(s*7.2f)+u*(i*1.72f),u,.34f,.48f,top+.92f,5.02f,silver);
+    }
+    w.box(p,u,22.6f,22.6f,top+6.9f,.96f,under);
+    w.box(p,u,23.15f,23.15f,top+7.82f,.31f,white);
+    w.box(p,u,22.5f,22.5f,top+8.13f,.12f,{0x929e9d,Plain});
+    for(float s:{-1.f,1.f}){
+        w.box(p+u*(1.43f*s),v,5.45f,.74f,top+8.25f,.039f,white);
+        w.box(p+v*(s*11.43f),u,22.96f,.31f,top+8.11f,.32f,silver);
+        w.box(p+u*(s*11.43f),v,22.96f,.31f,top+8.11f,.32f,silver);
+    }
+    w.box(p,u,2.96f,.74f,top+8.25f,.039f,white);
+    for(int i=0;i<32;i++)
+        w.pole({p+dir(i*pi/16)*6.11f,top+8.27f},{p+dir((i+1)*pi/16)*6.11f,top+8.27f},.184f,white,5);
+    for(int k=0;k<4;k++){
+        V a=u,b=v;
+        auto arch=[&](float t,float h){
+            return P{p+a*(t*16.4f)+b*(13.9f+2.5f*t*t),top+5+h-6.9f*t*t};
+        };
+        for(int i=-8;i<8;i++){
+            float t=i*.125f,j=t+.125f;
+            w.pole(arch(t,11.2f),arch(j,11.2f),.57f,white,7);
+            w.pole(arch(t,9.17f),arch(j,9.17f),.33f,silver,6);
+            w.pole(arch(t,i%2?9.17f:11.2f),arch(j,i%2?11.2f:9.17f),.179f,white,5);
+            if(i%4==0)w.pole(arch(t,9.17f),{p+a*t*10.4f+b*10.46f,top+.1f},.58f,silver,6);
+        }
+        u=b;v=-a;
+    }
+}
 uint32_t accent(int id){
     constexpr uint32_t blends[]={0x657578,0x757269,0x866958,0x506974};
     return blends[(id/4)%4];
@@ -143,7 +180,15 @@ void World::apartment(const Feature& f){
         if(floors>1)wallSkin(id,p,u,w,top-y-first,y+first,floors-1,Tower,color);
         if(w>3){
             box(p,u,w,.31f,top-.28f,.66f,{0x9c9f9c,Steel});
-            if(meta)box(p,u,w,.46f,top-8,.43f,{0xf3f4ea,Steel});
+            if(meta){
+                for(int j=0;j<3;j++)box(p,u,w,1.5f,top-8-j*2.91f,.5f,{0xeaf0ef,Plain});
+                if(w>7.f){
+                    for(float sign:{-1.f,1.f}){
+                        V rib=p+u*(sign*(w*.5f-1.1f))+v*.43f;
+                        box(rib,u,.96f,1.02f,y+first,top-y-first,{0xe6edee,Plain});
+                    }
+                }
+            }
             if(floors>12)box(a,u,.47f,.57f,y,top-y+.58f,{0xc8cbcd,Panels});
         }
         if(id==45&&w>7&&(v.x>.4f||v.z>.4f))wallPanel(p,u,5.5f,max(y+.24f,top-12),3,26);
@@ -159,11 +204,7 @@ void World::apartment(const Feature& f){
     }
     select(c);
     if(!meta)places::roofPlant(*this,f,c,top);
-    else{
-        pole({c,top},{c,top+11},10.7f,{0x9eacb0,Cladding},30);
-        pole({c,top+9},{c,top+12},14.f,{0xd6dad9,Steel},32);
-        pole({c,top+11},{c,top+18},.16f,{0xc7ced1,Metal});
-    }
+    else roofFrame(*this,c,top);
 }
 
 void World::apartmentTowers(const Feature& f,const buildings::Podium& podium){

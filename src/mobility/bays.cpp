@@ -5,23 +5,27 @@
 namespace village::mobility {
 namespace {
 constexpr V east={1,0},north={0,1};
-void accessible(World& w,V p){
+}
+void accessible(World& w,V p,V transfer,V along,float width){
     // A blue transfer aisle, hatch marks and the wheelchair pictogram.
+    const V across=-along.left();
+    transfer=transfer*(width/3.762f);
     auto field=[&](V c,float width,float depth){
-        V u=east*(width*.5f),v=north*(depth*.5f);
+        V u=transfer*(width*.5f),v=along*(depth*.5f);
         w.select(c,1);
         auto at=[&](V t){return P{t,w.ground(t)+.009f};};
         w.quad(at(c-u-v),at(c+u-v),at(c+u+v),at(c-u+v),{0x326590,RoadPaint});
     };
     for(int j=-1;j<=1;j++){
-        field(p+north*(1.68f*j),2.52f,1.68f);
-        field(p+east*1.952f+north*(1.68f*j),1.1f,1.68f);
+        field(p+along*(1.68f*j),2.52f,1.68f);
+        field(p+transfer*1.952f+along*(1.68f*j),1.1f,1.68f);
     }
     for(int i=0;i<8;i++){
-        V a=p+east*1.41f+north*(i*.621f-2.42f);
-        w.marking(a,a+east*1.071f+north*.52f,.114f);
+        V a=p+transfer*1.41f+along*(i*.621f-2.42f);
+        w.marking(a,a+transfer*1.071f+along*.52f,.114f);
     }
-    auto line=[&](V a,V b){w.marking(p+a,p+b,.137f);};
+    auto toWorld=[&](V q){return p+across*q.x+along*q.z;};
+    auto line=[&](V a,V b){w.marking(toWorld(a),toWorld(b),.137f);};
     auto arc=[&](V o,float radius,float begin,float end,int n){
         V a=o+dir(begin)*radius;
         for(int j=1;j<=n;j++){
@@ -30,7 +34,7 @@ void accessible(World& w,V p){
         }
     };
     arc({-.217f,-.462f},.548f,.62f*pi,1.856f*pi,20);
-    V head=p+V{-.28f,.774f};
+    V head=toWorld({-.28f,.774f});
     w.select(head,1);
     auto point=[&](V a){return P{a,w.ground(a)+.021f};};
     for(int j=0;j<16;j++)w.tri(point(head),point(head+dir(j*pi/8)*.156f),
@@ -41,11 +45,11 @@ void accessible(World& w,V p){
     line({.3f,-.067f},{.592f,-.73f});
     line({.53f,-.693f},{.853f,-.58f});
 }
-void wheelStop(World& w,V p){
+void wheelStop(World& w,V p,V axis){
     w.select(p,2);
     float y=w.ground(p);
     // Low rubber wedge, sloped shoulders and two inset retroreflective bands.
-    auto at=[&](float x,float z,float h){return P{p+V{x,z},y+h};};
+    auto at=[&](float x,float z,float h){return P{p+axis*x+axis.left()*z,y+h};};
     Paint rubber(0x292929);
     for(float s:{1.f,-1.f}){
         w.quad(at(-.331f,.089f*s,0),at(.331f,.089f*s,0),
@@ -57,13 +61,12 @@ void wheelStop(World& w,V p){
             w.quad(at(x-.054f,.086f*s,.02f),at(x+.054f,.086f*s,.02f),
                    at(x+.054f,.053f*s,.103f),at(x-.054f,.053f*s,.103f),{0xf1b434,CarPaint});
         }
-        w.box(p+east*(s*.183f),east,.11f,.104f,y+.101f,.006f,{0xf1b434,CarPaint});
+        w.box(p+axis*(s*.183f),axis,.11f,.104f,y+.101f,.006f,{0xf1b434,CarPaint});
     }
     w.quad(at(-.288f,-.052f,.103f),at(.288f,-.052f,.103f),
            at(.288f,.052f,.103f),at(-.288f,.052f,.103f),rubber);
-    w.box(p,east,.04f,.04f,y+.1f,.008f,{0x8c8170,Steel});
-    w.roadMask(p-east*.28f,p+east*.28f,.114f,2,.57f);
-}
+    w.box(p,axis,.04f,.04f,y+.1f,.008f,{0x8c8170,Steel});
+    w.roadMask(p-axis*.28f,p+axis*.28f,.114f,2,.57f);
 }
 
 void parkingLot(World& w){

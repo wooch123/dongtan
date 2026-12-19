@@ -16,7 +16,8 @@ void curbs(World& w){
             V p=a+u*(length*j/count),q=a+u*(length*(j+1)/count);
             V mid=(p+q)*.5f;
             if(parkPavement(mid)||std::any_of(gates.begin(),gates.end(),[&](auto e){return e.contains(mid,1);}))continue;
-            bool close=central&&mid.len()<250;
+            bool close=(central&&mid.len()<250)||district::lip(mid)<.122f||
+                       district::lip(p)<.122f||district::lip(q)<.122f;
             float hp=close?curbHeight(p):.122f,hq=close?curbHeight(q):.122f;
             bool cut=min(hp,hq)<.121f;
             float yp=w.ground(p)+hp,yq=w.ground(q)+hq;

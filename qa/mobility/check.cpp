@@ -2,6 +2,8 @@
 #include "../../src/mobility/streets.hpp"
 #include "../../src/mobility/walk.hpp"
 #include "estate.hpp"
+#include "daeun.hpp"
+#include "district.hpp"
 #include "pilot.hpp"
 #include "encounters.hpp"
 #include "shopping.hpp"
@@ -54,7 +56,8 @@ int main(int argc,char** argv){
         if(count<1||count>1000000||start<0||start>1000000)return 2;
         return mobility::parkingQA::encounters(w,count,start,residential)?0:1;
     }
-    int blocked=mobility::checkEstates(w),walkHits=0,red=0,stops=0;
+    int blocked=mobility::checkEstates(w)+mobility::daeun::check(w),walkHits=0,red=0,stops=0;
+    blocked+=mobility::district::check(w);
     float gap=1000,lip=0,axleError=0;
     for(auto& c:mobility::crossings){
         // Require a 1.5 m corridor on the centre of the marked crossing.
