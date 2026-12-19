@@ -95,10 +95,19 @@ void plazaBays(World& w){
     row(1,27,3);row(-1,33,2);
     row(1,lane.active?70.f:68.f,3);row(-1,60,3);
     row(1,102,3);row(-1,109,3);
+    if(lane.active){
+        // The last pair sits on the taper just before the stop line.
+        for(float s:{-1.f,1.f}){
+            auto edge=lane.at(136.58f);
+            edge.p=edge.at(0,s*.11f);
+            group(edge,int(s),0,1);
+        }
+    }
     for(float d:{20.f,52.f,79.f})arrow(w,south.at(d),south.u,0,true,.81f);
     for(float d:{33.f,75.f,105.f,136.f}){
-        auto r=lane.at(d);
-        arrow(w,r.p,r.u,0,true,.81f);
+        bool end=lane.active&&d==136.f;
+        auto r=lane.at(end?140.7f:d);
+        arrow(w,r.p,r.u,end?1:0,!end,.81f);
     }
     oneWay(w,{south.at(63),south.u});
     oneWay(w,lane.at(45));
