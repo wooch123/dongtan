@@ -38,6 +38,10 @@ inline bool inspect(const World& w,bool vehicle){
                 if(h<3.04f||h>3.84f)fail("half width",p);
                 auto paved=[&](float t){return w.pixel(p+lane.base.u.left()*(s*t)).asphalt>127;};
                 if(!paved(h-.43f)||paved(h+.43f))fail("paint",p);
+                for(float z:{.48f,1.56f,2.41f}){
+                    V q=p+lane.base.u.left()*(s*(z+h));
+                    if(!w.pixel(q).path||w.pixel(q).asphalt)fail("paving",q);
+                }
             }
         }
         std::cout<<"Market crossing and lane errors "<<failures<<"\n";

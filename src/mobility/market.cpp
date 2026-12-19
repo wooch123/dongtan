@@ -56,8 +56,8 @@ void adjust(World& w){
         if(lane.along(path[e.index])<Lane::east)std::reverse(detail.begin(),detail.end());
         path.insert(path.begin()+e.index,detail.begin(),detail.end());
     }
-    // Only redraw the asphalt channel in this block. Preserve the path,
-    // shade and gravel channels and all pixels beyond its two corners.
+    // The old south edge was asphalt without paving underneath. Reclaim
+    // this strip as footway, including the gap between adjacent drives.
     constexpr float scale=maskN/1280.f;
     auto pixel=[](float p){return clamp(int((p+640)*(maskN/1280.f)),0,maskN-1);};
     V a=lane.base.at(Lane::east),b=lane.base.at(Lane::west);
@@ -67,7 +67,9 @@ void adjust(World& w){
             float x=lane.along(q),s=dot(q-lane.base.p,lane.base.u.left());
             if(x<Lane::east||x>Lane::west||fabsf(s)>6.6f)continue;
             float inside=min(s-edges[0].offset(x),edges[1].offset(x)-s);
-            w.mask[j*maskN+i].asphalt=uint8_t(255*clamp(.5f+scale*inside,0.f,1.f));
+            auto& pixel=w.mask[j*maskN+i];
+            if(inside<.32f&&inside>-3.6f)pixel.path=255;
+            pixel.asphalt=uint8_t(255*clamp(.5f+scale*inside,0.f,1.f));
         }
 }
 
