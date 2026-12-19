@@ -1,5 +1,6 @@
 #pragma once
 #include "../../src/mobility/district.hpp"
+#include "../../src/mobility/market.hpp"
 #include "../../src/mobility/estate.hpp"
 #include <iostream>
 
@@ -86,6 +87,7 @@ inline int check(const World& w){
     }
     const auto& drive=w.find(1063).pts;
     for(size_t i=1;i<drive.size();i++)corridor("arts entry",drive[i-1],drive[i],1.04f);
+    market::Lane lane(w);
     auto& plaza=w.find(1081).pts;
     for(size_t j:{size_t(1),size_t(2),size_t(3),size_t(4),plaza.size()-1}){
         V a=plaza[j-1],b=plaza[j],u=(b-a).unit();
@@ -97,6 +99,7 @@ inline int check(const World& w){
             int samples=int(ceilf((b-a).len()/.063f));
             for(int i=0;i<=samples&&open;i++){
                 V p=a+(b-a)*(float(i)/samples)+u.left()*x;
+                if(j==plaza.size()-1)p=lane.center(lane.along(p))+u.left()*x;
                 open=w.clear(p,1.04f)&&w.validSpawn(p)&&w.pixel(p).asphalt>=128;
             }
             if(open){pass=true;break;}
