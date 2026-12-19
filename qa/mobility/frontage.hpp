@@ -8,6 +8,7 @@
 #include "jiseong.hpp"
 #include "nojak.hpp"
 #include "metagate.hpp"
+#include "mallramp.hpp"
 #include "hanbit.hpp"
 #include "hanbitlot.hpp"
 #include "hanbitarch.hpp"
@@ -23,6 +24,7 @@ inline bool inspect(const World& w,bool vehicle){
     ok&=jiseong::inspect(w);
     ok&=nojak::inspect(w);
     ok&=metagate::inspect(w);
+    ok&=mallramp::inspect(w);
     ok&=hanbit::inspect(w);
     ok&=hanbitlot::inspect(w);
     ok&=hanbitarch::inspect(w);

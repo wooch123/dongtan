@@ -237,7 +237,12 @@ void routes(World& w){
     }
     // Keep breaks at the three estate gates and at the pedestrian crossings.
     railing(w,{-468,9.89f},{-431,9.65f});
-    railing(w,{-399,9.45f},{-327,9.0f});
+    if(w.localBuildings){
+        // Start beyond the left turn out of the B block garage.
+        auto& mouth=w.find(1105).pts;
+        V a{-399,9.45f},b{-327,9.0f};
+        railing(w,nearest(mouth.front(),a,b)+(b-a).unit()*16.44f,b);
+    }else railing(w,{-399,9.45f},{-327,9.0f});
     railing(w,{-167.3f,-80},{-164.2f,-106});
     railing(w,{-160.4f,-139},{-156.8f,-162});
     railing(w,culture.at(47),culture.at(103));

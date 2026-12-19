@@ -122,6 +122,56 @@ struct Letter {
         case L'2':line(2,2.3f,3,1);line(3,1,7,1);line(7,1,8,3.7f);line(8,3.7f,2,9);line(2,9,8,9);break;
         case L'.':line(4.5f,8.9f,5.5f,8.9f);break;
         case L'4':line(7,1,1,6.5f);line(1,6.5f,8.85f,6.5f);line(7,1,7,9.45f);break;
+        case L'H':line(1.55f,1,1.55f,9);line(8.45f,1,8.45f,9);line(1.55f,5,8.45f,5);break;
+        case L'E':line(1.68f,1,1.68f,9);for(float y:{1.f,5.f,9.f})line(1.68f,y,y==5?7.21f:8.34f,y);break;
+        case L'S':
+            line(8,2.25f,6.8f,1);line(6.8f,1,3.22f,1);line(3.22f,1,1.8f,2.2f);
+            line(1.8f,2.2f,1.8f,3.74f);line(1.8f,3.74f,8.16f,6.2f);
+            line(8.16f,6.2f,8.16f,7.72f);line(8.16f,7.72f,6.8f,9);
+            line(6.8f,9,3.22f,9);line(3.22f,9,1.86f,7.81f);break;
+        case L'B':
+            line(1.6f,1,1.6f,9);
+            for(float y:{1.f,5.f,9.f})line(1.6f,y,6.8f,y);
+            for(float y:{1.f,5.f}){
+                line(6.8f,y,8,y+1.11f);line(8,y+1.11f,8,y+2.89f);line(8,y+2.89f,6.8f,y+4);
+            }
+            break;
+        case L'O':ring(5,5,3.47f,4.11f);break;
+        case L'C':
+            for(int i=0;i<14;i++){
+                float a=pi*(.23f+1.54f*i/14),b=pi*(.23f+1.54f*(i+1)/14);
+                line(5.23f+3.62f*cosf(a),5+4.1f*sinf(a),5.23f+3.62f*cosf(b),5+4.1f*sinf(b));
+            }
+            break;
+        case L'K':line(1.72f,1,1.72f,9);line(1.72f,6.5f,8,1);line(4.62f,4.09f,8.11f,9);break;
+        case L'진':
+            jieut(.6f,.88f,5.7f,4.63f);line(8.36f,.33f,8.36f,6.66f);
+            line(2,6.58f,2,9.19f);line(2,9.19f,8.81f,9.19f);break;
+        case L'입':
+            ring(3.29f,2.44f,2.56f,1.98f);line(8.27f,.38f,8.27f,4.68f);
+            for(float x:{2.f,8.2f})line(x,5.59f,x,9.39f);
+            for(float y:{7.16f,9.39f})line(2,y,8.2f,y);break;
+        case L'구':
+            line(1.41f,.94f,8.16f,.94f);line(8.16f,.94f,8.16f,5.17f);
+            line(.45f,5.76f,9.53f,5.76f);line(5,5.76f,5,9.5f);break;
+        case L'타':
+            for(float y:{1.56f,4.82f,8.29f})line(.8f,y,5.28f,y);
+            line(.8f,1.56f,.8f,8.29f);vowel(9.5f);break;
+        case L'임':
+            ring(3.22f,2.44f,2.43f,2.02f);line(8.4f,.45f,8.4f,4.65f);
+            for(float x:{2.f,8.21f})line(x,5.91f,x,9.38f);
+            for(float y:{5.91f,9.38f})line(2,y,8.21f,y);break;
+        case L'테':
+            for(float y:{1.55f,4.77f,8.24f})line(.61f,y,3.71f,y);
+            line(.61f,1.55f,.61f,8.24f);line(4.34f,4.77f,6.25f,4.77f);
+            line(6.25f,.77f,6.25f,9);line(9.08f,.43f,9.08f,9.4f);break;
+        case L'라':
+            line(.68f,1.47f,5.11f,1.47f);line(5.11f,1.47f,5.11f,4.73f);
+            line(.68f,4.73f,5.11f,4.73f);line(.68f,4.73f,.68f,8.21f);
+            line(.68f,8.21f,5.43f,8.21f);vowel(9.49f);break;
+        case L'스':
+            for(float x:{.88f,9.12f})line(5,.91f,x,5.74f);
+            line(.43f,8.61f,9.57f,8.61f);break;
         case L'L':line(2,1,2,9);line(2,9,8,9);break;
         case L'A':line(1,9,5,1);line(5,1,9,9);line(3,6,7,6);break;
         case L'T':line(1,1,9,1);line(5,1,5,9);break;
