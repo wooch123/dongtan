@@ -34,6 +34,51 @@ inline bool inspect(const World& w){
         }
     }
     if(land<800)fail("missing terrain",mid);
+    // Follow both tyres all the way from the gutter to the fire doors.
+    // The west pair must not drain back to the sill when the ground
+    // changes crossfall. Test the actual triangulation, not the target.
+    const auto& fire=entries[0];
+    float rise=100,fall=100,peak=0,worstCross=0;
+    int guides[5]={},pits=0,drainEnds=0;
+    for(int j=0;j<5;j++){
+        float s=fireLanes[j];
+        auto at=[&](float x,float d){return st.edge(s+x,d);};
+        float stop=fire.back-st.width(s);
+        for(float side:{-1.f,1.f}){
+            V p=at(side,-1.94f);
+            float low=w.ground(at(side,fireChannel));
+            rise=min(rise,w.ground(at(side,stop))-low);
+            fall=min(fall,w.ground(at(side,.17f))-low);
+            for(int i=1;i<=240;i++){
+                float d=-1.94f+(stop+1.94f)*i/240;
+                V q=at(side,d),r=at(-side,d);
+                peak=max(peak,fabsf(w.ground(q)-w.ground(p))/(q-p).len());
+                worstCross=max(worstCross,fabsf(w.ground(q)-w.ground(r))/(q-r).len());
+                p=q;
+            }
+        }
+    }
+    for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-st.edge(fire.center,9)).len()<72){
+        for(const auto& v:b.vert){
+            if(v.color==Paint(0x26272a,Metal).code()&&(v.p.flat()-st.edge(fire.center-10,3.5f)).len()<.6f)++pits;
+            if(v.color==Paint(0x343235,Metal).code()&&(v.p.flat()-st.edge(fire.center,3.55f)).len()<10.5f)++drainEnds;
+            if(v.color!=Paint(0xd8b550,RoadPaint).code()&&v.color!=Paint(0xb6a062,RoadPaint).code())continue;
+            V p=v.p.flat();
+            float s=st.along(p);
+            if(s<28||s>48.5f||(p-st.at(s,fire.back-2.35f)).len()>2.4f)continue;
+            bool found=false;
+            for(int k=0;k<5;k++)if(fabsf(fabsf(s-fireLanes[k])-1.39f)<.07f){
+                guides[k]|=s<fireLanes[k]?1:2;
+                found=true;
+            }
+            if(!found||fabsf(v.p.y-w.ground(p)-.026f)>.001f)fail("fire guides",p);
+        }
+    }
+    for(int i=0;i<5;i++)if(guides[i]!=3)fail("missing pair",st.at(fireLanes[i],fire.back-1));
+    std::cout<<"Fire channel rise "<<rise<<" fall "<<fall<<" peak "<<peak<<" cross "<<worstCross
+             <<" grate "<<pits<<" joints "<<drainEnds<<"\n";
+    if(peak>.055f||worstCross>.045f||rise<.035f||fall<.04f||pits!=32||drainEnds!=80)
+        fail("fire surface",st.edge(fire.center,fireChannel));
     float walkGrade=0,endGrade=0;
     for(float sign:{1.f,-1.f})for(float z:{1.48f,2.1f,2.74f}){
         float from=sign>0?14.f:150.f;
@@ -112,11 +157,11 @@ inline bool inspect(const World& w){
             if(st.lip(p)>.009f)fail("kerb",p);
             ++kerb;
         }
-        int count=c.building==86?3:1;
+        int count=c.building==86?5:1;
         for(int j=0;j<count;j++){
             float s=c.center;
-            if(count==3)s=j==0?31.31f:j==1?37.68f:44.73f;
-            float half=count==3?1.31f:1.056f;
+            if(c.building==86)s=fireLanes[j];
+            float half=c.building==86?1.31f:1.056f;
             for(float z=st.width(s)-2;z<c.back-half-.28f;z+=.057f){
                 V p=st.at(s,z);
                 if(!w.clear(p,half))fail("drive",p);
@@ -147,7 +192,7 @@ inline bool inspect(const World& w){
         V p=st.at(s);
         if(w.clear(p,.22f))fail("divider",p);
     }
-    if(kerb!=205||access<2760||lanes<4700||walk!=10200)fail("coverage",st.at(20));
+    if(kerb!=205||access<6800||lanes<4700||walk!=10200)fail("coverage",st.at(20));
     std::cout<<"Jiseong walk "<<walk<<" drive "<<access<<" lip "<<kerb
              <<" traffic "<<lanes<<" errors "<<errors<<"\n";
     return !errors;

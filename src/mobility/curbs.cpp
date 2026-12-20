@@ -117,7 +117,8 @@ void curbs(World& w){
                 // Hydrant side of the Geumjeong entrance, on the
                 // sloped stone itself and clear of the lowered opening.
                 float s=avenue.along(mid);
-                if(s>78.12f&&s<80.24f)stone=Paint(j%3?0xbb453d:0xc95247,Granite);
+                if((s>78.12f&&s<80.24f)||(s>25.17f&&s<27.43f))
+                    stone=Paint(j%3?0xbb453d:0xc95247,Granite);
             }
             w.select(mid,1);
             float bevel=close?.016f:0.f;

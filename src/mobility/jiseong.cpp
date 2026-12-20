@@ -82,6 +82,23 @@ void gradeStreet(World& w){
         float shift=min(fabsf(delta),5.5f)+t*(1.f-.5f*t);
         h+=.93f*weight*copysignf(shift,delta);
     });
+    // Catch the runoff before the shop walk. The road falls toward the
+    // channel and the five bays rise from it toward a common sill.
+    const auto& fire=entries[0];
+    V trough=st.edge(fire.center,fireChannel);
+    const float low=w.ground(st.edge(fire.center,4.24f));
+    gradeLand(w,trough,48,[&](V p,float& h){
+        float s=st.along(p);
+        V n=st.at(s,1)-st.at(s);
+        float d=dot(p-st.at(s),n)/dot(n,n)-wide;
+        float blend=fade((s-21.f)/7.f)*fade((57.f-s)/8.f)*
+                    fade((d+15.f)/15.f)*fade((37.f-d)/16.f);
+        if(blend<=0)return;
+        float depth=d-fireChannel;
+        float slope=.034f-.012f*fade(depth/15.f);
+        float y=low-slope*(s-fire.center)+max(-.026f*depth,.013f*depth);
+        h+=blend*(y-h);
+    });
 }
 void fit(World& w){
     if(!w.localBuildings)return;
@@ -214,18 +231,12 @@ void drain(World& w,const Street& st,float s,float half,float z,float width){
         }
     }
 }
-void fireExit(World& w,const Street& st){
-    auto exit=entries[0];
-    float a=exit.center-exit.half,b=exit.center+exit.half;
-    for(float x:{a,b})w.marking(st.edge(x,.31f),st.at(x,26.8f),.131f,ivory);
-    w.marking(st.edge(a+.26f,.36f),st.edge(b-.26f,.36f),.136f,ivory,1.56f);
-    w.marking(st.edge(a,3.19f),st.edge(b,3.19f),.124f,ivory);
-    drain(w,st,exit.center,exit.half,wide+3.38f,.335f);
+void fireLettering(World& w,const Street& st,float a){
     // The glyphs read vertically for a westbound driver.
     V u=st.part[0].u;
     int index=0;
     for(auto c:std::wstring_view(L"소방차출동로")){
-        V p=st.edge(a+1.64f+index++*2.99f,1.79f);
+        V p=st.edge(a+.95f+index++*3.25f,1.85f);
         w.select(p,1);
         parking_sign::Letter{w,p,u.left(),.032f,1.38f,{0xf6ca56,RoadPaint},u*1.69f}.glyph(c);
     }
@@ -234,10 +245,6 @@ void fireExit(World& w,const Street& st){
         V p=st.edge(a+2.4f+index++*3.19f,-.934f);
         w.select(p,1);
         parking_sign::Letter{w,p,u.left(),.032f,1.24f,{0xf5c33b,RoadPaint},u*2.10f}.glyph(c);
-    }
-    for(float x:{31.31f,37.68f,44.73f})for(float sign:{-1.f,1.f}){
-        float s=x+sign*1.49f;
-        w.marking(st.at(s,21.08f),st.at(s,26.71f),.105f,amber);
     }
 }
 // The three south-facing approaches on Jiseong-ro have different
@@ -272,6 +279,57 @@ struct Forecourt {
         }
         for(float z:{-.323f,-.234f})
             tile(x-.256f,x+.256f,z,z+.015f,.035f,{0x625d59,Steel});
+    }
+    void fireExit(){
+        float a=c.center-c.half;
+        float end=c.back-st.width(c.center);
+        // Keep the white boundary on the graded asphalt. Short strips
+        // follow the valley at the long drain instead of bridging it.
+        for(float side:{-1.f,1.f}){
+            float x=side*(c.half-.14f);
+            for(float d=.32f;d<end;d+=.58f)
+                tile(x-.06f,x+.06f,d,min(end,d+.58f),.024f,{ivory,RoadPaint});
+        }
+        for(int k=0;k<13;k++){
+            float x=-9.68f+k*1.55f;
+            tile(x,x+.7f,.31f,.46f,.024f,{0xe6e3dc,RoadPaint});
+        }
+        for(int k=-20;k<20;k++)
+            tile(.505f*k,.505f*(k+1),3.14f,3.26f,.024f,{ivory,RoadPaint});
+        drain(w,st,c.center-.22f,c.half-.69f,wide+fireChannel-.17f,.34f);
+        // Removable sections, dark joints and the wider western catchpit.
+        for(int i=0;i<20;i++){
+            float x=-9.83f+i*.96f;
+            tile(x,x+.029f,3.38f,3.72f,.037f,{0x343235,Metal});
+        }
+        tile(-10.39f,-9.83f,3.2f,3.81f,.033f,{0x524b48,Steel});
+        for(int j=0;j<8;j++){
+            float x=-10.36f+j*.064f;
+            tile(x,x+.041f,3.24f,3.77f,.036f,{0x26272a,Metal});
+        }
+        // Square access frame beyond the drain, with its adjacent round lid.
+        tile(1.41f,2.29f,5.42f,6.30f,.022f,{0x655a53,Steel});
+        tile(1.46f,2.24f,5.47f,6.25f,.025f,{0x756961,Steel});
+        cover(1.85f,5.86f,.33f);
+        cover(3.65f,6.74f,.27f);
+        cover(2.86f,.99f,.282f);
+        cover(-6.43f,-1.98f,.307f);
+        cover(8.3f,-1.86f,.297f);
+        // Faded pairs on the older bitumen. The outside pair has a
+        // darker rectangular repair between the wheel tracks.
+        for(float station:fireLanes){
+            float x=station-c.center;
+            for(float side:{-1.f,1.f}){
+                float mark=x+side*1.39f;
+                for(int j=0;j<10;j++){
+                    float d=end-4.7f+.47f*j;
+                    bool worn=(j+int(station)*3+int(side))%7==0;
+                    tile(mark-.064f,mark+.064f,d,d+.47f,.026f,
+                         {worn?0xb6a062u:0xd8b550u,RoadPaint});
+                }
+            }
+        }
+        fireLettering(w,st,a);
     }
     void build(){
         bool clinic=c.building==79,brown=c.building==77;
@@ -361,13 +419,18 @@ void pavement(World& w,const Street& st){
             uint32_t paving=joint?0x999489:0xb9b4ae;
             if(d<1.5f&&!drive)paving=0x938c83;
             if(drive&&drive->building==77)paving=joint?0x987158:0xb4917a;
-            if(fire)paving=d>3.5f?0x777276:0x878383;
-            slab(d,next,.013f,{paving,fire?RoadPaint:BrickGrey});
+            if(fire){
+                paving=d>3.5f?0x716d70:0x878383;
+                if(d>4.15f&&s>=45&&s<46.5f)paving=0x544f53;
+            }
+            // Use the matte aggregate on the apron. Chipped paint belongs
+            // only on the lettering, outer lines and short bay guides.
+            slab(d,next,.013f,{paving,fire?Granite:BrickGrey});
         }
         if(drive)continue;
         slab(1.95f,2.25f,.026f,{0xe6b641,border?Tactile:Guide});
         if(border){
-            bool shop=(mid>57&&mid<80)||(mid>120&&mid<128);
+            bool shop=(mid>57&&mid<80)||(mid>120&&mid<128)||(mid>26&&mid<50);
             if(shop)slab(2.25f,2.96f,.026f,{0xe9b643,Tactile});
             slab(shop?1.27f:.74f,1.95f,.026f,{0xe9b643,Tactile});
         }
@@ -376,13 +439,13 @@ void pavement(World& w,const Street& st){
         if(s>=28&&s<48.5f)continue;
         // Unpainted resurfaced strip outside KM Tower. The small inlet
         // at Samhyeon sits between dashes, not underneath a yellow line.
-        if((s>=57.5f&&s<67)||(s>=127&&s<128))continue;
-        bool red=(s>=23&&s<28)||(s>=48.5f&&s<53)||(s>=79&&s<94);
+        if((s>=48.5f&&s<67)||(s>=127&&s<128))continue;
+        bool red=(s>=23&&s<28)||(s>=79&&s<94);
         bool dashed=(s>57&&s<79)||(s>93&&s<100)||(s>120&&s<130);
         if(!dashed||int(s*2)%4<2)
             w.marking(st.edge(s,-.31f),st.edge(s+.5f,-.31f),red?.158f:.114f,red?0xcd4230:amber);
     }
-    fireExit(w,st);
+    Forecourt{w,st,entries[0]}.fireExit();
     for(auto c:entries)if(c.building!=86){
         // Leave the shared walk flush. The drain is on the building side.
         drain(w,st,c.center,c.half-.27f,c.back-.55f,.19f);
