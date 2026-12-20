@@ -11,6 +11,8 @@
 #include "../../src/places/tower_edge.hpp"
 #include "../../src/places/tower_north.hpp"
 #include "../../src/places/plaza_corner.hpp"
+#include "../../src/places/plaza_west.hpp"
+#include "../../src/places/rank_furniture.hpp"
 #if __has_include("../../src/mobility/station_drive.hpp")
 #include "../../src/mobility/station_drive.hpp"
 #endif
@@ -1605,6 +1607,112 @@ void stationCornerCheck(){
     check(leaf&&post&&ends&&spare>.48f&&steps==7164&&!blocked,"station corner walk or pads");
 }
 #endif
+
+// Sample the existing leaves, their actual scene geometry, and the same
+// taxi gaps in both directions. A builds the walk and queue separately.
+void plazaWestCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    const auto& f=world.find(116);
+    if(!iplaza::matches(world,f)){check(false,"west shop link");return;}
+    V wall=f.pts[2]-f.pts[1],u=wall.unit(),v=-u.left();
+    int errors=0,blocked=0,steps=0,tris=0,marks=0,leaves=0;
+    float spare=100;
+    auto walk=[&](V p,V end,int n,float r){
+        V d=end-p;
+        for(int j=0;j<2*n;++j){
+            V q=end-d*(float(abs(n-1-j))/n);
+            if(!world.clear(q,r)||!world.validSpawn(q)||(world.step(p,q-p)-q).len()>.003f)++blocked;
+            p=q;++steps;
+        }
+    };
+    auto sample=[&](const World& g,auto visit){
+        for(auto& [key,b]:g.batches){
+            tris+=int(b.idx.size()/3);
+            auto it=world.batches.find(key);
+            if(it==world.batches.end()){++errors;continue;}
+            int k=0;
+            for(const auto& t:b.vert){
+                visit(t.p);
+                if(fabsf(t.n.len()-1.f)>.002f)++errors;
+                if(k++%47==0){
+                    const auto& mesh=it->second.vert;
+                    if(!std::any_of(mesh.begin(),mesh.end(),[&](const Vertex& a){
+                        return a.color==t.color&&(a.p-t.p).len()<.002f;
+                    }))++errors;
+                    ++marks;
+                }
+            }
+        }
+    };
+    for(int i=0;i<3;++i){
+        float width=wall.len()*.25f;
+        V base=f.pts[1]+u*(width*(i+.5f));
+        Front door=layout(width,-1,false,i==1?0:1);
+        for(auto& [key,b]:world.batches){
+            if((b.center-base).len()>80)continue;
+            for(auto& t:b.vert){
+                V p=t.p.flat()-base;
+                if(t.color>>24!=Shop||fabsf(dot(p,v)-leafOffset)>.002f||fabsf(dot(p,u))>width*.5f)continue;
+                ++leaves;
+                if(fabsf(fabsf(dot(p,u)-door.centre)-.955f)>.002f)++errors;
+            }
+        }
+        for(int j=-3;j<=3;++j){
+            V origin=base+u*(door.centre+j*.181f);
+            walk(origin+v*.57f,origin+v*2.92f,59,.30f);
+        }
+        auto g=std::make_unique<World>();
+        g->terrain=world.terrain;
+        iplaza::westShop({*g,base,u,world.ground(base)+.036f},door,width,i);
+        sample(*g,[&](P p){
+            float x=dot(p.flat()-base,u);
+            if(p.y-world.ground(p.flat())<2.25f)
+                spare=min(spare,max(door.jamb(-1)-x,x-door.jamb(1)));
+        });
+    }
+    std::cout<<"Plaza west leaf "<<leaves<<" walk "<<steps<<" blocked "<<blocked<<" spare "<<spare
+             <<" tris "<<tris<<" markers "<<marks<<" errors "<<errors<<'\n';
+    check(!blocked&&!errors&&leaves==12&&steps==2478&&spare>.04f&&marks>20&&tris<2300,
+          "west shops or 365 approach");
+#if __has_include("../../src/mobility/taxi_rank.hpp")
+    const mobility::northshops::Lane lane(world);
+    const mobility::northshops::TaxiRank rank(lane);
+    steps=0;marks=0;tris=0;
+    for(float d:{1.86f,2.5f,3.16f})walk(rank.at(0,d),rank.at(35,d),700,.42f);
+    for(float t:{11.57f,13.35f,20.94f,25.68f,28.68f,32.44f})
+        for(float shift:{-.09f,0.f,.09f})
+            walk(rank.at(t+shift,3.18f),rank.at(t+shift,.197f),60,.30f);
+    int trunks=0;
+    for(float t:iplaza::rankTrees){
+        V p=rank.at(t,.735f);
+        for(const Plant& plant:world.grove)if((plant.pose.p.flat()-p).len()<.002f)++trunks;
+        check(!world.clear(p,.04f)&&world.pixel(p).asphalt<128,"taxi tree footprint");
+    }
+    auto g=std::make_unique<World>();
+    g->terrain=world.terrain;
+    iplaza::beds(*g,rank);
+    iplaza::waiting(*g,rank);
+    iplaza::endRail(*g,rank);
+    float free=100;
+    for(const auto& b:g->barriers){
+        float gap=1.86f-max(rank.inset(b.a),rank.inset(b.b))-b.r-.42f;
+        free=min(free,gap);
+        check(!world.clear((b.a+b.b)*.5f,.02f),"missing rank fixture contact");
+    }
+    int eye=0;
+    sample(*g,[&](P p){
+        float t=rank.along(p.flat()),d=rank.inset(p.flat()),h=p.y-world.ground(p.flat());
+        if(h<2.29f&&(d<.06f||d>1.42f))++errors;
+        if(h>1.18f&&h<1.89f&&t>26.5f&&t<31.21f&&
+           fabsf(t-27.986f)>.11f&&fabsf(t-29.383f)>.11f)++eye;
+    });
+    std::cout<<"Plaza taxi walk "<<steps<<" blocked "<<blocked<<" free "<<free
+             <<" trees "<<trunks<<" eye "<<eye<<" tris "<<tris<<" markers "<<marks<<" errors "<<errors<<'\n';
+    check(!blocked&&!errors&&steps==6360&&trunks==4&&free>.195f&&!eye&&marks>55&&tris<3200,
+          "taxi waiting area or tree bed");
+#endif
+}
 
 void plazaRackCheck(){
     using namespace places;
@@ -3705,6 +3813,18 @@ void surveyedBuildings(){
         check(p.size()==(world.localBuildings?4:0),"missing/duplicate lane caption");
         if(p.size()!=4)continue;
         V v=-(p[1]-p[0]).flat().unit().left();
+        if(label>=places::IpMini&&label<=places::IpCash){
+            const auto& f=world.find(116);
+            bool mini=label==places::IpMini,atm=label==places::IpCash;
+            V d=f.pts[2]-f.pts[1],u=d.unit(),mid=f.pts[1]+d*(atm?.375f:.125f);
+            V rel=(p[1].flat()+p[0].flat())*.5f-mid;
+            float x=atm?1.235f-.16f*d.len()*.25f:mini?-.09f:3.55f;
+            check(dot(v,-u.left())>.999f&&fabsf(dot(rel,u)-x)<.003f&&
+                  fabsf(dot(rel,v)-(atm?.465f:mini?.414f:.35f))<.003f&&
+                  fabsf(p[0].y-world.ground(mid)-.036f-(atm?3.372f:mini?3.429f:1.773f))<.003f,
+                  "west shop sign alignment");
+            continue;
+        }
         if(label>=places::IpClothing&&label<=places::IpBank){
             const auto& f=world.find(116);
             bool bank=label==places::IpBank,snack=label==places::IpSnack;
@@ -3904,6 +4024,7 @@ int main(int argc,char** argv){
     towerRiceCheck();
     towerNorthCheck();
     plazaRackCheck();
+    plazaWestCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
     stationFurnitureCheck();
     stationCornerCheck();
