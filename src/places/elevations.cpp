@@ -1,4 +1,5 @@
 #include "elevations.hpp"
+#include "jiseong.hpp"
 #include "south.hpp"
 #include "square.hpp"
 #include "landmarks.hpp"
@@ -159,8 +160,11 @@ void upperWalls(World& w,const Feature& f,const Elevation& e,V centre,float y,ui
             w.quad({a,y+e.first},{b,y+e.first},{b,ledge},{a,ledge},
                    {color,Facade},float(max(1,int(roundf(width/4.05f)))),1);
         }
-        else if(!special&&retail>1&&!squareUpper(w,f,p,u,width,y,e))
-            w.wallSkin(f.id,p,u,width,e.slab(retail+1)-e.first,y+e.first,retail-1,Facade,color);
+        else if(!special&&retail>1&&!squareUpper(w,f,p,u,width,y,e)){
+            auto row=jiseong(w,f,u,width);
+            float sill=row.id?row.soffit(w,a,u,y+e.first)-y:e.first;
+            w.wallSkin(f.id,p,u,width,e.slab(retail+1)-sill,y+sill,retail-1,Facade,color);
+        }
         if(highvill){
             highvillWall(w,e,p,u,width,y);
             continue;
@@ -206,14 +210,14 @@ void upperWalls(World& w,const Feature& f,const Elevation& e,V centre,float y,ui
     }else if(buildings::role(f)!=buildings::Role::Mixed)roofPlant(w,f,centre,ledge);
 }
 
-void lobby(World& w,V q,V u,float floor,const Front& front,const Block& b,bool valley){
+void lobby(World& w,V q,V u,float floor,const Front& front,const Block& b,bool valley,bool rightPier){
     V v=-u.left();
     const Paint brass(b.form==Form::Office?0x96a9b1u:0xb59870u,Steel);
     const Paint ink(b.form==Form::Hotel?0x433a36u:0x242a30u,Steel);
     V centre=q+u*((front.left+front.right)*.5f);
     float span=front.right-front.left;
     // The directory owns a solid pier outside the glazing and door sweep.
-    V pier=q+u*(front.left-.78f);
+    V pier=q+u*(rightPier?front.right+.78f:front.left-.78f);
     w.select(q);
     w.box(pier+v*.105f,u,1.50f,.24f,floor-.12f,3.25f,{0x575047,Granite});
     w.box(pier+v*.24f,u,1.40f,.08f,floor+.54f,1.94f,ink);

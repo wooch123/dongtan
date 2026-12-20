@@ -1,6 +1,7 @@
 #include "../../src/places/elevations.hpp"
 #include "../../src/places/doors.hpp"
 #include "../../src/places/portals.hpp"
+#include "../../src/places/jiseong.hpp"
 #include "../../src/places/streetwall.hpp"
 #include "../../src/places/south.hpp"
 #include "../../src/places/trim.hpp"
@@ -8,6 +9,11 @@
 #include <set>
 #include "../../src/mobility/streets.hpp"
 #include "../../src/mobility/walk.hpp"
+#if __has_include("../../src/mobility/jiseong.hpp")
+#include "../../src/mobility/jiseong.hpp"
+#include "../../src/mobility/northshops.hpp"
+#include "../../src/mobility/hanbit.hpp"
+#endif
 #include <iostream>
 #include "../../src/draw.hpp"
 using namespace village;
@@ -140,6 +146,138 @@ bool clearView(const places::Door& door,float height){
         }
     }
     return true;
+}
+#if __has_include("../../src/mobility/jiseong.hpp")
+// Only the integrated project provides these street cross-sections.
+// Validate the actual fitted aprons without duplicating their coordinates.
+void jiseongStreetCheck(){
+    if(!world.localBuildings)return;
+    int samples=0,blocked=0,aligned=0;
+    auto walk=[&](V curb,V front,float width){
+        V v=(front-curb).unit(),u=v.left();
+        for(float offset:{1.35f,1.95f,2.55f})for(float sign:{-1.f,1.f}){
+            V prev=curb+v*offset-u*(width*.5f*sign);
+            for(int i=1;i<=int(ceilf(width/.08f));i++){
+                V q=curb+v*offset+u*((min(width,.08f*i)-width*.5f)*sign);
+                ++samples;
+                if(!world.validSpawn(q)||(world.step(prev,q-prev)-q).len()>.003f)++blocked;
+                prev=q;
+            }
+        }
+    };
+    mobility::northshops::Lane north(world);
+    for(auto c:north.cuts)walk(north.kerb(c.s,c.side),north.kerb(c.s,c.side,c.depth),2*c.half);
+    mobility::jiseong::Street road(world);
+    for(auto c:mobility::jiseong::entries){
+        if(c.building==86)continue; // fire station, not part of this sample
+        V curb=road.edge(c.center),end=road.at(c.center,c.back);
+        walk(curb,end,2*c.half);
+        if(!c.building){
+            check(approach(curb,(end-curb).unit(),(end-curb).len(),.61f),"pedestrian gap beside Jeonggwanjang");
+            continue;
+        }
+        if(c.building!=72&&c.building!=77&&c.building!=79)continue;
+        auto& f=world.find(c.building);
+        V a=f.pts.back();
+        for(V b:f.pts){
+            V u=(b-a).unit(),v=-u.left();
+            auto row=places::jiseong(world,f,u,(b-a).len());
+            if(row.id){
+                ++aligned;
+                V p=a+u*row.centre;
+                check(fabsf(dot(p-end,u))<.01f&&dot(end-p,v)>0&&dot(end-p,v)<.8f&&
+                      dot(v,(curb-end).unit())>.998f&&row.half<c.half,"recess misses existing apron");
+            }
+            a=b;
+        }
+    }
+    mobility::hanbit::Street h(world);
+    auto& arm=h.arms[0];
+    walk(arm.at(h.hotel,1),arm.at(h.throat(5.f),1,5.f),4.44f);
+    float margin=999;
+    for(int i=0;i<=380;i++){
+        float d=.02f*i;
+        V q=arm.at(h.throat(d),1,d);
+        for(const auto& b:world.barriers)
+            margin=min(margin,(nearest(q,b.a,b.b)-q).len()-b.r-1.04f);
+    }
+    std::cout<<"Jiseong aligned "<<aligned<<" walk "<<blocked<<"/"<<samples<<" hotel margin "<<margin<<'\n';
+    check(aligned==3&&margin>=.1245f,"parking alignment or Hotel J clearance");
+    check(samples==5058&&!blocked,"apron walk changed");
+}
+#endif
+// Aprons along Jiseong-ro end at the facade. Do not add them to the
+// count of matched, simulated entrances. Test both placement and mesh.
+void jiseongCheck(){
+    using namespace places;
+    int found=0,leaves=0;
+    for(auto& f:world.data)if(f.type=='B'&&!f.pts.empty()){
+        V end=f.pts.back();
+        for(V b:f.pts){
+            V a=end;end=b;
+            float span=(b-a).len();
+            if(span<1)continue;
+            V u=(b-a).unit(),v=-u.left();
+            auto row=jiseong(world,f,u,span);
+            if(!row.id)continue;
+            ++found;
+            const V p=a+u*row.centre;
+            const float eye=world.ground(p)+1.61f;
+            std::cout<<"Jiseong facade "<<row.id<<" clear width "<<row.half*2<<'\n';
+            const float reach=row.id==72?9.79f:row.id==77?6.82f:5.49f;
+            check(!mouth(world,f,u,span).width,"duplicate garage on matched driveway");
+            check(!world.clear(p,.09f),"unknown garage interior is walkable");
+            check(clearView({p-v*3.14f,v,2*row.half,4.f,-1},eye)&&
+                 !clearView({p-v*3.55f,v,2*row.half,4.f,-1},eye),"missing recess or back wall");
+            for(float side:{-1.f,1.f}){
+                const V jamb=p+u*(side*row.half);
+                check(clearView({jamb-u*(side*.11f)-v*1.42f,v,.16f,2.f,-1},eye)&&
+                     !clearView({jamb+u*(side*.14f)-v*.42f,v,.16f,1.f,-1},eye),"Jiseong jamb");
+            }
+            int blocked=0;
+            for(float d=1.14f;d<=reach;d+=.08f){
+                for(float side:{-1.f,1.f}){
+                    V q=p+v*d+u*(side*(row.id==79?1.11f:.17f));
+                    blocked+=!world.clear(q,1.03f);
+                }
+            }
+            check(!blocked,"Jiseong approach obstructed");
+            for(const auto& wall:world.barriers){
+                V r=nearest(p,wall.a,wall.b)-p;
+                if(fabsf(dot(r,v))>.44f||fabsf(dot(r,u))>=row.half+wall.r)continue;
+                check(fabsf(wall.r-.093f)>.001f,"glass collision across Jiseong entrance");
+                check(fabsf(wall.r-.16f)>.001f,"structural post inside Jiseong garage");
+            }
+            int doors=0,modules=0;
+            for(auto& [key,batch]:world.batches)for(size_t j=0;j+3<batch.vert.size();j++){
+                const auto& l=batch.vert[j];const auto& r=batch.vert[j+1];
+                if((l.color>>24)!=Shop||l.color!=r.color||l.uv.z||r.uv.z||l.uv.x>=r.uv.x)continue;
+                const V mid=(l.p.flat()+r.p.flat())*.5f;
+                float x=dot(mid-a,u),width=(r.p.flat()-l.p.flat()).len();
+                if(x<0||x>span||fabsf(dot(mid-a,v))>.35f||dot((r.p.flat()-l.p.flat()).unit(),u)<.99f)continue;
+                check(fabsf(x-row.centre)>row.half+width*.5f,"shop mesh through vehicle opening");
+                if(l.uv.x<=.001f||r.uv.x>=.999f)continue;
+                ++doors;
+                for(int k=0;k<row.count();k++)if(x>row.edge(k,span)&&x<row.edge(k+1,span))modules|=1<<k;
+                if(row.id==79)check(fabsf(x-(span*.75f+.845f))<.002f&&fabsf(width-2.32f)<.002f,
+                                     "hospital entrance moved or narrowed");
+                check(approach(mid+v*.56f,v,1.f,.61f),"Jiseong entrance width");
+                for(float side:{-.30f,0.f,.30f}){
+                    V q=mid+v*1.56f+u*side;
+                    for(int i=1;i<=40;i++){
+                        V target=mid+v*(.56f+.05f*abs(i-20))+u*side;
+                        check(world.validSpawn(target)&&(world.step(q,target-q)-target).len()<.003f,
+                              "Jiseong door return walk");
+                        q=target;
+                    }
+                }
+            }
+            check(doors==(row.id==72?2:1)&&modules==(row.id==72?3:2),"wrong adjacent pedestrian doors");
+            leaves+=doors;
+        }
+    }
+    check(found==(world.localBuildings?3:0),"Jiseong location count");
+    std::cout<<"Jiseong recesses "<<found<<" adjoining doors "<<leaves<<'\n';
 }
 // Match precisely the closed separator in the three paired portals. A
 // point can touch multiple barriers. World::clear returning false alone
@@ -1176,9 +1314,11 @@ void surveyedBuildings(){
                        :(int(tile)-32)*places::labelsPerTile;
         int label=first+(y-top)/places::labelHeight*4+x/places::labelWidth;
         auto cell=places::labelRect(label);
-        bool stacked=label==places::DreamTitle;
+        bool stacked=label==places::DreamTitle||label==places::VehicleEntry;
         int crop=(x-cell.x-35)%32;
         bool validX=stacked?(x>=cell.x+35&&x<=cell.x+189&&(crop==0||crop==26)):
+                   label==places::BestParking?(x==cell.x+101||x==cell.x+123):
+                   label>=places::No14&&label<=places::No20?(x==cell.x+96||x==cell.x+128):
                    (x==cell.x+4||x==cell.x+places::labelWidth-4);
         check(label>=0&&label<int(data.labels.size())&&cell.tile==int(tile)&&validX&&
               (y-cell.y==2||y-cell.y==places::labelHeight-2),"directory crop or full-tile alias");
@@ -1253,6 +1393,33 @@ void surveyedBuildings(){
     }
     for(int label=places::JoTitle;label<places::JoTitle+int(std::size(places::wallNames));++label){
         auto& p=directoryPanels[label];
+        if(label>=places::Gyeongseong&&label<=places::No20&&world.localBuildings){
+            int owner=label==places::No14||label<=places::WithNotice?72:
+                      label==places::No18||label==places::VehicleEntry?77:79;
+            for(size_t j=0;j+3<p.size();j+=4){
+                V axis=(p[j+1]-p[j]).flat().unit();
+                V mid=(p[j+1]+p[j]).flat()*.5f;
+                const auto& f=world.find(owner);
+                V a=f.pts.back();
+                bool attached=false;
+                for(V b:f.pts){
+                    V u=(b-a).unit();
+                    if(places::jiseong(world,f,u,(b-a).len()).id==owner&&dot(axis,u)>.9999f&&
+                       (mid-nearest(mid,a,b)).len()<.52f)attached=true;
+                    a=b;
+                }
+                check(attached,"Jiseong caption off its measured wall");
+            }
+        }
+        if(label==places::VehicleEntry){
+            check(p.size()==(world.localBuildings?20:0),"missing vertical vehicle sign");
+            for(size_t j=0;j+3<p.size();j+=4){
+                V v=-(p[j+1]-p[j]).flat().unit().left();
+                check(v.z<-.90f&&p[j+2].y>p[j].y+.48f&&(!j||p[j+2].y<p[j-4].y),
+                      "vertical garage lettering reversed or overlapping");
+            }
+            continue;
+        }
         check(p.size()==(world.localBuildings?4:0),"missing/duplicate lane caption");
         if(p.size()!=4)continue;
         V v=-(p[1]-p[0]).flat().unit().left();
@@ -1261,7 +1428,7 @@ void surveyedBuildings(){
                      label<=places::BlueParking||label==places::StarP||label==places::StayP?-v.x:
                      label==places::PrimeHotel||label==places::GwangjangGarage||
                      (label>=places::MiraeTop&&label<=places::HansolP)||label==places::HOneP?v.z:-v.z;
-        check(facing>.93f&&p[2].y>p[0].y+.3f,"lane caption orientation");
+        check(facing>(label>=places::Gyeongseong?.90f:.93f)&&p[2].y>p[0].y+.3f,"lane caption orientation");
     }
     if(world.localBuildings){
         using namespace places;
@@ -1317,6 +1484,10 @@ int main(int argc,char** argv){
     planting();
     world.build();
     portalCheck();
+    jiseongCheck();
+#if __has_include("../../src/mobility/jiseong.hpp")
+    if(world.localBuildings)jiseongStreetCheck();
+#endif
     // Count actual coarse geometry, including the dry/rain shared canopy.
     // A preview building with a matching shape must not acquire these rows.
     std::map<int,int> planted;

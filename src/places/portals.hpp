@@ -18,14 +18,18 @@ inline constexpr const char* portalNames[]={"센타프라자","정관장","지�
 enum WallText { JoTitle=IconParking+2, JoParking, JoDigits, JoRestaurant, BlueParking,
                 TaraeWarning, TaraeBeef, PrimeHotel, GwangjangGarage, WonyoungNotice,
                 ParagonP, Tailor, StarP, StayP, MiraeTop, MiraeLower, HansolP, EnterP, HOneP,
-                SpesName, TownP, HyperOut, Davich, HyperIn, WillSign, GWellP, CityName, CityP };
+                SpesName, TownP, HyperOut, Davich, HyperIn, WillSign, GWellP, CityName, CityP,
+                Gyeongseong, GolfParking, WithNotice, VehicleEntry, BestHospital, BestParking,
+                No14, No18, No20 };
 inline constexpr const char* wallNames[]={"호텔애니콜","주 차 장","7080","불티나 꼬막짬뽕","Parking",
                                           "정기주차","3STAR 한우","COZY HOTEL  8F","지 하 주 차 장","진입금지",
                                           "P  Parking","옷  수  선","스타프라자 주차장 입구","PARKING",
                                           "미래도 프라자","전용주차장","한솔주차장","엔터프라임주차장",
                                           "OUT  나가는 곳  P  들어가는 곳  IN",
                                           "Spes Parking","주 차 장 입 구","OUT    HYPERION","DAVICH Optical",
-                                          "P    IN   PARKING","24시 윌동물의료센터","OUT       IN","센트럴시티","PARKING"};
+                                          "P    IN   PARKING","24시 윌동물의료센터","OUT       IN","센트럴시티","PARKING",
+                                          "경성순대국","GOLFZON PARK  주차장 입구","위드아동발달상담센터",
+                                          "차량출입구","베스트아이들병원","P","14","18","20"};
 static_assert(legacyLabels+std::size(portalNames)+1==JoTitle);
 static_assert(JoTitle+std::size(wallNames)<=labelCount);
 struct Mouth {

@@ -80,12 +80,23 @@ void Canvas::signs(){
         int saved=SaveDC(dc);
         IntersectClipRect(dc,x+7,y+2,x+217,y+places::labelHeight-2);
         int size=clamp(207/(n-1),10,21);
-        if(i==places::DreamTitle){
+        if(i==places::DreamTitle||i==places::VehicleEntry){
             // Five upright glyphs from one cell, with a gutter on both sides.
-            rect(x+7,y+2,210,26,0xf7c736);
+            const bool entry=i==places::VehicleEntry;
+            rect(x+7,y+2,210,26,entry?0x1f357a:0xf7c736);
             for(int j=0;j<5&&j<n-1;++j){
                 wchar_t glyph[]={title[j],0};
-                text(glyph,x+48+32*j,y+3,21,0x19255b,true,750);
+                text(glyph,x+48+32*j,y+(entry?1:3),21,entry?0xf5f3ea:0x19255b,true,750);
+            }
+        }else if(i>=places::Gyeongseong&&i<=places::No20){
+            const bool food=i==places::Gyeongseong,with=i==places::WithNotice;
+            rect(x+7,y+2,210,26,food?0xf0e3d4:with?0xf0c737:i==places::GolfParking?0x27794b:
+                 i>=places::No14?0x192e53:0x17171d);
+            if(i==places::GolfParking){
+                text(L"P   GOLFZON PARK",x+112,y+2,14,0xfffcec,true,800);
+                text(L"주차장 입구",x+112,y+15,11,0xfffcec,true,700);
+            }else{
+                text(title,x+112,y+1,21,food?0x312422:with?0x1c2136:0xfaf8ed,true,800);
             }
         }else if(i==places::JoTitle||i==places::JoRestaurant){
             // Two independently observed multi-colour signs. Keep a dark
