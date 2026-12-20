@@ -99,6 +99,18 @@ inline bool inspect(const World& w){
         if(w.clear(s.gate(0,side*1.86f),.11f))fail("boundary",s.gate(0));
     }
     int lips=0;
+    // The board runs along the painted island, parallel to the traffic.
+    // Probe both ends, the eastern guardrail and the old mirrored sites.
+    for(float depth:{2.87f,3.43f,4.01f}){
+        if(w.clear(s.gate(depth,-.055f),.028f))fail("missing island board",s.gate(depth));
+        for(float side:{-1.f,1.f})
+            if(!w.clear(s.gate(depth,.67f*side),.18f))fail("board across lane",s.gate(depth));
+    }
+    if(w.clear(s.gate(1.53f,3.90f),.037f))fail("east rail",s.gate(1.53f,3.9f));
+    if(!w.clear(s.gate(1.52f,3.58f),.13f))fail("old board",s.gate(1.52f,3.58f));
+    if(!w.clear(s.gate(2.27f,-4.16f),.10f))fail("old rail",s.gate(2.27f,-4.16f));
+    for(float x:{-.226f,.226f})if(w.clear(s.gate(.68f,x),.027f))fail("gate post",s.gate(.68f,x));
+    for(float x:{-.284f,.284f})if(w.clear(s.gate(4.59f,x),.027f))fail("island post",s.gate(4.59f,x));
     // This curb also runs along the hotel row hundreds of metres north.
     // Sample the continuous return at the actual vehicle approach.
     const auto& line=w.find(1582).pts;
