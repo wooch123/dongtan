@@ -4,6 +4,7 @@
 #include "market_lane.hpp"
 #include "north_axis.hpp"
 #include "suseong.hpp"
+#include "plazas.hpp"
 #include "square.hpp"
 #include "landmarks.hpp"
 #include "streetwall.hpp"
@@ -451,6 +452,7 @@ void World::house(const Feature& f){
             if(l>0)face(a+u*(l*.5f),u,l,bottom-1.3f,cap-bottom+1.3f,stone);
             if(r<width)face(a+u*((width+r)*.5f),u,width-r,bottom-1.3f,cap-bottom+1.3f,stone);
             if(row.id==92)places::suseongReveal(*this,row,a,u,width,bottom-1.3f,cap);
+            else if(row.id==116||row.id==108)places::plazaReveal(*this,row,a,u,width,bottom-1.3f,cap);
             else places::jiseongReveal(*this,row,a,u,width,bottom-1.3f,cap);
         }else if(opening.bay>=0){
             block(a,end,.065f);
@@ -513,6 +515,10 @@ void World::house(const Feature& f){
             // the continuous wall and pier, but omit the phantom glazing.
             if((row.id&&j==row.garage())||j==opening.bay||(j==0&&places::twinPortals(*this,f,u,n)))continue;
             V glass=q+v*.126f;
+            if(row.id==108&&j==1){
+                V cabinet=q+u*.967f+v*.42f;
+                block(cabinet-u*.51f,cabinet+u*.51f,.20f);
+            }
             if(recess&&j==n/2){
                 auto front=lobbyLayout(bay);
                 block(glass-u*(bay*.5f-.29f),glass+u*front.left,.093f);
@@ -589,10 +595,15 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
                               (opening.form==places::Reveal::HyperEntry&&j==1);
             bool display=label<0&&!lobby&&(window||vent||(row.id==77&&j==2)||(jo&&j==2)||market||(e.hotel&&j!=n/2)||cell<3.1f||
                 (id==3&&v.z>.6f&&j!=n/2));
+            if(row.id==116)display=!j;
             if(label>=0)display=std::any_of(b->directory.begin(),b->directory.end(),
                 [&](const auto& t){return t.art==label&&t.signOnly;});
             unsigned variant=uint32_t(id)*713u+j*127u+uint32_t(k)*31u;
             auto front=places::layout(cell,market?3:label,display,variant);
+            if(row.id==108&&j==1){
+                front.width=1.32f;
+                front.centre=-.73f;
+            }
             if(row.id==92&&j==1){
                 // Narrow the west display only. The existing pedestrian
                 // leaf under the red awning stays at the original station.
@@ -601,13 +612,14 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
             }
             if(label==54)front.centre=0;
             if(lobby)front=lobbyLayout(cell);
-            if(lobby&&(row.id==79||row.id==77)){
+            if(lobby&&(row.id==79||row.id==77||row.id==108)){
                 // The directory pier moves to the right. Retain the hospital
                 // leaf at its previous centre in the eastern half of the wall.
                 front.left-=1.52f;
                 front.right-=1.52f;
                 front.centre=row.id==79?width*.75f+lobbyLayout(width*.5f).centre-start-cell*.5f:
                                         (front.left+front.right)*.5f;
+                if(row.id==108)front.centre=width*.5f+lobbyLayout(width/3).centre-start-cell*.5f;
             }
             float inset=lobby&&highvillEntry(f,n)?places::highvillDepth:0.f;
             positionDoor(w,q-v*inset,u,front,label>=0);
@@ -753,7 +765,20 @@ static void glaze(World& w,const Feature& f){
             places::suseongShade(w,q,u,bay,floor);
             return;
         }
-        if(apron&&apron!=92&&!lobby){
+        if((apron==108&&index==1)||(apron==116&&(index==2||index==3))){
+            places::storefront(w,front,q,u,floor,-1,params,apron==108?0x213859:0x354c37,false,0,false,false);
+            places::plazaShop(w,q,u,bay,floor,apron==108,index==2);
+            return;
+        }
+        if(apron==116&&lobby){
+            const V mid=q+u*front.centre;
+            places::storefront(w,front,q,u,floor,-1,params,0x524139,false,0,false,false);
+            places::mounted(w,q+v*.166f,u,bay-.13f,.29f,floor+3.13f,1.34f,{0xc69282,Granite});
+            places::plaque(w,mid+v*.335f,u,front.right-front.left-.10f,floor+3.29f,.62f,places::IPlazaEntry);
+            places::lobby(w,q,u,floor,front,*b,true);
+            return;
+        }
+        if((apron==72||apron==77||apron==79)&&!lobby){
             // Samhyeon's restaurant fronts the street between the two
             // entrances. Across the other driveway only a window is known.
             const bool food=apron==72;
@@ -825,7 +850,8 @@ static void glaze(World& w,const Feature& f){
         V glazing=recessed?q-v*places::highvillDepth:q;
         places::storefront(w,front,glazing,u,floor,label,params,trim,false,0,awning,recessed);
         if(lobby){
-            places::lobby(w,q,u,floor,front,*b,south&&f.name=="107-2"&&front.width,apron==77||apron==79);
+            places::lobby(w,q,u,floor,front,*b,south&&f.name=="107-2"&&front.width,
+                          apron==77||apron==79||apron==108);
             if(south)places::streetLobby(w,f,q,u,floor,front);
         }
         else if(study)places::arcade(w,front,q,u,floor,label,variant,b->form==places::Form::Mixed);

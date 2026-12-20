@@ -206,6 +206,157 @@ void jiseongStreetCheck(){
     check(samples==5058&&!blocked,"apron walk changed");
 }
 #endif
+// Keep the two north-plaza thresholds separate from both the matched
+// vehicle registry and the gate in the passage to City Plus.
+void plazaPairCheck(){
+    using namespace places;
+    int count=0,walks=0,blocked=0;
+    auto walk=[&](V a,V b){
+        int n=int(ceilf((b-a).len()/.08f));
+        V prev=a;
+        for(int i=1;i<=2*n;i++){
+            V q=a+(b-a)*(float(n-abs(n-i))/n);
+            if(!world.validSpawn(q)||(world.step(prev,q-prev)-q).len()>.003f)++blocked;
+            ++walks;prev=q;
+        }
+    };
+    for(auto& f:world.data)if(f.type=='B'&&!f.pts.empty()){
+        V last=f.pts.back();
+        for(V b:f.pts){
+            V a=last;last=b;
+            const float span=(b-a).len();
+            if(span<1)continue;
+            V u=(b-a).unit(),v=-u.left();
+            auto row=apronRow(world,f,u,span);
+            if(row.id!=116&&row.id!=108)continue;
+            const bool rose=row.id==116;
+            ++count;
+            V p=a+u*row.centre;
+            check(f.id==row.id&&row.garage()==(rose?4:0)&&!mouth(world,f,u,span).width&&
+                  fabsf(row.half-(rose?2.50f:1.92f))<.001f,"plaza pair identity or opening width");
+            check(!world.clear(p,.08f),"plaza boundary opened to basement");
+            int obstructions=0,panes=0,lobbies=0,shops=0;
+            for(const auto& wall:world.barriers){
+                V delta=nearest(p,wall.a,wall.b)-p;
+                if(fabsf(dot(delta,v))<.55f&&fabsf(dot(delta,u))<row.half+wall.r&&
+                   (fabsf(wall.r-.093f)<.001f||fabsf(wall.r-.16f)<.001f))++obstructions;
+            }
+            for(const auto& [key,mesh]:world.batches)for(size_t j=0;j+3<mesh.vert.size();++j){
+                const auto& l=mesh.vert[j];const auto& r=mesh.vert[j+1];
+                if((l.color>>24)!=Shop||l.color!=r.color||l.uv.z||r.uv.z||l.uv.x>=r.uv.x)continue;
+                V mid=(l.p.flat()+r.p.flat())*.5f;
+                float x=dot(mid-p,u),w=(r.p.flat()-l.p.flat()).len();
+                if(fabsf(dot(mid-p,v))>.46f||dot((r.p.flat()-l.p.flat()).unit(),u)<.99f)continue;
+                if(fabsf(x)<row.half+.5f*w)++panes;
+                if(l.uv.x<=.001f||r.uv.x>=.999f||x+row.centre<0||x+row.centre>=span)continue;
+                if(rose?(x< -9&&x> -13):(x>6.9f&&x<10)){
+                    ++lobbies;
+                    if(!rose)check(fabsf(x-8.31f)<.025f&&fabsf(w-2.32f)<.003f,"Leaders lobby moved");
+                    for(float s:{-.3f,0.f,.3f})walk(mid+v*.56f+u*s,mid+v*3.65f+u*s);
+                }else if(rose?(x< -row.half&&x> -9):(x>row.half&&x<6.9f)){
+                    ++shops;
+                    walk(mid+v*.56f,mid+v*3.52f);
+                }
+            }
+            check(!obstructions&&!panes,"plaza shop glass or pier inside clear width");
+            check(lobbies==1&&shops==(rose?2:1),"plaza lobby or adjacent shop door");
+            float eye=world.ground(p)+1.62f;
+            for(float side:{-1.f,1.f}){
+                V rim=p+u*(side*row.half);
+                V out=(v-u*(rose?.0485f:.0462f)).unit();
+                check(clearView({rim-u*(side*.11f)-out*2.98f,out,.18f,4.0f,-1},eye)&&
+                     !clearView({rim+u*(side*.11f)-v*.40f,v,.18f,1.f,-1},eye),"plaza jamb clearance");
+            }
+            for(float h:{eye,eye+.81f})
+                check(clearView({p-v*3.13f,v,3.68f,4.7f,-1},h),"plaza entrance masked");
+            for(float d=1.14f;d<5.7f;d+=.08f)
+                check(world.clear(p+v*d,1.03f),"plaza approach obstructed");
+            std::cout<<row.id<<" frontage panes "<<panes<<" obstructions "<<obstructions
+                     <<" lobby "<<lobbies<<" shops "<<shops<<'\n';
+        }
+    }
+    check(count==(world.localBuildings?2:0),"plaza pair map isolation");
+#if __has_include("../../src/mobility/northshops.hpp")
+    if(world.localBuildings){
+        namespace ns=mobility::northshops;
+        ns::Lane lane(world);
+        float left=0,right=0;
+        int matched=0;
+        for(auto c:lane.cuts){
+            auto at=[&](float x,float d){return lane.kerb(c.s+x,c.side,d);};
+            if(c.id==103){
+                int arms=0,mirrors=0;
+                V pole=at(-1.63f,c.depth-1.71f);
+                for(auto& b:world.barriers){
+                    if((b.a-pole).len()<.01f&&(b.b-pole).len()<.01f&&fabsf(b.r-.059f)<.001f)++mirrors;
+                    if((b.a-at(-1.58f,c.depth-.23f)).len()<.01f&&
+                       (b.b-at(1.64f,c.depth-.23f)).len()<.01f&&fabsf(b.r-.091f)<.001f)++arms;
+                }
+                check(arms==1&&mirrors==1,"City Plus arm or mirror duplicated or missing");
+                walk(at(0,1.95f),at(0,c.depth-1.1f));
+                ++matched;
+            }
+            if(c.id!=116&&c.id!=108)continue;
+            const auto& f=world.find(c.id);
+            const int i=c.id==116?3:2;
+            V a=f.pts[i],b=f.pts[i+1],u=(b-a).unit();
+            auto row=apronRow(world,f,u,(b-a).len());
+            V centre=a+u*row.centre;
+            check(row.id==c.id&&(at(0,c.depth)-centre).len()<.01f&&row.half<c.half,
+                  "plaza misses apron");
+            int grates=0,returns[2]{};
+            V l=at(-c.half+.25f,2.99f-.119f),r=at(c.half-.25f,2.99f-.119f);
+            // The wall normal is not the driveway direction. Measure
+            // both generated jamb returns against the actual drain axis.
+            V axis=(centre-at(0,0)).unit();
+            for(auto& [key,batch]:world.batches)for(size_t j=0;j+1<batch.vert.size();++j){
+                const auto& cur=batch.vert[j];
+                V x=cur.p.flat(),y=batch.vert[j+1].p.flat();
+                if(cur.color==Paint(0x252629,Metal).code()&&
+                   (x-l).len()<.005f&&(y-r).len()<.005f)++grates;
+                // The same quad has two parallel edges. Use its first
+                // UV corner and check each side exactly once.
+                if(cur.color!=Paint(0x9c9284,Panels).code()||cur.uv.x||cur.uv.z||(y-x).len()<.86f)continue;
+                for(float side:{-1.f,1.f}){
+                    V front=centre+u*(side*row.half)-u.left()*.245f;
+                    if((x-front).len()>.005f&&(y-front).len()>.005f)continue;
+                    if(fabsf(dot((y-x).unit(),axis))>.99999f)++returns[side>0];
+                }
+            }
+            float drainError=fabsf(dot(axis.left(),at(0,2.99f)-centre));
+            std::cout<<c.id<<" returns "<<returns[0]<<"/"<<returns[1]<<" drain error "<<drainError<<'\n';
+            check(returns[0]==1&&returns[1]==1&&drainError<.005f,"plaza return skew");
+            check(grates==1&&ns::lip(lane,at(0,0))<.01f,"plaza drain or lowered kerb");
+            for(float d=0;d<c.depth-1.14f;d+=.08f)
+                check(world.clear(at(0,d),1.03f),"plaza vehicle line");
+            if(c.id==116)left=c.s+c.half;
+            else{
+                right=c.s-c.half;
+                // Clear the observed tactile turn as well as the modelled
+                // crossing. No assumption of an existing local tile here.
+                walk(at(c.half+.48f,2.1f),at(c.half+.48f,3.88f));
+                walk(at(c.half+.48f,3.88f),at(8.31f,3.88f));
+            }
+            ++matched;
+        }
+        check(matched==3&&right-left>3.4f&&ns::lip(lane,lane.kerb((left+right)*.5f,1))>.12f,
+              "plaza divider between the two kerb cuts");
+        float cross=ns::crossings[0].station;
+        V pad=lane.kerb(cross,1,.73f);
+        bool tactile=false;
+        for(auto& [key,batch]:world.batches)for(auto& v:batch.vert)
+            if((v.color>>24)==Tactile&&(v.p.flat()-pad).len()<.35f)tactile=true;
+        check(tactile,"north tactile crossing missing");
+        walk(pad,lane.kerb(cross,1,2.05f));
+        for(float d:{1.75f,2.05f,2.35f}){
+            V x=lane.kerb(left-5.5f,1,d),y=lane.kerb(right+4.36f,1,d);
+            walk(x,y);
+        }
+    }
+#endif
+    check(!blocked,"plaza return walk blocked");
+    if(count)std::cout<<"Plaza pair walk failures "<<blocked<<"/"<<walks<<'\n';
+}
 // Independent of A's driveway registry. Verify the mesh and colliders
 // on the real frontage, including the door that must stay under the shade.
 void suseongCheck(){
@@ -1590,6 +1741,7 @@ int main(int argc,char** argv){
     portalCheck();
     jiseongCheck();
     suseongCheck();
+    plazaPairCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
     if(world.localBuildings)jiseongStreetCheck();
 #endif

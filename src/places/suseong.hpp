@@ -2,15 +2,6 @@
 #include "jiseong.hpp"
 
 namespace village::places {
-// The road-facing drive ends at this wall. It is not a second driveway
-// for 94 or a new connection to the underground driving simulation.
-inline ApronRow apronRow(const World& w,const Feature& f,V u,float span){
-    if(w.localBuildings&&f.type=='B'&&f.id==92&&f.name=="88-8"&&record(f)&&
-       u.x>.90f&&u.z<-.30f&&span>20.6f&&span<21.f)
-        return {92,.205f*span,3.12f};
-    return jiseong(w,f,u,span);
-}
-
 // Red lettering flanks a yellow notice. The number on that sign does
 // not define a slab height or an underground clearance model.
 inline void suseongBoard(World& w,V p,V u,float head){

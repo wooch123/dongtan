@@ -14,12 +14,21 @@ struct ApronRow {
     float soffit(const World& w,V a,V u,float base)const{
         return max(base,w.ground(a+u*centre)+3.24f);
     }
-    int garage()const{return id==72?2:0;}
-    int lobby()const{return id==92?-1:id==72?0:1;}
-    int count()const{return id==79?2:3;}
+    int garage()const{return id==116?4:id==72?2:0;}
+    int lobby()const{return id==108?2:id==92?-1:id==72?0:1;}
+    int count()const{return id==116?5:id==108?4:id==79?2:3;}
     float edge(int i,float span)const{
         if(!i)return 0;
         if(i==count())return span;
+        if(id==116){
+            // West display, lobby, red and green awnings, pink jambs.
+            if(i==4)return centre-half-.48f;
+            return span*(i==1?.226f:i==2?.428f:.585f);
+        }
+        if(id==108){
+            if(i==1)return centre+half+.38f;
+            return span*(i==2?.448f:.704f);
+        }
         // Move the first pier only. Preserve the east shop and corner.
         if(id==92)return i==1?centre+half+.32f:span*2/3;
         if(id==72)return i==1?span/3:centre-half-.55f;
@@ -33,6 +42,20 @@ inline ApronRow jiseong(const World& w,const Feature& f,V u,float span){
     if(f.id==77&&f.name=="91-9"&&span>16.3f&&span<16.6f)return {77,.2239f*span,1.99f};
     if(f.id==79&&f.name=="91-10"&&span>17.2f&&span<17.4f)return {79,.518f*span,2.95f};
     return {};
+}
+
+// Guard the short south walls by the linked records and their direction.
+// No public substitute building inherits a real parking sign.
+inline ApronRow apronRow(const World& w,const Feature& f,V u,float span){
+    if(w.localBuildings&&f.type=='B'&&u.x>.90f&&u.z<-.30f&&record(f)){
+        if(f.id==92&&f.name=="88-8"&&span>20.6f&&span<21.f)
+            return {92,.205f*span,3.12f};
+        if(f.id==116&&f.name=="88-13"&&span>22.f&&span<22.3f)
+            return {116,.845f*span,2.50f};
+        if(f.id==108&&f.name=="88-12"&&span>19.9f&&span<20.2f)
+            return {108,.127f*span,1.92f};
+    }
+    return jiseong(w,f,u,span);
 }
 
 // One atlas cell per caption. The five upright letters use the same

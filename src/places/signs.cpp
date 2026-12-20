@@ -98,6 +98,20 @@ void Canvas::signs(){
             }else{
                 text(title,x+112,y+1,21,food?0x312422:with?0x1c2136:0xfaf8ed,true,800);
             }
+        }else if(i==places::IPlazaPark||i==places::LeadersInfo||i==places::Bonjuk){
+            const bool parking=i==places::IPlazaPark,food=i==places::Bonjuk;
+            rect(x+7,y+2,210,26,parking?0xe5c039:food?0x254d2e:0x203d54);
+            text(title,x+112,y+1,food?21:size,parking?0x231f1b:0xfff6ec,true,800);
+        }else if(i==places::IPlazaEntry){
+            rect(x+7,y+2,210,26,0xb18a73);
+            text(title,x+113,y+2,21,0x62463b,true,800);
+            text(title,x+112,y,21,0xf0d391,true,800);
+        }else if(i==places::GigaFish){
+            rect(x+7,y+2,210,26,0xe6e4df);
+            text(L"기가막",x+102,y-1,18,0x183680,true,800);
+            text(L"회",x+138,y-1,18,0xa62b33,true,800);
+            for(int j=0;j<178;j++)
+                rect(x+23+j,y+24+int(1.6f*sinf(j*.14f)),1,3,0x2257a5);
         }else if(i==places::SuseongTitle||i==places::SuseongLanes){
             rect(x+7,y+2,210,26,0x161821);
             if(i==places::SuseongTitle){
