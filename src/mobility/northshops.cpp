@@ -5,6 +5,7 @@
 #include "northshops.hpp"
 #include "street_grade.hpp"
 #include "parking_meter.hpp"
+#include "station_corner.hpp"
 
 namespace village::mobility::northshops {
 namespace {
@@ -207,14 +208,20 @@ void crosswalk(World& w,const Lane& lane,Crossing c){
             tile((i+.5f-count*.5f)*.60f,.73f,.60f,.60f,{0xe8b33b,Tactile});
         int rows=plaza?15:3;
         for(int i=0;i<rows;i++)tile(0,1.33f+i*.60f,.30f,.60f,{0xe3ae35,Guide});
-        for(float sign:{-1.f,1.f}){
-            V v=lane.kerb(mid+sign*(c.half+.19f),side,.82f);
-            if(!w.clear(v,.42f))continue;
+        auto bollard=[&](float s,float inset){
+            V v=lane.kerb(mid+s,side,inset);
+            if(!w.clear(v,.42f))return;
             float h=w.ground(v);
             w.select(v,1);
             w.pole({v,h},{v,h+.78f},.079f,{0x25282b,Steel},9);
             for(float y:{.53f,.66f})w.pole({v,h+y},{v,h+y+.038f},.081f,{0xe1aa33,Metal},9);
             w.block(v,v,.08f);
+        };
+        for(float sign:{-1.f,1.f}){
+            if(side<0&&mid==crossings[0].station&&jiseong::RearDrive::available(w)){
+                bollard(sign*1.28f,1.07f);
+                bollard(sign*2.76f,.86f);
+            }else bollard(sign*(c.half+.19f),.82f);
         }
     }
 }
@@ -266,6 +273,10 @@ void paint(World& w){
     plaza(w,lane);
     thresholds(w,lane);
     for(auto c:crossings)crosswalk(w,lane,c);
+    if(jiseong::RearDrive::available(w)){
+        jiseong::RearDrive rear(w);
+        jiseong::BankTurn{rear,lane}.paint(w);
+    }
     for(float s:{25.67f,31.87f,72.825f,85.245f,107.45f,140.62f})meter(w,lane,s,1);
     for(float s:{26.335f,38.755f,71.425f,83.845f,106.715f,142.825f})meter(w,lane,s,-1);
     for(float s:{40.f,110.f}){

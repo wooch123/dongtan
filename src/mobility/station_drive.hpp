@@ -67,13 +67,19 @@ struct RearDrive {
         // Taper inside the building, before the next crossing to the north.
         float low=w.ground(bank(4,0)),high=w.ground(bank(25,0));
         float drop=(high-low+.043f*2)/19;
-        gradeLand(w,bank(17,1),20,[&](V p,float& h){
+        gradeLand(w,bank(20,4),28,[&](V p,float& h){
             float d=offset(p),x=along(p)-bankEdge(d);
             float end=30.f-.48f*max(0.f,x-2.f);
             float f=ease((d-2.85f)/3.15f)*ease((end-d)/6)*ease((x+6)/6)*ease((10-x)/6);
             float u=clamp(d-4.f,0.f,4.f);
             float z=low-.043f*(d-4)+(drop+.043f)*(u*u/8+max(d-8,0.f));
             h+=f*(z+.014f*x-h);
+            // Fill the hollow behind the turn. Keep higher points on
+            // the two roads and carry the crossfall through the corner.
+            float bend=ease((d-21)/6)*ease((36-d)/6)*ease((x+5)/4)*ease((20-x)/14);
+            float profile=low+drop*16-.096f-.077f*(d-22)+.03f*max(0.f,d-30);
+            float crossfall=.014f*min(2.5f,x)-.045f*max(0.f,x-2.5f);
+            h+=bend*max(0.f,profile+crossfall-h);
         });
         // Replace the old recessed dead end in both the material and
         // walking masks. Do not touch the concurrent main carriageway.

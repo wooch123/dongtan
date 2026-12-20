@@ -1,6 +1,7 @@
 #include "district.hpp"
 #include "streets.hpp"
 #include "frontage.hpp"
+#include "station_drive.hpp"
 
 namespace village::mobility::district {
 // Break the paving at terrain grid intervals, including curved cycle tracks.
@@ -178,19 +179,29 @@ void banseok(World& w,const vector<frontage::Drive>& sites){
         for(float z=30.72f;z<gate;z+=6.46f)stroke(z,min(z+2.94f,gate),d,.135f,ivory);
     }
     for(float z=14.87f;z<gate;z+=6.46f)stroke(z,min(z+2.94f,gate),5.67f,.135f,ivory);
-    // The next block has a parked row on the east side. Ease back into
-    // its existing centreline without putting a dashed lane on the gate.
+    // The parked row on the east side starts beyond the mouth of
+    // Jungsimsangga 2-gil. Leave both the zebra and the turn unpainted.
+    float parking=4.1f;
+    bool bank=jiseong::RearDrive::available(w);
+    if(bank){
+        jiseong::RearDrive rear(w);
+        V origin=c.at(0,-9.32f);
+        parking=(41.3f-rear.offset(origin))/dot(c.u,rear.axis.u.left());
+        frontage::edgeLine(w,sites,at(gate+4.1f,9.32f),rear.bank(21.36f,-.47f),.12f,amber);
+    }
     for(float s:{-1.f,1.f}){
         w.marking(at(gate,median+s*.37f),at(gate+15,s*.125f),.125f,amber);
         w.marking(at(gate+15,s*.125f),pts[3]-c.u.left()*(s*.125f),.125f,amber);
-        float start=s>0?4.1f:0;
+        float start=s>0?parking:0;
+        if(start>=(pts[3]-pts[2]).len())continue;
         frontage::edgeLine(w,sites,at(gate+start,s*9.32f),pts[3]-c.u.left()*(s*9.32f),.12f,amber);
     }
     for(auto [x,y]:{std::pair{-5.66f,-6.28f},std::pair{-2.14f,-3.18f},std::pair{5.67f,3.18f}}){
         w.marking(at(gate,x),at(gate+15,y),.135f,ivory,6.3f);
         w.marking(at(gate+15,y),pts[3]-c.u.left()*y,.135f,ivory,6.3f);
     }
-    w.marking(at(gate+4.1f,7.42f),pts[3]-c.u.left()*6.28f,.135f,ivory);
+    if(parking<(pts[3]-pts[2]).len())
+        w.marking(at(gate+parking,bank?6.28f:7.42f),pts[3]-c.u.left()*6.28f,.135f,ivory);
     for(float x:{3.9f,7.42f})fifty(w,{at(23.49f,x),b.u});
     arrow(w,at(41.8f,7.42f),b.u,1,true,.98f);
     arrow(w,at(20.5f,-.38f),-b.u,-1,false,.94f);
