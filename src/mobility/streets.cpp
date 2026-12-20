@@ -34,7 +34,6 @@ void World::marking(V a,V b,float width,uint32_t color,float gap){
 }
 void World::roads(){
     constexpr uint32_t white=0xfffdf1,yellow=0xefae2e;
-    mobility::northSquare(*this);
     mobility::prepareEstates(*this);
     mobility::daeun::pave(*this);
     mobility::district::artsPaving(*this);
@@ -53,6 +52,9 @@ void World::roads(){
     mobility::mirae::fit(*this);
     mobility::whitearch::fit(*this);
     mobility::frontage::fitBandal(*this);
+    // Finish the plaza after all nearby grade blends and before the
+    // kerbs. Otherwise the overlay and the walking surface can diverge.
+    mobility::northSquare(*this);
     mobility::curbs(*this);
     auto aprons=mobility::frontage::locate(*this);
     mobility::boulevard::Row shops(*this);
