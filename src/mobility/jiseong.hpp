@@ -14,6 +14,10 @@ inline constexpr Approach entries[]={
     {0,96.74f,2.04f,17.80f},
     {72,124.20f,2.29f,15.39f}
 };
+// Two double openings and a single opening. Keep a distinct guide and
+// straight approach for each vehicle, even when two share one shutter.
+inline constexpr float fireLanes[]={30.15f,33.65f,37.95f,41.45f,46.05f};
+inline constexpr float fireChannel=3.55f;
 struct Street {
     district::Axis part[4];
     float join[5]={};
