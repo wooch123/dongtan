@@ -122,9 +122,9 @@ int main(int argc,char** argv){
     if((fixed&&rapid)||((fixed||rapid)&&!gate))return 2;
     bool parking=flag("--parking-play")||gate||south||startup||driver;
     bool driveways=flag("--driveways"),traceGaps=flag("--trace-gaps");
-    bool east=flag("--east-crossing");
-    if(int(east)+int(driveways)+int(flag("--shopfronts"))>1)return 2;
-    bool shopfronts=east||driveways||flag("--shopfronts");
+    bool east=flag("--east-crossing"),jiseong=flag("--jiseong");
+    if(int(east)+int(driveways)+int(jiseong)+int(flag("--shopfronts"))>1)return 2;
+    bool shopfronts=east||driveways||jiseong||flag("--shopfronts");
     if(shopfronts&&(parking||play||estates||closeups))return 2;
     if(flag("--probe-window")&&(!probeOptions.monitor||flag("--test-strip")))return 2;
     if((probeOptions.monitor||flag("--test-strip")||flag("--probe-window"))&&
@@ -169,7 +169,9 @@ int main(int argc,char** argv){
     constexpr float lotHeading[]={188,178,176,181,162,253,264,42,34};
     vector<mobility::ShopStop> shopsRoute;
     if(shopfronts){
-        shopsRoute=east?mobility::eastRoute(app.world):mobility::shopRoute(app.world,driveways);
+        if(jiseong)shopsRoute=mobility::jiseongRoute(app.world);
+        else if(east)shopsRoute=mobility::eastRoute(app.world);
+        else shopsRoute=mobility::shopRoute(app.world,driveways);
         if(shopsRoute.size()!=9){std::cerr<<"Nine local-map shop approaches required\n";return 2;}
         for(auto stop:shopsRoute)if(!app.world.validSpawn(stop.eye)||!app.world.clear(stop.eye,.30f)){
             std::cerr<<"Invalid shop approach "<<stop.id<<"\n";return 2;
@@ -180,7 +182,7 @@ int main(int argc,char** argv){
     const int count=(closeups||estates)?300:600;
     std::cout<<"1920x1080 hidden window, moving with minimap, "
              <<(fromFirst?"from first input, ":"10 warmup frames per stop, ")
-             <<count<<" frames measured per stop, "<<(east?"east crossing":driveways?"driveways":shopfronts?"shopfronts":estates?"estates":closeups?"closeups":"standard")<<"\n";
+             <<count<<" frames measured per stop, "<<(jiseong?"jiseong":east?"east crossing":driveways?"driveways":shopfronts?"shopfronts":estates?"estates":closeups?"closeups":"standard")<<"\n";
     std::cout<<"Stop  weather  light  distance_m  fps  p95_ms  p99_ms  max_ms  over_25ms\n";
     double total=0;
     vector<double> all;

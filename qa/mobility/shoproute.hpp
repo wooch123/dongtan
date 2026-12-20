@@ -5,6 +5,7 @@
 #include "../../src/mobility/hanbit.hpp"
 #include "../../src/mobility/hanbitlot.hpp"
 #include "../../src/mobility/platinum.hpp"
+#include "../../src/mobility/jiseong.hpp"
 
 namespace village::mobility {
 // Surveyed approaches, derived at runtime from the private map. Check
@@ -31,6 +32,24 @@ inline vector<ShopStop> eastRoute(const World& w){
         {69,so.at(12.7f,3.3f),so.at(21.77f,6.16f)},
         {95,na.at(12,-3.33f),na.at(19.1f,-6.71f)}
     };
+}
+// Visit each approach in all three lighting conditions. For each pass
+// rotate the order to change the weather at each building as well.
+inline vector<ShopStop> jiseongRoute(const World& w){
+    vector<ShopStop> result;
+    if(!w.localBuildings)return result;
+    jiseong::Street st(w);
+    constexpr int sites[]={79,77,72};
+    for(int pass=0;pass<3;pass++)for(int k=0;k<3;k++){
+        int id=sites[(pass+k)%3];
+        for(auto c:jiseong::entries)if(c.building==id){
+            auto at=[&](float x,float d){return st.edge(c.center+x,d);};
+            V eye=pass==0?at(.28f,-3.85f):pass==1?at(-c.half-1.2f,1.66f):at(1.1f,1.9f);
+            V target=pass==2?at(-c.half,-.4f):at(.06f,c.back-st.width(c.center));
+            result.push_back({id,eye,target});
+        }
+    }
+    return result;
 }
 inline vector<ShopStop> shopRoute(const World& w,bool driveways=false){
     vector<ShopStop> result;
