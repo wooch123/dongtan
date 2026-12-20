@@ -55,6 +55,78 @@ void descend(World& w,district::Axis road,float start,float length,float edge){
         }
     }
 }
+namespace {
+// The road and the mall wall diverge. Span the as-built gap from the
+// inside of the cycle track to the glass, leaving the ramp return clear.
+void forecourt(World& w,const Mouth& e){
+    const auto& f=w.find(69);
+    if(f.name!="98"||f.pts.size()!=13)return;
+    V a=f.pts[7],b=f.pts[8];
+    float start=-e.west(a),end=-e.west(b);
+    if(start<6||start>10||end<55||end>67)return;
+    auto wall=[&](float r){return e.into(a)+(r-start)*(e.into(b)-e.into(a))/(end-start);};
+    auto inner=[&](float r){return track(-r)+2.014f;};
+    float left=start+6.9f,right=end-.48f;
+    // Cover the far mesh as well. Never overwrite the road surface
+    // or extend the parking cut in the collision geometry.
+    constexpr float scale=maskN/1280.f;
+    auto px=[](float v){return clamp(int((v+640)*scale),0,maskN-1);};
+    V mid=e.at(33,-(left+right)*.5f);
+    for(int j=px(mid.z-34);j<=px(mid.z+34);++j)for(int i=px(mid.x-34);i<=px(mid.x+34);++i){
+        V p{(i+.5f)/scale-640,(j+.5f)/scale-640};
+        float r=-e.west(p),s=e.into(p);
+        if(r<left-.1f||r>right+.1f||s<inner(r)-1.2f||s>wall(r)+.17f)continue;
+        auto& pixel=w.mask[j*maskN+i];
+        if(pixel.asphalt<128)pixel.path=255;
+    }
+    // Align courses to the storefront. Cut the last stone of each
+    // column to the bend of the cycle track instead of stretching it.
+    int columns=int(ceilf((right-left)/.86f));
+    float pitch=(right-left)/columns;
+    for(int i=0;i<columns;++i){
+        float x=left+i*pitch+.004f,y=x+pitch-.008f;
+        int rows=int((min(wall(x)-inner(x),wall(y)-inner(y))+.39f)/.642f);
+        for(int k=0;k<rows;++k){
+            float near=.023f+.642f*k,far=near+.634f;
+            auto point=[&](float r,float d){
+                auto p=e.at(k+1==rows&&d>near?inner(r):wall(r)-d,-r);
+                return P{p,w.ground(p)+.019f};
+            };
+            unsigned seed=(i*1087u+k*3527u)*2654435761u;
+            seed=(seed^(seed>>13))*2246822519u;
+            unsigned stone=(seed>>24)<24?0x858582u:(seed>>24)<94?0xb3afa7u:0xbdbcb7u;
+            if(i==0||i==columns-1||!k)stone=0x8e8b84u;
+            stone+=((seed>>12)&15u)*0x010101u;
+            w.select(point(x,near).flat(),1);
+            w.quad(point(x,near),point(y,near),point(y,far),point(x,far),
+                   {stone,Granite},pitch,.642f,x,near);
+        }
+    }
+    // Existing landscape trees retain their original collision radii.
+    // Recessed, segmented iron surrounds follow the same walking plane.
+    for(const auto& b:w.barriers){
+        V center=b.a;
+        float r=-e.west(center),s=e.into(center);
+        if((b.a-b.b).len()>.001f||b.r<.11f||b.r>.36f||r<left||r>right||
+           s<inner(r)+.8f||s>wall(r)-.8f)continue;
+        w.select(center,1);
+        auto slab=[&](float x,float z,float X,float Z,float h,Paint mat){
+            auto pt=[&](float i,float j){
+                V p=center+e.north*i+e.north.left()*j;
+                return P{p,w.ground(p)+h};
+            };
+            w.quad(pt(x,z),pt(x,Z),pt(X,Z),pt(X,z),mat,Z-z,X-x,z,x);
+        };
+        slab(-.84f,-.84f,.84f,.84f,.028f,{0x777167,Granite});
+        slab(-.77f,-.77f,.77f,.77f,.032f,{0x453c32,Plain});
+        for(int i=-2;i<2;++i)for(int j=-2;j<2;++j){
+            if((i==-1||i==0)&&(j==-1||j==0))continue;
+            float x=i*.38f,z=j*.38f;
+            slab(x,z,x+.37f,z+.37f,.036f,{0x555350,Grate});
+        }
+    }
+}
+}
 void fit(World& w){
     if(!w.localBuildings)return;
     Mouth e(w);
@@ -292,6 +364,7 @@ void paths(World& w,const Mouth& e){
 void paint(World& w){
     if(!w.localBuildings)return;
     Mouth e(w);
+    forecourt(w,e);
     paths(w,e);
     crossing(w,e);
     sign(w,e);
