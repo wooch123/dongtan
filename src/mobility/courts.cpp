@@ -139,7 +139,7 @@ struct Apron {
                 unsigned k=(i*1171u+j*2843u)*2654435761u;
                 k=(k^(k>>13))*2246822519u;
                 unsigned shade=low?0x7a6e69u:0x8a6360u;
-                if(low&&(k>>24)<94)shade=k%2?0xa68a69u:0x976757u;
+                if(low&&(k>>24)<59)shade=k%2?0x988469u:0x896b60u;
                 if((k>>24)>227)shade=low?0x665a54u:0x78575au;
                 tile(l+.003f,r-.003f,a+.003f,b-.003f,{shade+((k>>16)&15)*0x010101u,Granite},.029f);
             }
@@ -167,7 +167,7 @@ struct Apron {
             // The yellow bands fade as they cross the patched pavers.
             for(int j=0;j<3;++j)for(int i=0;i<13;++i){
                 float x=(i-6)*.266f,d=1.985f+j*.097f;
-                tile(x-.128f,x+.128f,d,d+.044f,{i%4?0xba985fu:0x9d826au,Granite},.036f);
+                tile(x-.128f,x+.128f,d,d+.044f,{i%4?0xa68b60u:0x927e69u,Granite},.036f);
             }
             auto lid=[&](float x,float d){
                 V p=at(c.half+1.96f+.262f*x,1.03f+.262f*d);
