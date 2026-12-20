@@ -110,9 +110,10 @@ inline bool inspect(const World& w){
     }
     std::cout<<"North corridor samples 4230 grade "<<corridor*100<<"%\n";
     for(auto& c:lane.cuts){
-        if(c.id==94||c.id==92){
+        if(c.id==94||c.id==92||c.id==80||c.id==78){
             for(int track=-1;track<=1;++track){
-                if((c.id==94)!=(track==0))continue;
+                // Only Suseong has two marked lanes.
+                if(c.id==92 ? track==0 : track!=0)continue;
                 float offset=track*1.64f;
                 auto at=[&](float d){return lane.kerb(c.s+offset,c.side,d);};
                 // B retains a closed wall at the edge of the survey.
@@ -124,7 +125,7 @@ inline bool inspect(const World& w){
                 ++lanes;
             }
         }
-        if(c.id==94){
+        if(c.id==94||c.id==80){
             float h=.008f,peak=0,jump=0;
             for(int j=0;j<=230;++j){
                 V p=lane.kerb(c.s+c.half+.01f*j,c.side);
@@ -133,8 +134,8 @@ inline bool inspect(const World& w){
                 peak=max(peak,next);
                 h=next;
             }
-            if(jump>.0013f||peak<.10f||h>.009f)fail("island taper",lane.kerb(c.s+c.half,c.side));
-            std::cout<<"North island peak "<<peak<<" max step per cm "<<jump<<"\n";
+            if(jump>.0013f||peak<(c.id==80?.098f:.10f)||h>.009f)fail("island taper",lane.kerb(c.s+c.half,c.side));
+            std::cout<<"North island "<<c.id<<" peak "<<peak<<" max step per cm "<<jump<<"\n";
         }
         for(float inset:{1.5f,2.12f,2.58f}){
             V prev=lane.kerb(c.s-4.5f,c.side,inset);
@@ -186,7 +187,7 @@ inline bool inspect(const World& w){
         if(fabsf(side)>4.64f)continue;
         for(auto c:lane.cuts)if(c.contains(s,side>0?1.f:-1.f,2.97f))fail("car in entrance",b.center);
     }
-    if(arms!=3||lips!=369||points<1600||grades!=4050||lanes!=3)fail("drive coverage",lane.center(66));
+    if(arms!=3||lips!=369||points<1600||grades!=4050||lanes!=5)fail("drive coverage",lane.center(66));
     std::cout<<"North approach samples "<<grades<<" grade "<<longest*100
              <<"% crossfall "<<crossfall*100<<"% road "<<roadGrade*100<<"%\n";
     std::cout<<"North driveways "<<lane.cuts.size()<<" points "<<points<<" kerb "<<lips
