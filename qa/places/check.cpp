@@ -325,17 +325,27 @@ void plazaPairCheck(){
             V centre=a+u*row.centre;
             check(row.id==c.id&&(at(0,c.depth)-centre).len()<.01f&&row.half<c.half,
                   "plaza misses apron");
-            int grates=0,returns[2]{};
-            float drain=c.id==78?c.depth-.46f:2.99f;
-            V l=at(-c.half+.25f,drain-.119f),r=at(c.half-.25f,drain-.119f);
+            int grates=0,oldGrates=0,basin=0,returns[2]{};
+            // At I Plaza the channel runs just outside the garage.
+            // At Leaders the visible runoff grate is at the road edge.
+            float drain=c.id==78?c.depth-.46f:c.id==116?c.depth-.34f:2.99f;
+            float inset=c.id==116?.06f:.25f;
+            V l=at(-c.half+inset,drain-.119f),r=at(c.half-inset,drain-.119f);
+            V oldL=at(-c.half+.25f,2.99f-.119f),oldR=at(c.half-.25f,2.99f-.119f);
             // The wall normal is not the driveway direction. Measure
             // both generated jamb returns against the actual drain axis.
             V axis=(centre-at(0,0)).unit();
             for(auto& [key,batch]:world.batches)for(size_t j=0;j+1<batch.vert.size();++j){
                 const auto& cur=batch.vert[j];
                 V x=cur.p.flat(),y=batch.vert[j+1].p.flat();
-                if(cur.color==Paint(0x252629,Metal).code()&&
-                   (x-l).len()<.005f&&(y-r).len()<.005f)++grates;
+                if(cur.color==Paint(0x252629,Metal).code()){
+                    if((x-l).len()<.005f&&(y-r).len()<.005f)++grates;
+                    if((x-oldL).len()<.005f&&(y-oldR).len()<.005f)++oldGrates;
+                    if(c.id==108||c.id==116)for(int k=0;k<7;k++){
+                        float s=-c.half-.61f+k*.071f;
+                        if((x-at(s,-.257f)).len()<.005f&&(y-at(s+.037f,-.257f)).len()<.005f)++basin;
+                    }
+                }
                 // The same quad has two parallel edges. Use its first
                 // UV corner and check each side exactly once.
                 if(cur.color!=Paint(0x9c9284,Panels).code()||cur.uv.x||cur.uv.z||(y-x).len()<.86f)continue;
@@ -348,7 +358,9 @@ void plazaPairCheck(){
             float drainError=fabsf(dot(axis.left(),at(0,drain)-centre));
             std::cout<<c.id<<" returns "<<returns[0]<<"/"<<returns[1]<<" drain error "<<drainError<<'\n';
             check(returns[0]==1&&returns[1]==1&&drainError<.005f,"plaza return skew");
-            check(grates==1&&ns::lip(lane,at(0,0))<.01f,"plaza drain or lowered kerb");
+            if(c.id==108||c.id==116)
+                check(basin==7&&oldGrates==0,"plaza catch basin or obsolete mid-walk grate");
+            check(grates==(c.id==108?0:1)&&ns::lip(lane,at(0,0))<.01f,"plaza drain or lowered kerb");
             for(float d=0;d<c.depth-1.14f;d+=.08f)
                 check(world.clear(at(0,d),1.03f),"plaza vehicle line");
             if(stepped){
