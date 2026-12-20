@@ -876,6 +876,70 @@ void terraceWalkCheck(){
     check(!errors,"mall corner walk");
 }
 
+// Both street-side garage fronts are outside the playable disc. Exercise
+// the actual square-side meshes without moving the player past the limit.
+void squareEdgeCheck(){
+    if(!world.localBuildings)return;
+    int errors=0;
+    for(int id:{142,151}){
+        const auto& f=world.find(id);
+        bool central=id==142;
+        if(f.pts.size()!=(central?6u:4u)||f.name!=(central?"88-3":"88-2")){
+            check(false,"square edge feature mismatch");continue;
+        }
+        int steps=0,leaves=0,reached=0,sideGlass=0;
+        auto walk=[&](V from,V to){
+            int n=max(1,int(ceilf((to-from).len()/.04f)));
+            V last=from;
+            for(int i=0;i<=2*n;++i){
+                V p=from+(to-from)*(float(n-abs(n-i))/n);
+                if(p.len()>radius||!world.validSpawn(p)||!world.clear(p,.30f)||
+                   (world.step(last,p-last)-p).len()>.003f)++errors;
+                last=p;++steps;
+            }
+        };
+        for(int k:{3,central?4:2,5}){
+            if(k==5&&!central)continue;
+            V a=f.pts[k],d=f.pts[(k+1)%f.pts.size()]-a,u=d.unit(),v=-u.left();
+            float span=k==3&&!central?d.len()/4:k==5?d.len()*.5f:d.len();
+            int count=0;
+            for(const auto& [key,b]:world.batches)for(size_t i=0;i+3<b.vert.size();++i){
+                const auto &l=b.vert[i],&r=b.vert[i+1];
+                if((l.color>>24)!=Shop||l.color!=r.color||l.uv.z||r.uv.z||l.uv.x>=r.uv.x)continue;
+                V p=(l.p.flat()+r.p.flat())*.5f,edge=r.p.flat()-l.p.flat();
+                float station=dot(p-a,u);
+                if(station<0||station>span||fabsf(dot(p-a,v))>.3f||dot(edge.unit(),u)<.9999f)continue;
+                if(k==3){++sideGlass;continue;}
+                if(l.uv.x<=.001f||r.uv.x>=.999f)continue;
+                ++leaves;++count;
+                float sill=!central&&station<span/3?.134f:k==5&&station<span*.5f?.17f:.036f;
+                check(fabsf(l.p.y-world.ground(p)-sill)<.002f&&fabsf(edge.len()-1.91f)<.002f,
+                      "square leaf elevation or width");
+                check(clearView({p,v,edge.len(),1.56f,-1},l.p.y+1.50f),"square shop view blocked");
+                if(p.len()>radius)continue;
+                ++reached;
+                for(float off:{-.32f,0.f,.32f})walk(p+u*off+v*.56f,p+u*off+v*1.56f);
+            }
+            check(count==(k==3?0:k==5?2:3),"wrong count of square openings");
+            if(k==3)continue;
+            if(k==5){
+                for(float offset:{1.f,1.45f,1.90f})walk(a+v*offset,a+v*offset+u*10.25f);
+            }else{
+                // Phil's three leaf centres lie outside the circle. Only
+                // the walking strip looking at them can be exercised.
+                for(float dist:{.95f,1.45f,1.95f}){
+                    V shift=v*(dist+(central?0.f:11.5f));
+                    walk(a+shift,a+d+shift);
+                }
+            }
+        }
+        std::cout<<"Square edge "<<id<<" leaves "<<leaves<<" walkable "<<reached
+                 <<" side panes "<<sideGlass<<" samples "<<steps<<" cumulative errors "<<errors<<'\n';
+        check(!sideGlass&&reached==(central?4:0),"false side shop or play boundary changed");
+    }
+    check(!errors,"square walk or radius failure");
+}
+
 // These two doors open onto the street. The side modules underneath
 // the hotel sign must never read as extra shopfronts inside the lane.
 void hotelJCheck(){
@@ -2541,6 +2605,7 @@ int main(int argc,char** argv){
     southWalkCheck();
     plazaWalkCheck();
     terraceWalkCheck();
+    squareEdgeCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
     if(world.localBuildings)jiseongStreetCheck();
 #endif

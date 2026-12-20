@@ -10,6 +10,7 @@
 #include "strike.hpp"
 #include "plaza_walk.hpp"
 #include "terrace.hpp"
+#include "square_edge.hpp"
 #include "square.hpp"
 #include "landmarks.hpp"
 #include "streetwall.hpp"
@@ -902,6 +903,7 @@ static void glaze(World& w,const Feature& f){
         }
         if(!lobby&&label<0&&places::coveredReturn(w,f,front,q,u,bay,floor,index,count,params))return;
         if(!lobby&&label<0&&places::terraceBay(w,f,front,q,u,bay,index,count,params))return;
+        if(!lobby&&label<0&&places::squareEdge(w,f,front,q,u,bay,index,count,params))return;
         if(w.localBuildings&&b&&street&&f.id==27&&f.name=="104-9"&&v.z<-.96f&&
            count==2&&bay>9.6f&&bay<9.9f&&label<0&&lobby==(index==1)){
             places::smFront(w,*b,q,u,bay,floor,front,params,lobby);
