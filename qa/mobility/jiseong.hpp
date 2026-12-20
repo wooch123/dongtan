@@ -64,6 +64,50 @@ inline bool inspect(const World& w){
     if(gateSteps!=768||approaches!=251||gateGrade>.09f||camber>.055f||curbSpace<1.55f||
        gatePads[0]!=40||gatePads[1]!=40||slots!=40)
         fail("rear gate",rear.axis.p);
+    // Check the shop walk against the real kerb, including the start
+    // of the bevel at the north end of the tower.
+    int bankSteps=0,hatches=0,bankLids=0;
+    float bankRise=0,tilt=0,free=99;
+    for(float x:{.64f,1.374f,1.94f})for(int dir:{-1,1}){
+        float from=dir>0?4.56f:21.72f;
+        V prev=rear.bank(from,x);
+        for(int j=1;j<=343;++j){
+            float d=from+dir*.05f*j;
+            V p=rear.bank(d,x);
+            if(!w.validSpawn(p)||(w.step(prev,p-prev)-p).len()>.003f||
+               w.pixel(p).asphalt>127||w.pixel(p).path<128)fail("bank walk",p);
+            // The return is closer than the long side near the turn.
+            // Measure to the actual bank-side tangent of the closed ring.
+            V foot=nearest(p,line.pts[line.pts.size()-2],line.pts.back());
+            if(d>5.45f&&fabsf((p-foot).len()-x)>.02f)fail("bank width",p);
+            bankRise=max(bankRise,fabsf(w.ground(prev)-w.ground(p))/(prev-p).len());
+            tilt=max(tilt,fabsf(w.ground(rear.bank(d,1.94f))-w.ground(rear.bank(d,.64f)))/1.30f);
+            if(x==1.374f&&dir>0&&j%5==0)for(auto& b:w.barriers)
+                free=min(free,(nearest(p,b.a,b.b)-p).len()-b.r-.29f);
+            prev=p;
+            ++bankSteps;
+        }
+    }
+    int guideEnds[53]={};
+    for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-rear.bank(12,1)).len()<68)
+        for(const auto& v:b.vert){
+            V p=v.p.flat();
+            float d=rear.offset(p),x=rear.along(p)-RearDrive::bankEdge(d);
+            if(d<4.55f||d>21.73f||x<.1f||x>2.3f)continue;
+            if(v.color==Paint(0xe6b641,Guide).code()){
+                int i=int(roundf((d-4.56f)/.33f));
+                if(i<0||i>52||fabsf(d-4.56f-i*.33f)>.003f||
+                   fabsf(fabsf(x-1.374f)-.15f)>.003f||!w.clear(p,.29f))fail("bank guide",p);
+                else ++guideEnds[i];
+            }
+            if(v.color==Paint(0x715950,Cover).code()&&v.uv.x==-1&&v.uv.z==-1)++bankLids;
+            if(v.color==Paint(0x726960,Steel).code())++hatches;
+        }
+    for(int j=0;j<=52;++j)if(guideEnds[j]!=(j==0||j==52?2:4))fail("bank guide gap",rear.bank(4.56f+j*.33f,1.374f));
+    std::cout<<"Bank walk "<<bankSteps<<" grade "<<bankRise<<" cross "<<tilt<<" free "<<free
+             <<" round "<<bankLids<<" grille "<<hatches<<"\n";
+    if(bankSteps!=2058||bankRise>.09f||tilt>.026f||free<.35f||bankLids!=2||hatches!=32)
+        fail("bank walk detail",rear.bank(8,1.374f));
     // Check actual clearances against the map centreline rather than
     // reconstructing the mitres used to paint the two unequal sides.
     int through=0,divider=0,lids=0,limits[2]={},oldLines=0,shoes=0;

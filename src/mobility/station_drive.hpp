@@ -13,6 +13,10 @@ struct RearDrive {
     V at(float t,float d)const{return axis.at(t,d);}
     float along(V p)const{return dot(p-axis.p,axis.u);}
     float offset(V p)const{return dot(p-axis.p,axis.u.left());}
+    // Follow the straight tangent of C1592 past the four shop bays.
+    static constexpr float bankStart=4.56f,bankEnd=21.72f;
+    static constexpr float bankEdge(float d){return -5.19f+.05894f*(d-5.31f);}
+    V bank(float d,float x)const{return at(bankEdge(d)+x,d);}
     static bool available(const World& w){
         if(!w.localBuildings)return false;
         const auto& station=w.find(86);
@@ -59,6 +63,18 @@ struct RearDrive {
             float slope=.02f+.016f*ease(-t/5);
             h+=a*(y+.017f*max(-1.f,t+4)-slope*(d-centre)-h);
         });
+        // Carry the street grade through the tile and the shop sill.
+        // Taper inside the building, before the next crossing to the north.
+        float low=w.ground(bank(4,0)),high=w.ground(bank(25,0));
+        float drop=(high-low+.043f*2)/19;
+        gradeLand(w,bank(17,1),20,[&](V p,float& h){
+            float d=offset(p),x=along(p)-bankEdge(d);
+            float end=30.f-.48f*max(0.f,x-2.f);
+            float f=ease((d-2.85f)/3.15f)*ease((end-d)/6)*ease((x+6)/6)*ease((10-x)/6);
+            float u=clamp(d-4.f,0.f,4.f);
+            float z=low-.043f*(d-4)+(drop+.043f)*(u*u/8+max(d-8,0.f));
+            h+=f*(z+.014f*x-h);
+        });
         // Replace the old recessed dead end in both the material and
         // walking masks. Do not touch the concurrent main carriageway.
         constexpr float scale=maskN/1280.f;
@@ -79,6 +95,65 @@ struct RearDrive {
             m.asphalt=uint8_t(255*clamp(.5f+scale*dist,0.f,1.f));
             m.path=dist<.21f?255:0;
         }
+    }
+    void shopWalk(World& w)const{
+        auto point=[&](float d,float x,float lift){
+            V p=bank(d,x);
+            return P{p,w.ground(p)+lift};
+        };
+        auto tile=[&](float d,float x,float length,float width,float lift,Paint paint){
+            w.select(bank(d,x),1);
+            w.quad(point(d,x,lift),point(d,x+width,lift),point(d+length,x+width,lift),
+                   point(d+length,x,lift),paint,width,length,x,d);
+        };
+        // Small pale and charcoal inserts recur on both sides of the
+        // tactile paving. Keep the joins of the narrow repair strip uneven.
+        for(int i=0;i<65;++i){
+            float d=4.1f+i*.30f;
+            if(i>=4)tile(d,-.43f,.30f,.322f,.014f,{i%7==1?0x898680u:0x898985u,Granite});
+            tile(d,.12f,.30f,.135f,.016f,{0x93928d,Granite});
+            for(int j=0;j<6;++j){
+                int k=(i+3*j)%10;
+                unsigned c=(j==1||j==4)&&k==1?0xd5d4cbu:
+                           (j==0||j==3)&&k==4?0x6c727bu:
+                           (3*i+7*j)%13==3?0x949ba3u:0xa6acb3u;
+                tile(d,.255f+j*.288f,.30f,.288f,.015f,{c,BrickGrey});
+            }
+            float joint=1.983f+.023f*sinf(i*3.38f);
+            tile(d,1.983f,.30f,.54f,.014f,{i%7==2?0x888680u:0x999994u,Granite});
+            tile(d,joint,.30f,.263f,.018f,{i%5?0xb3aa99u:0x938b80u,Granite});
+            if(i%3){
+                float a=joint+.015f*((i*11)%14);
+                w.select(bank(d,a),2);
+                w.tri(point(d+.031f,a,.020f),point(d+.077f,a+.056f,.020f),
+                      point(d+.21f,a+.027f,.020f),{0x675f56,Granite});
+            }
+            if(i%5==1)tile(d,.12f,.021f,.135f,.019f,{0x605e57,Granite});
+        }
+        for(int i=0;i<52;++i){
+            float d=bankStart+i*.33f;
+            w.select(bank(d,1.374f),1);
+            w.quad(point(d,1.524f,.026f),point(d+.33f,1.524f,.026f),
+                   point(d+.33f,1.224f,.026f),point(d,1.224f,.026f),
+                   {0xe6b641,Guide},.33f,.3f,d-bankStart,0);
+        }
+        // Two offset round iron covers between the bank and the toast
+        // counter, then a rectangular inspection hatch by the rice shop.
+        auto cover=[&](float d,float x,float r){
+            w.select(bank(d,x),1);
+            auto disc=[&](float a,float h,Paint paint){
+                w.quad(point(d-a,x-a,h),point(d-a,x+a,h),point(d+a,x+a,h),
+                       point(d+a,x-a,h),paint,2,2,-1,-1);
+            };
+            disc(r,.028f,{0x4f4944,Cover});
+            disc(r-.024f,.031f,{0x715950,Cover});
+        };
+        cover(8.08f,1.89f,.147f);
+        cover(8.61f,1.707f,.163f);
+        tile(16.03f,1.583f,.59f,.433f,.026f,{0x665951,Steel});
+        tile(16.06f,1.611f,.53f,.377f,.028f,{0x4b4544,Metal});
+        for(int j=0;j<8;++j)
+            tile(16.09f+j*.063f,1.63f,.024f,.337f,.031f,{0x726960,Steel});
     }
     void paint(World& w,V tieLeft,V tieRight)const{
         auto surface=[&](float start,float stop,float lo,float hi,float h,Paint paint){
@@ -129,15 +204,7 @@ struct RearDrive {
             band(-5.929f+j*.031f,-2.205f,.093f,.018f,.48f,.031f,{0x292829,Metal});
         for(int j=0;j<3;++j)
             band(-5.925f+j*.011f,-2.115f+j*.119f,.093f,.3f,.014f,.034f,{0x65615c,Steel});
-        // Across the drive the shop walk runs parallel to the bank,
-        // with a cracked stone threshold between the tile and the glass.
-        for(int i=0;i<17;++i){
-            float d=4.1f+i*.4f,edge=-5.19f+.059f*(d-5.31f);
-            for(int j=0;j<5;++j)
-                band(edge+.195f+j*.386f,d,.059f,.386f,.4f,.014f,
-                     {(i*3+j*7)%13==2?0x798087u:0xa6aaadu,BrickGrey});
-            band(edge+2.125f,d,.059f,.39f,.4f,.016f,{i%4==1?0x90897fu:0xb6aea0u,Granite});
-        }
+        shopWalk(w);
         // Warning surfaces opposite each other, interrupted by the ramp.
         for(int i=0;i<5;++i){
             float t=-4.61f+.30f*i;
@@ -157,7 +224,6 @@ struct RearDrive {
             w.quad(join(tieRight,right,a),join(tieRight,right,b),join(tieLeft,left,b),join(tieLeft,left,a),
                    {0xe6b641,Guide},(right-tieRight).len()/12.f,.3f,a*(right-tieRight).len(),0);
         }
-        surface(-4.01f,-3.71f,farEdge+.84f,10.9f,.026f,{0xe6b641,Guide});
         // The folded yellow drive housing is on the station side. No
         // access control or connection to a public garage was verified.
         float y=w.ground(at(hinge,.58f));
