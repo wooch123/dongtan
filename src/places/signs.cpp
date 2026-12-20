@@ -114,6 +114,10 @@ void Canvas::signs(){
             rect(x+7,y+2,210,26,0xf8efe4);
             text(L"대구",x+85,y+1,22,0x2d2429,true,900);
             text(L"막창",x+138,y+1,22,0xb23525,true,900);
+        }else if(i==places::Hydrant||i==places::DispatchLimit||i==places::Enforcement){
+            bool water=i==places::Hydrant;
+            rect(x+7,y+2,210,26,water?0xbb302b:i==places::DispatchLimit?0xd9d7ce:0xebb422);
+            text(title,x+112,y+1,21,water?0xfffaf2:0x242329,true,900);
         }else if(i==places::BansongName||i==places::BansongOffice){
             rect(x+7,y+2,210,26,0x384553);
             text(title,x+113,y+2,21,0x131c2a,true,900);
