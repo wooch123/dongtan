@@ -323,7 +323,13 @@ void stripeRoad(World& w,int id,bool divided,const vector<frontage::Drive>& site
                 // markings and central barrier use the common tangent.
                 V v=u.left();
                 for(float d:{3.18f,6.28f})w.marking(p+v*d,q+v*d,.135f,ivory,6.3f);
-                frontage::edgeLine(w,sites,p+v*9.32f,q+v*9.32f,.12f,amber);
+                // The west kerb is set back across both entrances.
+                // Resume the yellow edge after the far return on C1533.
+                if(id==1407){
+                    float gap=22.7f-dot(p-path.front(),u);
+                    if(gap<(q-p).len())frontage::edgeLine(w,sites,p+u*max(0.f,gap)+v*9.32f,
+                                                         q+v*9.32f,.12f,amber);
+                }
                 return;
             }
             for(float s:{-1.f,1.f}){

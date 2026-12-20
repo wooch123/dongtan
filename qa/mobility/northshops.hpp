@@ -1,6 +1,6 @@
 #pragma once
 #include "../../src/mobility/northshops.hpp"
-#include "../../src/mobility/taxi_rank.hpp"
+#include "../../src/mobility/west_apron.hpp"
 #include <iostream>
 
 namespace village::mobility::northshops {
@@ -23,6 +23,103 @@ inline float sweptGap(const World& w,V first,V last,V along){
     }
     return spare;
 }
+inline bool inspectWestApron(const World& w,const TaxiRank& rank){
+    int errors=0;
+    auto fail=[&](const char* why,V p){
+        if(errors++<7)std::cout<<"West apron "<<why<<" t "<<rank.along(p)<<" depth "<<-rank.inset(p)-19.4f<<"\n";
+    };
+    WestApron west(rank);
+    int crossing=0,driving=0,posts=0,cuts=0,gutters=0,caps=0,bars=0,stencil=0;
+    float rise=0,bank=0,room=10,roof=10,turn=10;
+    auto passage=[&](V a,V b){
+        if(!w.clear(b,.42f)||!w.validSpawn(b)||(w.step(a,b-a)-b).len()>.003f)fail("west walk",b);
+        rise=max(rise,fabsf(w.ground(a)-w.ground(b))/.05f);
+        ++crossing;
+    };
+    for(float sign:{-1.f,1.f}){
+        for(float x:{1.79f,WestApron::guide,2.28f}){
+            for(int j=0;j<800;++j){
+                float t=-1+sign*(j-400)*.05f;
+                V p=west.at(t,x);
+                passage(p,west.at(t+sign*.05f,x));
+                auto m=w.pixel(p);
+                if((t<0&&(m.asphalt>127||m.path<128))||(t>3.4f&&m.asphalt<128))fail("west mask",p);
+                bank=max(bank,fabsf(w.ground(west.at(t,x+.5f))-w.ground(west.at(t,x-.5f))));
+            }
+        }
+        for(int j=0;j<360;++j){
+            float x=11+sign*(j-180)*.05f;
+            V p=west.at(3.92f,x);
+            passage(p,west.at(3.92f,x+sign*.05f));
+            if(x>6&&w.pixel(p).path<128)fail("west shoulder",p);
+        }
+    }
+    // Two straight lanes. Sample the whole footprint against the playable
+    // edge as well as testing the continuous swept area against barriers.
+    for(float t:{5.91f,8.42f}){
+        V direction=west.edge.u.left();
+        room=min(room,sweptGap(w,west.at(t,1.25f),west.at(t,18.f),direction));
+        for(int j=0;j<=335;++j){
+            float x=1.25f+j*.05f;
+            for(float side:{-1.03f,1.03f})for(float bumper:{-2.45f,2.45f}){
+                V p=west.at(t+side,x+bumper);
+                if(!w.validSpawn(p)||w.pixel(p).asphalt<128)fail("west car",p);
+                if(x+bumper>west.front+.2f)roof=min(roof,w.ground(west.at(6.46f,west.front))+2.368f-w.ground(p));
+                ++driving;
+            }
+        }
+    }
+    for(auto& b:w.barriers){
+        float t=west.along(b.a),x=west.depth(b.a);
+        if(t< -4.3f||t>16.5f||x<.6f||x>4.6f||(b.b-b.a).len()>.01f)continue;
+        if(fabsf(b.r-.083f)>.001f&&fabsf(b.r-.111f)>.001f)continue;
+        if(w.validSpawn(b.a)||w.clear(b.a,.29f))fail("west post",b.a);
+        ++posts;
+    }
+    for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-west.at(6,5)).len()<86){
+        for(const auto& v:b.vert){
+            V p=v.p.flat();
+            float t=west.along(p),x=west.depth(p);
+            if(x>3.3f&&x<5.1f&&t> -4.6f&&t< -3.1f&&v.color==Paint(0xe5d4c3,RoadPaint).code())++stencil;
+            if(t>3.2f&&t<21&&fabsf(x+.38f)<.105f&&v.color==Paint(district::amber,RoadPaint).code())
+                fail("line across garage",p);
+            if(t< -1.5f||t>21.5f||x<-.12f||x>6)continue;
+            if(v.color==Paint(0x77736a,Steel).code()&&x>5.2f&&x<5.45f)++gutters;
+            if(v.color==Paint(0x66564a,Cover).code())++caps;
+            if(v.color==Paint(0xeee9db,RoadPaint).code()||v.color==Paint(0xd9d4c5,RoadPaint).code())++bars;
+            if((v.color>>24)==Granite&&t>1.5f&&t<2.8f&&x>1.31f&&x<2.6f){
+                float d=hypotf(t+1,x-4);
+                if(fabsf(d-4)<.09f){
+                    turn=min(turn,fabsf(v.p.y-w.ground(p)));
+                    if(v.p.y-w.ground(p)>.038f)fail("west high curb",p);
+                    ++cuts;
+                }
+            }
+        }
+    }
+    // Turning back toward the avenue used to catch the player in the
+    // narrow gap between the retaining wall and the rear shop corner.
+    for(int route:{0,1}){
+        Player player;
+        player.reset(7+route);
+        player.p=route?west.at(6,20):west.at(7,17);
+        V ray=west.at(6,route?10.f:2.f)-player.p;
+        player.yaw=atan2f(ray.x,ray.z);
+        for(int i=0;i<600;++i){
+            player.yaw+=2*pi/600;
+            player.move(w,1.f/60.f,1,0,i>=180&&i<420);
+            if(!w.validSpawn(player.p))fail("west return",player.p);
+        }
+    }
+    if(w.validSpawn(west.at(2,21))||w.clear(west.at(6,west.back),.29f)||
+       w.clear(west.at(2.62f,5.84f),.29f))fail("west wall",west.at(6,west.back));
+    std::cout<<"West apron steps "<<crossing<<" corners "<<driving<<" grade "<<rise<<" cross "<<bank
+             <<" room "<<room<<" roof "<<roof<<" posts "<<posts<<" curb "<<cuts<<"/"<<turn
+             <<" slots "<<gutters/4<<" lid "<<caps/4<<" bars "<<bars/20<<"\n";
+    if(crossing!=5520||driving!=2688||rise>.046f||bank>.03f||room<.3f||roof<2.26f||
+       posts!=9||cuts<6||gutters!=384||caps!=4||bars!=460||stencil!=160)fail("west apron",west.at(4,4));
+    return !errors;
+}
 inline bool inspect(const World& w){
     if(!w.localBuildings)return true;
     Lane lane(w);
@@ -36,6 +133,7 @@ inline bool inspect(const World& w){
         ++steps;
     };
     TaxiRank rank(lane);
+    if(!inspectWestApron(w,rank))++failed;
     int rankWalk=0,taxis=0,grilles=0;
     float rankGrade=0,crossSlope=0,spare=99,lowestLight=100;
     for(float d:{1.86f,2.50f,3.16f})for(float sign:{-1.f,1.f}){

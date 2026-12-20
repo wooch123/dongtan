@@ -6,7 +6,7 @@
 #include "street_grade.hpp"
 #include "parking_meter.hpp"
 #include "station_corner.hpp"
-#include "taxi_rank.hpp"
+#include "west_apron.hpp"
 
 namespace village::mobility::northshops {
 namespace {
@@ -250,7 +250,9 @@ void northLanding(World& w,const Lane& lane){
                    mat,length/n,width,length*j/n,0);
         }
     };
-    TaxiRank(lane).walk(w,lane);
+    TaxiRank rank(lane);
+    rank.walk(w,lane);
+    WestApron(rank).paint(w);
     V p[]={lane.base.at(12,11.8f),lane.base.at(12,10.10f),
            lane.kerb(crossings[0].station,1,2.83f),lane.kerb(16.72f,1,2.35f),
            lane.kerb(18,1,2.35f),lane.kerb(25.66f,1,2.35f)};
