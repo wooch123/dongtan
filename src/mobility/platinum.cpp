@@ -290,40 +290,97 @@ struct Base {
         w.box(at(0,-2.5f),u,1.13f,4.75f,base-.347f,.524f,granite);
         for(int i=0;i<14;i++)for(float side:{-1.f,1.f})
             w.box(at(.556f*side,-.28f-i*.333f),u,.061f,.331f,base-.06f,.239f,i%2?black:gold);
-        w.box(at(0,.03f),u,half*2,.17f,base+.016f,.02f,black);
-        for(int j=0;j<52;j++)
-            w.box(at(.14f*(j-25.5f),.04f),u,.055f,.17f,base+.036f,.008f,trim);
-        // Photo shows three bollards and a freestanding blue notice.
-        for(auto xd:{V{0,.44f},V{0,1.19f},V{3.56f,2.67f}}){
-            V p=at(xd.x,xd.z);float g=w.ground(p);
-            w.pole({p,g},{p,g+.69f},.048f,red,8);
-            for(float t:{.47f,.58f})w.pole({p,g+t},{p,g+t+.046f},.051f,white,8);
-            w.block(p,p,.051f);
+        // Drain on the paving slope. A single long, level box left the
+        // high end buried and the low end floating above the threshold.
+        auto panel=[&](float x,float r,float lo,float hi,float lift,Paint mat){
+            auto p=[&](float i,float d){V q=at(i,d);return P{q,w.ground(q)+lift};};
+            w.quad(p(x,lo),p(r,lo),p(r,hi),p(x,hi),mat);
+        };
+        w.select(middle,1);
+        panel(-half,half,.014f,.238f,.027f,black);
+        for(int i=0;i<58;i++){
+            float x=half*((i+.5f)/29-1);
+            panel(x-.025f,x+.025f,.024f,.228f,.032f,trim);
         }
-        V sign=at(3.58f,1.52f),postDir=(u*.19f+v).unit();
-        Paint blue{0x204187,Metal};
+
+        // The rail faces the east shop. The blue tariff board stands
+        // lengthwise between the lanes, separate from the two gate posts.
+        V sign=at(-.055f,3.43f),postDir=(u*.061f+v).unit();
+        Paint blue{0x243e7c,Metal};
         float gy=w.ground(sign);
         for(float d:{-.645f,.645f}){
             V q=sign+postDir*d;
-            w.pole({q,w.ground(q)},{q,gy+1.42f},.028f,blue);
+            float g=w.ground(q);
+            w.box(q,u,.155f,.158f,g+.005f,.042f,{0x735847,Steel});
+            w.pole({q,g+.032f},{q,gy+1.46f},.026f,blue,8);
         }
-        w.box(sign,postDir,1.382f,.065f,gy+.61f,.819f,blue);
-        w.box(sign,postDir,1.282f,.074f,gy+.681f,.527f,white);
-        parking_sign::Letter{w,sign+postDir.left()*.044f-postDir*.433f,-postDir,
-                             gy+1.091f,.325f,blue}.glyph(L'P');
-        w.block(sign-postDir*.645f,sign+postDir*.645f,.043f);
+        w.box(sign,postDir,1.414f,.065f,gy+.563f,.914f,blue);
+        w.box(sign,postDir,1.348f,.074f,gy+.734f,.542f,white);
+        w.block(sign-postDir*.682f,sign+postDir*.682f,.043f);
+        w.select(sign,2);
         for(float side:{-1.f,1.f}){
-            V prior=at(side*3.2f,.52f);
-            for(int j=1;j<=13;j++){
-                float f=j/13.f;
-                float x=side<0?-3.2f-2.08f*f*f:3.2f+.68f*f;
-                V q=at(x,.52f+f*(side<0?2.15f:3.95f));
-                w.marking(prior,q,.115f,district::amber);
+            V r=postDir*side,n=-r.left();
+            auto label=[&](float x,float z,float size,wchar_t c,Paint mat){
+                parking_sign::Letter{w,sign+n*.045f+r*x,r,gy+z,size,mat}.glyph(c);
+            };
+            // Retain the blue header and white inset without presenting
+            // historical rates from the panorama as current prices.
+            label(0,1.449f,.131f,L'P',white);
+            label(-.27f,1.111f,.218f,L'주',blue);
+            label(0,1.111f,.218f,L'차',blue);
+            label(.27f,1.111f,.218f,L'장',blue);
+            for(float z:{.799f,1.188f})w.box(sign+n*.039f,r,1.266f,.006f,gy+z,.012f,trim);
+        }
+        auto post=[&](float x,float d){
+            V p=at(x,d);
+            float g=w.ground(p);
+            w.select(p,1);
+            w.box(p,u,.148f,.151f,g+.013f,.031f,{0x9c4736,Plain});
+            w.pole({p,g+.035f},{p,g+.706f},.047f,{0xbb4736,Plain},8,.89f);
+            for(float t:{.37f,.50f,.626f})w.pole({p,g+t},{p,g+t+.042f},.048f,white,8);
+            w.block(p,p,.052f);
+        };
+        for(float side:{-1.f,1.f}){
+            post(side*.226f,.68f);
+            post(side*.284f,4.59f);
+        }
+        post(3.48f,2.13f);
+        post(3.64f,2.96f);
+
+        auto yellow=[&](V a,V b){w.marking(a,b,.103f,district::amber);};
+        for(float side:{-1.f,1.f}){
+            V prior=at(side*.317f,.36f);
+            for(int i=1;i<=16;i++){
+                float f=i/16.f;
+                V q=at(side*(.317f+.252f*f*f),.36f+f*4.29f);
+                yellow(prior,q);
+                prior=q;
+            }
+            for(int i=1;i<=6;i++){
+                float t=pi*i/12.f;
+                V q=at(side*(.359f+.21f*cosf(t)),4.65f+.218f*sinf(t));
+                yellow(prior,q);
                 prior=q;
             }
         }
-        edge(at(-3.91f,.54f),at(-4.21f,2.35f));
-        edge(at(-4.21f,2.35f),at(-6.73f,2.67f));
+        yellow(at(-.359f,4.868f),at(.359f,4.868f));
+        V prior=at(3.12f,.45f);
+        for(int i=1;i<=14;i++){
+            float f=i/14.f;
+            V q=at(3.12f+.95f*f*f,.45f+f*3.51f);
+            yellow(prior,q);
+            prior=q;
+        }
+        V a=at(3.87f,.55f),b=at(3.92f,2.33f),c=at(4.15f,3.14f);
+        edge(a,b);
+        edge(b,c);
+        edge(c,at(5.21f,3.49f));
+        w.select(b,2);
+        for(int i=0;i<11;i++){
+            V p=a+(b-a)*((i+.5f)/11);
+            float y=w.ground(p);
+            w.pole({p,y+.071f},{p,y+.819f},.013f,trim,6);
+        }
     }
     void envelope(){
         auto p=[&](float x,float z){return s.at(x,z);};
