@@ -106,6 +106,21 @@ void Canvas::signs(){
             rect(x+7,y+2,210,26,i==places::GreenFour?0xefd553:i==places::GreenThree?0xb3d8ec:0x21222b);
             text(title,x+112,y+1,21,i==places::GreenFour?0xad3426:i==places::GreenFive?0xffe66a:
                  i==places::GreenThree?0x1d304a:0xf5f1ef,true,800);
+        }else if(i==places::HotelJ){
+            rect(x+7,y+2,210,26,0x262732);
+            text(L"boutique",x+97,y+1,9,0xdcc69f,true,700);
+            text(L"HOTEL.",x+104,y+9,15,0xf7ead2,true,800);
+            text(L"J",x+141,y,23,0xe6c390,true,900);
+            text(L"7F",x+193,y+10,11,0xf7ead2,true,750);
+        }else if(i==places::Jeongcheol){
+            rect(x+7,y+2,210,26,0xe6dcd4);
+            text(title,x+112,y+1,21,0x251f25,true,900);
+        }else if(i==places::EelTown){
+            rect(x+7,y+2,210,26,0x97222b);
+            for(int j=0;j<4;++j){
+                wchar_t glyph[]={title[j],0};
+                text(glyph,x+64+32*j,y+1,21,0xffede7,true,800);
+            }
         }else if(i==places::ParkShop){
             rect(x+7,y+2,210,26,0x16679c);
             rect(x+10,y+12,63,5,0x72cdeb);

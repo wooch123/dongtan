@@ -6,6 +6,7 @@
 #include "suseong.hpp"
 #include "plazas.hpp"
 #include "ramps.hpp"
+#include "hotel_j.hpp"
 #include "square.hpp"
 #include "landmarks.hpp"
 #include "streetwall.hpp"
@@ -524,7 +525,11 @@ void World::house(const Feature& f){
                 continue;
             }
             V pier=q-u*(cell*.5f-.13f)+v*.055f;
-            if(j==0)box(pier,u,.32f,.44f,floor-.31f,4.92f,{color,Granite});
+            // The original stone skin grazed the 7.6 m sight line. Seat
+            // only this return 2 cm deeper; keep the collision core fixed.
+            if(id==71&&k==4&&!j&&places::hotelPair(*this))
+                box(pier-v*.02f,u,.32f,.44f,floor-.31f,4.92f,{color,Granite});
+            else if(j==0)box(pier,u,.32f,.44f,floor-.31f,4.92f,{color,Granite});
             else places::mounted(*this,pier,u,.32f,.44f,floor-.31f,4.92f,{color,Granite});
             block(pier,pier+v*.06f,.16f);
             // The twin garage already replaces the first shop. Preserve
@@ -707,6 +712,7 @@ vector<places::Door> places::southDoors(const World& w){
 
 static void glaze(World& w,const Feature& f){
     const auto* b=places::record(f);
+    const bool hotelLane=(f.id==71||f.id==78)&&places::hotelPair(w);
     const auto e=places::elevation(f,true);
     const bool study=pilot(f);
     planFronts(w,f,false,[&](const ShopBay& s){
@@ -804,6 +810,18 @@ static void glaze(World& w,const Feature& f){
             w.face(q+v*.33f,u,bay-.44f,floor+3.22f,.99f,{0x438841,Cladding});
             places::storefront(w,front,q,u,floor,label,params,0x4a714c,false,0,false,false);
             return;
+        }
+        if(hotelLane&&label<0){
+            const bool left=f.id==71;
+            const V corner=f.pts[4],half=u*(bay*(left?.5f:-.5f));
+            if((q-half-corner).len()<.01f){
+                places::hotelReturn(w,q,u,bay,floor,left);
+                return;
+            }
+            if((q+half-corner).len()<.01f){
+                places::hotelRestaurant(w,q,u,bay,floor,front,params,*b,left);
+                return;
+            }
         }
         if(apron==94&&!lobby){
             places::parkFront(w,q,u,bay,floor,front,params,index==0);
@@ -940,6 +958,7 @@ static void glaze(World& w,const Feature& f){
     });
 }
 void places::finishFronts(World& w){
+    places::hotelHeader(w);
     for(const auto& f:w.data){
         if(f.type!='B'||buildings::role(f)==buildings::Role::Apartment)continue;
         V c={};for(V a:f.pts)c=c+a;

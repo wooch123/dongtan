@@ -203,6 +203,15 @@ void jiseongStreetCheck(){
     }
     std::cout<<"Jiseong aligned "<<aligned<<" walk "<<blocked<<"/"<<samples<<" hotel margin "<<margin<<'\n';
     check(aligned==3&&margin>=.1248f,"parking alignment or Hotel J clearance");
+    check(lroundf(margin*1e6f)>=124801,"Hotel J margin below integrated baseline");
+    V curb=arm.at(h.hotel,1),end=arm.at(h.throat(7.6f),1,7.6f),in=(end-curb).unit();
+    float y=world.ground(arm.at(h.throat(6.27f),1,6.27f));
+    int masked=0;
+    // clearView traces both sides at 27% of the supplied width.
+    for(float x:{.075f,.59f,1.164801f})for(float height:{.91f,1.58f,3.10f})
+        if(!clearView({curb,in,x/.27f,(end-curb).len(),-1},y+height))++masked;
+    std::cout<<"Hotel J visual masks "<<masked<<"/9 at 7.60 m, margin um "<<lroundf(margin*1e6f)<<'\n';
+    check(!masked&&h.lip(curb,arm.left)<.01f,"Hotel J visual corridor or kerb");
     check(samples==5058&&!blocked,"apron walk changed");
 }
 #endif
@@ -567,6 +576,48 @@ void northPairCheck(){
     if(count)std::cout<<"North pair walks "<<errors<<"/"<<samples<<'\n';
     check(errors==0,"north pair return walk");
 }
+// These two doors open onto the street. The side modules underneath
+// the hotel sign must never read as extra shopfronts inside the lane.
+void hotelJCheck(){
+    if(!world.localBuildings)return;
+    for(bool left:{true,false}){
+        const auto& f=world.find(left?71:78);
+        V corner=f.pts[4],front=left?corner-f.pts[3]:f.pts[0]-corner;
+        V u=front.unit(),v=-u.left(),side=f.pts[left?5:3]-corner,axis=side.unit();
+        float reach=left?side.len():side.len()/3;
+        int leaves=0,glass=0,blocked=0,samples=0,stripes=0;
+        for(const auto& [key,b]:world.batches)for(size_t i=0;i+3<b.vert.size();i++){
+            const auto& l=b.vert[i];const auto& r=b.vert[i+1];
+            V delta=l.p.flat()-corner;
+            if(l.color==Paint(0xd79a35,Steel).code()&&fabsf(dot(delta,axis.left()))<.21f&&
+               dot(delta,axis)>0&&dot(delta,axis)<3.5f)++stripes;
+            if((l.color>>24)!=Shop||l.color!=r.color||l.uv.z||r.uv.z||l.uv.x>=r.uv.x)continue;
+            V mid=(l.p.flat()+r.p.flat())*.5f,w=r.p.flat()-l.p.flat();
+            float t=dot(mid-corner,axis);
+            if(fabsf(dot(w.unit(),axis))>.999f&&fabsf(dot(mid-corner,axis.left()))<.42f&&
+               t>0&&t<reach)++glass;
+            float x=dot(mid-corner,u)*(left?-1.f:1.f);
+            if(dot(w.unit(),u)<.999f||x<0||x>front.len()*.5f||fabsf(dot(mid-corner,v))>.42f||
+               l.uv.x<=.001f||r.uv.x>=.999f)continue;
+            ++leaves;
+            check(fabsf(x-(left?3.80f:5.89f))<.025f&&fabsf(w.len()-(left?2.32f:1.91f))<.005f,
+                  "Hotel J adjacent shop leaf moved");
+            check(clearView({mid,v,w.len(),1.56f,-1},world.ground(mid)+1.52f),"Hotel J leaf masked");
+            for(float off:{-.36f,0.f,.36f}){
+                V begin=mid+u*off+v*.56f,prev=begin;
+                for(int k=1;k<=100;k++){
+                    V q=begin+v*(.08f*(50-abs(k-50)));
+                    if(!world.validSpawn(q)||(world.step(prev,q-prev)-q).len()>.003f)++blocked;
+                    ++samples;prev=q;
+                }
+            }
+        }
+        std::cout<<"Hotel J "<<f.id<<" leaves "<<leaves<<" side glass "<<glass<<" warning "<<stripes
+                 <<" blocked "<<blocked<<"/"<<samples<<'\n';
+        check(!glass&&leaves==1&&!blocked&&samples==300&&stripes==20,"Hotel J returns or access");
+    }
+}
+
 // Look down the open-air corner, then along each shop return. The
 // unchanged boundary at the street must still stop a simulated vehicle.
 void rampCheck(){
@@ -1888,7 +1939,9 @@ void surveyedBuildings(){
         auto cell=places::labelRect(label);
         bool stacked=label==places::DreamTitle||label==places::VehicleEntry;
         int crop=(x-cell.x-35)%32;
+        int eel=x-cell.x-51;
         bool validX=stacked?(x>=cell.x+35&&x<=cell.x+189&&(crop==0||crop==26)):
+                   label==places::EelTown&&eel>=0&&eel<=122?(eel%32==0||eel%32==26):
                    label==places::BestParking?(x==cell.x+101||x==cell.x+123):
                    label==places::GreenBar?(x==cell.x+72||x==cell.x+152):
                    ((label>=places::No14&&label<=places::No20)||(label>=places::CielP&&label<=places::GreenThree))?
@@ -1991,6 +2044,29 @@ void surveyedBuildings(){
                 V v=-(p[j+1]-p[j]).flat().unit().left();
                 check(v.z<-.90f&&p[j+2].y>p[j].y+.48f&&(!j||p[j+2].y<p[j-4].y),
                       "vertical garage lettering reversed or overlapping");
+            }
+            continue;
+        }
+        if(label>=places::HotelJ&&label<=places::EelTown){
+            const size_t want=label==places::EelTown?20:4;
+            check(p.size()==(world.localBuildings?want:0),"missing/duplicate Hotel J caption");
+            if(p.size()!=want)continue;
+            const auto& a=world.find(71).pts;
+            const auto& b=world.find(78).pts;
+            V across=(b.back()-a[4]).unit(),mid=(b.back()+a[4])*.5f;
+            V dir=(label==places::HotelJ?across:label==places::Jeongcheol?a[4]-a[3]:b[0]-b[4]).unit();
+            for(size_t i=0;i<want;i+=4){
+                V edge=(p[i+1]-p[i]).flat();
+                check(dot(edge.unit(),dir)>.9999f&&p[i+2].y>p[i].y+.36f,"Hotel J print reversed");
+                if(label==places::HotelJ){
+                    check(fabsf(dot((p[i]+p[i+1]).flat()*.5f-mid,across))<.005f&&
+                          p[i].y-world.ground(mid)>3.6f,"Hotel J overhead sign alignment");
+                }else{
+                    V inner=label==places::Jeongcheol?p[i+1].flat():p[i].flat();
+                    check(dot(inner-mid,across)*(label==places::Jeongcheol?-1.f:1.f)>1.4f,
+                          "restaurant sign in Hotel J passage");
+                    if(i&&i<16)check(p[i+2].y<p[i-4].y,"eel shop blade overlap");
+                }
             }
             continue;
         }
@@ -2111,6 +2187,7 @@ int main(int argc,char** argv){
     northPairCheck();
     passageCheck();
     rampCheck();
+    hotelJCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
     if(world.localBuildings)jiseongStreetCheck();
 #endif
