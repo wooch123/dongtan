@@ -51,6 +51,24 @@ inline vector<ShopStop> jiseongRoute(const World& w){
     }
     return result;
 }
+// Cover each of the five guide pairs plus the two ends of the public
+// walk and the kerb. Changing the markings must not move the QA cameras.
+inline vector<ShopStop> fireRoute(const World& w){
+    if(!w.localBuildings)return {};
+    jiseong::Street st(w);
+    auto at=[&](float x,float d){return st.edge(jiseong::entries[0].center+x,d);};
+    return {
+        {861,at(-8.1f,1.75f),at(-8.1f,17)},
+        {862,at(-4.6f,6.34f),at(-4.6f,17)},
+        {863,at(-.3f,8.25f),at(-.3f,17)},
+        {864,at(3.2f,6.34f),at(3.2f,17)},
+        {865,at(7.8f,1.75f),at(7.8f,17)},
+        {866,at(-12,2.1f),at(10,2.1f)},
+        {867,at(12,2.1f),at(-10,2.1f)},
+        {868,at(-3.72f,-2.1f),at(2,6)},
+        {869,at(5.68f,-1.4f),at(-3,8)}
+    };
+}
 inline vector<ShopStop> shopRoute(const World& w,bool driveways=false){
     vector<ShopStop> result;
     if(!w.localBuildings)return result;
