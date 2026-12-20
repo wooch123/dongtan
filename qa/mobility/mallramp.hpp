@@ -87,6 +87,28 @@ inline bool inspect(const World& w){
         if(w.clear(e.at(rear,z),.1f))fail("end",e.at(rear,z));
     }
     if(w.validSpawn(e.at(post))||w.clear(e.at(23),.12f))fail("divider",e.at(post));
+    // Approach the eight bays from the cycle track. Leave the existing
+    // tree pits between routes, testing the same ground on the way back.
+    int paved=0;
+    float grade=0;
+    const auto& wall=w.find(69).pts;
+    if(wall.size()!=13)return false;
+    for(float r:{16.f,19.f,23.f,26.f,33.f,39.f,47.f,54.f,61.f}){
+        float u=(r+e.west(wall[7]))/(e.west(wall[7])-e.west(wall[8]));
+        float to=e.into(wall[7]+(wall[8]-wall[7])*u)-.9f;
+        float from=track(-r)+1.2f;
+        int n=int(ceilf((to-from)/.08f));
+        V prev=e.at(from,-r);
+        for(int i=1;i<=2*n;++i){
+            V p=e.at(from+(to-from)*(float(n-abs(n-i))/n),-r);
+            if(w.pixel(p).path<128||w.pixel(p).asphalt>127)fail("plaza surface",p);
+            if(!w.validSpawn(p)||!w.clear(p,.30f)||(w.step(prev,p-prev)-p).len()>.003f)fail("plaza walk",p);
+            grade=max(grade,fabsf(w.ground(prev)-w.ground(p))/(p-prev).len());
+            prev=p;++paved;
+        }
+    }
+    std::cout<<"Terrace B plaza samples "<<paved<<" max grade "<<grade<<"\n";
+    if(paved<5200||grade>.065f)fail("plaza grade or sample count",e.at(32,-20));
     if(steps<7500||lips<240||portals<1150||samples<11600)fail("coverage",e.at(0));
     std::cout<<"Terrace B steps "<<steps<<" bikes "<<wheels<<" lips "<<lips
              <<" turns "<<turns<<" vehicles "<<portals<<" wheel samples "<<samples<<" pitch "<<pitch
