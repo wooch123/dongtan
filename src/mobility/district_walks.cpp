@@ -18,7 +18,9 @@ void crossing(World& w,const Walkway& link){
     }
     for(float s:{-1.f,1.f}){
         V p=r.at(0,s*(link.half+.58f)),v=r.u.left()*s;
-        if(!w.pixel(p).asphalt){
+        // Jiseong's curved return has a shorter pad set back from the bend.
+        bool corner=w.localBuildings && &link==&stationNorth && s<0;
+        if(!corner&&!w.pixel(p).asphalt){
             w.select(p,1);
             auto pt=[&](float x,float z){V a=p+r.u*x+v*z;return P{a,w.ground(a)+.027f};};
             for(int j=-3;j<3;j++){
@@ -26,7 +28,8 @@ void crossing(World& w,const Walkway& link){
                 w.quad(pt(x,-.3f),pt(x+.6f,-.3f),pt(x+.6f,.3f),pt(x,.3f),{0xe7b24b,Tactile},.6f,.6f);
             }
         }
-        if(!link.side||link.side==s){
+        // The fire station approach has its own asymmetric stop line.
+        if(&link!=&stationEast&&(!link.side||link.side==s)){
             float stop=s*(width+1.18f);
             float edge=s*(link.half-.35f);
             w.marking(r.at(stop,link.side?-edge:s*.27f),r.at(stop,edge),.326f,ivory);
@@ -207,7 +210,7 @@ void artsApproach(World& w){
 }
 }
 void walks(World& w){
-    for(auto& c:links)crossing(w,c);
+    for(auto& c:links)crossing(w,landing(c,w.localBuildings));
     plazaPassage(w);
     if(w.localBuildings){
         market::Lane lane(w);

@@ -13,6 +13,65 @@ inline bool inspect(const World& w){
         ++errors;
     };
     auto& line=w.find(1592);
+    // Run actual steps all the way across the asymmetric road, including
+    // both landings, rather than ending inside the old two-lane footprint.
+    int crossingSteps=0;
+    float crossingGrade=0;
+    auto& arm=district::stationEast;
+    if((arm.r.at(0,-arm.half)-st.at(crossingCenter,-5)).len()>.05f||
+       (arm.r.at(0,arm.half)-st.edge(crossingCenter)).len()>.05f)
+        fail("crossing alignment",arm.r.p);
+    for(int i=-20;i<=20;i++){
+        V p=arm.r.at(arm.width*.5f*i/20,-arm.half-.75f);
+        if(!w.clear(p,.42f))fail("blocked landing",p);
+    }
+    for(float s:{crossingCenter-1.61f,crossingCenter,crossingCenter+1.61f}){
+        V a=st.at(s,-5),b=st.edge(s);
+        if(w.lineDistance(a,w.find(1593))>.04f||w.lineDistance(b,line)>.04f||
+           st.lip(a)>.009f||st.lip(b)>.009f)fail("crossing kerb",b);
+        for(int dir:{-1,1}){
+            V p=dir>0?st.at(s,-7.1f):st.edge(s,2.1f);
+            V to=dir>0?st.edge(s,2.1f):st.at(s,-7.1f);
+            V step=(to-p)*(1.f/220);
+            for(int i=1;i<=220;i++){
+                V q=w.step(p,step);
+                if(!w.validSpawn(q)||(q-p-step).len()>.003f)fail("crossing walk",q);
+                float z=dot(q-a,(b-a).unit());
+                auto mask=w.pixel(q);
+                if(z<-.36f||z>(b-a).len()+.36f){
+                    if(mask.path<128||mask.asphalt>127)fail("landing",q);
+                }else if(z>.36f&&z<(b-a).len()-.36f&&mask.asphalt<128)fail("crossing gap",q);
+                crossingGrade=max(crossingGrade,fabsf(w.ground(q)-w.ground(p))/step.len());
+                p=q;
+                ++crossingSteps;
+            }
+            if((p-to).len()>.012f)fail("crossing end",p);
+        }
+    }
+    std::cout<<"Station crossing "<<crossingSteps<<" grade "<<crossingGrade<<"\n";
+    if(crossingSteps!=1320||crossingGrade>.07f)fail("crossing slope",st.at(crossingCenter));
+    int warnings[3]={},dropped[2]={};
+    for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-st.at(crossingCenter)).len()<60){
+        for(auto& v:b.vert){
+            V p=v.p.flat();
+            if((p-st.at(crossingCenter)).len()>13)continue;
+            float s=st.along(p);
+            float z=dot(p-st.at(s),(st.at(s,1)-st.at(s)).unit());
+            if(v.color==Paint(0xe7b24b,Tactile).code()&&s>10&&s<17&&z>-7){
+                if(w.pixel(p).asphalt>127||w.pixel(p).path<128)fail("warning over road",p);
+                ++warnings[s<12?2:z>0?1:0];
+            }
+            if((v.color>>24)!=Granite||fabsf(s-crossingCenter)>2.62f)continue;
+            if(fabsf(z-(z<0?-5:st.width(s)))>.11f)continue;
+            float h=v.p.y-w.ground(p);
+            if(h>.023f)fail("raised crossing lip",p);
+            if(h>.002f)++dropped[z>0];
+        }
+    }
+    std::cout<<"Station pads "<<warnings[0]<<" "<<warnings[1]<<" "<<warnings[2]
+             <<" kerb tops "<<dropped[0]<<" "<<dropped[1]<<"\n";
+    if(warnings[0]!=24||warnings[1]!=24||warnings[2]!=16||min(dropped[0],dropped[1])<24)
+        fail("missing landing",st.edge(crossingCenter));
     for(int j=0;j<=1700;j++){
         float s=14+.08f*j;
         V p=st.edge(s);
@@ -52,7 +111,7 @@ inline bool inspect(const World& w){
                 float s=st.along(p.flat());
                 float lift=p.y-w.ground(p.flat());
                 if(paint){
-                    if(s<14||s>73)continue;
+                    if(s<12||s>73)continue;
                     V edge=st.edge(s),normal=(edge-st.at(s)).unit();
                     float depth=dot(edge-p.flat(),normal);
                     if(depth<.32f||depth>2.94f)continue;
@@ -63,7 +122,7 @@ inline bool inspect(const World& w){
                 minLift=min(minLift,lift);
                 maxLift=max(maxLift,lift);
                 float off=(p.flat()-st.edge(s)).len();
-                if(s<13.99f||s>73.01f||off<.30f||off>2.94f||w.pixel(p.flat()).asphalt<128)
+                if(s<11.99f||s>73.01f||off<.30f||off>2.94f||w.pixel(p.flat()).asphalt<128)
                     fail("outside sealed lane",p.flat());
             }
         }
@@ -90,7 +149,7 @@ inline bool inspect(const World& w){
     }
     std::cout<<"Outer lane "<<patches<<" triangles lift "<<minLift<<".."<<maxLift
              <<" returns "<<returns<<" pads "<<pads<<" grate "<<grille<<" lids "<<roadCovers<<" red "<<redKerb<<"\n";
-    if(patches!=1416||minLift<.001f||maxLift>.019f||grille!=28||returns!=64||pads!=8||roadCovers!=12||!redKerb)
+    if(patches!=1464||minLift<.001f||maxLift>.019f||grille!=28||returns!=64||pads!=8||roadCovers!=12||!redKerb)
         fail("resurfaced strip",st.edge(45,-1.5f));
     std::cout<<"Lane paint "<<paintSamples<<" separation lower bound "<<minPaint-maxLift<<"\n";
     if(paintSamples<48||minPaint<=maxLift)fail("buried paint",st.edge(35,-2.92f));
@@ -261,7 +320,9 @@ inline bool inspect(const World& w){
     for(float s=14;s<226;s+=.16f){
         if(s>150&&s<172)continue;
         lane(s,-1.5f);lane(s,-3.59f);
-        if(s>=26&&s<78){
+        if(s<26){
+            for(int j=0;j<3;j++)lane(s,st.width(s)*(j+.5f)/3);
+        }else if(s<78){
             lane(s,1.54f);lane(s,4.41f);lane(s,7.19f);
         }else{
             lane(s,s>115&&s<147?2.25f:1.53f);

@@ -40,12 +40,13 @@ inline int check(const World& w){
             }
         }
     };
-    for(auto& c:links){
+    for(auto& original:links){
+        auto& c=landing(original,w.localBuildings);
         V a=c.r.at(0,-c.half-.67f),b=c.r.at(0,c.half+.67f);
         corridor("zebra",a,b,.75f);
         for(int dir=0;dir<2;dir++){
             V p=dir?b:a,end=dir?a:b;
-            if(lip(p)>.01f)fail("lip",p);
+            if(lip(p,w.localBuildings)>.01f)fail("lip",p);
             V step=(end-p)*.005f;
             for(int i=0;i<200;++i)p=w.step(p,step);
             if((end-p).len()>.02f)fail("walk",p);
