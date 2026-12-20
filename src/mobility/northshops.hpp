@@ -49,6 +49,12 @@ struct Lane {
 struct Crossing {float station,half;};
 // Shared joints of the south guide at the tower corner and driveway.
 inline constexpr float towerJoin=21.55f,cornerInset=2.83f,towerApron=9.28f,apronInset=2.08f;
+// Twelve 60 cm units end at the warning pad beside each plaza drive.
+inline constexpr int plazaUnits=12;
+inline constexpr float plazaLead=.72f,plazaPitch=.60f,plazaInset=2.32f;
+inline float plazaJoin(const Cut& c){
+    return c.s-c.half-plazaLead-plazaUnits*plazaPitch;
+}
 inline constexpr Crossing crossings[]={{15.65f,1.92f},{92.46f,3.28f},{153.4f,1.97f}};
 float lip(const Lane&,V p);
 void gradeStreet(World&);

@@ -393,6 +393,54 @@ struct Apron {
             w.quad(pt(j,0),pt(j+1,0),pt(j+1,.009f),pt(j,.009f),{0x6e6c68,Plain});
         }
     }
+    // From the end of the curved crossing to the red utility inset.
+    // Follow the taper between the north kerb and the shop windows.
+    void plazaFront(){
+        const auto& pts=w.find(116).pts;
+        V wall=pts[4]-pts[3];
+        float start=lane.along(pts[3]),span=dot(wall,lane.base.u);
+        float end=c.s-c.half-.12f;
+        if(span<1||end<=Lane::tangent)return;
+        auto back=[&](float s){
+            V p=pts[3]+wall*((s-start)/span);
+            return dot(p-lane.kerb(s,1),lane.base.u.left());
+        };
+        auto strip=[&](float a,float b,float l,float r,float u,float v,Paint m){
+            auto ground=[&](float s,float d){
+                V p=lane.kerb(s,1,d);
+                return P{p,w.ground(p)+.022f};
+            };
+            w.select(lane.kerb(a,1,l),1);
+            w.quad(ground(a,l),ground(b,r),ground(b,v),ground(a,u),m,b-a,u-l,a,l);
+        };
+        // The final 4.8 m already has its own paving and tree border.
+        // Wrap the remaining bands behind it without covering the inset.
+        const float joint=end-4.8f;
+        for(int row=0;row<19;row++){
+            float d=.19f+row*.30f;
+            float limit=row<10?joint:end;
+            int count=int(roundf((limit-Lane::tangent)/.30f));
+            for(int i=0;i<count;i++){
+                float a=Lane::tangent+(limit-Lane::tangent)*i/count+.003f;
+                float b=Lane::tangent+(limit-Lane::tangent)*(i+1)/count-.003f;
+                float left=min(d+.294f,back(a)-.64f),right=min(d+.294f,back(b)-.64f);
+                if(min(left,right)-d<.008f)continue;
+                unsigned k=(i*3299u+row*457u+row*i*71u)*2654435761u;
+                k=(k^(k>>15))*2246822519u;
+                unsigned tone=k%21==1?0xb1b4b6u:k%21<4?0x707988u:0x8a939eu;
+                if(row<=2||fabsf(d-2.2f)<.20f)tone-=0x090909u;
+                strip(a,b,d,d,left,right,{tone+((k>>16)%14)*0x010101u,Granite});
+            }
+        }
+        // Light stone sill with a darker joint along its weathered lip.
+        int n=int(roundf((end-start)/.57f));
+        for(int i=0;i<n;i++){
+            float a=start+(end-start)*i/n+.004f,b=start+(end-start)*(i+1)/n-.004f;
+            float l=back(a),r=back(b);
+            strip(a,b,l-.64f,r-.64f,l-.595f,r-.595f,{0x686463,Granite});
+            strip(a,b,l-.59f,r-.59f,l-.12f,r-.12f,{i%6?0xb5b7b6u:0x989da3u,Granite});
+        }
+    }
     // Alternating paving under the shop canopies. Leave the through strip
     // flush with the sloping sidewalk, including the small square repairs.
     void plazaWalk(bool west){
@@ -405,6 +453,7 @@ struct Apron {
             tile(x-.147f,x+.147f,z,z+.294f,{tone+(h%15u)*0x010101u,Granite},.024f);
         }
         if(!west)return;
+        plazaFront();
         // Rectangular red inset beside the tree, outside the tactile turn.
         float x=-c.half-1.68f;
         tile(x-.574f,x+.574f,.51f,1.378f,{0x4e4a49,Metal},.032f);
@@ -475,9 +524,10 @@ struct Apron {
             float x=outside*(c.half+.27f+i*.30f),z=1.27f+j*.30f;
             tile(x-.148f,x+.148f,z,z+.296f,{0xc8a95c,Tactile},.036f);
         }
-        for(int i=0;i<12;++i){
-            float x=outside*(c.half+1.02f+i*.60f);
-            tile(x-.299f,x+.299f,2.17f,2.47f,{0xbca05a,Guide},.035f);
+        for(int i=0;i<plazaUnits;++i){
+            float x=outside*(c.half+plazaLead+(i+.5f)*plazaPitch);
+            float half=plazaPitch*.5f-.001f;
+            tile(x-half,x+half,plazaInset-.15f,plazaInset+.15f,{0xbca05a,Guide},.035f);
         }
         if(!west)return;
         for(auto& next:lane.cuts)if(next.id==108){
