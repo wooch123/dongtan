@@ -1,4 +1,5 @@
 #include "../world.hpp"
+#include "station_street.hpp"
 #include "portals.hpp"
 #include "../mobility/streets.hpp"
 namespace village {
@@ -38,7 +39,121 @@ void servicePlate(World& w,V p,V facing,float y,float r){
 }
 }
 
+#if __has_include("../mobility/jiseong.hpp")
+namespace places::station {
+// Apply only on the refitted landing. Earlier builds have an offset
+// crossing and the narrow, slanted kerb at this location.
+bool hasLanding(const Street& road){
+    return fabsf(road.width(12)-8.04f)<.005f&&fabsf(road.width(18)-8.04f)<.005f;
+}
+
+static void bollard(const Wall& s){
+    auto& w=s.w;
+    auto ring=[&](float a,float b,float r,Paint m){
+        w.pole(s.pt(0,0,a),s.pt(0,0,b),r,m,10);
+    };
+    w.select(s.base,1);
+    constexpr Paint rubber{0x242424,Steel};
+    ring(-.054f,.071f,.097f,{0x59564f,Metal});
+    ring(.071f,.827f,.071f,rubber);
+    ring(.827f,.894f,.071f,{0xb6974a,Steel});
+    ring(.894f,.951f,.071f,rubber);
+    w.pole(s.pt(0,0,.951f),s.pt(0,0,.962f),.071f,rubber,10,.79f);
+    for(int i=0;i<10;++i)
+        w.tri(s.pt(0,0,.962f),{s.base+dir(2*pi*i/10)*.056f,s.level+.962f},
+              {s.base+dir(2*pi*(i+1)/10)*.056f,s.level+.962f},rubber);
+    w.select(s.base,2);
+    s.plate(0,.073f,.181f,.031f,.589f,{0x545351,Metal});
+    ring(.071f,.136f,.073f,{0x494541,Steel});
+}
+
+static void crossingPost(const Wall& s){
+    auto& w=s.w;
+    constexpr Paint aged{0x493734,Steel},shade{0x282022,Steel};
+    auto ring=[&](float a,float b,float r,Paint m){
+        w.pole(s.pt(0,0,a),s.pt(0,0,b),r,m,12);
+    };
+    w.select(s.base,1);
+    ring(-.084f,.076f,.234f,shade);
+    ring(.076f,3.69f,.146f,aged);
+    ring(3.69f,6.86f,.122f,aged);
+    ring(3.636f,3.794f,.158f,shade);
+    ring(6.86f,6.916f,.133f,shade);
+    for(int k=0;k<6;++k){
+        V u=dir(k*pi/3),v=u.left()*.017f;
+        V a=s.base+u*.138f,b=s.base+u*.228f;
+        w.tri({a-v,s.level+.076f},{a-v,s.level+.353f},{b-v,s.level+.076f},aged);
+        w.tri({a+v,s.level+.076f},{a+v,s.level+.353f},{b+v,s.level+.076f},aged);
+        w.quad({a-v,s.level+.353f},{a+v,s.level+.353f},{b+v,s.level+.076f},
+               {b-v,s.level+.076f},aged);
+    }
+    // The pedestrian head faces the opposite landing, clear of the red kerb.
+    V facing=-s.along.left();
+    V c=s.at(-.284f,.201f);
+    w.box(s.at(-.13f,.124f),s.along,.291f,.093f,s.level+2.526f,.114f,seal);
+    w.box(c,s.along,.311f,.237f,s.level+2.123f,.929f,{0x202225,Steel});
+    for(int i=0;i<2;++i)
+        lens(w,c+facing*.113f,facing,s.level+2.889f-.598f*i,.114f,4+i);
+    w.face(c+facing*.126f,s.along,.217f,s.level+2.472f,.222f,{0x131518,Glass});
+    w.select(s.base,2);
+    for(float y:{.563f,1.025f,2.188f,2.495f,2.788f,3.263f})
+        ring(y,y+.021f,.152f,{0x928c7f,Steel});
+    Wall box{w,s.base,(s.along-s.along.left()*.8f).unit(),s.level};
+    box.panel(0,.165f,.596f,.184f,.115f,.356f,{0x8a877d,Steel});
+    box.panel(0,.226f,.603f,.174f,.026f,.338f,{0xd6d4c8,Steel});
+    for(float x:{-.068f,.068f})for(float y:{.635f,.906f})
+        w.pole(box.pt(x,.236f,y),box.pt(x,.245f,y),.01f,seal,6);
+    services::pipe(w,{box.pt(.028f,.184f,.603f),box.pt(.028f,.184f,.514f),
+                      box.pt(.028f,.154f,.471f),box.pt(.028f,.154f,.075f)},.014f,shade,6);
+}
+
+static void lowLeaves(World& w,const Street& road){
+    // A single low strip behind the turning pavement. Do not sample the
+    // world's tree RNG or add a trunk where the two crossings meet.
+    for(int i=0;i<7;++i){
+        V p=road.edge(14.91f+.241f*i,6.52f+.05f*cosf(1.19f*i));
+        P root(p,w.ground(p)-.045f);
+        w.select(p,1);
+        for(int j=0;j<24;++j){
+            float a=i*1.85f+j*2.4f;
+            V u=dir(a);
+            float height=.628f+.079f*sinf(i*3.6f)+.083f*cosf(j*.992f);
+            float r=.17f+.142f*sinf(j*4.7f+.11f*i);
+            P lower=root+P(u*(r*.29f),0),upper=root+P(u*r,height);
+            P side(u.left()*.164f,.055f*sinf(j*1.41f));
+            uint32_t tint=j%3==1?0x8da96b:j%3==2?0x749352:0x9eb45e;
+            w.quad(upper-side,upper+side,lower+side,lower-side,{tint,Sprig},1,1);
+        }
+    }
+}
+
+void cornerDetails(World& w,const Street& road){
+    auto* prev=w.active;
+    for(float s:{11.54f,18.22f})bollard(verge(w,road,s,.724f));
+    crossingPost(verge(w,road,20.57f,.72f));
+    lowLeaves(w,road);
+    w.active=prev;
+}
+
+static void corner(World& w){
+    if(!w.localBuildings||!matches(w,w.find(86),7))return;
+    const Street road(w);
+    if(!hasLanding(road))return;
+    cornerDetails(w,road);
+    for(float s:{11.54f,18.22f}){
+        V p=road.edge(s,.724f);
+        w.block(p,p,.098f);
+    }
+    V pole=road.edge(20.57f,.72f);
+    w.block(pole,pole,.237f);
+}
+}
+#endif
+
 void World::utilities(){
+#if __has_include("../mobility/jiseong.hpp")
+    places::station::corner(*this);
+#endif
     Paint poleMat(0x999b99,Steel),black(0x242423,Steel);
     auto fence=[&](V a,V b){
         int n=max(1,int((b-a).len()/1.96f));

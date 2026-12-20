@@ -1453,6 +1453,68 @@ void stationFurnitureCheck(){
 }
 #endif
 
+#if __has_include("../../src/mobility/jiseong.hpp")
+void stationCornerCheck(){
+    if(!world.localBuildings)return;
+    using namespace places;
+    const station::Street road(world);
+    const bool aligned=fabsf(road.width(14.85f)-8.04f)<.005f;
+    check(station::hasLanding(road)==aligned,"station corner road version");
+    int count=0;
+    for(float s:{11.54f,18.22f,20.57f}){
+        V base=road.edge(s,s>20?.72f:.724f);
+        for(auto& b:world.barriers)if((base-b.a).len()<.01f&&(b.b-b.a).len()<.01f){
+            check(fabsf(b.r-(s>20?.237f:.098f))<.001f,"north landing support size");
+            ++count;
+        }
+    }
+    check(count==(aligned?3:0),"signal or bollard duplicated on north landing");
+    if(!aligned)return;
+    float spare=100;
+    int leaf=0,post=0,ends=0;
+    fittingEnvelope("86 corner",1800,[&](World& m){station::cornerDetails(m,road);},[&](P p){
+        V q=p.flat();
+        float s=road.along(q);
+        V n=road.at(s,1)-road.at(s);
+        float d=dot(n,q-road.edge(s))/dot(n,n);
+        if(d>3){
+            ++leaf;
+            // Clear the old 14.13m paving limit as well as the turn.
+            return s>14.4f&&s<16.85f&&d+road.width(s)>14.13f&&d<6.94f;
+        }
+        if(d<.16f||d>1.184f||s>21.25f)return false;
+        if(s>19){
+            ++post;
+            return s>19.87f;
+        }
+        ++ends;
+        spare=min(spare,fabsf(s-14.85f)-2.67f);
+        return s>11.27f&&s<18.45f;
+    });
+    int steps=0,blocked=0;
+    auto path=[&](V a,V b,int intervals){
+        V p=a;
+        for(int j=1;j<=intervals*2;++j){
+            V q=a+(b-a)*(float(intervals-abs(intervals-j))/intervals);
+            blocked+=!world.clear(q,.42f)||!world.validSpawn(q)||(world.step(p,q-p)-q).len()>.003f;
+            p=q;++steps;
+        }
+    };
+    // All 41 lines, including the outside edges, use the full crossing.
+    for(int i=-20;i<=20;++i){
+        float s=14.85f+2.67f*i/20;
+        path(road.edge(s,-.65f),road.edge(s,2.86f),72);
+    }
+    for(float d:{1.48f,2.1f,2.74f}){
+        path(road.edge(11.1f,d),road.edge(18,d),138);
+        path(road.edge(18,d),road.edge(21.56f,d),72);
+    }
+    std::cout<<"Corner steps "<<steps<<" blocked "<<blocked<<" spare "<<spare
+             <<" foliage "<<leaf<<" mast "<<post<<" bollards "<<ends<<'\n';
+    check(leaf&&post&&ends&&spare>.48f&&steps==7164&&!blocked,"station corner walk or pads");
+}
+#endif
+
 void stationCheck(){
     using namespace places;
     if(!world.localBuildings)return;
@@ -3323,6 +3385,7 @@ int main(int argc,char** argv){
     stationCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
     stationFurnitureCheck();
+    stationCornerCheck();
 #endif
     suseongCheck();
     suseongFittingsCheck();
