@@ -7,6 +7,7 @@
 #include "plazas.hpp"
 #include "ramps.hpp"
 #include "hotel_j.hpp"
+#include "strike.hpp"
 #include "square.hpp"
 #include "landmarks.hpp"
 #include "streetwall.hpp"
@@ -527,7 +528,9 @@ void World::house(const Feature& f){
             V pier=q-u*(cell*.5f-.13f)+v*.055f;
             // The original stone skin grazed the 7.6 m sight line. Seat
             // only this return 2 cm deeper; keep the collision core fixed.
-            if(id==71&&k==4&&!j&&places::hotelPair(*this))
+            if(f.name=="103-7"&&v.z>.88f&&!j)
+                box(pier,u,.32f,.44f,floor-.31f,4.92f,{0xb73117,Steel});
+            else if(id==71&&k==4&&!j&&places::hotelPair(*this))
                 box(pier-v*.02f,u,.32f,.44f,floor-.31f,4.92f,{color,Granite});
             else if(j==0)box(pier,u,.32f,.44f,floor-.31f,4.92f,{color,Granite});
             else places::mounted(*this,pier,u,.32f,.44f,floor-.31f,4.92f,{color,Granite});
@@ -608,7 +611,8 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
         const int directory=k!=entrance||bay<5.6f?-1:jo?n-1:opening.form==places::Reveal::Tarae?0:
                             opening.form==places::Reveal::Spes?0:opening.form==places::Reveal::HyperExit?3:
                             f.name=="107-2"&&n==5?1:n/2;
-        const int lobbyIndex=row.id?row.lobby():directory;
+        const bool strike=k==entrance&&places::strikeFront(w,f,u,n);
+        const int lobbyIndex=row.id?row.lobby():strike?0:directory;
         vector<int> slots;
         if(labels!=art.end())slots=places::signSlots(n,lobbyIndex,labels->second);
         for(int j=0;j<n;++j){
@@ -661,6 +665,14 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
             }
             if(label==54)front.centre=0;
             if(lobby)front=lobbyLayout(cell);
+            if(strike&&lobby){
+                // West to east: printed wall, entrance, directory pier.
+                front.left=2.99f-cell*.5f;
+                front.right-=1.52f;
+                front.centre=(front.left+front.right)*.5f;
+                front.width=1.46f;
+            }
+            if(strike&&j==directory)front.centre=lobbyLayout(cell).centre;
             if(lobby&&(row.id==79||row.id==77||row.id==108||row.id==80)){
                 // The directory pier moves to the right. Retain the hospital
                 // leaf at its previous centre in the eastern half of the wall.
@@ -884,6 +896,14 @@ static void glaze(World& w,const Feature& f){
                             {food?0x4d3732u:0xbba59au,Panels});
             if(food)places::plaque(w,q+v*.365f,u,bay-.52f,floor+3.27f,1.045f,places::Gyeongseong);
             else places::mounted(w,q+v*.355f,u,bay-.22f,.56f,floor+3.04f,.21f,{0x90343d,Steel});
+            return;
+        }
+        if(!lobby&&label<0&&places::coveredReturn(w,f,front,q,u,bay,floor,index,count,params))return;
+        if(lobby&&places::strikeFront(w,f,u,count)){
+            places::strikeWall(w,q,u,bay,floor);
+            places::mounted(w,q+v*.136f,u,bay-.30f,.22f,floor+3.14f,1.43f,{0x777779,Granite});
+            places::storefront(w,front,q,u,floor,-1,params,0x36383a,false,0,false,false);
+            places::lobby(w,q,u,floor,front,*b,false,true);
             return;
         }
         if(market){

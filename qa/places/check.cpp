@@ -576,6 +576,109 @@ void northPairCheck(){
     if(count)std::cout<<"North pair walks "<<errors<<"/"<<samples<<'\n';
     check(errors==0,"north pair return walk");
 }
+// One pedestrian route wraps around the market. The other runs past
+// the covered gap and no. 34's printed wall. Exercise the actual glass,
+// including the return to the pavement, without opening a driving route.
+void southWalkCheck(){
+    if(!world.localBuildings)return;
+    const auto& shop=world.find(3);
+    const auto& block=world.find(13);
+    const auto& won=world.find(20);
+    if(shop.pts.size()!=4||block.pts.size()!=4||won.pts.size()!=4){
+        check(false,"south frontage polygon changed");return;
+    }
+    const V corner=shop.pts.front(),along=(corner-shop.pts.back()).unit(),out=-along.left();
+    const V north=(shop.pts[1]-corner).unit(),wall=block.pts.front()-block.pts.back();
+    const V a=block.pts.back(),u=wall.unit(),v=-u.left();
+    auto d=won.pts.front()-won.pts.back();
+    auto m=places::mouth(world,won,d.unit(),d.len());
+    check(m.form==places::Reveal::Wonyoung&&fabsf(m.fraction-.87f)<.001f&&fabsf(m.width-3.60f)<.001f&&
+          !places::mouth(world,shop,along,(corner-shop.pts.back()).len()).width&&
+          !places::mouth(world,block,u,wall.len()).width,"south garage ownership or alignment");
+    int errors=0,samples=0;
+    auto walk=[&](V begin,V end,bool sidewalk){
+        int n=int(ceilf((end-begin).len()/.05f));
+        V prev=begin;
+        for(int i=1;i<=2*n;i++){
+            V p=begin+(end-begin)*(float(n-abs(n-i))/n);
+            bool bad=!world.validSpawn(p)||!world.clear(p,.30f)||(world.step(prev,p-prev)-p).len()>.003f;
+#if __has_include("../../src/mobility/jiseong.hpp")
+            // The marked footway continues north of the red wall. The
+            // turnaround in front of parked cars is part of the surface lot.
+            bad|=sidewalk&&world.pixel(p).asphalt>127;
+#endif
+            errors+=bad;++samples;prev=p;
+        }
+    };
+    int logos=0,doors=0,folds=0,returns=0,leaves=0;
+    float run=0;
+    for(const auto& [key,b]:world.batches)for(size_t i=0;i+3<b.vert.size();++i){
+        const auto& l=b.vert[i];const auto& r=b.vert[i+1];
+        if(l.color!=r.color)continue;
+        const V mid=(l.p.flat()+r.p.flat())*.5f,edge=r.p.flat()-l.p.flat();
+        if(l.color==Paint(0x3b5648,Steel).code()&&dot(edge,u)>.20f&&dot(edge,u)<.36f&&
+           dot(mid-a,u)<0&&dot(mid-a,u)>-3.4f&&fabsf(dot(mid-a,v)-.14f)<.004f){
+            check(!b.detail&&l.p.y-world.ground(a)>2.30f,"low or distant green lip");
+            run+=dot(edge,u);++folds;
+        }
+        if(l.uv.x>=r.uv.x||l.uv.z!=r.uv.z)continue;
+        if(l.color==Paint(53,Sign).code()&&dot(edge,along)>1.90f&&
+           fabsf(dot(mid-corner,out))<.48f&&fabsf(dot(mid-corner,along))<2){
+            check(!b.detail&&fabsf(dot(mid-corner,out)-.384f)<.002f&&
+                  l.p.y-world.ground(mid)>.18f&&b.vert[i+2].p.y-world.ground(mid)<.83f,
+                  "east logo above food panels or buried in ribs");
+            ++logos;
+        }
+        if((l.color>>24)!=Shop||l.uv.z)continue;
+        if(fabsf(dot(edge,u))<.16f*edge.len()){
+            const bool left=dot(edge,v)<0;
+            V start=left?won.pts[0]:a;
+            V axis=(left?won.pts[1]:block.pts[2])-start;
+            V nearEnd=(left?l:r).p.flat();
+            float x=dot(nearEnd-start,axis.unit());
+            if(x>0&&x<6.5f&&fabsf(dot(mid-start,axis.unit().left()))<.41f){
+                check(x>(left?2.1f:3.12f),"display glass inside green return");
+                ++returns;
+                if(l.uv.x>.001f&&r.uv.x<.999f){
+                    ++leaves;
+                    check(clearView({mid,-edge.unit().left(),edge.len(),1.56f,-1},l.p.y+1.53f),
+                          "side entry masked by green return");
+                }
+            }
+        }
+        if(dot(edge,u)<.01f||fabsf(dot(mid-a,v))>.42f)continue;
+        float x=dot(mid-a,u);
+        if(x<0||x>wall.len()||dot(edge.unit(),u)<.999f)continue;
+        check(dot(l.p.flat()-a,u)>2.97f,"shop glazing under ballpark board");
+        if(l.uv.x<=.001f||r.uv.x>=.999f)continue;
+        ++doors;
+        if(x<wall.len()/4)check(fabsf(x-3.94f)<.02f&&fabsf(edge.len()-1.46f)<.005f,
+                               "no. 34 leaf misplaced");
+        check(clearView({mid,v,edge.len(),1.56f,-1},l.p.y+1.53f),"south shop leaf masked");
+        for(float off:{-.32f,0.f,.32f})
+            walk(mid+v*.56f+u*off,mid+v*2.50f+u*off,true);
+    }
+    check(folds==10&&fabsf(run-dot(a-won.pts.front(),u))<.002f,"green canopy outside gap");
+    check(logos==1&&doors==4,"missing east logo or south doors");
+    check(returns>=4&&leaves==2,"covered returns lost existing side leaves");
+    for(float offset:{1.25f,1.60f,2.02f}){
+        walk(shop.pts.back()+out*offset,corner+out*offset+along*3.90f,true);
+        walk(a+v*offset,block.pts.front()+v*offset,true);
+    }
+    int streetSamples=samples;
+    for(auto door:places::southDoors(world))if(door.art==53){
+        check(fabsf(dot(door.centre-corner,north)-10.6f)<.005f&&fabsf(door.width-2.08f)<.005f,
+              "driver destination moved");
+        for(float t:{.72f,.87f,1.02f}){
+            V turn=corner+out*1.60f+along*t,wait=door.centre+door.outward*(t-places::leafOffset);
+            walk(turn,wait,false);
+            walk(wait,door.centre+door.outward*.56f,false);
+        }
+    }
+    std::cout<<"South return "<<errors<<"/"<<samples<<" street "<<streetSamples
+             <<" lot "<<samples-streetSamples<<" leaves "<<doors<<" cover "<<run<<'\n';
+    check(samples>streetSamples&&errors==0,"market or no. 34 walk obstructed");
+}
 // These two doors open onto the street. The side modules underneath
 // the hotel sign must never read as extra shopfronts inside the lane.
 void hotelJCheck(){
@@ -2073,6 +2176,16 @@ void surveyedBuildings(){
         check(p.size()==(world.localBuildings?4:0),"missing/duplicate lane caption");
         if(p.size()!=4)continue;
         V v=-(p[1]-p[0]).flat().unit().left();
+        if(label==places::StrikeBoard||label==places::GrillGuide){
+            const auto& f=world.find(13);
+            V u=(f.pts.front()-f.pts.back()).unit(),delta=p[0].flat()-f.pts.back();
+            bool high=label==places::StrikeBoard;
+            check(dot(v,-u.left())>.9999f&&fabsf(dot(delta,v)-(high?.301f:.251f))<.002f&&
+                  dot(delta,u)>.31f&&dot(p[1].flat()-f.pts.back(),u)<2.94f&&
+                  p[2].y>p[0].y+.40f&&fabsf(p[0].y-world.ground(f.pts.back())-(high?1.72f:.15f))<.22f,
+                  "ballpark or grill direction on wrong panel");
+            continue;
+        }
         if(label>=places::ParkShop&&label<=places::CityShop){
             const auto& f=world.find(label==places::CityShop?103:94);
             V u=(f.pts[3]-f.pts[2]).unit();
@@ -2188,6 +2301,7 @@ int main(int argc,char** argv){
     passageCheck();
     rampCheck();
     hotelJCheck();
+    southWalkCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
     if(world.localBuildings)jiseongStreetCheck();
 #endif

@@ -106,6 +106,18 @@ void Canvas::signs(){
             rect(x+7,y+2,210,26,i==places::GreenFour?0xefd553:i==places::GreenThree?0xb3d8ec:0x21222b);
             text(title,x+112,y+1,21,i==places::GreenFour?0xad3426:i==places::GreenFive?0xffe66a:
                  i==places::GreenThree?0x1d304a:0xf5f1ef,true,800);
+        }else if(i==places::StrikeBoard){
+            rect(x+5,y+2,214,26,0xe0d8c6);
+            text(L"골프존의",x+51,y+4,16,0x413930,true,800);
+            text(L"스트라이크존",x+147,y+1,20,0x866338,true,900);
+        }else if(i==places::GrillGuide){
+            rect(x+5,y+2,214,26,0xf2eee3);
+            text(L"세광양대창",x+70,y+1,21,0x962325,true,900);
+            text(L"입구",x+154,y+1,16,0x223254,true,800);
+            line(x+138,y+22,x+197,y+22,0x223254,3);
+            line(x+197,y+22,x+197,y+7,0x223254,3);
+            line(x+190,y+14,x+197,y+7,0x223254,3);
+            line(x+197,y+7,x+204,y+14,0x223254,3);
         }else if(i==places::HotelJ){
             rect(x+7,y+2,210,26,0x262732);
             text(L"boutique",x+97,y+1,9,0xdcc69f,true,700);
