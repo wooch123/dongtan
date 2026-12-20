@@ -1,6 +1,7 @@
 #pragma once
 #include "storefront.hpp"
 #include "trim.hpp"
+#include "square_fittings.hpp"
 
 namespace village::places {
 // Gaps between buildings are service walls, not extensions of the
@@ -22,13 +23,11 @@ inline bool squareEdge(World& w,const Feature& f,const Front& front,V q,V u,floa
         w.select(q);
         mounted(w,at(0,.124f),u,bay-.04f,.16f,g-1.12f,6.05f,
                 {centre?0x976050u:0x4b4d4bu,centre?BrickGrey:Panels});
-        if(phil){
-            V pipe=at(.53f-bay*.5f,.292f);
-            float y=w.ground(pipe);
-            w.pole({pipe,y-.11f},{pipe,y+4.55f},.086f,{0x919797,Steel},10);
-            w.select(q,1);
-            for(float h:{.46f,2.29f,4.34f})
-                w.pole({pipe,y+h},{pipe,y+h+.09f},.104f,{0x575d5e,Metal},10);
+        if(phil||index==count-1){
+            V corner=at((phil?-.5f:.5f)*bay,0);
+            services::Wall side{w,corner,u,w.ground(corner)};
+            if(phil)squareRiser(side);
+            else if(bay>4.25f)squareVents(side);
         }
         return true;
     }
@@ -73,6 +72,16 @@ inline bool squareEdge(World& w,const Feature& f,const Front& front,V q,V u,floa
                 trim(.08f+j*span/50,.397f,.043f,.044f,3.11f,1.41f,{0x737f88,Steel});
             for(int j=-12;j<=12;++j)
                 trim(.08f+j*span/25,.291f,.121f,.019f,-.068f,.076f,{0xe8b236,Metal});
+            // Thin metal hood below the corrugated panel. Recessed
+            // lamp trims stay non-emissive and clear of the door.
+            trim(.08f,.57f,span-.64f,.486f,2.99f,.064f,{0x393d40,Steel});
+            trim(.08f,.82f,span-.63f,.023f,3.038f,.028f,{0xa2aaa8,Metal});
+            w.select(q,2);
+            for(int j=-2;j<=2;++j){
+                V p=at(.08f+j*span*.159f,.645f);
+                w.pole({p,y+2.959f},{p,y+2.994f},.076f,{0x5b5e62,Metal},8);
+                w.box(p,u,.103f,.103f,y+2.956f,.015f,{0xe2e1cf,Plain});
+            }
         }else{
             const bool middle=index==1;
             trim(.08f,.208f,span,.289f,3.09f,1.43f,{middle?0x333332u:0xe0d8c4u,Panels});
@@ -104,7 +113,10 @@ inline bool squareEdge(World& w,const Feature& f,const Front& front,V q,V u,floa
     w.quad({a,y+2.92f},{b,y+2.92f},{r,y+3.21f},{l,y+3.21f},fabric);
     w.quad({l,y+3.17f},{r,y+3.17f},{b,y+2.88f},{a,y+2.88f},{0x55413b,Panels});
     trim(.08f,.26f+depth,span,.072f,2.73f,.19f,fabric);
-    if(timber||(!east&&index==2)){
+    const services::Wall wall{w,q,u,y};
+    if(red)squareBracket(wall,span);
+    if(timber)squareTimber(wall,front,span,depth);
+    if(!east&&index==2){
         trim(.08f,.21f,span,.14f,-.18f,.31f,wood);
         for(int i=0;i<=9;++i){
             float x=.08f+span*(i*.111111f-.5f);

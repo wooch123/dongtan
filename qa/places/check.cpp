@@ -882,6 +882,69 @@ void terraceWalkCheck(){
 
 // Both street-side garage fronts are outside the playable disc. Exercise
 // the actual square-side meshes without moving the player past the limit.
+// The return behind the plaza is partly outside the play circle.
+// Check the complete mesh envelope, but walk only the legal samples.
+void squareFittingsCheck(){
+    if(!world.localBuildings)return;
+    const auto& c=world.find(142);
+    const auto& p=world.find(151);
+    V west=p.pts[3],north=(p.pts[0]-west).unit(),right=-north.left();
+    V east=c.pts[4],south=(east-c.pts[3]).unit();
+    float leftEdge=0,rightEdge=10;
+    int errors=0,ribs=0,slats=0,walked=0,cases=0;
+    V timber=c.pts[5],axis=(c.pts[0]-timber).unit();
+    float door=-1;
+    for(auto& [k,b]:world.batches)for(size_t i=0;i<b.vert.size();++i){
+        const auto& a=b.vert[i];
+        V pos=a.p.flat(),rel=pos-west;
+        if((a.color>>24)==Shop&&a.uv.x>0&&i+1<b.vert.size()){
+            const auto& r=b.vert[i+1];
+            V e=r.p.flat()-pos;
+            if(a.color==r.color&&r.uv.x>a.uv.x&&r.uv.x<1&&fabsf(e.len()-1.91f)<.002f&&
+               dot(e.unit(),axis)>.9999f&&(nearest(pos,timber,timber+axis*7.5f)-pos).len()<.24f)
+                door=dot(pos+e*.5f-timber,axis);
+        }
+        float t=dot(rel,north),x=dot(rel,right);
+        if(t<.18f||t>4.13f||x<0||x>4.f)continue;
+        if(a.color==Paint(0x7e8a8d,Steel).code()&&b.detail==2)++ribs;
+        if(a.color==Paint(0x292b2b,Steel).code()&&b.detail==2)++slats;
+        if(a.color==Paint(0xc7c5b8,Steel).code()&&b.detail==1)++cases;
+        float y=a.p.y-world.ground(pos);
+        if(y<.05f||y>2.31f)continue;
+        if(x<1.9f)leftEdge=max(leftEdge,x);
+        else rightEdge=min(rightEdge,x);
+    }
+    int boards=0;
+    for(auto& [k,b]:world.batches)for(auto& v:b.vert){
+        if(v.color!=Paint(0x69412c,Wood).code()&&v.color!=Paint(0x866048,Wood).code())continue;
+        V d=v.p.flat()-timber;
+        float x=dot(d,axis);
+        if(x<0||x>7.59f||fabsf(dot(d,axis.left()))>.45f)continue;
+        ++boards;
+        if(fabsf(x-door)<.955f)++errors;
+    }
+    for(V fixture:{west+north*.57f+right*.385f,east-south*.94f-south.left()*.385f,
+                   east-south*1.96f-south.left()*.385f,east-south*3.47f-south.left()*.382f})
+        if(world.clear(fixture,.03f))++errors;
+    for(int col=0;col<5;++col){
+        V previous{};
+        bool first=true;
+        for(int j=0;j<=240;++j){
+            float z=-.42f+.04f*(120-abs(j-120));
+            V q=west+north*z+right*(.95f+col*.459f);
+            if(!world.clear(q,.30f))++errors;
+            if(q.len()>radius-.05f){first=true;continue;}
+            if(!world.validSpawn(q)||(!first&&(world.step(previous,q-previous)-q).len()>.003f))++errors;
+            previous=q;first=false;++walked;
+        }
+    }
+    std::cout<<"Square fittings limits "<<leftEdge<<" "<<rightEdge<<" span "<<rightEdge-leftEdge
+             <<" ribs "<<ribs<<" slats "<<slats<<" cases "<<cases<<" timber "<<boards
+             <<" door "<<door<<" walk "<<walked<<" errors "<<errors<<'\n';
+    check(ribs>=1400&&slats>=64&&cases>=24&&boards>50&&door>0,"missing square fittings");
+    check(!errors&&walked>=180&&rightEdge-leftEdge>=2.38f,"square passage / timber clearance");
+}
+
 void squareEdgeCheck(){
     if(!world.localBuildings)return;
     int errors=0;
@@ -2715,6 +2778,7 @@ int main(int argc,char** argv){
     plazaWalkCheck();
     terraceWalkCheck();
     squareEdgeCheck();
+    squareFittingsCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
     if(world.localBuildings)jiseongStreetCheck();
 #endif
