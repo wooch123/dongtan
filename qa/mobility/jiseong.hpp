@@ -72,6 +72,61 @@ inline bool inspect(const World& w){
              <<" kerb tops "<<dropped[0]<<" "<<dropped[1]<<"\n";
     if(warnings[0]!=24||warnings[1]!=24||warnings[2]!=16||min(dropped[0],dropped[1])<24)
         fail("missing landing",st.edge(crossingCenter));
+    // Recover the west kerb from the rendered polyline. Follow both
+    // sides of the guide, including the change in direction beside 86.
+    auto west=[&](float z,float inset){
+        V p=st.at(0,z),u=(st.at(1,z)-p).unit();
+        for(size_t j=1;j<line.pts.size();++j){
+            V a=line.pts[j-1],d=line.pts[j]-a;
+            float den=cross(d,u);
+            if(fabsf(den)<.01f)continue;
+            float t=cross(p-a,u)/den;
+            if(t<0||t>1)continue;
+            V q=a+d*t;
+            if(st.along(q)>9&&st.along(q)<12)return q+u*inset;
+        }
+        fail("west return",p);
+        return p;
+    };
+    int westSteps=0,inletBars=0,covers=0,guide=0;
+    float run=0,fallWest=0,lowGuide=1;
+    for(int dir:{1,-1})for(float inset:{1.32f,2.10f,2.6f}){
+        float from=dir>0?10.4f:47.9f;
+        V p=west(from,inset);
+        for(int j=1;j<=500;j++){
+            float z=from+.075f*j*dir;
+            V q=west(z,inset);
+            if(!w.validSpawn(q)||(w.step(p,q-p)-q).len()>.003f||
+               w.pixel(q).path<128||w.pixel(q).asphalt>127)fail("west walk",q);
+            run=max(run,fabsf(w.ground(q)-w.ground(p))/(q-p).len());
+            if(z>=19)fallWest=max(fallWest,fabsf(w.ground(west(z,2.6f))-w.ground(west(z,1.32f)))/1.28f);
+            p=q;
+            ++westSteps;
+        }
+    }
+    for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-st.at(12,26)).len()<72){
+        for(const auto& v:b.vert){
+            V p=v.p.flat();
+            float s=st.along(p);
+            if(s<9||s>14.9f)continue;
+            V n=st.at(s,1)-st.at(s);
+            float z=dot(p-st.at(s),n)/dot(n,n);
+            if(v.color==Paint(0x282829,Metal).code()&&z>12.6f&&z<13.5f){
+                if(w.pixel(p).asphalt<128)fail("grate off gutter",p);
+                ++inletBars;
+            }
+            if(v.color==Paint(0x806253,Cover).code()&&v.uv.x==-1&&v.uv.z==-1&&z>5&&z<35)
+                ++covers;
+            if(z<10.4f||z>47.9f||v.color!=Paint(0xe6b641,Guide).code())continue;
+            if((p-west(z,2.1f)).len()>.16f)fail("guide drift",p);
+            lowGuide=min(lowGuide,v.p.y-w.ground(p));
+            ++guide;
+        }
+    }
+    std::cout<<"Station west walk "<<westSteps<<" grade "<<run<<" cross "<<fallWest
+             <<" grate "<<inletBars<<" covers "<<covers<<" guide "<<guide<<" lift "<<lowGuide<<"\n";
+    if(westSteps!=3000||run>.093f||fallWest>.026f||inletBars!=44||covers!=7||guide<300||lowGuide<.024f)
+        fail("west paving",st.at(12,15));
     for(int j=0;j<=1700;j++){
         float s=14+.08f*j;
         V p=st.edge(s);
