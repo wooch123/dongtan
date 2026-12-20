@@ -121,7 +121,9 @@ int main(int argc,char** argv){
     bool fixed=flag("--fixed-sky"),rapid=flag("--rapid-sky");
     if((fixed&&rapid)||((fixed||rapid)&&!gate))return 2;
     bool parking=flag("--parking-play")||gate||south||startup||driver;
-    bool shopfronts=flag("--shopfronts");
+    bool driveways=flag("--driveways"),traceGaps=flag("--trace-gaps");
+    if(driveways&&flag("--shopfronts"))return 2;
+    bool shopfronts=driveways||flag("--shopfronts");
     if(shopfronts&&(parking||play||estates||closeups))return 2;
     if(flag("--probe-window")&&(!probeOptions.monitor||flag("--test-strip")))return 2;
     if((probeOptions.monitor||flag("--test-strip")||flag("--probe-window"))&&
@@ -166,7 +168,7 @@ int main(int argc,char** argv){
     constexpr float lotHeading[]={188,178,176,181,162,253,264,42,34};
     vector<mobility::ShopStop> shopsRoute;
     if(shopfronts){
-        shopsRoute=mobility::shopRoute(app.world);
+        shopsRoute=mobility::shopRoute(app.world,driveways);
         if(shopsRoute.size()!=9){std::cerr<<"Nine local-map shop approaches required\n";return 2;}
         for(auto stop:shopsRoute)if(!app.world.validSpawn(stop.eye)||!app.world.clear(stop.eye,.30f)){
             std::cerr<<"Invalid shop approach "<<stop.id<<"\n";return 2;
@@ -177,7 +179,7 @@ int main(int argc,char** argv){
     const int count=(closeups||estates)?300:600;
     std::cout<<"1920x1080 hidden window, moving with minimap, "
              <<(fromFirst?"from first input, ":"10 warmup frames per stop, ")
-             <<count<<" frames measured per stop, "<<(shopfronts?"shopfronts":estates?"estates":closeups?"closeups":"standard")<<"\n";
+             <<count<<" frames measured per stop, "<<(driveways?"driveways":shopfronts?"shopfronts":estates?"estates":closeups?"closeups":"standard")<<"\n";
     std::cout<<"Stop  weather  light  distance_m  fps  p95_ms  p99_ms  max_ms  over_25ms\n";
     double total=0;
     vector<double> all;
@@ -222,6 +224,10 @@ int main(int argc,char** argv){
             }
         }else for(int i=0;i<10;i++)draw();
         vector<double> gaps;gaps.reserve(count);
+        // Keep timings in memory until this stop is complete. Printing
+        // inside the loop can itself stall the frame after a long wait.
+        struct Phases {double update,draw,wait; PaceSample timing;};
+        vector<Phases> phases(traceGaps?count:0);
         Pacer cap;
         auto start=Clock::now(),prev=start;
         float dist=0;
@@ -233,13 +239,29 @@ int main(int argc,char** argv){
                 std::cerr<<"Invalid walk at "<<shopsRoute[k].id<<" frame "<<i<<"\n";return 1;
             }
             dist+=(p.p-pos).len();
-            draw();cap.wait();
+            auto updated=traceGaps?Clock::now():prev;
+            draw();
+            auto submitted=traceGaps?Clock::now():prev;
+            auto timing=cap.wait();
             auto now=Clock::now();
             gaps.push_back(std::chrono::duration<double,std::milli>(now-prev).count());
+            if(traceGaps){
+                auto ms=[](auto d){return std::chrono::duration<double,std::milli>(d).count();};
+                phases[i]={ms(updated-prev),ms(submitted-updated),ms(now-submitted),timing};
+            }
             prev=now;
         }
         double time=std::chrono::duration<double>(prev-start).count();
         total+=time;
+        if(traceGaps){
+            auto worst=std::max_element(gaps.begin(),gaps.end())-gaps.begin();
+            for(int i=0;i<count;i++)if(i==worst||gaps[i]>20.){
+                auto& f=phases[i];
+                std::cout<<"Phases stop="<<k+1<<" frame="<<i+1<<" ms="<<gaps[i]
+                         <<" update="<<f.update<<" render="<<f.draw<<" wait="<<f.wait
+                         <<" late="<<f.timing.late<<" timer="<<f.timing.result<<"\n";
+            }
+        }
         if(fromFirst){
             auto first=min(size_t(120),gaps.size());
             std::cout<<"Input stop="<<k+1<<" first_ms="<<gaps.front()
