@@ -331,7 +331,7 @@ void plazaPairCheck(){
             int grates=0,oldGrates=0,basin=0,returns[2]{};
             // At I Plaza the channel runs just outside the garage.
             // At Leaders the visible runoff grate is at the road edge.
-            float drain=c.id==78?c.depth-.46f:c.id==116?c.depth-.34f:2.99f;
+            float drain=c.id==78?c.depth-.46f:c.id==116?c.depth-.34f:c.id==93?c.depth-.55f:2.99f;
             float inset=c.id==116?.06f:.25f;
             V l=at(-c.half+inset,drain-.119f),r=at(c.half-inset,drain-.119f);
             V oldL=at(-c.half+.25f,2.99f-.119f),oldR=at(c.half-.25f,2.99f-.119f);
@@ -363,6 +363,7 @@ void plazaPairCheck(){
             check(returns[0]==1&&returns[1]==1&&drainError<.005f,"plaza return skew");
             if(c.id==108||c.id==116)
                 check(basin==7&&oldGrates==0,"plaza catch basin or obsolete mid-walk grate");
+            if(c.id==93)check(!oldGrates,"old tower grate at the public walk");
             check(grates==(c.id==108?0:1)&&ns::lip(lane,at(0,0))<.01f,"plaza drain or lowered kerb");
             for(float d=0;d<c.depth-1.14f;d+=.08f)
                 check(world.clear(at(0,d),1.03f),"plaza vehicle line");
