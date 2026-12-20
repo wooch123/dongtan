@@ -2,6 +2,7 @@
 #include "elevations.hpp"
 #include "jiseong.hpp"
 #include "storefront.hpp"
+#include "hotel_fittings.hpp"
 
 namespace village::places {
 // Hotel J is the text over the gap, not a parking assignment. The apron,
@@ -91,12 +92,7 @@ inline void hotelRestaurant(World& w,V q,V u,float bay,float y,const Front& f,
         V end=q+u*(f.right-.19f)+v*.45f;
         w.box(end,u,.38f,.50f,y+2.05f,.53f,paper);
         w.face(end+v*.265f,u,.31f,y+2.12f,.36f,red);
-        w.select(q,1);
-        for(int i=0;i<5;i++){
-            V r=fascia+u*((i-2)*span*.21f);
-            w.pole({r+v*.35f,y+4.52f},{r+v*.62f,y+4.52f},.026f,ink,6);
-            w.pole({r+v*.62f,y+4.348f},{r+v*.62f,y+4.51f},.101f,paper,10);
-        }
+        worldPlazaFittings(w,q+u*(bay*.5f),u,y,span);
         return;
     }
     // The corner blade is on the shop side. The opposite side of the
@@ -118,9 +114,6 @@ inline void hotelRestaurant(World& w,V q,V u,float bay,float y,const Front& f,
         V dx=wing*(i/18.f);
         w.pole({ridge+dx,y+4.55f},{lip+dx,y+3.25f},.051f,tile,6);
     }
-    for(int i=0;i<10;i++){
-        V cap=lip+u*((i-4.5f)*span*.095f);
-        w.pole({cap,y+3.056f},{cap,y+3.153f},.054f,paper,6);
-    }
+    greenPlazaFittings(w,q-u*(bay*.5f),u,y,span);
 }
 }

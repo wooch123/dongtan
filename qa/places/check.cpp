@@ -5,6 +5,7 @@
 #include "../../src/places/passages.hpp"
 #include "../../src/places/plaza_fittings.hpp"
 #include "../../src/places/north_pair.hpp"
+#include "../../src/places/hotel_fittings.hpp"
 #include "../../src/places/streetwall.hpp"
 #include "../../src/places/south.hpp"
 #include "../../src/places/trim.hpp"
@@ -1405,6 +1406,51 @@ void northFittingsCheck(){
     }
     std::cout<<"Fittings 85 lobby blocked "<<blocked<<'/'<<samples<<'\n';
     check(!blocked&&samples==540,"Lohas unit and lobby path");
+}
+
+void hotelFittingsCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    V gap=(world.find(78).pts[4]-world.find(71).pts[4]).unit();
+    for(bool left:{true,false}){
+        auto& f=world.find(left?71:78);
+        V corner=f.pts[4],front=left?corner-f.pts[3]:f.pts[0]-corner;
+        V u=front.unit(),v=-u.left();
+        float bay=front.len()*.5f,sign=left?-1.f:1.f;
+        float span=bay-(left?1.93f:.41f);
+        float y=world.ground(corner+u*(sign*bay*.5f))+.036f;
+        float spare=100,leaf=100;
+        // Project onto the line between the two *different* facades. No
+        // new vertex even at lintel height may intrude into the throat.
+        fittingEnvelope(left?"71 fixtures":"78 fixtures",left?1020:1490,[&](World& m){
+            if(left)worldPlazaFittings(m,corner,u,y,span);
+            else greenPlazaFittings(m,corner,u,y,span);
+        },[&](P vertex){
+            V delta=vertex.flat()-corner;
+            float x=dot(delta,u)*sign,z=dot(delta,v),h=vertex.y-y;
+            spare=min(spare,dot(delta,gap)*sign);
+            if(spare<.016f||z>1.11f||x>bay-.15f)return false;
+            if(h<2.56f){
+                float jamb=fabsf(x-(left?3.8013f:5.8898f))-(left?1.16f:.955f);
+                leaf=min(leaf,jamb);
+                if(jamb<.28f||z>(left?.55f:.61f))return false;
+            }
+            if(left){
+                // Keep the directory, the white shop sign and the end
+                // panel clear at front and oblique incidence.
+                if(h<2.55f&&x+.015f+max(0.f,z-.288f)*1.733f>span+.24f)return false;
+                return h<3.28f||h>4.29f;
+            }
+            // Top of the four vertical letters is at 2.44 m. The low
+            // eave fittings fit inside the former 54 mm radius caps.
+            if(x>1.78f&&h>1.f&&h<2.30f)
+                return x<4.52f&&h>1.07f&&z<.21f&&z>.175f;
+            if(z>.586f&&x<1.05f&&h>.49f&&h<2.46f)return false;
+            if(z>.375f&&x>1.77f&&h>2.414f&&h<3.056f)return false;
+            return true;
+        });
+        std::cout<<"Fittings J "<<f.id<<" throat setback "<<spare<<" leaf spare "<<leaf<<'\n';
+    }
 }
 
 void suseongFittingsCheck(){
@@ -3062,6 +3108,7 @@ int main(int argc,char** argv){
     rampCheck();
     equipmentCheck();
     hotelJCheck();
+    hotelFittingsCheck();
     southWalkCheck();
     plazaWalkCheck();
     terraceWalkCheck();
