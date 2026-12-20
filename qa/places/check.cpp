@@ -8,6 +8,7 @@
 #include "../../src/places/hotel_fittings.hpp"
 #include "../../src/places/station.hpp"
 #include "../../src/places/station_street.hpp"
+#include "../../src/places/station_west.hpp"
 #include "../../src/places/streetwall.hpp"
 #include "../../src/places/south.hpp"
 #include "../../src/places/trim.hpp"
@@ -1482,6 +1483,62 @@ void stationFurnitureCheck(){
 #endif
 
 #if __has_include("../../src/mobility/jiseong.hpp")
+void stationWestCheck(){
+    if(!world.localBuildings)return;
+    using namespace places;
+    const station::Street road(world);
+    if(!station::hasLanding(road))return;
+    const auto& line=world.find(1592);
+    auto at=[&](float z,float d){return station::westPoint(line,road,z,d);};
+    int supports=0,steps=0,blocked=0,shrub=0,hardware=0;
+    for(auto [z,d,r]:station::westPads){
+        V p=at(z,d);
+        check(p.len()>1,"missing west kerb");
+        for(const auto& b:world.barriers){
+            if((b.a-p).len()<.002f&&(b.b-p).len()<.002f){
+                check(fabsf(b.r-r)<.001f,"station west pad size");
+                ++supports;
+            }
+        }
+    }
+    float spare=10,soil=10,curb=10;
+    fittingEnvelope("86 west",2700,[&](World& m){station::westDetails(m,road,line);},[&](P p){
+        V q=p.flat();
+        float s=road.along(q);
+        V n=road.at(s,1)-road.at(s);
+        float z=dot(q-road.at(s),n)/dot(n,n);
+        if(z<18||z>32)return false;
+        V axis=(road.at(1,z)-road.at(0,z)).unit();
+        float d=dot(q-at(z,0),axis);
+        if(d>3){
+            ++shrub;
+            soil=min(soil,d);
+            // Test all leaf cards against the soil edge and both west wall segments.
+            const auto& wall=world.find(86).pts;
+            for(int i:{3,4})
+                if((q-nearest(q,wall[i],wall[i+1])).len()<.16f)return false;
+            return d>3.17f&&d<5.12f&&z>22;
+        }
+        ++hardware;
+        curb=min(curb,d);
+        return d>.18f&&d<.843f&&z<20;
+    });
+    for(float d:{1.32f,2.1f,2.6f})for(int sign:{-1,1}){
+        float from=sign>0?10.4f:47.9f;
+        V p=at(from,d);
+        for(int i=1;i<=500;++i){
+            V q=at(from+sign*.075f*i,d);
+            for(auto [z,inset,r]:station::westPads)
+                spare=min(spare,(q-at(z,inset)).len()-r-.42f);
+            blocked+=!world.clear(q,.42f)||!world.validSpawn(q)||(world.step(p,q-p)-q).len()>.003f;
+            ++steps;p=q;
+        }
+    }
+    std::cout<<"Station west steps "<<steps<<" blocked "<<blocked<<" supports "<<supports
+             <<" spare "<<spare<<" soil "<<soil<<" curb "<<curb<<'\n';
+    check(hardware&&shrub&&supports==3&&steps==3000&&!blocked&&spare>.025f,"station west walk");
+}
+
 void stationCornerCheck(){
     if(!world.localBuildings)return;
     using namespace places;
@@ -1542,6 +1599,32 @@ void stationCornerCheck(){
     check(leaf&&post&&ends&&spare>.48f&&steps==7164&&!blocked,"station corner walk or pads");
 }
 #endif
+
+void stationWindowCheck(){
+    if(!world.localBuildings)return;
+    const auto& wall=world.find(86).pts;
+    int panes=0,bars=0,vent=0;
+    float low=100;
+    for(size_t i:{3u,4u}){
+        V a=wall[i],d=wall[i+1]-a,u=d.unit();
+        for(auto& [key,b]:world.batches){
+            if((b.center-a).len()>80)continue;
+            for(auto& v:b.vert){
+                V q=v.p.flat();
+                float along=dot(q-a,u),depth=dot(q-a,-u.left());
+                if(along<.01f||along>d.len()||depth<.02f||depth>.23f)continue;
+                if(i==3&&depth>.16f&&depth<.205f&&b.detail==2)++bars;
+                if(i==4&&v.color==Paint(0x555759,Metal).code())++vent;
+                if(v.color==Paint(0x315059,CarPaint).code()&&fabsf(depth-.085f)<.002f){
+                    low=min(low,v.p.y-world.ground(q));
+                    ++panes;
+                }
+            }
+        }
+    }
+    std::cout<<"Station panes "<<panes<<" guards "<<bars<<" vent "<<vent<<" sill "<<low<<'\n';
+    check(panes==80&&bars>=44&&vent==4&&low>.91f,"station west window or soil clearance");
+}
 
 void stationCheck(){
     using namespace places;
@@ -3432,9 +3515,11 @@ int main(int argc,char** argv){
     jiseongCheck();
     jiseongFittingsCheck();
     stationCheck();
+    stationWindowCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
     stationFurnitureCheck();
     stationCornerCheck();
+    stationWestCheck();
 #endif
     suseongCheck();
     suseongFittingsCheck();
