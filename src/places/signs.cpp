@@ -98,6 +98,27 @@ void Canvas::signs(){
             }else{
                 text(title,x+112,y+1,21,food?0x312422:with?0x1c2136:0xfaf8ed,true,800);
             }
+        }else if(i==places::SuseongTitle||i==places::SuseongLanes){
+            rect(x+7,y+2,210,26,0x161821);
+            if(i==places::SuseongTitle){
+                text(title,x+112,y+1,21,0xf3f0eb,true,800);
+            }else{
+                // Arrows point out towards the viewer on the left and
+                // into the building on the right, as seen from the street.
+                for(int side:{-1,1}){
+                    int cx=x+(side<0?22:169);
+                    rect(cx-7,y+7,15,16,0xb72639);
+                    rect(cx-1,y+10,3,10,0xffeeee);
+                    for(int j=0;j<5;j++){
+                        int tip=y+14-side*(5-j);
+                        rect(cx-j,tip,2,2,0xffeeee);
+                        rect(cx+j,tip,2,2,0xffeeee);
+                    }
+                }
+                text(L"OUT",x+48,y+4,16,0xff594f,true,800);
+                text(L"제한높이 2.3M",x+112,y+5,14,0xffc441,true,800);
+                text(L"IN",x+191,y+4,16,0xff594f,true,800);
+            }
         }else if(i==places::JoTitle||i==places::JoRestaurant){
             // Two independently observed multi-colour signs. Keep a dark
             // field behind the restaurant characters for the wet night pass.

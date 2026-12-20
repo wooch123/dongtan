@@ -3,7 +3,7 @@
 #include "doors.hpp"
 #include "market_lane.hpp"
 #include "north_axis.hpp"
-#include "jiseong.hpp"
+#include "suseong.hpp"
 #include "square.hpp"
 #include "landmarks.hpp"
 #include "streetwall.hpp"
@@ -429,7 +429,7 @@ void World::house(const Feature& f){
         if(width<.02f)continue;
         select(p);roadMask(a,end,.25f,2,1.62f);
         const auto opening=places::mouth(*this,f,u,width);
-        const auto row=places::jiseong(*this,f,u,width);
+        const auto row=places::apronRow(*this,f,u,width);
         const int n=row.id?row.count():bayCount(f,width,opening);
         const float bay=width/n;
         const bool recess=k==portal&&highvillEntry(f,n);
@@ -450,7 +450,8 @@ void World::house(const Feature& f){
             const float l=row.edge(row.garage(),width),r=row.edge(row.garage()+1,width);
             if(l>0)face(a+u*(l*.5f),u,l,bottom-1.3f,cap-bottom+1.3f,stone);
             if(r<width)face(a+u*((width+r)*.5f),u,width-r,bottom-1.3f,cap-bottom+1.3f,stone);
-            places::jiseongReveal(*this,row,a,u,width,bottom-1.3f,cap);
+            if(row.id==92)places::suseongReveal(*this,row,a,u,width,bottom-1.3f,cap);
+            else places::jiseongReveal(*this,row,a,u,width,bottom-1.3f,cap);
         }else if(opening.bay>=0){
             block(a,end,.065f);
             float start=bay*opening.bay,finish=start+bay;
@@ -534,7 +535,7 @@ struct ShopBay {
     unsigned variant;
     int index,count;
     bool market,street;
-    int jis;
+    int apron;
 };
 
 // The collision shell exists before street fittings are placed. Choose the
@@ -563,7 +564,7 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
         float width=(a-end).len();
         if(width<2.3f||paragonReturn(w,f,u,width))continue;
         const auto opening=places::mouth(w,f,u,width);
-        const auto row=places::jiseong(w,f,u,width);
+        const auto row=places::apronRow(w,f,u,width);
         const int n=row.id?row.count():bayCount(f,width,opening);
         const float bay=width/n;
         // In the north view, the pub and convenience frontage share the
@@ -592,6 +593,12 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
                 [&](const auto& t){return t.art==label&&t.signOnly;});
             unsigned variant=uint32_t(id)*713u+j*127u+uint32_t(k)*31u;
             auto front=places::layout(cell,market?3:label,display,variant);
+            if(row.id==92&&j==1){
+                // Narrow the west display only. The existing pedestrian
+                // leaf under the red awning stays at the original station.
+                const auto old=places::layout(bay,label,display,variant);
+                front.centre=width*.5f+old.centre-start-cell*.5f;
+            }
             if(label==54)front.centre=0;
             if(lobby)front=lobbyLayout(cell);
             if(lobby&&(row.id==79||row.id==77)){
@@ -646,7 +653,7 @@ static void glaze(World& w,const Feature& f){
     const auto e=places::elevation(f,true);
     const bool study=pilot(f);
     planFronts(w,f,false,[&](const ShopBay& s){
-        const auto& [q,u,bay,front,label,lobby,lit,variant,index,count,market,street,jis]=s;
+        const auto& [q,u,bay,front,label,lobby,lit,variant,index,count,market,street,apron]=s;
         const bool south=b&&b->south;
         const bool prime=south&&label>=0&&!market;
         V v=-u.left();
@@ -741,10 +748,15 @@ static void glaze(World& w,const Feature& f){
             places::storefront(w,front,q,u,floor,label,params,0x4a714c,false,0,false,false);
             return;
         }
-        if(jis&&!lobby){
+        if(apron==92&&index==1){
+            places::storefront(w,front,q,u,floor,label,params,0x673833,false,0,false,false);
+            places::suseongShade(w,q,u,bay,floor);
+            return;
+        }
+        if(apron&&apron!=92&&!lobby){
             // Samhyeon's restaurant fronts the street between the two
             // entrances. Across the other driveway only a window is known.
-            const bool food=jis==72;
+            const bool food=apron==72;
             places::storefront(w,front,q,u,floor,-1,params,food?0x562d28:0x712734,false,0,false,false);
             places::mounted(w,q+v*.181f,u,bay-.18f,.32f,floor+3.12f,1.37f,
                             {food?0x4d3732u:0xbba59au,Panels});
@@ -813,7 +825,7 @@ static void glaze(World& w,const Feature& f){
         V glazing=recessed?q-v*places::highvillDepth:q;
         places::storefront(w,front,glazing,u,floor,label,params,trim,false,0,awning,recessed);
         if(lobby){
-            places::lobby(w,q,u,floor,front,*b,south&&f.name=="107-2"&&front.width,jis==77||jis==79);
+            places::lobby(w,q,u,floor,front,*b,south&&f.name=="107-2"&&front.width,apron==77||apron==79);
             if(south)places::streetLobby(w,f,q,u,floor,front);
         }
         else if(study)places::arcade(w,front,q,u,floor,label,variant,b->form==places::Form::Mixed);

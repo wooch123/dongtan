@@ -3,10 +3,10 @@
 #include "trim.hpp"
 
 namespace village::places {
-// These three apron ends are not routes in frontage::locate. Keep the
+// These apron ends are not routes in frontage::locate. Keep the
 // existing driveway contract unchanged. All distances are relative to
 // the south wall; neither a road centre nor a private map point is stored.
-struct Jiseong {
+struct ApronRow {
     int id=0;
     float centre=0,half=0;
     // The street climbs well above the mean grade of the rear corners.
@@ -15,17 +15,19 @@ struct Jiseong {
         return max(base,w.ground(a+u*centre)+3.24f);
     }
     int garage()const{return id==72?2:0;}
-    int lobby()const{return id==72?0:1;}
+    int lobby()const{return id==92?-1:id==72?0:1;}
     int count()const{return id==79?2:3;}
     float edge(int i,float span)const{
         if(!i)return 0;
         if(i==count())return span;
+        // Move the first pier only. Preserve the east shop and corner.
+        if(id==92)return i==1?centre+half+.32f:span*2/3;
         if(id==72)return i==1?span/3:centre-half-.55f;
         if(id==77)return i==1?centre+half+.52f:span*.741f;
         return centre+half+.20f;
     }
 };
-inline Jiseong jiseong(const World& w,const Feature& f,V u,float span){
+inline ApronRow jiseong(const World& w,const Feature& f,V u,float span){
     if(!w.localBuildings||f.type!='B'||u.x<.90f||!record(f))return {};
     if(f.id==72&&f.name=="91-8"&&span>19&&span<19.3f)return {72,.8902f*span,1.59f};
     if(f.id==77&&f.name=="91-9"&&span>16.3f&&span<16.6f)return {77,.2239f*span,1.99f};
@@ -41,7 +43,7 @@ inline void jisCrop(World& w,V p,V u,float y,float width,float h,int label,int x
     w.quad({l,y},{b,y},{b,y+h},{l,y+h},{uint32_t(r.tile),Sign},
            pixels/896.f,26/256.f,(r.x+x)/896.f,1-(r.y+28)/256.f);
 }
-inline void jiseongReveal(World& w,Jiseong row,V a,V u,float span,float bottom,float top){
+inline void jiseongReveal(World& w,ApronRow row,V a,V u,float span,float bottom,float top){
     const bool sam=row.id==72,clinic=row.id==79;
     const V v=-u.left(),p=a+u*row.centre;
     const float y=w.ground(p),head=min(top-.18f,y+(sam?3.06f:clinic?2.94f:3.02f));

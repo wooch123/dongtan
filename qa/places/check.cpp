@@ -1,7 +1,7 @@
 #include "../../src/places/elevations.hpp"
 #include "../../src/places/doors.hpp"
 #include "../../src/places/portals.hpp"
-#include "../../src/places/jiseong.hpp"
+#include "../../src/places/suseong.hpp"
 #include "../../src/places/streetwall.hpp"
 #include "../../src/places/south.hpp"
 #include "../../src/places/trim.hpp"
@@ -206,6 +206,97 @@ void jiseongStreetCheck(){
     check(samples==5058&&!blocked,"apron walk changed");
 }
 #endif
+// Independent of A's driveway registry. Verify the mesh and colliders
+// on the real frontage, including the door that must stay under the shade.
+void suseongCheck(){
+    using namespace places;
+    int total=0;
+    for(auto& f:world.data)if(f.type=='B'&&!f.pts.empty()){
+        V last=f.pts.back();
+        for(V b:f.pts){
+            V a=last;last=b;
+            float span=(b-a).len();
+            if(span<1)continue;
+            V u=(b-a).unit(),v=-u.left();
+            auto row=apronRow(world,f,u,span);
+            if(row.id!=92)continue;
+            ++total;
+            V p=a+u*row.centre;
+            check(f.id==92&&f.name=="88-8"&&u.x>.90f&&!mouth(world,f,u,span).width,
+                  "wrong Suseong wall or duplicate driveway");
+            check(!world.clear(p,.08f),"opened an unverified basement");
+            int panes=0,doors=0,blocks=0,blocked=0,shade=0;
+            for(const auto& wall:world.barriers){
+                V r=nearest(p,wall.a,wall.b)-p;
+                if(fabsf(dot(r,v))<.45f&&fabsf(dot(r,u))<row.half+wall.r&&
+                   (fabsf(wall.r-.093f)<.001f||fabsf(wall.r-.16f)<.001f))++blocks;
+            }
+            for(const auto& [key,batch]:world.batches)for(size_t j=0;j+3<batch.vert.size();j++){
+                const auto& l=batch.vert[j];const auto& r=batch.vert[j+1];
+                if(l.color==Paint(0x9e2632,Sunshade).code()&&dot(l.p.flat()-p,u)>row.half&&
+                   dot(l.p.flat()-a,u)<row.edge(2,span)&&fabsf(dot(l.p.flat()-p,v))<1.5f)++shade;
+                if((l.color>>24)!=Shop||l.color!=r.color||l.uv.z||r.uv.z||l.uv.x>=r.uv.x)continue;
+                V mid=(l.p.flat()+r.p.flat())*.5f;
+                float x=dot(mid-p,u),w=(r.p.flat()-l.p.flat()).len();
+                if(fabsf(dot(mid-p,v))>.40f||dot((r.p.flat()-l.p.flat()).unit(),u)<.99f)continue;
+                if(fabsf(x)<row.half+w*.5f)++panes;
+                if(x<row.half||x>row.edge(2,span)-row.centre||l.uv.x<=.001f||r.uv.x>=.999f)continue;
+                ++doors;
+                check(fabsf(x-span*.345f)<.003f&&fabsf(w-1.91f)<.002f,"red awning door moved");
+                for(float side:{-.30f,0.f,.30f}){
+                    V prev=mid+u*side+v*.56f;
+                    for(int step=1;step<=160;step++){
+                        V q=mid+u*side+v*(.56f+.08f*(80-abs(80-step)));
+                        if(!world.validSpawn(q)||(world.step(prev,q-prev)-q).len()>.003f)++blocked;
+                        prev=q;
+                    }
+                }
+            }
+            check(!panes&&!blocks,"shop glass or pier across Suseong");
+            check(doors==1&&!blocked&&shade==4,"Suseong shop door, return walk or canopy");
+            const float eye=world.ground(p)+1.62f;
+            for(float side:{-1.f,1.f}){
+                V lane=p+u*(1.7275f*side),edge=p+u*(row.half*side);
+                for(float d=1.14f;d<8.5f;d+=.08f)
+                    check(world.clear(lane+v*d,1.03f),"Suseong vehicle axis obstructed");
+                for(float h:{eye,eye+.83f})
+                    check(clearView({lane-v*3.13f,v,3.84f,4.7f,-1},h),"Suseong lane occluded");
+                check(!clearView({lane-v*3.55f,v,.36f,4.2f,-1},eye),"Suseong depth stop");
+                check(clearView({edge-u*(.12f*side)-v*1.6f,v,.18f,2.34f,-1},eye)&&
+                     !clearView({edge+u*(.12f*side)-v*.4f,v,.18f,1.f,-1},eye),"Suseong pier");
+            }
+            std::cout<<"Suseong panes "<<panes<<" obstructions "<<blocks<<" door "<<doors
+                     <<" walk failures "<<blocked<<'\n';
+#if __has_include("../../src/mobility/northshops.hpp")
+            mobility::northshops::Lane road(world);
+            int drains=0;
+            for(auto c:road.cuts)if(c.id==92){
+                check((road.kerb(c.s,c.side,c.depth)-p).len()<.01f&&row.half<c.half,
+                      "Suseong paving alignment");
+                for(float side:{-1.f,1.f}){
+                    // Locate each built grate by its two long lower corners.
+                    float x0=side<0?-c.half+.07f:.23f,x1=side<0?-.23f:c.half-.07f;
+                    V l=road.kerb(c.s+x0,c.side,3.14f-.119f),r=road.kerb(c.s+x1,c.side,3.14f-.119f);
+                    int matches=0;
+                    for(const auto& [k,mesh]:world.batches)for(size_t i=0;i+1<mesh.vert.size();i++)
+                        if(mesh.vert[i].color==Paint(0x252629,Metal).code()&&
+                           (mesh.vert[i].p.flat()-l).len()<.001f&&
+                           (mesh.vert[i+1].p.flat()-r).len()<.001f)++matches;
+                    check(matches==1,"missing or doubled Suseong grate");
+                    drains+=matches;
+                    V start=road.kerb(c.s+(x0+x1)*.5f,c.side),end=p+u*(1.7275f*side);
+                    V path=(end-start).unit(),grate=road.kerb(c.s+(x0+x1)*.5f,c.side,3.14f);
+                    check((nearest(grate,start,end)-grate).len()<.05f,"driveway misses drain axis");
+                    for(float d=0;d<(end-start).len()-1.14f;d+=.08f)
+                        check(world.clear(start+path*d,1.03f),"Suseong apron to wall blocked");
+                }
+            }
+            check(drains==2,"Suseong pair not connected to street");
+#endif
+        }
+    }
+    check(total==(world.localBuildings?1:0),"Suseong map isolation");
+}
 // Aprons along Jiseong-ro end at the facade. Do not add them to the
 // count of matched, simulated entrances. Test both placement and mesh.
 void jiseongCheck(){
@@ -1432,6 +1523,19 @@ void surveyedBuildings(){
     }
     if(world.localBuildings){
         using namespace places;
+        auto& title=directoryPanels[SuseongTitle];
+        auto& directions=directoryPanels[SuseongLanes];
+        if(title.size()==4&&directions.size()==4){
+            const auto& f=world.find(92);
+            const V u=(f.pts[4]-f.pts[3]).unit(),centre=f.pts[3]+(f.pts[4]-f.pts[3])*.205f;
+            for(const auto* line:{&title,&directions}){
+                V l=(*line)[0].flat(),r=(*line)[1].flat();
+                check(dot((r-l).unit(),u)>.9999f&&((l+r)*.5f-centre+u.left()*.484f).len()<.003f,
+                      "Suseong panel detached or mirrored");
+            }
+            check(title[0].y>directions[2].y&&directions[0].y>world.ground(centre)+3.1f,
+                  "Suseong sign order or head clearance");
+        }
         auto& beef=directoryPanels[TaraeBeef];
         auto& notice=directoryPanels[TaraeWarning];
         if(beef.size()==4&&notice.size()==4){
@@ -1485,6 +1589,7 @@ int main(int argc,char** argv){
     world.build();
     portalCheck();
     jiseongCheck();
+    suseongCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
     if(world.localBuildings)jiseongStreetCheck();
 #endif
