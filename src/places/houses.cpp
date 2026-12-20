@@ -18,6 +18,7 @@
 #include "tower_edge.hpp"
 #include "tower_north.hpp"
 #include "plaza_corner.hpp"
+#include "plaza_west.hpp"
 #include "trim.hpp"
 #include "places.hpp"
 #include "../buildings.hpp"
@@ -766,7 +767,13 @@ static void glaze(World& w,const Feature& f){
         unsigned params=room|(min(255u,unsigned(span*16))<<8)|((variant%255u)<<16);
         w.select(q);
         if(!lobby&&label<0&&places::iplaza::matches(w,f)){
-            const bool west=count==4&&index==3&&dot(u,(f.pts[2]-f.pts[1]).unit())>.999f;
+            const bool west=count==4&&dot(u,(f.pts[2]-f.pts[1]).unit())>.999f;
+            if(west&&index<3){
+                places::storefront(w,front,q,u,floor,-1,(params&~255u)|(index==0?10u:9u),
+                                   0x424748,false,0,false,false);
+                places::iplaza::westShop({w,q,u,floor},front,bay,index);
+                return;
+            }
             const bool corner=count==1&&dot(u,(f.pts[3]-f.pts[2]).unit())>.999f;
             if(west||corner||(apron==116&&!index)){
                 const places::services::Wall wall{w,q,u,floor};

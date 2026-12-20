@@ -663,7 +663,7 @@ key	tenant	floor	unit	facing	entry	signFloor:tile	floorStatus	source	asOf	note	r
 88-13	서울웰치과	-	-	-	-	-	unknown	S	-	-	1	보건의료	-	-
 88-13	성모플러스내과소아과의원	-	-	-	-	-	unknown	S	-	-	1	보건의료	-	-
 88-13	세븐동탄아이파크점주 코리아	-	-	-	-	-	unknown	S	-	-	1	소매	-	-
-88-13	세븐일레븐동탄 아이파크점	-	-	-	-	-	unknown	S	-	-	1	소매	-	-
+88-13	세븐일레븐동탄 아이파크점	1	106	W	-	-	checked	S+IW18+IC18+IR18	2026-06	서면 북단 / 인허가 106호와 차양 오른쪽 건물번호 대조	1	소매	-	-
 88-13	심현남동탄제일산부인과	6	-	-	-	-	listed	S	-	-	1	보건의료	-	-
 88-13	알피영어학원	-	-	-	-	-	unknown	S	-	-	1	교육	-	-
 88-13	언니네필라테스 동탄점	-	-	-	-	-	unknown	S	-	-	1	교육	-	-
