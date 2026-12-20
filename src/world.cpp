@@ -62,7 +62,8 @@ bool World::clear(V p,float r)const {
 }
 V World::step(V p,V delta)const {
     V q=p+delta;
-    for(int k=0;k<4;k++){
+    bool clipped=false;
+    for(int k=0;k<(clipped?8:4);k++){
         bool hit=live&&crowd->gate.portal->push(q);
         if(live&&crowd->aisle.shopper.push(q))hit=true;
         for(int i:grid[bin(q.z)*bins+bin(q.x)]){
@@ -83,7 +84,12 @@ V World::step(V p,V delta)const {
             float distance=edge.len();
             if(distance<.30f&&distance>.0001f){q=q+edge*((.30f-distance)/distance);hit=true;}
         }
-        if(q.len()>radius)q=q.unit()*(radius-.0001f);
+        // The circular limit can project a walker back into the end
+        // of a rail. Recheck that contact even if the first pass was free.
+        if(q.len()>radius){
+            q=q.unit()*(radius-.0001f);
+            clipped=hit=true;
+        }
         if(!hit)break;
     }
 
@@ -92,7 +98,7 @@ V World::step(V p,V delta)const {
     if(live&&crowd->gate.portal->push(check)&&(q-check).len()>.001f)return p;
     const auto& visitor=crowd->aisle.shopper;
     if(live&&visitor.id>=0&&visitor.pose.separation(q)<-.00001f)return p;
-    return clear(q,.288f)&&q.len()<=radius+.001f?q:p;
+    return clear(q,clipped?.29f:.288f)&&q.len()<=radius?q:p;
 }
 void World::load(){
     std::ifstream hills("assets/hills.dat",std::ios::binary);
