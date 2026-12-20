@@ -104,6 +104,24 @@ inline vector<ShopStop> fireWestRoute(const World& w){
         {889,p(13.4f,47),p(12.8f,31)}
     };
 }
+inline vector<ShopStop> civicGateRoute(const World& w){
+    if(!w.localBuildings)return {};
+    northshops::Lane lane(w);
+    northshops::TaxiRank rank(lane);
+    northshops::WestApron west(rank);
+    auto p=[&](float t,float x){return west.at(t,x);};
+    return {
+        {981,p(6,-5),p(18,5)},
+        {982,p(12,1.98f),p(22,2)},
+        {983,p(15,-4),p(12,5)},
+        {984,p(17.85f,-4),p(17.85f,7)},
+        {985,p(18,3.9f),p(18,7)},
+        {986,p(19.48f,5),p(12,2)},
+        {987,p(21,2),p(10,2)},
+        {988,p(23,-5),p(18,6)},
+        {989,p(26,-5),p(28,7)}
+    };
+}
 inline vector<ShopStop> westApronRoute(const World& w){
     if(!w.localBuildings)return {};
     northshops::Lane lane(w);

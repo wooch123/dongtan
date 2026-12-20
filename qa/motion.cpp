@@ -138,6 +138,7 @@ int main(int argc,char** argv){
         {"--fire-rear","fire rear",mobility::fireRearRoute},
         {"--bank-walk","bank walk",mobility::bankWalkRoute},
         {"--bank-turn","bank turn",mobility::bankTurnRoute},
+        {"--civic-gate","civic gate",mobility::civicGateRoute},
         {"--west-apron","west apron",mobility::westApronRoute},
         {"--taxi-rank","taxi rank",mobility::taxiRankRoute},
         {"--north-return","north return",mobility::northReturnRoute}
