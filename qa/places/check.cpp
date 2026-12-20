@@ -567,6 +567,126 @@ void northPairCheck(){
     if(count)std::cout<<"North pair walks "<<errors<<"/"<<samples<<'\n';
     check(errors==0,"north pair return walk");
 }
+// Look down the open-air corner, then along each shop return. The
+// unchanged boundary at the street must still stop a simulated vehicle.
+void rampCheck(){
+    if(!world.localBuildings)return;
+    using namespace places;
+    const auto& park=world.find(94);
+    V a=park.pts[2],d=park.pts[3]-a,u=d.unit(),out=-u.left();
+    auto row=apronRow(world,park,u,d.len());
+    V p=a+u*row.centre;
+    check(row.id==94&&fabsf(row.centre/d.len()-.866f)<.0001f&&
+          fabsf(row.half-1.75f)<.001f&&!mouth(world,park,u,d.len()).width&&
+          !world.clear(p,.08f),"Park View closed boundary or apron");
+    float h=world.ground(p);
+    for(float y:{.55f,1.55f,6.4f})
+        check(clearView({p+out*.52f,-out,6.4f,7.33f,-1},h+y),"Park View ramp frontage covered");
+    check(!clearView({p+out*.52f,-out,1.4f,9.f,-1},h+1.5f),"Park View rear missing");
+    int intrusions=0,blocked=0,samples=0;
+    for(auto& b:world.barriers){
+        V delta=nearest(p,b.a,b.b)-p;
+        if(fabsf(dot(delta,out))<.6f&&fabsf(dot(delta,u))<row.half+b.r&&fabsf(b.r-.065f)>.001f)
+            ++intrusions;
+    }
+    for(int id:{94,103,108}){
+        const auto& f=world.find(id);
+        const V start=f.pts[2],front=f.pts[3]-start,dir=front.unit(),v=-dir.left();
+        const bool west=id==103;
+        const V corner=west?start:f.pts[3],side=f.pts[west?1:0]-corner,axis=side.unit();
+        const float reach=side.len()*(west?.5f:id==108?.4f:.25f);
+        int panes=0,leaves=0,order=0;
+        for(auto& b:world.barriers){
+            if(fabsf(b.r-.093f)>.001f&&fabsf(b.r-.16f)>.001f)continue;
+            V delta=nearest(corner+axis*(reach*.5f),b.a,b.b)-corner;
+            if(dot(delta,axis)>.08f&&dot(delta,axis)<reach-.08f&&fabsf(dot(delta,axis.left()))<.45f)
+                ++intrusions;
+        }
+        for(auto& [key,batch]:world.batches)for(size_t j=0;j+3<batch.vert.size();++j){
+            auto& l=batch.vert[j];auto& r=batch.vert[j+1];
+            int kind=l.color>>24;
+            if((kind!=Shop&&kind!=Sign)||l.color!=r.color||l.uv.x>=r.uv.x)continue;
+            V mid=(l.p.flat()+r.p.flat())*.5f,w=r.p.flat()-l.p.flat();
+            if(w.len()<.06f)continue;
+            V delta=mid-corner;
+            if(fabsf(dot(delta,axis.left()))<.62f&&dot(delta,axis)>.10f&&dot(delta,axis)<reach-.10f&&
+               fabsf(dot(w.unit(),axis))>.999f&&l.p.y<world.ground(mid)+4.55f)++panes;
+            if(kind!=Shop||l.uv.z||r.uv.z||dot(w.unit(),dir)<.999f||fabsf(dot(mid-start,v))>.52f)continue;
+            float x=dot(mid-start,dir);
+            if(x<0||x>front.len())continue;
+            if(id==94&&fabsf(x-row.centre)<row.half+w.len()*.5f)++panes;
+            if(l.uv.x<=.001f||r.uv.x>=.999f)continue;
+            auto at=[&](float centre,float width){return fabsf(x-centre)<.035f&&fabsf(w.len()-width)<.01f;};
+            if(id==94){
+                if(at(6.32f,1.91f))order|=1;
+                if(at(10.405f,1.03f))order|=2;
+                if(at(12.39f,1.12f))order|=4;
+            }else if(id==103){
+                if(at(6.16f,1.91f))order|=1;
+                if(at(15.07f,2.32f))order|=2;
+            }else{
+                if(x<front.len()-4.f)continue; // Other leaves checked by plazaPairCheck.
+                if(at(front.len()-2.07f,1.91f))order|=1;
+            }
+            ++leaves;
+            for(float off:{-.27f,0.f,.27f}){
+                V begin=mid+dir*off+v*.56f,prev=begin;
+                for(int k=1;k<=60;k++){
+                    V q=begin+v*(.08f*(30-abs(k-30)));
+                    if(!world.validSpawn(q)||(world.step(prev,q-prev)-q).len()>.003f)++blocked;
+                    prev=q;++samples;
+                }
+            }
+        }
+        std::cout<<"Ramp "<<id<<" side panes "<<panes<<" leaves "<<leaves<<" order "<<order<<'\n';
+        check(!panes&&leaves==(id==94?3:west?2:1)&&order==((1<<leaves)-1),"ramp shop/door separation");
+    }
+    std::cout<<"Ramp obstructions "<<intrusions<<" blocked "<<blocked<<"/"<<samples<<'\n';
+    check(!intrusions&&!blocked&&samples==1080,"ramp column, glazing or door return");
+#if __has_include("../../src/mobility/northshops.hpp")
+    namespace ns=mobility::northshops;
+    ns::Lane lane(world);
+    int seen=0;
+    for(auto c:lane.cuts)if(c.id==94||c.id==103){
+        ++seen;
+        bool ramp=c.id==94;
+        auto at=[&](float x,float depth){return lane.kerb(c.s+x,c.side,depth);};
+        V end=ramp?p:(world.find(108).pts[3]+world.find(103).pts[2])*.5f+lane.base.u.left()*2.52f;
+        float rise=world.ground(end)-world.ground(at(0,0));
+        check(c.side>0&&(at(0,c.depth)-end).len()<.01f&&fabsf(c.half*2-(ramp?4.13f:3.69f))<.001f&&
+              fabsf(c.depth-(ramp?5.602f:8.518f))<.02f&&fabsf(rise-(ramp?.066f:-.051f))<.01f&&
+              ns::lip(lane,at(0,0))<.01f,"ramp width, grade or end mismatch");
+        float off=ramp?.36f:.25f,grate=ramp?c.depth-2.36f:2.99f;
+        V left=at(-c.half+off,grate-.119f),right=at(c.half-off,grate-.119f);
+        int drains=0,stripes=0;
+        for(auto& [key,batch]:world.batches)for(size_t i=0;i+1<batch.vert.size();++i){
+            auto& x=batch.vert[i];
+            V l=x.p.flat(),r=batch.vert[i+1].p.flat();
+            bool black=x.color==Paint(0x252629,Metal).code();
+            if(black&&(l-left).len()<.005f&&(r-right).len()<.005f)++drains;
+            if(!ramp||(!black&&x.color!=Paint(0xe2ae3d,Metal).code())||fabsf((r-l).len()-.27f)>.003f)continue;
+            for(float side:{-1.f,1.f})for(int j=1;j<=8;j++){
+                float t=c.depth-.16f-j*.252f,b=side*(c.half-.19f);
+                if(black==(j%2!=0)&&(l-at(b-.135f,t)).len()<.005f&&(r-at(b+.135f,t)).len()<.005f)
+                    ++stripes;
+            }
+        }
+        float spare=99.f;
+        // Stop before the retained wall or the actual arm. Include every
+        // obstacle, including the mirror, in the clear radius measurement.
+        for(float t=0;t<=c.depth-(ramp?1.14f:1.55f);t+=.05f){
+            V q=at(0,t);
+            for(auto& b:world.barriers)spare=min(spare,(nearest(q,b.a,b.b)-q).len()-b.r-1.03f);
+            check(world.clear(q,1.03f),"ramp external approach");
+        }
+        std::cout<<"Ramp "<<c.id<<" paving "<<2*c.half<<" depth "<<c.depth<<" rise "<<rise
+                 <<" drain "<<drains<<" strips "<<stripes<<" axis spare "<<spare<<'\n';
+        check(drains==1&&stripes==(ramp?16:0)&&spare>0,"ramp grate, kerb strips or axis");
+    }
+    check(seen==2,"ramp apron missing");
+#endif
+}
+
 // Independent of A's driveway registry. Verify the mesh and colliders
 // on the real frontage, including the door that must stay under the shade.
 void suseongCheck(){
@@ -1877,7 +1997,17 @@ void surveyedBuildings(){
         check(p.size()==(world.localBuildings?4:0),"missing/duplicate lane caption");
         if(p.size()!=4)continue;
         V v=-(p[1]-p[0]).flat().unit().left();
-            float facing=(label>=places::EinsteinTitle&&label<=places::GreenBar)?v.z:
+        if(label>=places::ParkShop&&label<=places::CityShop){
+            const auto& f=world.find(label==places::CityShop?103:94);
+            V u=(f.pts[3]-f.pts[2]).unit();
+            V delta=(p[0]+p[1]).flat()*.5f-f.pts[2];
+            bool back=label==places::ParkRamp;
+            float x=back?16.84f:label==places::CityShop?4.83f:4.005f;
+            check(dot(v,-u.left())>.9999f&&p[2].y>p[0].y+.30f&&fabsf(dot(delta,u)-x)<.04f&&
+                  (back?dot(delta,v)<-7.f:dot(delta,v)>.3f),"ramp caption alignment");
+            continue;
+        }
+        float facing=(label>=places::EinsteinTitle&&label<=places::GreenBar)?v.z:
                          label==places::SpesName||label==places::TownP?v.x:
                      (label>=places::HyperIn&&label<=places::CityP)?-v.x:
                      label<=places::BlueParking||label==places::StarP||label==places::StayP?-v.x:
@@ -1980,6 +2110,7 @@ int main(int argc,char** argv){
     plazaPairCheck();
     northPairCheck();
     passageCheck();
+    rampCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
     if(world.localBuildings)jiseongStreetCheck();
 #endif

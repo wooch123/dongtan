@@ -106,6 +106,16 @@ void Canvas::signs(){
             rect(x+7,y+2,210,26,i==places::GreenFour?0xefd553:i==places::GreenThree?0xb3d8ec:0x21222b);
             text(title,x+112,y+1,21,i==places::GreenFour?0xad3426:i==places::GreenFive?0xffe66a:
                  i==places::GreenThree?0x1d304a:0xf5f1ef,true,800);
+        }else if(i==places::ParkShop){
+            rect(x+7,y+2,210,26,0x16679c);
+            rect(x+10,y+12,63,5,0x72cdeb);
+            rect(x+151,y+12,63,5,0x72cdeb);
+            text(L"GS",x+98,y+1,21,0xf6f8fe,true,900);
+            text(L"25",x+126,y+1,21,0x70dded,true,900);
+        }else if(i==places::ParkRamp||i==places::CityShop){
+            bool ramp=i==places::ParkRamp;
+            rect(x+7,y+2,210,26,ramp?0xe0d9be:0x1a202c);
+            text(title,x+112,y+1,ramp?17:21,ramp?0x29392d:0xe3e1e0,true,800);
         }else if(i==places::GreenBar){
             rect(x+7,y+2,210,26,0xeae6db);
             text(title,x+112,y+1,20,0x802526,true,800);

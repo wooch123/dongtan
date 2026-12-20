@@ -5,6 +5,7 @@
 #include "north_axis.hpp"
 #include "suseong.hpp"
 #include "plazas.hpp"
+#include "ramps.hpp"
 #include "square.hpp"
 #include "landmarks.hpp"
 #include "streetwall.hpp"
@@ -422,7 +423,14 @@ void World::house(const Feature& f){
         rng=saved;
         return;
     }
-    places::upperWalls(*this,f,e,c,y,color);
+    // The open-air return is visual only. The survey footprint drives
+    // the shared apron and the original closed collision boundary.
+    const auto park=places::parkCorner(*this,f);
+    if(park.id){
+        Feature shell=f;
+        shell.pts=places::parkShell(f,park);
+        places::upperWalls(*this,shell,e,c,y,color);
+    }else places::upperWalls(*this,f,e,c,y,color);
 
     for(size_t k=0;k<pts.size();++k){
         V a=pts[k],end=pts[(k+1)%pts.size()],u=(end-a).unit(),p=(a+end)*.5f,v=-u.left();
@@ -451,7 +459,8 @@ void World::house(const Feature& f){
             const float l=row.edge(row.garage(),width),r=row.edge(row.garage()+1,width);
             if(l>0)face(a+u*(l*.5f),u,l,bottom-1.3f,cap-bottom+1.3f,stone);
             if(r<width)face(a+u*((width+r)*.5f),u,width-r,bottom-1.3f,cap-bottom+1.3f,stone);
-            if(row.id==92)places::suseongReveal(*this,row,a,u,width,bottom-1.3f,cap);
+            if(row.id==94)places::parkReturn(*this,f,row,bottom-1.3f,y+e.first);
+            else if(row.id==92)places::suseongReveal(*this,row,a,u,width,bottom-1.3f,cap);
             else if(row.id==116||row.id==108||row.id==93||row.id==85||row.id==80||row.id==78)
                 places::plazaReveal(*this,row,a,u,width,bottom-1.3f,cap);
             else places::jiseongReveal(*this,row,a,u,width,bottom-1.3f,cap);
@@ -466,7 +475,8 @@ void World::house(const Feature& f){
             block(a,end,.065f);
             float omit=k==portal&&f.name=="107-2"&&n==5?bay:0.f;
             const float gap=places::twinPortals(*this,f,u,n)?bay:0.f;
-            face(p+u*((gap-omit)*.5f),u,width-omit-gap,bottom-1.3f,y+e.first-bottom+1.3f,stone);
+            const float setback=park.id&&k==3?bay:0.f;
+            face(p+u*((gap+setback-omit)*.5f),u,width-omit-gap-setback,bottom-1.3f,y+e.first-bottom+1.3f,stone);
             if(gap){
                 V q=a+u*(bay*.5f);
                 places::garageFront(*this,q,u,bay,ground(q),y+e.first);
@@ -504,6 +514,11 @@ void World::house(const Feature& f){
             const float cell=row.id?row.edge(j+1,width)-start:bay;
             V q=a+u*(row.id?start+cell*.5f:(j+.5f)*bay);
             float floor=ground(q)+.036f;
+            if(park.id&&k==3&&!j)continue;
+            if(places::serviceSide(*this,f,k,j,n)){
+                places::serviceFinish(*this,q,u,cell,floor,y+e.first,id,j==n-1);
+                continue;
+            }
             if(places::alleyBay(*this,f,u,width,j,n)){
                 places::alleyFinish(*this,q,u,bay,floor,y+e.first);
                 continue;
@@ -571,6 +586,7 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
     }
     // The market has one shop entrance, not a separate office lobby.
     const size_t entrance=b&&!market?places::frontage(w,f):pts.size();
+    const auto park=places::parkCorner(w,f);
     for(size_t k=0;k<pts.size();++k){
         auto labels=art.find(k);
         if(doorsOnly&&labels==art.end())continue;
@@ -591,6 +607,7 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
         vector<int> slots;
         if(labels!=art.end())slots=places::signSlots(n,lobbyIndex,labels->second);
         for(int j=0;j<n;++j){
+            if((park.id&&k==3&&!j)||places::serviceSide(w,f,k,j,n))continue;
             if((row.id&&j==row.garage())||j==opening.bay||places::alleyBay(w,f,u,width,j,n))continue;
             int label=slots.empty()?-1:slots[j];
             if(doorsOnly&&label<0)continue;
@@ -604,10 +621,16 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
             bool display=label<0&&!lobby&&(window||vent||(row.id==77&&j==2)||(jo&&j==2)||market||(e.hotel&&j!=n/2)||cell<3.1f||
                 (id==3&&v.z>.6f&&j!=n/2));
             if(row.id==116)display=!j;
+            if(row.id==94&&j==2)display=false;
             if(label>=0)display=std::any_of(b->directory.begin(),b->directory.end(),
                 [&](const auto& t){return t.art==label&&t.signOnly;});
             unsigned variant=uint32_t(id)*713u+j*127u+uint32_t(k)*31u;
             auto front=places::layout(cell,market?3:label,display,variant);
+            if(row.id==94&&!j){
+                auto old=places::layout(width*.5f,label,display,variant);
+                front.centre=width*.25f+old.centre-cell*.5f;
+            }
+            if(row.id==94&&j==2)front.centre=-.33f;
             // Preserve the outer shop's original leaf when subdividing the row.
             if((row.id==80&&j==3)||(row.id==78&&j==0)){
                 const int oldIndex=j?2:0;
@@ -780,6 +803,25 @@ static void glaze(World& w,const Feature& f){
             places::mounted(w,q+v*.165f,u,bay-.38f,.29f,floor+3.08f,1.31f,{0x597942,Panels});
             w.face(q+v*.33f,u,bay-.44f,floor+3.22f,.99f,{0x438841,Cladding});
             places::storefront(w,front,q,u,floor,label,params,0x4a714c,false,0,false,false);
+            return;
+        }
+        if(apron==94&&!lobby){
+            places::parkFront(w,q,u,bay,floor,front,params,index==0);
+            return;
+        }
+        if(apron==94&&lobby){
+            places::storefront(w,front,q,u,floor,label,params,0x282125,false,0,false,false);
+            places::lobby(w,q,u,floor,front,*b,true);
+            // The building name spans the directory pier as well as the glass.
+            V mid=q+u*.085f;
+            w.select(q);
+            places::mounted(w,mid+v*.192f,u,bay-.34f,.33f,floor+3.13f,1.38f,{0x37252a,Panels});
+            places::plaque(w,mid+v*.382f,u,bay-.44f,floor+3.34f,.51f,b->title);
+            return;
+        }
+        if(w.localBuildings&&f.id==103&&f.name=="88-11"&&street&&!index&&label<0&&
+           u.x>.88f&&u.z<-.43f&&count==2){
+            places::cityShop(w,q,u,bay,floor,front,params);
             return;
         }
         if((apron==80&&index==1)||(apron==78&&index==2)){
