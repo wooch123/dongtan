@@ -142,9 +142,12 @@ float setback(const Arm& a,int arm,float side,float s){
     float run=min(s-a.start,a.finish-s);
     return min(depth,2.8f+max(0.f,run));
 }
+constexpr float hotelWidth=6.44f;
+constexpr float pavingStep=.42f;
+constexpr float guideReach=hotelWidth+pavingStep;
 void sidewalk(World& w,const Street& street,int arm,float side){
     const auto& a=street.arms[arm];
-    float step=.42f;
+    float step=pavingStep;
     for(float s=a.start;s<a.finish;s+=step){
         float e=min(a.finish,s+step),m=(s+e)*.5f;
         float back=setback(a,arm,side,m);
@@ -159,7 +162,7 @@ void sidewalk(World& w,const Street& street,int arm,float side){
         band(1.31f,2.69f,{0xaaa59d,BrickGrey},.013f);
         band(2.69f,back,{0xb2aea3,Granite},.013f);
         bool guide=arm!=3||side>0||m<27.71f;
-        if(arm==0&&side>0&&fabsf(m-street.hotel)<2.06f)guide=false;
+        if(arm==0&&side>0&&fabsf(m-street.hotel)<guideReach)guide=false;
         for(auto c:zebras)if(c.arm==arm&&fabsf(m-c.station)<c.half+.32f)guide=false;
         if(arm==0&&side<0&&s<8.68f){
             auto at=[&](float t,float z){
@@ -176,36 +179,82 @@ void sidewalk(World& w,const Street& street,int arm,float side){
         w.marking(edge(s),edge(t),.111f,district::amber,gap);
     };
     if(arm==0&&side>0){
-        line(a.start,street.hotel-3.72f);
-        line(street.hotel-3.72f,street.hotel+3.72f,1.24f);
-        line(street.hotel+3.72f,a.finish);
+        line(a.start,street.hotel-2.49f);
+        line(street.hotel-2.49f,street.hotel+2.61f,1.70f);
+        line(street.hotel+2.61f,a.finish);
     }else line(a.start,a.finish);
 }
 void hotelApproach(World& w,const Street& street){
     const auto& a=street.arms[0];
-    // Curved flare and matching grey granite edging, with a narrow
-    // drain across the inner end. The walls stay on the building layer.
-    auto point=[&](float side,float d,float offset,float lift){
+    const Axis edge{a.at(street.hotel,1),a.road.u};
+    // Looking in from the street, World Plaza is on the left. The
+    // edging curves at the kerb and runs straight up to the two piers.
+    auto border=[&](float side,float d){
         float bevel=max(0.f,1.f-d/3.74f);
-        float half=1.196f+1.029f*bevel*bevel;
-        V p=a.at(street.throat(d)+side*(half+offset),1,d);
+        return street.throat(d)-street.hotel+side*(1.196f+1.029f*bevel*bevel);
+    };
+    auto point=[&](float side,float d,float offset,float lift){
+        V p=edge.at(border(side,d)+side*offset,d);
         return P{p,w.ground(p)+lift};
     };
     for(int i=0;i<16;i++){
         float d=.058f+i*.395f,e=d+.395f;
         auto at=[&](float s,float depth){return point(s,depth,0,.029f);};
         w.select(a.at(street.hotel,1,d),1);
-        w.quad(at(1,d),at(-1,d),at(-1,e),at(1,e),{0x757479,Granite},3.25f,e-d,0,d);
+        w.quad(at(1,d),at(-1,d),at(-1,e),at(1,e),{i<12?0x807e82u:0x686d74u,Granite},3.25f,e-d,0,d);
         for(float side:{1.f,-1.f}){
-            w.quad(at(side,d),at(side,e),point(side,e,.146f,.03f),point(side,d,.146f,.03f),
-                   {0xcac4b5,Granite},e-d,.146f);
+            float cut=e-(i%2?.008f:0.f);
+            w.quad(at(side,d),at(side,cut),point(side,cut,.136f,.03f),point(side,d,.136f,.03f),
+                   {i%5?0xa8a49eu:0x928f8bu,Granite},cut-d,.136f);
         }
     }
+    for(float side:{-1.f,1.f}){
+        // Square footway pavers give way to a narrower pale tile band at
+        // the shop windows. Trim the innermost column to the curved edging.
+        for(int j=0;j<24;++j){
+            float lo=.16f+.247f*j,hi=lo+.241f;
+            for(int i=0;i<21;++i){
+                float r=hotelWidth-.247f*i,l=r-.241f;
+                float x=max(l,side*border(side,lo)+.14f);
+                if(x>=r-.009f)break;
+                unsigned hash=(i*13+j*47+i*j*23+(side>0?9:0))%59;
+                unsigned shade=j>=19?0xbab8b1u:side<0?0x777578u:0x858583u;
+                if(hash<3)shade-=0x0a0a0au;
+                tile(w,edge,side<0?-r:x,side<0?-x:r,lo,hi,.022f,
+                     {shade+(hash%13)*0x010101u,Granite});
+            }
+        }
+        // Match the ends of the public strip to the tile grid farther
+        // down the street, and cut the other ends along the grey stones.
+        float start=roundf((street.hotel+side*guideReach-a.start)/pavingStep);
+        float end=a.start+pavingStep*start-street.hotel;
+        auto corner=[&](float d,float x){V p=edge.at(x,d);return P{p,w.ground(p)+.034f};};
+        constexpr float lo=2.24f,hi=2.54f;
+        V p=edge.at(end,lo);
+        float l=border(side,lo)+side*.142f,r=border(side,hi)+side*.142f;
+        w.select(p,1);
+        w.quad(corner(lo,l),corner(lo,end),corner(hi,end),corner(hi,r),{0xe0aa3d,Guide},fabsf(end-l),.30f);
+    }
     Axis drive=district::line(a.at(street.hotel,1),a.at(street.throat(6),1,6));
-    tile(w,drive,5.81f,6.06f,-1.33f,1.33f,.039f,{0x383b3e,Steel});
-    for(int i=-15;i<=15;i++){
-        float z=i*.084f;
-        tile(w,drive,5.82f,6.05f,z-.014f,z+.014f,.044f,{0x92938c,Steel});
+    tile(w,drive,4.715f,4.831f,-1.314f,1.314f,.034f,{0xaca9a6,Granite});
+    // Horizontal bars over the dark channel, continuous at the two jambs.
+    tile(w,drive,5.81f,6.06f,-1.33f,1.33f,.039f,{0x24252a,Steel});
+    for(int i=0;i<5;i++){
+        float d=5.824f+i*.05f;
+        tile(w,drive,d,d+.016f,-1.32f,1.32f,.044f,{0x56585d,Steel});
+    }
+    for(int i=-2;i<=2;i++)
+        tile(w,drive,5.818f,6.056f,i*.53f-.01f,i*.53f+.01f,.045f,{0x505156,Metal});
+    // The second drain is in the gutter at the right end of the cut.
+    // Keep the grate and worn surround clear of the yellow edge line.
+    for(int i=-11;i<=10;i++){
+        float l=i*.211f;
+        tile(w,edge,l,l+.209f,-.308f,-.055f,.016f,{i%4?0x807c77u:0x6d6966u,Granite});
+    }
+    tile(w,edge,1.91f,2.43f,-.307f,-.035f,.027f,{0x3a3c3b,Steel});
+    for(int i=0;i<8;i++){
+        float l=1.924f+i*.062f;
+        tile(w,edge,l,l+.045f,-.291f,-.051f,.031f,{0x232529,Metal});
     }
 }
 }
