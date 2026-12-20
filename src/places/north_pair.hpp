@@ -2,6 +2,7 @@
 #include "storefront.hpp"
 #include "trim.hpp"
 #include "portals.hpp"
+#include "north_fittings.hpp"
 
 namespace village::places {
 // From the street looking south: Lohas, its parking sign, the gap,
@@ -85,6 +86,7 @@ inline void einsteinEntry(World& w,V q,V u,float bay,float y,const Front& f,unsi
     V title=a+u*5.53f+v*.38f;
     mounted(w,title,u,2.04f,.14f,y+3.22f,1.14f,{0x262738,Steel});
     plaque(w,title+v*.094f,u,1.97f,y+3.46f,.60f,EinsteinTitle);
+    towerFittings(w,a,u,y);
 }
 
 inline void lohasShop(World& w,V q,V u,float bay,float y){
@@ -95,12 +97,16 @@ inline void lohasShop(World& w,V q,V u,float bay,float y){
     mounted(w,mid+v*.173f,u,bay-.33f,.318f,y+3.109f,1.344f,wood);
     plaque(w,mid+v*.358f,u,4.58f,y+3.28f,.973f,LohasFood);
     w.quad({wall-d,y+3.12f},{lip-d,y+2.736f},{lip+d,y+2.736f},{wall+d,y+3.12f},red);
-    w.face(lip,u,2*d.len(),y+2.59f,.146f,{0x982625,Sunshade});
+    // One continuous edge, with darker fabric at the fold and hem.
+    w.face(lip,u,2*d.len(),y+2.59f,.026f,{0x772426,Sunshade});
+    w.face(lip,u,2*d.len(),y+2.616f,.096f,{0x9e302c,Sunshade});
+    w.face(lip,u,2*d.len(),y+2.712f,.024f,{0x862a28,Sunshade});
     for(float sign:{-1.f,1.f}){
         V end=lip+d*sign,root=wall+d*sign;
         w.tri({root,y+3.12f},{root,y+2.736f},{end,y+2.736f},red);
         w.pole({root,y+2.53f},{end,y+2.70f},.022f,{0x575048,Steel},5);
         mounted(w,mid+u*(sign*(d.len()-.099f))+v*.206f,u,.173f,.12f,y-.108f,3.232f,wood);
     }
+    lohasTrim(w,mid,u,y,d.len());
 }
 }
