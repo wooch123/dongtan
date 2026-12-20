@@ -311,3 +311,28 @@
 차도 쪽에서 가로수와 지지대, 가로등이 새 진입로를 막지 않도록 통합본에서 같은 보도를 따라 옮겼다. 벽 안쪽의 차단기는 외관용이다. 실제로 주행할 수 있는 범위는 출입구 앞의 접근부까지다.
 
 동탄중심상가1길 34 남측은 네이버 2026년 6월 [골프 간판](https://map.naver.com/p?p=srhB0me_PBPB6ZfAQPzoWg,13,-10,64,Float)과 [노상 주차](https://map.naver.com/p?p=srhB0me_PBPB6ZfAQPzoWg,65,-9,42,Float), [카카오 보조 시점](https://map.kakao.com/?panoid=1214774950&pan=24&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)에서 보았다. 파란 기둥과 노상 주차줄, 가로수 안쪽을 잇는 인도를 보완했다. 초록색 차양 왼쪽과 오른쪽에 별도의 진입로가 있다는 근거는 찾지 못해 기존 원영빌딩 진입로를 유지했다.
+
+## 스타즈호텔 앞 버스 하차 구역과 지하 램프
+
+동탄반석로 171 정면에서는 동측 벽의 북쪽 끝이 램프이고 중앙부가 호텔 출입문이다. [2024년 4월 램프 앞](https://map.naver.com/p?p=u41f1OPZmViLBMo-MfUt5g,-79,-7,80,Float)의 사선 기둥과 울타리, [2026년 6월 길 건너](https://map.naver.com/p?p=hrDSaG9EYdK6CLBMgUE7mQ,-90,-13,56,Float)의 개구부와 흰색 횡단 표시를 대조했다. 램프 모델은 원본 북동쪽 벽의 남단부터 69%, 폭 6.2m로 설정했다. 아래 간격은 원본 외곽과 사진에서 추정한 모델 값이다.
+
+- [진입 방향](https://map.naver.com/p?p=xf-lka-5zNyZFmiI2K4IuQ,-96,-7,80,Float)에는 램프 바로 앞 고무봉 3개와 분기 화살표가 보인다. 램프 앞 진입로에서 남측 도로 복귀부까지의 간격은 31m로 설정했다. 두 곳 모두 도로 쪽 연석을 낮추고 보행 표시를 연결했다. 지하 램프 수에는 이 하차 전용 복귀부를 포함하지 않는다.
+- [호텔 앞 보조 차로](https://map.naver.com/p?p=D7FDBVMcfUTnMWaMbUShnA,10,-8,80,Float)와 [현관 캐노피 앞](https://map.naver.com/p?p=ItTrHnbR9FEYGZHnsuIypQ,-38,-8,80,Float)의 하차 구역을 대조했다. 중앙 조형물 자리 옆의 낮은 녹지대, 보도 쪽 보행 동선과 현관 방향의 흰색 횡단 띠를 분리했다. 정류장 쪽 길부터 현관까지 걷고 차로 양쪽에서 차량 폭을 확보할 수 있는지 검사한다.
+
+## 동탄파라곤과 동탄SR GOLD PLAZA
+
+동탄지성로 쪽의 두 출입구는 다른 건물에 속한다. [2025년 10월 정면](https://map.naver.com/p?p=SHCGDJYn-aEKZe_bYp-v0A,-79,-7,80,Float)과 [북쪽 사선](https://map.naver.com/p?p=1_0KeoLSDuoH5EBa9hBzXg,-114,-3,81,Float)을 함께 보면 가운데 가로수와 울타리가 둘을 나눈다. 북쪽 주차장입구 안쪽의 메가박스 표기는 [화성시 영화상영관 자료](https://www.data.go.kr/data/15073499/fileData.do?recommendDataYn=Y)에서 동탄지성로 11, 반송동 93-2로 확인했다.
+
+- [동측 출구](https://map.naver.com/p?p=SHCGDJYn-aEKZe_bYp-v0A,-113,-6,63,Float)는 파라곤 동면 남단에서 95%, 4.2m로 추정했다. 검고 노란 문턱 옆에 낮은 벽과 별도 보행 경사로가 있다. [두 입구 사이](https://map.naver.com/p?p=SHCGDJYn-aEKZe_bYp-v0A,-78,-18,80,Float) 검은 울타리 뒤로 점자블록이 지난다.
+- [서측 입구](https://map.naver.com/p?p=ukc1q_kUw8C3glq1RkFFWg,79,-9,48,Float)는 파라곤 서면 북단에서 8.8%, 6.6m로 추정했다. 왼쪽은 상가와 오피스텔, 오른쪽은 아파트 방향이다. 화살표 두 개가 모두 안쪽을 향한다. 보도 쪽 교차부는 진회색과 밝은 회색 블록이 번갈아 배치되어 있다.
+- [SR골드프라자](https://map.naver.com/p?p=SHCGDJYn-aEKZe_bYp-v0A,-56,-6,64,Float)는 동면 남단에서 12.7%, 6.6m로 잡았다. 밝은 격자 포장, 점자블록, 낮은 돌말뚝을 반영했다.
+
+## 노작로와 동탄지성로 건물 사이 통로
+
+마젤란과 위버폴리스 서쪽은 맞은편 건물 모서리도 검사해 사이 공간에 배치했다. 아래 길이와 비율은 원본 지도에서 재현하기 위한 추정값이다.
+
+- 노작로 177 마젤란은 [정면](https://map.naver.com/p?p=WRV33HwJI0KDiCXaiFGu7w,93,-4,48,Float)과 [다른 촬영 시점](https://map.naver.com/p?p=ilXx4VU0PCdeN2wHKhTAvw,91,-5,65,Float)에서 차단기와 석재 난간, 상점 끝에서부터 흰색과 회색 격자가 교대로 나오는 것을 확인했다. 서쪽 벽 남단을 지나 2.95m에 폭 5.3m로 놓았다.
+- 동탄지성로 17 위버폴리스의 [서측 통로](https://map.naver.com/p?p=Aw2Moe9XSd0VuL76z8-Uow,139,-5,47,Float)는 파라곤의 주차장 입구와 분리되어 있다. 서쪽 벽 남단에서 4.4m 지나 폭 6m로 놓고 흰 보행 표시를 추가했다.
+- 같은 건물의 [북면](https://map.naver.com/p?p=2GcXHd1UgA55n9g8581UAw,-173,-5,75,Float)과 [동쪽 사선](https://map.naver.com/p?p=nTcc54WLYl87OGI6fCfLRw,149,-7,80,Float)에는 따로 설치된 차고와 짧은 흰색 횡단 표시, 도로 위 노란 삼각 표시와 원형 덮개, 양옆의 안전콘과 낮은 돌말뚝이 보인다. 북쪽 벽 동단에서 22%, 폭 6.8m를 적용했다. 안전콘은 촬영 당시의 임시 시설일 수 있다.
+
+스타즈호텔과 SR골드프라자의 개구부 중심은 구조 기둥에서 30cm 이상 떨어지도록 사진 추정 범위 안에서 각각 약 18cm와 9cm 조정했다. 마젤란과 위버폴리스 서측은 건물 모서리를 지나 열린 길로 검사한다. 다른 다섯 곳은 벽면 후퇴부까지 보이며 내부 순환은 확인되지 않았다.

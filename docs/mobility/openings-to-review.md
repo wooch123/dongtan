@@ -1,20 +1,20 @@
 # 상가 앞 포장과 건물 개구부 대조 요청
 
-2026년 12월 20일 B `757cfa0` 기준이다. [통합 검사](https://github.com/wooch123/dongtan/blob/codex/integration-multicar/qa/entrances.cmd)에서 양쪽이 일치한 기존 29곳과 아래 후보를 분리한다. 번호는 국내 전용 원본 지도에서 확인하는 식별자다. 모든 폭과 중심은 사진과 외곽선에 맞춘 제안값이다. 실제 측량값으로 사용하지 않는다.
+2026년 12월 20일 B `757cfa0` 기준이다. [통합 검사](https://github.com/wooch123/dongtan/blob/codex/integration-multicar/qa/entrances.cmd)에서 확인한 기존 29곳, 반달호텔 1곳, 메타폴리스로 상가 4곳, 북부 7곳의 형상을 기준으로 삼는다. 이 가운데 새 연결 12곳은 통합 브랜치에만 벽과 가로수 조정이 있다. 번호는 국내 전용 원본 지도에서 확인하는 식별자다. 모든 폭과 중심은 사진과 외곽선에 맞춘 제안값이다. 실제 측량값으로 사용하지 않는다.
 
 A는 차도와 외벽 사이의 포장, 연석, 경사로와 차단기 등을 맡는다. B는 건물 개구부, 측벽, 실제 점포의 방향과 층, 간판, 가로수와 정류장을 맡는다. 개구부를 만들 때는 유리벽과 문 충돌체를 함께 확인한다. 차 안에서 보는 양옆 기둥은 유지한다. 각 묶음에서 B는 건물 ID와 벽의 끝점, 중심·너비, 사진 방향, 확인하지 못한 점을 기록한다. [기존 조사 기준](../places/SURVEY.md)을 따른다.
 
-## 먼저 맞출 다섯 건물의 일곱 곳
+## 통합한 북쪽 다섯 건물의 일곱 곳
 
-A가 별도 시험한 구간이다. 실제 양쪽이 통합된 개수에는 들어가지 않는다.
+벽 안으로 들어가는 차고 다섯 곳과 건물 사이의 차량 통로 두 곳이다. 재조사 때는 [포장·표지·보행 기준](frontage.md)과 통합 브랜치의 건물 쪽 연결을 함께 확인한다.
 
 | 건물 | 방향과 A의 보도 연결안 | 확인할 부분 |
 |---|---|---|
 | 43 동탄반석로 172 | [서쪽 입구](https://map.naver.com/p?p=ukc1q_kUw8C3glq1RkFFWg,79,-9,48,Float) 북단에서 8.8%, 폭 6.6m. [동쪽 출구](https://map.naver.com/p?p=SHCGDJYn-aEKZe_bYp-v0A,-113,-6,63,Float) 남단에서 95%, 폭 4.2m | 서쪽 두 화살표 방향과 가로수 간섭, 동쪽 문턱 옆 보행 경사로 |
 | 51 노작로 177 | [서쪽 통로](https://map.naver.com/p?p=WRV33HwJI0KDiCXaiFGu7w,93,-4,48,Float) 남단을 지나 2.95m, 폭 5.3m | 측벽의 가짜 점포와 기둥 간격 |
 | 58 동탄지성로 17 | [서쪽](https://map.naver.com/p?p=Aw2Moe9XSd0VuL76z8-Uow,139,-5,47,Float) 남단에서 4.4m, 폭 6m. [북쪽](https://map.naver.com/p?p=2GcXHd1UgA55n9g8581UAw,-173,-5,75,Float) 벽을 따라 22%, 폭 6.8m | 서쪽에서 43번의 주차장과 구분. 북쪽 보도 가로수 위치 |
-| 59 동탄지성로 11 | [동쪽](https://map.naver.com/p?p=SHCGDJYn-aEKZe_bYp-v0A,-56,-6,64,Float) 남단에서 13%, 폭 6.6m | 43번 출구와 분리하고 실제 점포 출입문 보전 |
-| 63 동탄반석로 171 | [동쪽 벽 북단](https://map.naver.com/p?p=u41f1OPZmViLBMo-MfUt5g,-79,-7,80,Float), 끝점 9를 향해 남단에서 68%, 폭 6.2m | [보조 차로](https://map.naver.com/p?p=D7FDBVMcfUTnMWaMbUShnA,10,-8,80,Float)의 하차 구역과 실제 지하 램프 구분 |
+| 59 동탄지성로 11 | [동쪽](https://map.naver.com/p?p=SHCGDJYn-aEKZe_bYp-v0A,-56,-6,64,Float) 남단에서 12.7%, 폭 6.6m | 43번 출구와 분리하고 실제 점포 출입문 보전 |
+| 63 동탄반석로 171 | [동쪽 벽 북단](https://map.naver.com/p?p=u41f1OPZmViLBMo-MfUt5g,-79,-7,80,Float), 끝점 9를 향해 남단에서 69%, 폭 6.2m | [보조 차로](https://map.naver.com/p?p=D7FDBVMcfUTnMWaMbUShnA,10,-8,80,Float)의 하차 구역과 실제 지하 램프 구분 |
 
 ## 이어서 대조할 구간
 
