@@ -1229,7 +1229,7 @@ key	tenant	floor	unit	facing	entry	signFloor:tile	floorStatus	source	asOf	note	r
 91-1	용쌤수학교습소	3	-	-	-	-	listed	S	-	-	1	교육	index	-
 91-1	용용선생동탄북 광장점	1	-	-	-	-	listed	S	-	-	1	음식	index	-
 91-1	위즈덤융합사고력센터	6	-	-	-	-	listed	S	-	-	1	교육	index	-
-91-1	이삭토스트동탄북 광장점	-	-	-	-	-	unknown	S	-	-	1	음식	-	-
+91-1	이삭토스트동탄북 광장점	1	102	W	W	-	checked	S+IP93+IW93+IT93+IU93	2026-06	서면 데크와 유리문 / 호수는 가맹점·인허가 전재 / 벽면 별도 표기	1	음식	-	-
 91-1	케이과학전문학원	3	-	-	-	-	listed	S	-	-	1	교육	-	-
 91-1	필라테스Pilates1.7.0	6	-	-	-	-	listed	S	-	-	1	교육	-	-
 88-6	8과2분의1	5	-	-	-	-	listed	S	-	-	1	음식	-	-

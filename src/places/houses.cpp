@@ -15,6 +15,7 @@
 #include "landmarks.hpp"
 #include "streetwall.hpp"
 #include "station.hpp"
+#include "tower_edge.hpp"
 #include "trim.hpp"
 #include "places.hpp"
 #include "../buildings.hpp"
@@ -552,6 +553,8 @@ void World::house(const Feature& f){
             // the continuous wall and pier, but omit the phantom glazing.
             if((row.id&&j==row.garage())||j==opening.bay||(j==0&&places::twinPortals(*this,f,u,n)))continue;
             V glass=q+v*.126f;
+            if(!j&&k==3&&n==5&&places::tower::tower93(*this,f))
+                places::tower::bankBarrier(*this,a,u);
             if(row.id==93&&j==1){
                 places::EinsteinGlass(q,u,cell).block(*this);
                 const V foot=q-u*(cell*.5f)+v*.54f;
@@ -760,6 +763,18 @@ static void glaze(World& w,const Feature& f){
             interiors[(variant^(variant>>5))%std::size(interiors)];
         unsigned params=room|(min(255u,unsigned(span*16))<<8)|((variant%255u)<<16);
         w.select(q);
+        if(!lobby&&label<0&&places::tower::tower93(w,f)){
+            if(count==2&&index==1&&v.x<-.89f){
+                places::storefront(w,front,q,u,floor,-1,(params&~255u)|1u,0x303533,false,0,false,false);
+                places::tower::bankCorner({w,q,u,floor});
+                return;
+            }
+            if(count==5&&!index&&v.z<-.90f){
+                places::storefront(w,front,q,u,floor,-1,(params&~255u)|9u,0x707375,false,0,false,false);
+                places::tower::bankReturn({w,q-u*(bay*.5f),u,floor});
+                return;
+            }
+        }
         if(!index&&label<0&&!lobby&&places::twinPortals(w,f,u,count)){
             return;
         }

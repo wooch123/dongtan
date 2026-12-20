@@ -8,6 +8,10 @@
 #include "../../src/places/hotel_fittings.hpp"
 #include "../../src/places/station.hpp"
 #include "../../src/places/station_street.hpp"
+#include "../../src/places/tower_edge.hpp"
+#if __has_include("../../src/mobility/station_drive.hpp")
+#include "../../src/mobility/station_drive.hpp"
+#endif
 #include "../../src/places/station_west.hpp"
 #include "../../src/places/streetwall.hpp"
 #include "../../src/places/south.hpp"
@@ -1571,6 +1575,99 @@ void stationCornerCheck(){
     check(leaf&&post&&ends&&spare>.48f&&steps==7164&&!blocked,"station corner walk or pads");
 }
 #endif
+
+void towerBankCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    const auto& f=world.find(93);
+    check(tower::tower93(world,f),"bank building identity");
+    if(!tower::tower93(world,f))return;
+    float minWidth=100,entrySpare=100,slot=100;
+    int leaves=0,samples=0,blocked=0;
+#if __has_include("../../src/mobility/station_drive.hpp")
+    const mobility::jiseong::RearDrive drive(world);
+#endif
+    for(int i:{2,3}){
+        bool west=i==2;
+        V d=f.pts[i+1]-f.pts[i],u=d.unit(),v=-u.left();
+        float span=d.len()/(west?2:5);
+        V mid=f.pts[i]+u*(span*(west?1.5f:.5f));
+        V base=west?mid:f.pts[3];
+        float lo=100,hi=-100;
+        for(auto& [key,b]:world.batches){
+            if((b.center-mid).len()>80)continue;
+            for(auto& t:b.vert){
+                V p=t.p.flat()-mid;
+                if(t.color>>24!=Shop||fabsf(dot(p,v)-leafOffset)>.002f||fabsf(dot(p,u))>span*.5f)continue;
+                lo=min(lo,dot(p,u));hi=max(hi,dot(p,u));++leaves;
+            }
+        }
+        check(fabsf(hi-lo-1.91f)<.002f&&fabsf((hi+lo)*.5f+span*.16f)<.002f,"bank door width or position changed");
+        if(lo>=hi)continue;
+        for(int sample=-3;sample<=3;++sample){
+            V p=mid+u*((hi+lo)*.5f+sample*.17f)+v*.56f;
+            for(int j=1;j<=40;++j){
+                V q=mid+u*((hi+lo)*.5f+sample*.17f)+v*(.56f+.044f*(20-abs(j-20)));
+                blocked+=!world.clear(q,.29f)||!world.validSpawn(q)||(world.step(p,q-p)-q).len()>.003f;
+                ++samples;p=q;
+            }
+        }
+        auto g=std::make_unique<World>();
+        g->terrain=world.terrain;
+        services::Wall wall{*g,base,u,world.ground(mid)+.036f};
+        if(west)tower::bankCorner(wall);else tower::bankReturn(wall);
+        int tested=0,errors=0,tris=0;
+        for(auto& [key,b]:g->batches){
+            auto it=world.batches.find(key);
+            if(it==world.batches.end()){++errors;continue;}
+            tris+=int(b.idx.size()/3);
+            int n=0;
+            for(auto& t:b.vert){
+                V p=t.p.flat(),r=p-mid;
+                float x=dot(r,u),z=dot(r,v);
+                if(t.p.y-world.ground(p)<2.48f){
+                    entrySpare=min(entrySpare,max(lo-x,x-hi));
+                    if(west&&z>.27f)++errors;
+                }
+                if(!(fabsf(t.n.len()-1)<.002f))++errors;
+#if __has_include("../../src/mobility/station_drive.hpp")
+                float along=drive.offset(p);
+                if(!west)slot=min(slot,along-drive.farEdge);
+                else if(t.p.y-world.ground(p)<2.31f)
+                    minWidth=min(minWidth,drive.along(p)-drive.bankEdge(along));
+#endif
+                if((n++%31)==0){
+                    ++tested;
+                    auto& actual=it->second.vert;
+                    if(!std::any_of(actual.begin(),actual.end(),[&](const Vertex& a){
+                        return a.color==t.color&&(a.p-t.p).len()<.002f;
+                    }))++errors;
+                }
+            }
+        }
+        std::cout<<"Tower 93 bay "<<i<<" markers "<<tested<<" triangles "<<tris<<" errors "<<errors<<'\n';
+        check(tested&&tris<1650&&!errors,"tower fittings mismatch");
+    }
+    check(leaves==8&&entrySpare>.027f&&samples==560&&!blocked,"93 tower leaf or access");
+#if __has_include("../../src/mobility/station_drive.hpp")
+    int walk=0,car=0;
+    for(float d:{.64f,1.374f,1.94f})for(int dir:{1,-1}){
+        float first=dir>0?4.56f:21.72f;
+        V prev=drive.bank(first,d);
+        for(int j=1;j<=343;++j){
+            V q=drive.bank(first+.05f*dir*j,d);
+            blocked+=!world.clear(q,.29f)||(world.step(prev,q-prev)-q).len()>.003f;
+            ++walk;prev=q;
+        }
+    }
+    for(int j=0;j<=250;++j){
+        blocked+=!world.clear(drive.at(-7.86f+.05f*j,drive.centre),1.25f);++car;
+    }
+    check(walk==2058&&car==251&&slot>.09f&&minWidth>2.23f&&!blocked,"bank verge or drive overlap");
+    std::cout<<"Tower 93 verge "<<walk<<" approach "<<car<<" clear "<<minWidth<<" lane spare "<<slot<<'\n';
+#endif
+    std::cout<<"Tower 93 doors "<<leaves/4<<" margin "<<entrySpare<<" steps "<<samples<<" blocked "<<blocked<<'\n';
+}
 
 void stationWindowCheck(){
     if(!world.localBuildings)return;
@@ -3315,6 +3412,18 @@ void surveyedBuildings(){
         check(p.size()==(world.localBuildings?4:0),"missing/duplicate lane caption");
         if(p.size()!=4)continue;
         V v=-(p[1]-p[0]).flat().unit().left();
+        if(label>=places::TowerToast&&label<=places::TowerSide){
+            const auto& f=world.find(93);
+            bool side=label==places::TowerSide;
+            V d=side?f.pts[4]-f.pts[3]:f.pts[3]-f.pts[2];
+            V ref=side?f.pts[3]:f.pts[2]+d*.75f,u=d.unit();
+            V delta=(p[1].flat()+p[0].flat())*.5f-ref;
+            float x=side?3.59f:label==places::TowerToast?-1.71f:1.945f;
+            float out=side?.318f:label==places::TowerToast?.325f:.428f;
+            check(dot(v,-u.left())>.9999f&&fabsf(dot(delta,u)-x)<.002f&&
+                  fabsf(dot(delta,v)-out)<.002f&&p[0].y>world.ground(ref)+2.94f,"93 bank caption order");
+            continue;
+        }
         if(label==places::BansongName||label==places::BansongOffice||label==places::BansongDoor){
             const auto& f=world.find(86);
             const bool door=label==places::BansongDoor;
@@ -3467,6 +3576,7 @@ int main(int argc,char** argv){
     jiseongFittingsCheck();
     stationCheck();
     stationWindowCheck();
+    towerBankCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
     stationFurnitureCheck();
     stationCornerCheck();
