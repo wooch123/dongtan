@@ -114,10 +114,10 @@ void curbs(World& w){
             float yp=w.ground(p)+hp,yq=w.ground(q)+hq;
             Paint stone(0xbcb5a9+((j*7+f.id)%4)*0x030303,Granite);
             if(service){
-                // Hydrant side of the Geumjeong entrance, on the
-                // sloped stone itself and clear of the lowered opening.
+                // Both hydrants have red kerbs, including the longer
+                // stretch beside the fire station signal cabinet.
                 float s=avenue.along(mid);
-                if((s>78.12f&&s<80.24f)||(s>25.17f&&s<27.43f))
+                if((s>78.12f&&s<80.24f)||(s>21.65f&&s<27.43f))
                     stone=Paint(j%3?0xbb453d:0xc95247,Granite);
             }
             w.select(mid,1);

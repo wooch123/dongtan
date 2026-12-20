@@ -136,6 +136,8 @@ void fit(World& w){
         // vegetation. The fire engines cross a much deeper forecourt.
         float back=st.width(s)+4.99f;
         for(auto c:entries)if(fabsf(s-c.center)<c.half+.42f)back=max(back,c.back);
+        if(s>=24.5f&&s<28)back=max(back,18.8f);
+        if(s>=48.5f&&s<50.5f)back=entries[0].back;
         if(z<4.4f||z>back)continue;
         auto& mask=w.mask[j*maskN+i];
         float d=st.width(s)-z;
@@ -146,7 +148,34 @@ void fit(World& w){
 namespace {
 using district::amber;
 using district::ivory;
+// The darker wearing course stops at the left jamb of Geumjeong.
+// Follow the outside lane line through the western taper, keeping the
+// gutter separate. Neither strip changes the traffic or walkway mask.
+constexpr float sealEnd=73.f;
+void outerLane(World& w,const Street& st){
+    for(float s=start;s<sealEnd;s+=.5f){
+        auto at=[&](float x,float t){
+            float z=5.84f*(.583f+.417f*clamp((x-start)/13.f,0.f,1.f));
+            V p=st.at(x,z+(st.width(x)-.32f-z)*t);
+            return P{p,w.ground(p)+.009f};
+        };
+        w.select(st.edge(s,-1.5f),1);
+        for(int j=0;j<6;j++){
+            float a=j/6.f,b=(j+1)/6.f;
+            w.quad(at(s,a),at(s+.5f,a),at(s+.5f,b),at(s,b),
+                   {0x414149,Granite},.5f,.44f,s,j*.44f);
+        }
+        auto edge=[&](float x,float d){
+            V p=st.edge(x,d);
+            return P{p,w.ground(p)+.012f};
+        };
+        unsigned tone=int(s*2)%5==0?0x918b82:0xa9a399;
+        w.quad(edge(s,-.32f),edge(s+.5f,-.32f),edge(s+.5f,-.09f),edge(s,-.09f),
+               {tone,Granite},.5f,.23f,s,0);
+    }
+}
 void carriageway(World& w,const Street& st){
+    outerLane(w,st);
     auto line=[&](float a,float b,float z,float other,float size,uint32_t color,float gap=0){
         w.marking(st.at(a,z),st.at(b,other),size,color,gap);
     };
@@ -177,8 +206,8 @@ void carriageway(World& w,const Street& st){
     line(97,118,3.15f,3.61f,.125f,ivory,5.76f);
     line(118,st.join[2],3.61f,3.61f,.125f,ivory,5.76f);
     line(st.join[2],end,3.61f,2.55f,.125f,ivory,5.76f);
-    for(float s:{24.f,65.f})for(int i=0;i<3;i++)
-        arrow(w,st.at(s,1.48f+2.89f*i),-st.part[0].u,i==0?-1:i==2?1:0,i!=0,.81f);
+    for(float s:{24.f,65.f})for(int i=0;i<2;i++)
+        arrow(w,st.at(s,1.48f+2.89f*i),-st.part[0].u,i==0?-1:0,i!=0,.81f);
     for(float z:{1.66f,4.57f})for(float sign:{-1.f,1.f})for(float t:{-1.f,1.f})
         line(106,106+t*1.69f,z+sign*.57f,z,.136f,ivory);
     // West of the World Plaza crossing the divider opens into a narrow
@@ -283,6 +312,25 @@ struct Forecourt {
     void fireExit(){
         float a=c.center-c.half;
         float end=c.back-st.width(c.center);
+        // Rounded ends of the footway. The returns turn in behind the
+        // signal posts and stop short of the tactile warning blocks.
+        for(float side:{-1.f,1.f}){
+            for(int j=0;j<8;j++){
+                auto corner=[&](int i,float r,float y){
+                    float angle=(side>0?i:8-i)*pi/16.f;
+                    return at(side*(c.half+.91f-r*sinf(angle)),.86f-r*cosf(angle),y);
+                };
+                w.select(corner(j,.68f,0).flat(),1);
+                w.quad(corner(j,.60f,.025f),corner(j+1,.60f,.025f),
+                       corner(j+1,.77f,.025f),corner(j,.77f,.025f),{0xa29e98,Granite});
+            }
+            for(float d=.86f;d<3.43f;d+=.47f){
+                float x=side*(c.half+.225f);
+                tile(x-.085f,x+.085f,d,min(3.43f,d+.466f),.025f,{0x9d9995,Granite});
+            }
+            float pad=side*(c.half+.64f);
+            tile(pad-.25f,pad+.25f,1.27f,2.96f,.028f,{0xe9b643,Tactile});
+        }
         // Keep the white boundary on the graded asphalt. Short strips
         // follow the valley at the long drain instead of bridging it.
         for(float side:{-1.f,1.f}){
@@ -315,6 +363,12 @@ struct Forecourt {
         cover(2.86f,.99f,.282f);
         cover(-6.43f,-1.98f,.307f);
         cover(8.3f,-1.86f,.297f);
+        // Narrow grate across the concrete gutter, just east of the lid.
+        tile(3.41f,3.88f,-.317f,-.102f,.022f,{0x585451,Steel});
+        for(int j=0;j<7;j++){
+            float t=3.434f+j*.064f;
+            tile(t,t+.035f,-.303f,-.109f,.025f,{0x2c2928,Metal});
+        }
         // Faded pairs on the older bitumen. The outside pair has a
         // darker rectangular repair between the wheel tracks.
         for(float station:fireLanes){
@@ -376,6 +430,7 @@ struct Forecourt {
             inlet(1.86f);
             cover(c.half+2.15f,3.02f,.294f);
             cover(c.half+4.34f,1.24f,.324f);
+            cover(c.half+5.44f,-1.56f,.312f);
         }else if(brown){
             cover(-c.half-1.38f,3.22f,.314f);
             cover(-c.half-1.65f,1.09f,.302f);
@@ -413,11 +468,17 @@ void pavement(World& w,const Street& st){
         };
         slab(.095f,.325f,.014f,{0x99948a,Granite});
         float back=drive?drive->back-st.width(mid):min(14.13f-st.width(mid),7.29f);
+        bool lobby=mid>=24.5f&&mid<28;
+        bool alley=mid>=48.5f&&mid<50.5f;
+        if(lobby)back=18.8f-st.width(mid);
+        if(alley)back=entries[0].back-st.width(mid);
         for(float d=.325f;d<back;d+=.65f){
             float next=min(back,d+.65f);
             bool joint=int(s*2)%9==0||fabsf(d-3.58f)<.03f;
             uint32_t paving=joint?0x999489:0xb9b4ae;
             if(d<1.5f&&!drive)paving=0x938c83;
+            if(lobby&&d>=3.5f)paving=0xb4b1af;
+            if(alley&&d>=3.5f)paving=0x817e7d;
             if(drive&&drive->building==77)paving=joint?0x987158:0xb4917a;
             if(fire){
                 paving=d>3.5f?0x716d70:0x878383;
@@ -425,22 +486,22 @@ void pavement(World& w,const Street& st){
             }
             // Use the matte aggregate on the apron. Chipped paint belongs
             // only on the lettering, outer lines and short bay guides.
-            slab(d,next,.013f,{paving,fire?Granite:BrickGrey});
+            bool aggregate=fire||(alley&&d>=3.5f);
+            slab(d,next,.013f,{paving,aggregate?Granite:BrickGrey});
         }
         if(drive)continue;
+        if(border&&(lobby||alley))continue; // pads set back from the returns above
         slab(1.95f,2.25f,.026f,{0xe6b641,border?Tactile:Guide});
         if(border){
-            bool shop=(mid>57&&mid<80)||(mid>120&&mid<128)||(mid>26&&mid<50);
+            bool shop=(mid>57&&mid<80)||(mid>120&&mid<128);
             if(shop)slab(2.25f,2.96f,.026f,{0xe9b643,Tactile});
             slab(shop?1.27f:.74f,1.95f,.026f,{0xe9b643,Tactile});
         }
     }
-    for(float s=start;s<end;s+=.5f){
-        if(s>=28&&s<48.5f)continue;
-        // Unpainted resurfaced strip outside KM Tower. The small inlet
-        // at Samhyeon sits between dashes, not underneath a yellow line.
-        if((s>=48.5f&&s<67)||(s>=127&&s<128))continue;
-        bool red=(s>=23&&s<28)||(s>=79&&s<94);
+    for(float s=sealEnd;s<end;s+=.5f){
+        // Leave the small inlet at Samhyeon between dashes.
+        if(s>=127&&s<128)continue;
+        bool red=s>=79&&s<94;
         bool dashed=(s>57&&s<79)||(s>93&&s<100)||(s>120&&s<130);
         if(!dashed||int(s*2)%4<2)
             w.marking(st.edge(s,-.31f),st.edge(s+.5f,-.31f),red?.158f:.114f,red?0xcd4230:amber);

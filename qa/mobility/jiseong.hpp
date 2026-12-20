@@ -34,6 +34,86 @@ inline bool inspect(const World& w){
         }
     }
     if(land<800)fail("missing terrain",mid);
+    // Sample inside the resurfaced triangles as well as at their
+    // corners. Vertices alone cannot detect penetration of a terrain seam.
+    int patches=0,returns=0,pads=0,grille=0,roadCovers=0,redKerb=0,paintSamples=0;
+    float minLift=100,maxLift=-100,minPaint=100;
+    for(auto& [key,b]:w.batches){
+        if(b.detail!=1||(b.center-st.edge(43)).len()>84)continue;
+        for(size_t i=0;i<b.idx.size();i+=3){
+            auto& a=b.vert[b.idx[i]];
+            bool road=a.color==Paint(0x414149,Granite).code();
+            bool paint=(a.color>>24)==RoadPaint;
+            if(!road&&!paint)continue;
+            auto& q=b.vert[b.idx[i+1]].p;
+            auto& r=b.vert[b.idx[i+2]].p;
+            if(road)++patches;
+            for(P p:{(a.p+q+r)*(1.f/3),(a.p+q)*.5f,(q+r)*.5f,(r+a.p)*.5f}){
+                float s=st.along(p.flat());
+                float lift=p.y-w.ground(p.flat());
+                if(paint){
+                    if(s<14||s>73)continue;
+                    V edge=st.edge(s),normal=(edge-st.at(s)).unit();
+                    float depth=dot(edge-p.flat(),normal);
+                    if(depth<.32f||depth>2.94f)continue;
+                    minPaint=min(minPaint,lift);
+                    ++paintSamples;
+                    continue;
+                }
+                minLift=min(minLift,lift);
+                maxLift=max(maxLift,lift);
+                float off=(p.flat()-st.edge(s)).len();
+                if(s<13.99f||s>73.01f||off<.30f||off>2.94f||w.pixel(p.flat()).asphalt<128)
+                    fail("outside sealed lane",p.flat());
+            }
+        }
+        for(auto& v:b.vert){
+            V p=v.p.flat();
+            if((p-st.edge(43)).len()>33)continue;
+            if(v.color==Paint(0x2c2928,Metal).code()&&(p-st.edge(41.88f,-.2f)).len()<.26f)
+                ++grille;
+            if(v.color==Paint(0xa29e98,Granite).code())++returns;
+            if(v.color==Paint(0xe9b643,Tactile).code()){
+                for(float s:{27.29f,49.17f})
+                    if((p-st.edge(s,2.115f)).len()<.91f)++pads;
+            }
+            if(v.color==Paint(0xbb453d,Granite).code()||v.color==Paint(0xc95247,Granite).code())
+                if((p-st.edge(22.8f)).len()<1.55f)++redKerb;
+            if(v.color==Paint(0x806253,Cover).code()){
+                float s=st.along(p);
+                V c=st.edge(s);
+                if(dot(c-p,c-st.at(s))<=0)continue;
+                for(float x:{31.8f,46.53f,70.65f})
+                    if(fabsf(s-x)<.37f&&v.p.y>w.ground(p)+.033f)++roadCovers;
+            }
+        }
+    }
+    std::cout<<"Outer lane "<<patches<<" triangles lift "<<minLift<<".."<<maxLift
+             <<" returns "<<returns<<" pads "<<pads<<" grate "<<grille<<" lids "<<roadCovers<<" red "<<redKerb<<"\n";
+    if(patches!=1416||minLift<.001f||maxLift>.019f||grille!=28||returns!=64||pads!=8||roadCovers!=12||!redKerb)
+        fail("resurfaced strip",st.edge(45,-1.5f));
+    std::cout<<"Lane paint "<<paintSamples<<" separation lower bound "<<minPaint-maxLift<<"\n";
+    if(paintSamples<48||minPaint<=maxLift)fail("buried paint",st.edge(35,-2.92f));
+    // The west lobby strip must remain walkable both ways. The narrow
+    // strip east of the doors is paved but not a through pedestrian route.
+    float lobbySlope=0;
+    int lobbySteps=0;
+    for(float s:{25.1f,26.1f,27.1f})for(int dir:{-1,1}){
+        auto at=[&](int i){return st.edge(s,2.1f+.066f*(dir>0?i:100-i));};
+        V p=at(0);
+        for(int i=1;i<=100;i++){
+            V q=at(i);
+            if(w.pixel(q).path<128||!w.validSpawn(q)||(w.step(p,q-p)-q).len()>.003f)
+                fail("lobby walk",q);
+            lobbySlope=max(lobbySlope,fabsf(w.ground(p)-w.ground(q))/(q-p).len());
+            p=q;
+            ++lobbySteps;
+        }
+    }
+    for(float s:{49.f,50.f})for(float d=4;d<17;d+=.25f)
+        if(w.pixel(st.edge(s,d)).path<128)fail("east paving",st.edge(s,d));
+    std::cout<<"Station lobby "<<lobbySteps<<" grade "<<lobbySlope<<"\n";
+    if(lobbySteps!=600||lobbySlope>.08f)fail("lobby grade",st.edge(26,6));
     // Follow both tyres all the way from the gutter to the fire doors.
     // The west pair must not drain back to the sill when the ground
     // changes crossfall. Test the actual triangulation, not the target.
