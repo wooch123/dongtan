@@ -418,6 +418,20 @@ void Renderer::init(HWND wnd,World& world,void (*onDevice)(Renderer&)){
     Canvas panel(4*896,16*256);panel.signs();GdiFlush();
     texture(labels,panel.w,panel.h,DXGI_FORMAT_B8G8R8A8_UNORM,panel.pixels,panel.w*4);
     texture(terrain,maskN,maskN,DXGI_FORMAT_R8G8B8A8_UNORM,world.mask.data(),maskN*4);
+    // One immutable elevation grid for contact weathering. The shader uses
+    // the two ground triangles directly, so no filtering or mip chain.
+    {
+        D3D11_TEXTURE2D_DESC grid{};
+        grid.Width=grid.Height=641;
+        grid.MipLevels=grid.ArraySize=grid.SampleDesc.Count=1;
+        grid.Format=DXGI_FORMAT_R32_FLOAT;
+        grid.Usage=D3D11_USAGE_IMMUTABLE;
+        grid.BindFlags=D3D11_BIND_SHADER_RESOURCE;
+        D3D11_SUBRESOURCE_DATA data{world.terrain.data(),641*sizeof(float),0};
+        ComPtr<ID3D11Texture2D> levels;
+        check(device->CreateTexture2D(&grid,&data,&levels));
+        check(device->CreateShaderResourceView(levels.Get(),nullptr,&groundLevels));
+    }
     vector<uint8_t> random(512*512);for(auto& x:random)x=world.rng()%256;
     texture(noise,512,512,DXGI_FORMAT_R8_UNORM,random.data(),512);
     RECT rect;GetClientRect(window,&rect);resize(rect.right,rect.bottom);
@@ -556,6 +570,7 @@ void Renderer::render(World& w,const Player& player,float time,bool map,bool pau
     ctx->VSSetShaderResources(24,1,overhead.srv.GetAddressOf());
     ctx->PSSetShaderResources(25,1,ambient.GetAddressOf());
     ctx->PSSetShaderResources(27,1,portraits.GetAddressOf());
+    ctx->PSSetShaderResources(29,1,groundLevels.GetAddressOf());
     if(trace)trace->finish(FrameMarks::Setup);
     pedestrians(w,player,time,trace);
     if(trace)trace->finish(FrameMarks::Upload);

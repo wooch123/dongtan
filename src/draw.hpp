@@ -116,7 +116,7 @@ struct Renderer{
     ComPtr<ID3D11PixelShader> material[GroupCount],streetLite,sky,hud,finalPS,aoPS,aoSingle,shadowPS,fallPS,glarePS;
     void bindMaterial(int group,bool mainView);
     ComPtr<ID3D11SamplerState> samplers[4];
-    ComPtr<ID3D11ShaderResourceView> terrain,labels,noise,ui,mini,portraits;
+    ComPtr<ID3D11ShaderResourceView> terrain,groundLevels,labels,noise,ui,mini,portraits;
     ComPtr<ID3D11Texture2D> dynamic;
     Depth zbuf,local,cubeZ,mirrorZ,overhead,mobile;
     // The far cascade contains only immutable geometry. The three sun

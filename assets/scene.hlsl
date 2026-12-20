@@ -34,6 +34,7 @@ Texture3D<float4> ambientVolume:register(t25);
 Texture2D<float> movingDepth:register(t26);
 Texture2D<float4> portraits:register(t27);
 Texture2D<float> powderMap:register(t28);
+Texture2D<float> groundLevels:register(t29);
 RWTexture3D<float4> horizon:register(u0);
 SamplerComparisonState pcf:register(s0);
 SamplerState linearClamp:register(s1);
@@ -311,6 +312,46 @@ float3 atmosphere(float3 c,float d,float3 ray){
     }
     return lerp(c,haze,f);
 }
+// Sample the existing grain mip chain with gradients captured before
+// material selection. Even hairline scratches then stay put in motion.
+float grainAt(float2 p,float2 dx,float2 dy,float2 rate){
+    return grain.SampleGrad(repeatTex,(p*rate+.5)/512,dx*rate/512,dy*rate/512);
+}
+// Same cells and diagonal as World::ground. In particular the bottom of
+// a storey, door frame or wall panel is not necessarily at street level.
+float streetHeight(float2 p){
+    float2 grid=clamp(320+p*.5,0,639.999);
+    int2 cell=int2(grid);
+    float2 f=grid-cell;
+    bool upper=f.x+f.y>=1;
+    float h=groundLevels.Load(int3(cell+(upper?1:0),0));
+    float hx=groundLevels.Load(int3(cell+int2(1,0),0));
+    float hz=groundLevels.Load(int3(cell+int2(0,1),0));
+    return h+dot(float2(hx,hz)-h,upper?1-f.yx:f);
+}
+// Local contrast and polish use the actual cavities of the source maps.
+// This also works for laid mesh pavers, without imposing a second grid.
+void pavingWear(inout Surface s,float2 p,float2 dx,float2 dy,float d){
+    [branch]if(d<42){
+        float strength=1-smoothstep(16,42,d);
+        float traffic=smoothstep(.28,.76,smoothNoise(p*1.45)+.24*(noise(p*6.7)-.5));
+        float grit=grainAt(p,dx,dy,163);
+        float pits=smoothstep(.69,.89,grit);
+        float recess=saturate(1.6*(1-s.occ)+1.35*dot(s.n.xy,s.n.xy)+.57*pits);
+        float polish=traffic*(1-recess);
+        s.c*=1+strength*(.17*(traffic-.5)+.21*(grit-.5)-.23*recess);
+        s.c*=1-float3(.035,.055,.083)*strength*recess;
+        s.rough=lerp(s.rough,clamp(max(s.rough,.77)+.16*recess-.135*polish,.67,.95),strength);
+        s.n.xy*=1+strength*(.35*recess-.22*polish);
+    }
+}
+void asphaltWear(inout Surface s,float2 p,float2 dx,float2 dy,float tone,float track){
+    float aggregate=grainAt(p,dx,dy,87);
+    float exposed=smoothstep(.52,.85,aggregate)*(1-.65*track);
+    s.c*=.994+.158*(aggregate-.5)+.058*exposed;
+    s.rough=.75+.096*tone-.074*track+.06*exposed;
+    s.n.xy*=1-.17*track+.19*exposed;
+}
 Surface ground(float2 p,float2 dx,float2 dy,float y,float dist){
     float4 m=landMap.SampleGrad(linearClamp,p/1280+.5,dx/1280,dy/1280)*saturate((640-max(abs(p.x),abs(p.y)))*.1);
     float patches=fbm(p*.062);
@@ -342,6 +383,7 @@ Surface ground(float2 p,float2 dx,float2 dy,float y,float dist){
             pathTile.c=lerp(pathTile.c,luma(pathTile.c),.542)*float3(1.14,1.19,1.26)*(.849+.32*macro);
             pathTile.c*=lerp(float3(1,1,1),float3(.94,.632,.547),red);
             pathTile.rough=.67;
+            pavingWear(pathTile,p,dx,dy,dist);
             s=blendS(s,pathTile,m.a);
         }
         s.c=lerp(s.c,forest,max(smoothstep(410,815,dist),smoothstep(8,44,y)*smoothstep(95,213,p.x)));
@@ -359,9 +401,8 @@ Surface ground(float2 p,float2 dx,float2 dy,float y,float dist){
         float track=abs(frac((axis+patches*.19)*.264)-.5);
         float black=exp(-pow(abs(track-.21)*13,2));
         a.c*=1-.136*black-(.082+.073*macro)*(1-smoothstep(.4,1.5,abs(abs(axis)-7.88)));
-        a.c*=.943+.101*noise(p*87);
         a.c*=1-.124*smoothstep(.69,.776,fbm(p*.286)+fbm(p*.95)*.245);
-        a.rough=.75+.096*macro;
+        asphaltWear(a,p,dx,dy,macro,black);
         s=blendS(s,a,road);
     }
     s.occ*=1-m.b*.85;
@@ -390,6 +431,7 @@ Surface leanGround(float2 p,float2 dx,float2 dy,float d){
             s.c=lerp(s.c,luma(s.c),.542)*float3(1.14,1.19,1.26)*(.849+.32*tone);
             s.c*=lerp(float3(1,1,1),float3(.94,.632,.547),red);
             s.rough=.67;
+            pavingWear(s,p,dx,dy,d);
         }else{
             bool path=mask.g>.5;
             float rep=path?.54:.22;
@@ -405,8 +447,7 @@ Surface leanGround(float2 p,float2 dx,float2 dy,float d){
         float black=exp(-pow(abs(abs(frac((axis+patch*.19)*.264)-.5)-.21)*13,2));
         a.c*=float3(.973,.994,1.023)*(.82+.32*tone+.05*patch);
         a.c*=1-.136*black-.125*(1-smoothstep(.4,1.5,abs(abs(axis)-7.88)));
-        a.c*=.932+.123*noise(p*87);
-        a.rough=.75+.096*tone;
+        asphaltWear(a,p,dx,dy,tone,black);
         if(road>=1)s=a;else s=blendS(s,a,road);
     }
     s.occ*=1-mask.b*.85;return s;
@@ -484,6 +525,45 @@ float2 splash(float2 pos,float scale,float speed){
 }
 // The family is constant at compile time. Avoid running a single large program
 // for unrelated materials, particularly the indexed lighting loops on the road.
+// Pixel coverage of the final 'duty' fraction of each period. Integrate
+// both edges so the slats do not shimmer when seen across the street.
+float2 ribs(float2 p,float2 width,float2 duty){
+    width=max(.001,min(1,width));
+    float2 a=frac(p-width*.5),b=a+width;
+    return (floor(b)*duty+max(0,frac(b)+duty-1)-max(0,a+duty-1))/width;
+}
+void wallWear(inout float3 color,inout float rough,float3 p,float3 n,
+              float3 dx,float3 dy,float d,float cavity,float strength){
+    float2 tangent=float2(n.z,-n.x);
+    float2 q=float2(dot(p.xz,tangent),p.y);
+    float2 du=float2(dot(dx.xz,tangent),dx.y),dv=float2(dot(dy.xz,tangent),dy.y);
+    float variation=smoothNoise(q*float2(1.8,.84));
+    float run=grainAt(q,du,dv,float2(24,1.4));
+    float grainValue=grainAt(q,du,dv,121);
+    float height=p.y-streetHeight(p.xz);
+    float foot=(1-smoothstep(.04,.62,height+.27*(variation-.5)+.12*(run-.5)))
+              *smoothstep(-.65,-.08,height);
+    float splash=foot*(.24+.76*smoothstep(.19,.81,.46*run+.54*grainValue));
+    float streak=smoothstep(.66,.89,.68*run+.32*variation);
+    float deposits=saturate(splash+.36*streak+.28*cavity);
+    float amount=strength*(1-smoothstep(22,58,d));
+    color*=1+amount*(.16*(variation-.5)+.17*(grainValue-.5)-float3(.24,.28,.32)*deposits);
+    rough=lerp(rough,min(.96,rough+.16*deposits),amount);
+}
+// Fine abrasion follows local UVs even on moving props. Retain the hue
+// of painted safety bands and skip the car body and sign materials.
+void metalWear(inout float3 color,inout float rough,float2 uv,float2 gx,float2 gy,
+               float d,float strength,float3 paint){
+    float finish=dot(paint,float3(5.7,12.4,3.1));
+    uv+=float2(finish,-finish*.72);
+    float patch=smoothstep(.3,.81,smoothNoise(uv*5.7));
+    float brushed=grainAt(uv,gx,gy,float2(7,345));
+    float hairline=smoothstep(.68,.89,grainAt(uv+float2(.07,-.31),gx,gy,float2(17,190)));
+    float scuff=patch*hairline;
+    float amount=strength*(1-smoothstep(9,27,d));
+    color*=1+amount*(.15*(brushed-.5)+.18*scuff-.043*patch);
+    rough=lerp(rough,clamp(rough+.11*patch-.21*scuff+.16*(brushed-.5),.23,.84),amount);
+}
 static const int WALL=0, PROP=1, ROAD=2, PLANT=3;
 float4 shade(Out i,int family,bool light){
     // A zero averaged normal on a reduced twig must not poison a whole
@@ -564,24 +644,31 @@ float4 shade(Out i,int family,bool light){
         float3 cladding=base;
         float2 plane=float2(dot(v.xz,float2(N.z,-N.x)),v.y)/max(.26,dot(N,v));
         float2 view=pane-plane*.24;
-        float surfaceNoise=noise(uv*float2(213,12));
+        float surfaceNoise=grainAt(uv,gx,gy,float2(213,12));
         float attenuation=1-smoothstep(73,240,d);
         if(kind==70){
-            float2 joints=abs(frac(uv*float2(.9,1.6))-.5);
+            float2 rep=float2(.9,1.6);
+            float2 joints=ribs(uv*rep+.015,(abs(gx)+abs(gy))*rep,.03);
+            float seam=max(joints.x,joints.y);
+            float panel=(hash(floor(uv*rep))-.5)*attenuation;
+            rough=.51+.095*panel+.063*seam;
             if(d<92){
                 float2 tm=uv*.37;
                 Surface slab=tex(19,tm,gx*.37,gy*.37);
-                base*=lerp(.76,1.12,saturate(luma(slab.c)*2.48));
-                N=bump(N,slab.n,dx,dy,gx*.37,gy*.37,.49);
+                float fade=1-smoothstep(64,92,d);
+                base*=lerp(1,lerp(.76,1.12,saturate(luma(slab.c)*2.48)),fade);
+                N=bump(N,slab.n,dx,dy,gx*.37,gy*.37,.49*fade);
+                if(abs(geom.y)<.35&&d<58)
+                    wallWear(base,rough,i.p,geom,dx,dy,d,seam,.29);
             }
-            base*=(.964+.049*surfaceNoise)*(1-.22*attenuation*smoothstep(.48,.5,max(joints.x,joints.y)));
-            rough=.51;
+            base*=(.964+.049*surfaceNoise+.071*panel)*(1-.105*attenuation*seam);
         }else if(e.y<band||e.x<jamb){
-            float2 g=frac(uv*float2(3,5));
-            float joint=step(min(g.x,g.y),.014);
+            float2 g=ribs(-uv*float2(3,5),(abs(gx)+abs(gy))*float2(3,5),.014);
+            float joint=max(g.x,g.y);
             base*=.959+.078*surfaceNoise-.226*joint*attenuation;
             base*=.74+.26*smoothstep(.0,.055,min(abs(e.x-jamb),abs(e.y-band)));
             rough=.52;
+            if(abs(geom.y)<.35&&d<58)wallWear(base,rough,i.p,geom,dx,dy,d,joint,.38);
         }else {
             float panes=kind==67?3:kind==68?2:4;
             float edge=min(1-pane.x,pane.x);
@@ -721,9 +808,13 @@ float4 shade(Out i,int family,bool light){
         rough=.63;
     }else if(family==PROP&&(kind==16)){
         base*=lerp(.115,1,step(.49,frac(uv.y*3-uv.x*2.1)));
-    }else if(family==PROP&&(kind==21)){
-        base*=.34+.50*step(.4,frac(uv.x*57))+.18*step(.5,frac(uv.y*30));
-        metal=.48;rough=.67;
+    }else if(family==PROP&&(kind==21||kind==39)){
+        float2 bars=ribs(uv*float2(57,30),(abs(gx)+abs(gy))*float2(57,30),float2(.60,.50));
+        float contact=kind==39?smoothstep(.7,.95,geom.y)*(1-smoothstep(.06,.51,abs(uv.x)))
+                      *(.52+.48*smoothNoise(uv*8))*bars.x:0;
+        base*=.34+.50*bars.x+.18*bars.y+.23*contact;
+        metal=.48;rough=.67-.24*contact;
+        if(d<27)metalWear(base,rough,uv,gx,gy,d,.43+contact,i.c.bgr);
     }else if(family==PROP&&(kind==38)){
         uint id=round(base.b*255);
         float2 st=(float2(id%2,id/2)+clamp(uv,.016,.984))*.5;
@@ -761,6 +852,7 @@ float4 shade(Out i,int family,bool light){
     }else if(family==PROP&&(kind==13||kind==22||kind==0||kind==23)){
         base*=.9+.152*f;
         if(kind==13||kind==23){rough=.33;metal=.31;}
+        if(kind==13&&d<27)metalWear(base,rough,uv,gx,gy,d,.62,i.c.bgr);
         if(kind==22){rough=.25;reflectance=.105;}
     }else if(family==PLANT){
         // The instanced tree buffers contain bark as well as leaf cards.
@@ -783,6 +875,8 @@ float4 shade(Out i,int family,bool light){
         if(kind==24){uv=i.p.xz;gx=dx.xz;gy=dy.xz;}
         rep.y=-rep.y;
         Surface s=tex(id,uv*rep,gx*rep,gy*rep);
+        bool masonry=kind==2||kind==3||kind==7||kind==8||kind==18||kind==20;
+        if(masonry&&geom.y>.7)pavingWear(s,i.p.xz,dx.xz,dy.xz,d);
         N=bump(N,s.n,dx,dy,gx*rep,gy*rep,amount);
         rough=clamp(s.rough,.34,.94);
         ao=lerp(.31,1,s.occ);
@@ -791,25 +885,30 @@ float4 shade(Out i,int family,bool light){
             base=lerp(base,luma(base)*float3(1,.983,.99),.17);
         }else if(kind==20)base=base*(luma(s.c)*2.09);
         else if(kind==8)base=s.c*float3(.85,.87,.92);
-        else if(kind==14||kind==6||kind==24)base=s.c*float3(1.08,1.04,1.07);
+        else if(kind==14||kind==6||kind==24){
+            float3 stain=kind==6?clamp(base/float3(.40,.245,.175),.62,1.4):1;
+            base=s.c*float3(1.08,1.04,1.07)*lerp(1,stain,.49);
+            if(d<32){
+                float fiber=grainAt(uv,gx,gy,float2(4.3,188));
+                float dry=smoothstep(.34,.78,.62*fiber+.38*smoothNoise(uv*float2(1.7,23)));
+                float wear=(1-smoothstep(12,32,d))*(1-saturate(3*(1-s.occ)));
+                base=lerp(base,base*float3(1.14,1.18,1.24)+.026,wear*dry);
+                rough=lerp(rough,.48+.27*dry,wear*.67);
+            }
+        }
         else if(kind==17)base=s.c*float3(.55,.49,.44);
         else if(kind==12)base=lerp(s.c*base*2.35,base,.42);
         else if(kind==4||kind==19||kind==15){
             float t=frac((kind==19?uv.y:uv.x)*(kind==19?9.4:2.82));
             base*=.48+luma(s.c)*1.04;
             base*=1-.16*exp(-t*37);metal=.18;rough=.51;
+            if(d<27)metalWear(base,rough,uv,gx,gy,d,kind==4?1:.58,i.c.bgr);
         }else{
             base*=kind==3?.46+s.c*.72:.34+s.c*.87;
             if(kind==7)base*=.86+.12*step(.043,frac(uv.x*3))*step(.08,frac(uv.y*5));
         }
-    }
-    // Patina, splash marks at the wall base and slight colour variation at joints.
-    if(family==PROP&&(kind==2||kind==3||kind==8||kind==4||kind==20||kind==18)){
-        float stains=fbm(float2(uv.x*1.4,uv.y*.46));
-        float runs=fbm(float2(uv.x*13.5,uv.y*.37));
-        float foot=1-smoothstep(.07,.95,uv.y+.18*(runs-.5));
-        base*=.908+.16*stains+.083*runs-.32*foot;
-        base*=1-.14*smoothstep(.62,.85,runs+.22*stains-.13);
+        if(d<58&&abs(geom.y)<.35&&(masonry||kind==6||kind==19))
+            wallWear(base,rough,i.p,geom,dx,dy,d,saturate(3*(1-s.occ)),masonry?1:kind==6?.72:.36);
     }
     float wet=0;
     if(probeMix.y>1.5){
@@ -917,7 +1016,11 @@ float4 shade(Out i,int family,bool light){
     col+=key*D*(F0+(1-F0)*pow(1-saturate(dot(v,H)),5))*saturate(nl)/(4*lerp(nv,1,k)*lerp(saturate(nl),1,k));
     if(rough<.66||metal>.15){
         float3 env=reflectedLight(r,rough);
-        col+=min(3,env)*F*ao*(1-.67*rough);
+        // Let variable finishes fade out before the environment lookup
+        // threshold. A hard cutoff produces sparks on fine wood fibres.
+        float gloss=metal<=.15&&(family==WALL||(family==PROP&&kind<25&&kind!=5))
+                   ?1-smoothstep(.59,.66,rough):1;
+        col+=min(3,env)*F*ao*(1-.67*rough)*gloss;
     }
     if(family==PROP&&(kind==5||(kind>=48&&kind<60))){
         float3 env=reflectedLight(r,kind==5?.112:.227);

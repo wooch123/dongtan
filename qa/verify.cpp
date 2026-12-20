@@ -18,6 +18,23 @@ static_assert(Renderer::preferCompact(8*GiB,9*GiB));
 static_assert(!Renderer::preferCompact(16*GiB,10*GiB));
 static_assert(!Renderer::preferCompact(8*GiB,3*GiB));
 static_assert(!Renderer::preferCompact(16*GiB,-1));
+bool materialCoordinates(){
+    auto w=std::make_unique<World>();
+    w->select({0,0});
+    auto& v=w->active->vert;
+    for(int kind:{Grate,Tread})
+        w->quad({0,0,0},{1,0,0},{1,0,-.5f},{0,0,-.5f},{0xaaaaaa,kind});
+    // Walk marks belong on the entry plate, not on tree pits or louvers.
+    bool ok=v[0].uv.x==0&&v[1].uv.x==1&&v[4].uv.x==-.5f&&v[5].uv.x==.5f;
+    for(int j=0;j<4;j++)
+        ok&=(v[j].p-v[j+4].p).len()==0&&v[j].uv.z==v[j+4].uv.z;
+    w->quad({0,0,0},{.1f,0,0},{.1f,2,0},{0,2,0},{0x876543,Wood});
+    w->quad({0,0,0},{2,0,0},{2,.1f,0},{0,.1f,0},{0x876543,Wood});
+    ok&=v[8].uv.x==v[9].uv.x&&v[11].uv.x-v[8].uv.x==2;
+    ok&=v[12].uv.z==v[13].uv.z&&v[13].uv.x-v[12].uv.x==2;
+    std::cout<<"Tread, grate and timber UVs "<<ok<<"\n";
+    return ok;
+}
 bool navigation(World& world){
 
     constexpr int N=2001;
@@ -524,6 +541,7 @@ int main(int argc,char** argv){
     std::cout<<"Map "<<(app.world.localBuildings?"local":"preview")<<" buildings "<<buildings
              <<" compact textures "<<app.gpu.compactTextures<<"\n";
     bool good=navigation(app.world);
+    good&=materialCoordinates();
     good&=buildings>0&&!app.world.lanes.empty()&&!app.world.fleet.empty();
     for(auto& spot:spots)good&=app.world.validSpawn(spot.p);
     good&=barrierWalk(app.world);

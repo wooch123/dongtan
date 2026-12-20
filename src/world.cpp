@@ -132,7 +132,18 @@ void World::quad(P a,P b,P c,P d,Paint m,float du,float dv,float u0,float v0){
     P n=cross(b-a,d-a).unit();
     auto& q=*active;auto i=(uint32_t)q.vert.size();uint32_t col=m.code();
     if(!du)du=(b-a).len();if(!dv)dv=(d-a).len();
+    // Centre only entry treads. Tree pits and vents retain their grate UVs.
+    if(m.kind==Tread)u0-=du*.5f;
     q.vert.insert(q.vert.end(),{{a,n,{u0,v0},col},{b,n,{du+u0,v0},col},{c,n,{du+u0,dv+v0},col},{d,n,{u0,dv+v0},col}});
+    // On slender timber uprights the grain follows the post. Keep the
+    // narrow cross section inside one board of the existing timber map.
+    if(m.kind==Wood&&du<.18f&&dv>du*3&&fabsf(d.y-a.y)>.9f*dv){
+        float start=a.x*.31f+a.z*.47f;
+        for(auto j=i;j<i+4;++j){
+            V& uv=q.vert[j].uv;
+            uv={start+uv.z,.135f+du*.5f-uv.x};
+        }
+    }
     q.idx.insert(q.idx.end(),{i,i+1,i+2,i,i+2,i+3});
 }
 void World::tri(P a,P b,P c,Paint m){

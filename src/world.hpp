@@ -57,7 +57,8 @@ struct Paint {
     uint32_t code()const{return rgb|(kind<<24);}
 };
 enum Material {Plain,Ground,Brick,Stucco,Metal,Glass,Wood,Tile,Stone,Water,Leaf,
-    RoadPaint,Shingles,Steel,Deck,Groove,Stripe,Bark,Granite,Cladding,BrickGrey,Grate,Sunshade,CarPaint,Plank,Twig,Sprig,Fern,Grass,Lotus,Cover,Lantern,Sign=32,Poster=33,Tactile,Guide,Cloth=60,Bulb,Petal,Calico,Swallow,Firefly,Facade,Tower,Shop,Illuminated,Panels,Hotel,Signal};
+    RoadPaint,Shingles,Steel,Deck,Groove,Stripe,Bark,Granite,Cladding,BrickGrey,Grate,Sunshade,CarPaint,Plank,Twig,Sprig,Fern,Grass,Lotus,Cover,Lantern,Sign=32,Poster=33,Tactile,Guide,
+    Tread=39,Cloth=60,Bulb,Petal,Calico,Swallow,Firefly,Facade,Tower,Shop,Illuminated,Panels,Hotel,Signal};
 struct Vertex { P p,n; V uv; uint32_t color; };
 // Opaque surfaces and alpha-tested leaves use independent pixel programs.
 enum SurfaceGroup { Walls, Objects, Streets, Plants, GroupCount };
