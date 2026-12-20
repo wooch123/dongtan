@@ -1,5 +1,6 @@
 #pragma once
 #include "../../src/mobility/northshops.hpp"
+#include "../../src/mobility/taxi_rank.hpp"
 #include <iostream>
 
 namespace village::mobility::northshops {
@@ -34,6 +35,52 @@ inline bool inspect(const World& w){
         if(!w.validSpawn(q)||(w.step(p,q-p)-q).len()>.003f)fail("walk",q);
         ++steps;
     };
+    TaxiRank rank(lane);
+    int rankWalk=0,taxis=0,grilles=0;
+    float rankGrade=0,crossSlope=0,spare=99,lowestLight=100;
+    for(float d:{1.86f,2.50f,3.16f})for(float sign:{-1.f,1.f}){
+        for(int j=0;j<700;++j){
+            float t=17.5f+sign*(j-350)*.05f;
+            V a=rank.at(t,d),b=rank.at(t+sign*.05f,d);
+            auto mask=w.pixel(b);
+            if(mask.asphalt>127||mask.path<128||!w.validSpawn(b)||!w.clear(b,.42f)||
+               (w.step(a,b-a)-b).len()>.003f)fail("rank walk",b);
+            rankGrade=max(rankGrade,fabsf(w.ground(a)-w.ground(b))/.05f);
+            float fall=w.ground(rank.at(t,d+.5f))-w.ground(rank.at(t,d-.5f));
+            crossSlope=max(crossSlope,fabsf(fall));
+            ++rankWalk;
+        }
+    }
+    for(float d:{-7.53f,-4.45f})
+        spare=min(spare,sweptGap(w,rank.at(-6,d),rank.at(34,d),rank.line.u));
+    for(auto& [key,b]:w.batches){
+        if(b.parked&&rank.along(b.center)>0&&rank.along(b.center)<rank.end&&
+           fabsf(rank.inset(b.center)+1.46f)<.15f){
+            ++taxis;
+            int plate=0,light=0;
+            for(auto& v:b.vert){
+                if(v.color==Paint(0xf7b82e,CarPaint).code())++plate;
+                if(v.color!=Paint(0xeff4f0,CarPaint).code())continue;
+                lowestLight=min(lowestLight,v.p.y-w.ground(v.p.flat()));
+                ++light;
+            }
+            if(plate!=48||light!=24||w.validSpawn(b.center))fail("taxi hardware",b.center);
+            for(float side:{-1.f,1.f}){
+                V q=b.center+rank.line.u.left()*(side*.92f);
+                if(w.clear(q,.19f))fail("taxi side",q);
+            }
+        }
+        if(b.detail==1&&(b.center-rank.at(10)).len()<82)for(auto& v:b.vert){
+            if(v.color!=Paint(0x60605c,Steel).code())continue;
+            float t=rank.along(v.p.flat());
+            if(fabsf(rank.inset(v.p.flat())+.25f)<.17f&&
+               (fabsf(t+.81f)<.43f||fabsf(t-20.89f)<.43f))++grilles;
+        }
+    }
+    std::cout<<"Taxi rank steps "<<rankWalk<<" grade "<<rankGrade<<" cross "<<crossSlope
+             <<" cars "<<taxis<<" light "<<lowestLight<<" slots "<<grilles<<" spare "<<spare<<"\n";
+    if(rankWalk!=4200||rankGrade>.055f||crossSlope>.032f||taxis!=6||
+       lowestLight<1.33f||grilles!=104||spare<.39f)fail("taxi rank",rank.at(0));
     for(float side:{-1.f,1.f}){
         const auto& line=w.find(side>0?1585:1592);
         for(float s=14;s<=154;s+=.08f){

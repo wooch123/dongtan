@@ -6,6 +6,7 @@
 #include "culture.hpp"
 #include "boulevard.hpp"
 #include "northshops.hpp"
+#include "taxi_rank.hpp"
 #include "hanbitlot.hpp"
 #include "hanbitarch.hpp"
 #include "platinum.hpp"
@@ -57,6 +58,10 @@ void World::roads(){
     // Finish the plaza after all nearby grade blends and before the
     // kerbs. Otherwise the overlay and the walking surface can diverge.
     mobility::northSquare(*this);
+    if(localBuildings){
+        mobility::northshops::Lane lane(*this);
+        mobility::northshops::TaxiRank(lane).grade(*this);
+    }
     mobility::curbs(*this);
     auto aprons=mobility::frontage::locate(*this);
     mobility::boulevard::Row shops(*this);

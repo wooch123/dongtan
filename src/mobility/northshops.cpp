@@ -6,6 +6,7 @@
 #include "street_grade.hpp"
 #include "parking_meter.hpp"
 #include "station_corner.hpp"
+#include "taxi_rank.hpp"
 
 namespace village::mobility::northshops {
 namespace {
@@ -227,8 +228,8 @@ void northLanding(World& w,const Lane& lane){
         strip(.10f,.245f,.015f,{0x8d918f,Granite});
         // Stay well off the white bars and end the double yellow
         // before the lowered part of the crossing.
-        if(i<2||i>=23)strip(-.56f,-.435f,.023f,{district::amber,RoadPaint});
-        if(i>=23)strip(-.75f,-.666f,.023f,{i%6?0xc39737u:0xb19755u,RoadPaint});
+        if(i<2||(i>=23&&i<39))strip(-.56f,-.435f,.023f,{district::amber,RoadPaint});
+        if(i>=23&&i<39)strip(-.75f,-.666f,.023f,{i%6?0xc39737u:0xb19755u,RoadPaint});
         for(int j=0;j<20;++j){
             int k=(i+4*j)%12;
             unsigned color=k==2?0xe3e0d6u:k==8?0x828183u:
@@ -249,12 +250,8 @@ void northLanding(World& w,const Lane& lane){
                    mat,length/n,width,length*j/n,0);
         }
     };
-    for(int j=0;j<16;++j){
-        float s=9.76f+j*.30f;
-        tile(lane.base.at(s,11.8f),lane.base.at(s,16.f),.30f,.015f,
-             {j==0?0x92928eu:0xbcb8b5u,j==0?Granite:BrickGrey});
-    }
-    V p[]={lane.base.at(12,16),lane.base.at(12,10.10f),
+    TaxiRank(lane).walk(w,lane);
+    V p[]={lane.base.at(12,11.8f),lane.base.at(12,10.10f),
            lane.kerb(crossings[0].station,1,2.83f),lane.kerb(16.72f,1,2.35f),
            lane.kerb(18,1,2.35f),lane.kerb(25.66f,1,2.35f)};
     for(int j=1;j<6;++j)tile(p[j-1],p[j],.30f,.033f,{0xe4b43c,Guide});
@@ -457,5 +454,6 @@ void bays(World& w){
     group(-1,103.61f,1,20);
     group(1,137.51f,2,23);
     group(-1,139.72f,1,25);
+    TaxiRank(lane).queue(w);
 }
 }

@@ -116,7 +116,7 @@ void World::car(V p,V u,uint32_t color,bool van){
     vehicle(p,u,model,a.length,a.width,a.height,color);
 }
 static void bodyMesh(World& world,V p,V u,int model,float length,float width,float height,
-                     uint32_t color,bool moving,float y,int seed){
+                     uint32_t color,bool moving,float y,int seed,bool taxi=false){
     auto active=world.active;
     // Body assets have separate cross-car, height, and longitudinal axes, in unit bounds.
     static std::array<Body,12> cars;
@@ -153,7 +153,33 @@ static void bodyMesh(World& world,V p,V u,int model,float length,float width,flo
     auto place=[&](P a){return P{p+v*(width*a.x)+u*(length*a.z),y+height*a.y};};
     for(auto& r:body.trim)if(!moving||!r.parkedOnly)
         world.quad(place(r.a),place(r.b),place(r.c),place(r.d),r.finish);
-    mobility::trim(world,p,u,model,length,y,seed);
+    mobility::trim(world,p,u,model,length,y,seed,taxi);
+    if(taxi){
+        // Both the sign and its rubber foot tilt with the body. Measure
+        // the crown before fitting the chassis to the four tyre samples.
+        float top=y;
+        for(auto& vertex:body.vertices)
+            if(fabsf(vertex.pos.x)<.18f&&fabsf(vertex.pos.z)<.16f)
+                top=max(top,y+vertex.pos.y*height);
+        V roof=p-u*.12f;
+        world.box(roof,u,.21f,.435f,top-.039f,.056f,{0x282c32,Steel});
+        world.box(roof,u,.177f,.402f,top+.017f,.121f,{0xeff4f0,CarPaint});
+        for(float side:{-1.f,1.f}){
+            world.box(roof+v*(side*.214f),u,.177f,.026f,top+.017f,.12f,
+                      {seed%3?0xf0b333u:0x368779u,CarPaint});
+            V axis=v*side;
+            auto stroke=[&](float x,float h,float width,float size){
+                world.face(roof+u*(side*.092f)+axis*x,axis,width,top+h,size,{0x243a55,CarPaint});
+            };
+            stroke(-.108f,.102f,.056f,.012f);
+            stroke(-.108f,.039f,.013f,.067f);
+            for(float sign:{-1.f,1.f})stroke(-.034f+sign*.018f,.039f,.012f,.068f);
+            for(float h:{.069f,.102f})stroke(-.034f,h,.045f,.012f);
+            for(int j=-2;j<=2;++j)for(float sign:{-1.f,1.f})
+                stroke(.039f+sign*.009f*j,.07f+.014f*j,.014f,.016f);
+            stroke(.098f,.039f,.014f,.075f);
+        }
+    }
 }
 void mobility::levels::indoorCar(World& w,V p,V u,float y,int id){
     int model=id%5;
@@ -161,37 +187,43 @@ void mobility::levels::indoorCar(World& w,V p,V u,float y,int id){
     constexpr uint32_t colors[]={0xe3e6e1,0x28343c,0x53585e,0xb6c3ca,0x87312c,0xf8f7f1};
     bodyMesh(w,p,u,model,a.length,a.width,a.height,colors[id%6],false,y,900+id);
 }
-void World::vehicle(V p,V u,int model,float length,float width,float height,uint32_t color,bool moving){
-    auto previous=active;
-    if(!moving){
-        // Give each surface model its own bounds for visibility and tyre sampling.
-        active=&batches[500000+parkedCount++];
-        active->center=p;active->detail=1;active->parked=true;
-    }
+static void stationaryVehicle(World& world,V p,V u,int model,float length,float width,float height,
+                              uint32_t color,bool taxi){
+    auto previous=world.active;
+    // Give each surface model its own bounds for visibility and tyre sampling.
+    auto active=world.active=&world.batches[500000+world.parkedCount++];
+    active->center=p;active->detail=1;active->parked=true;
     u=u.unit();
     V v=u.left();
     uint32_t start=(uint32_t)active->vert.size();
-    bodyMesh(*this,p,u,model,length,width,height,color,moving,moving?0.f:ground(p),moving?301+model:parkedCount);
-    if(moving)return;
+    bodyMesh(world,p,u,model,length,width,height,color,false,world.ground(p),world.parkedCount,taxi);
     if(model<6){
         auto a=mobility::cars[model];
         float k=length/4.69f;
-        mobility::seatOnGround(*this,start,p,u,(a.front+a.rear)*.5f*k,
+        mobility::seatOnGround(world,start,p,u,(a.front+a.rear)*.5f*k,
                                a.track*width/1.92f,(a.front-a.rear)*.5f*k);
-    }else mobility::seatOnGround(*this,start,p,u,length*.31f,.08f);
-    active=previous;
+    }else mobility::seatOnGround(world,start,p,u,length*.31f,.08f);
+    world.active=previous;
     if(model>=6){
         float w=width*.36f;
         V edge=u*(length*.383f);
-        block(p-edge,p+edge,w);
-        roadMask(p-edge,p+edge,w,2,w+.48f);
+        world.block(p-edge,p+edge,w);
+        world.roadMask(p-edge,p+edge,w,2,w+.48f);
         return;
     }
-    solid(p,u,length-.08f,width-.08f);
+    world.solid(p,u,length-.08f,width-.08f);
     V end=u*((length-width)*.5f);
-    roadMask(p-end,p+end,width*.48f,2,1.17f);
+    world.roadMask(p-end,p+end,width*.48f,2,1.17f);
     auto spec=mobility::cars[model];
     for(float a:{-spec.rear*length/4.69f,spec.front*length/4.69f})for(float b:{-width*.425f,width*.425f})
-        roadMask(p+u*a+v*b,p+u*a+v*b,.2f,2,.62f);
+        world.roadMask(p+u*a+v*b,p+u*a+v*b,.2f,2,.62f);
+}
+void World::vehicle(V p,V u,int model,float length,float width,float height,uint32_t color,bool moving){
+    if(moving)bodyMesh(*this,p,u.unit(),model,length,width,height,color,true,0.f,301+model);
+    else stationaryVehicle(*this,p,u,model,length,width,height,color,false);
+}
+void mobility::parkTaxi(World& w,V p,V u,int model,uint32_t color){
+    auto a=cars[model];
+    stationaryVehicle(w,p,u,model,a.length,a.width,a.height,color,true);
 }
 }
