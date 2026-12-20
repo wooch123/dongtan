@@ -5,6 +5,7 @@
 #include "market.hpp"
 #include "northshops.hpp"
 #include "jiseong.hpp"
+#include "station_drive.hpp"
 #include "hanbit.hpp"
 #include "hanbitlot.hpp"
 #include "hanbitarch.hpp"
@@ -27,6 +28,8 @@ void curbs(World& w){
     whitearch::Passage white(w);
     northshops::Lane north(w);
     jiseong::Street avenue(w);
+    std::optional<jiseong::RearDrive> rear;
+    if(jiseong::RearDrive::available(w))rear.emplace(w);
     V south=avenue.at(jiseong::crossingCenter,-5);
     hanbit::Street northLot(w);
     hanbitlot::Site surface(w);
@@ -59,6 +62,7 @@ void curbs(World& w){
         bool service=w.localBuildings&&f.id==1592&&
             (a-avenue.edge(avenue.along(a))).len()<.35f&&(b-avenue.edge(avenue.along(b))).len()<.35f;
         bool stationRamp=w.localBuildings&&f.id==1593&&(nearest(south,a,b)-south).len()<4.3f;
+        bool back=rear&&f.id==1592&&(rear->pad(a)||rear->pad(b));
         bool towers=w.localBuildings&&f.id==1599&&
             min(tower.along(a),tower.along(b))<12&&max(tower.along(a),tower.along(b))>3&&
             max(fabsf(tower.north(a)),fabsf(tower.north(b)))<12;
@@ -71,7 +75,7 @@ void curbs(World& w){
         bool store=w.localBuildings&&f.id==1597&&marketLot.local(a)&&marketLot.local(b);
         bool canopy=white.half&&f.id==1596&&
             (nearest(white.origin,a,b)-white.origin).len()<6;
-        bool portals=canopy||store||northBlock||terrace||towers||service||stationRamp||arch||row||axis||plaza||passage||std::any_of(drives.begin(),drives.end(),[&](const auto& d){
+        bool portals=back||canopy||store||northBlock||terrace||towers||service||stationRamp||arch||row||axis||plaza||passage||std::any_of(drives.begin(),drives.end(),[&](const auto& d){
             if(d.style==frontage::Style::Blue){
                 V q=d.at(frontage::blueSide,0);
                 if((nearest(q,a,b)-q).len()<5.f)return true;
@@ -99,6 +103,7 @@ void curbs(World& w){
             if(terrace){hp=min(hp,mallramp::lip(mall,p));hq=min(hq,mallramp::lip(mall,q));}
             if(towers){hp=min(hp,tower.lip(p));hq=min(hq,tower.lip(q));}
             if(service||stationRamp){hp=min(hp,avenue.lip(p));hq=min(hq,avenue.lip(q));}
+            if(back){hp=min(hp,rear->lip(p));hq=min(hq,rear->lip(q));}
             if(plaza){hp=min(hp,northshops::lip(north,p));hq=min(hq,northshops::lip(north,q));}
             if(axis){hp=min(hp,northLot.lip(p,f.id));hq=min(hq,northLot.lip(q,f.id));}
             if(f.id==1582&&pl){hp=min(hp,pl->drop(p));hq=min(hq,pl->drop(q));}

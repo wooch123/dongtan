@@ -1,5 +1,6 @@
 #pragma once
 #include "../../src/mobility/jiseong.hpp"
+#include "../../src/mobility/station_drive.hpp"
 #include <iostream>
 
 namespace village::mobility::jiseong {
@@ -13,6 +14,56 @@ inline bool inspect(const World& w){
         ++errors;
     };
     auto& line=w.find(1592);
+    if(!RearDrive::available(w))return false;
+    RearDrive rear(w);
+    int gateSteps=0,approaches=0,gatePads[2]={},slots=0;
+    if((line.pts.back()-line.pts.front()).len()>.01f)fail("open curb",line.pts.front());
+    float curbSpace=99;
+    float gateGrade=0,camber=0;
+    for(float x:{-4.47f,-3.86f,-3.34f})for(int dir:{-1,1}){
+        V p=rear.at(x,dir>0?-1.2f:5.2f);
+        for(int i=1;i<=128;++i){
+            V q=rear.at(x,(dir>0?-1.2f:5.2f)+dir*i*.05f);
+            if((w.step(p,q-p)-q).len()>.003f||!w.validSpawn(q))fail("rear walk",q);
+            p=q;
+            ++gateSteps;
+        }
+    }
+    for(int i=0;i<=250;++i){
+        float t=-7.86f+i*.05f;
+        V q=rear.at(t,rear.centre);
+        for(float d:{-.82f,0.f,.82f}){
+            V p=rear.at(t,rear.centre+d);
+            if(w.pixel(p).asphalt<128||!w.validSpawn(p)||!w.clear(p,.36f))fail("rear surface",p);
+            gateGrade=max(gateGrade,fabsf(w.ground(p+rear.axis.u*.05f)-w.ground(p))/.05f);
+        }
+        camber=max(camber,fabsf(w.ground(rear.at(t,rear.centre+.82f))-w.ground(rear.at(t,rear.centre-.82f)))/1.64f);
+        if(!w.clear(q,1.25f))fail("rear approach",q);
+        curbSpace=min(curbSpace,w.lineDistance(q,line)-.10f);
+        ++approaches;
+    }
+    for(int i=0;i<=30;++i){
+        V p=rear.at(rear.hinge-.24f,.56f+i*.098f);
+        if(w.clear(p,.02f))fail("missing rear boom",p);
+    }
+    for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-rear.axis.p).len()<72)
+        for(const auto& v:b.vert){
+            V p=v.p.flat();
+            if(v.color==Paint(0xe2b542,Tactile).code()&&rear.pad(p)){
+                if(w.pixel(p).asphalt>127||!w.clear(p,.20f))fail("rear warning",p);
+                ++gatePads[rear.offset(p)>rear.centre];
+            }
+            if(v.color==Paint(0x292829,Metal).code()&&(p-rear.at(-5.75f,-2)).len()<1){
+                if(w.pixel(p).asphalt<128||rear.offset(p)>-1.6f)fail("rear drain",p);
+                ++slots;
+            }
+        }
+    std::cout<<"Station rear walk "<<gateSteps<<" drive "<<approaches<<" grade "<<gateGrade
+             <<" cross "<<camber<<" curb "<<curbSpace<<" warning "<<gatePads[0]<<"/"<<gatePads[1]
+             <<" slots "<<slots<<"\n";
+    if(gateSteps!=768||approaches!=251||gateGrade>.09f||camber>.055f||curbSpace<1.55f||
+       gatePads[0]!=40||gatePads[1]!=40||slots!=40)
+        fail("rear gate",rear.axis.p);
     // Check actual clearances against the map centreline rather than
     // reconstructing the mitres used to paint the two unequal sides.
     int through=0,divider=0,lids=0,limits[2]={},oldLines=0,shoes=0;
