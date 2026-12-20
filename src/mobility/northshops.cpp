@@ -185,10 +185,13 @@ void leadersParking(World& w,const Lane& lane){
             w.block(a,b,.035f);
         };
         V a=p-u*.46f,b=p+u*.46f;
-        panel(a-v*.29f,a+v*.36f);
+        // End the side returns at the cabinet face. Extending the rail
+        // towards the tyre traps a pedestrian between two contact normals.
+        constexpr float front=.146f;
+        panel(a-v*front,a+v*.36f);
         panel(a+v*.36f,b+v*.36f);
-        panel(b+v*.36f,b-v*.29f);
-        w.pole({b-v*.29f,h},{b-v*.29f,h+1.12f},.024f,rail,6);
+        panel(b+v*.36f,b-v*front);
+        w.pole({b-v*front,h},{b-v*front,h+1.12f},.024f,rail,6);
     }
     // Rubber delineators on the shoulder. One west post has folded
     // flat, so only standing posts obstruct the pedestrian capsule.

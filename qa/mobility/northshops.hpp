@@ -203,6 +203,27 @@ inline bool inspectLeaders(const World& w,const Lane& lane,const Cut& c){
         if(!w.clear(at(s,.65f),.10f)&&!w.clear(at(s,1.01f),.09f))++meters;
     }
     for(float s:{50.04f,59.55f,60.81f,62.04f})if(!w.clear(at(s,-1.45f),.09f))++posts;
+    // A diagonal running turn can make contact with both the parked
+    // SUV and a rail end, even though the three straight walks pass.
+    int turns=0,invalid=0;
+    const float west=leadersBay-bayHalf,east=leadersBay+bayHalf;
+    auto turn=[&](V from,V target){
+        Player p;
+        p.p=from;
+        V ray=target-from;
+        p.yaw=atan2f(ray.x,ray.z);
+        for(int frame=0;frame<600;frame++){
+            p.yaw+=6.2831853f/600;
+            p.move(w,1.f/60.f,1,0,frame>=180&&frame<420);
+            if(!w.validSpawn(p.p))++invalid;
+            ++turns;
+        }
+    };
+    turn(at(west,1.84f),at(east,1.84f));
+    turn(at(east-2,2.72f),at(east,.65f));
+    turn(at(east,1.84f),at(west,1.84f));
+    turn(at(west+2,2.72f),at(west,.65f));
+    if(invalid)++errors;
     // Project the ends of every actual guide tile onto the street axis.
     // Sort the intervals since neighbouring tiles may be in different batches.
     std::vector<std::pair<float,float>> runs;
@@ -228,7 +249,7 @@ inline bool inspectLeaders(const World& w,const Lane& lane,const Cut& c){
     if(gap>.003f||cover<.04f||cover>.15f||peak>.055f||spare<.04f||vehicles!=1||meters!=2||posts!=4)++errors;
     std::cout<<"Leaders walk "<<walk<<" grade "<<peak<<" spare "<<spare<<" guide "<<runs.size()
              <<" joint "<<gap<<" lid "<<cover<<" meters "<<meters<<" posts "<<posts
-             <<" parked "<<vehicles<<" errors "<<errors<<"\n";
+             <<" parked "<<vehicles<<" turning "<<turns<<" invalid "<<invalid<<" errors "<<errors<<"\n";
     return !errors;
 }
 
