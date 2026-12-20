@@ -271,6 +271,24 @@ inline vector<ShopStop> cityApronRoute(const World& w){
         {1039,p(end-1,2.58f),p(m,1.5f)}
     };
 }
+inline vector<ShopStop> southBaysRoute(const World& w){
+    if(!w.localBuildings)return {};
+    northshops::Lane lane(w);
+    auto p=[&](float s,float d){return lane.kerb(s,-1,d);};
+    float a=northshops::southPay,b=northshops::southPayEnd;
+    float west=northshops::southRow,end=northshops::southEnd;
+    return {
+        {1041,p(west-2,2.08f),p(west,1.52f)},
+        {1042,p(west+1,1.72f),p(a,2.06f)},
+        {1043,p(a-2,2.72f),p(a,.65f)},
+        {1044,p(a,1.83f),p(a+.46f,-.23f)},
+        {1045,p(a+2,2.72f),p(a,.65f)},
+        {1046,p((a+b)*.5f,2.06f),p(b,1.8f)},
+        {1047,p(b-2,2.72f),p(b,.65f)},
+        {1048,p(b+2,2.72f),p(b,.65f)},
+        {1049,p(end-1,2.58f),p(b,1.5f)}
+    };
+}
 inline vector<ShopStop> northReturnRoute(const World& w){
     if(!w.localBuildings)return {};
     northshops::Lane lane(w);
