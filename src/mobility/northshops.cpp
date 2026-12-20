@@ -401,8 +401,12 @@ void paint(World& w){
                 // The two inlets fall in the gaps of the same dashed
                 // yellow line. Do not run a dash under either frame.
                 if(side>0&&s>=32&&s<50){
-                    if(int(s*2)%4==0)
-                        w.marking(lane.kerb(s+.75f,side,-.31f),lane.kerb(s+1.75f,side,-.31f),.111f,district::amber);
+                    if(int(s*2)%4==0){
+                        // The dashes run along the asphalt beyond the
+                        // poured gutter between the two drain frames.
+                        float d=s<48?-.527f:-.31f;
+                        w.marking(lane.kerb(s+.75f,side,d),lane.kerb(s+1.75f,side,d),.111f,district::amber);
+                    }
                     continue;
                 }
                 bool breaks=drive||(side>0?(s>43&&s<64)||(s>117&&s<131):s>107&&s<140);
