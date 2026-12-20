@@ -103,6 +103,26 @@ inline vector<ShopStop> fireWestRoute(const World& w){
         {889,p(13.4f,47),p(12.8f,31)}
     };
 }
+inline vector<ShopStop> fireRearRoute(const World& w){
+    if(!w.localBuildings)return {};
+    // Use the wall as a common reference for both the previous surface
+    // and the new kerb. The mapped service-road axis ends inside 86.
+    const auto& station=w.find(86).pts;
+    if(station.size()!=9)return {};
+    auto wall=district::line(station[3],station[2]);
+    auto p=[&](float t,float d){return wall.at(t,d);};
+    return {
+        {891,p(-4.02f,-4.7f),p(-3.8f,7.2f)},
+        {892,p(-6.7f,-2.8f),p(4,2)},
+        {893,p(-7.2f,2.01f),p(7,2)},
+        {894,p(-3.86f,6.3f),p(-4,-9)},
+        {895,p(-3.86f,2),p(6.2f,1.7f)},
+        {896,p(1.7f,2.15f),p(6.4f,.8f)},
+        {897,p(5.27f,2.31f),p(-8,1.55f)},
+        {898,p(-3.6f,9.7f),p(-4.5f,3.1f)},
+        {899,p(-6.4f,7.5f),p(-1,3.9f)}
+    };
+}
 inline vector<ShopStop> shopRoute(const World& w,bool driveways=false){
     vector<ShopStop> result;
     if(!w.localBuildings)return result;
