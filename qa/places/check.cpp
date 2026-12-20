@@ -3,6 +3,7 @@
 #include "../../src/places/portals.hpp"
 #include "../../src/places/suseong.hpp"
 #include "../../src/places/passages.hpp"
+#include "../../src/places/plaza_fittings.hpp"
 #include "../../src/places/streetwall.hpp"
 #include "../../src/places/south.hpp"
 #include "../../src/places/trim.hpp"
@@ -1455,6 +1456,59 @@ void passageFittingsCheck(){
             check(ribs==48*4,"folded metal above timber shop");
         }
     }
+}
+
+void plazaHardwareCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    const auto& ip=world.find(116);
+    const V corner=ip.pts[4],axis=(ip.pts[0]-corner).unit(),towards=-axis.left();
+    fittingEnvelope("116 pipes",850,[&](World& m){
+        iPlazaPipes(m,corner,axis,world.ground(corner));
+    },[&](P vertex){
+        V r=vertex.flat()-corner;
+        float x=dot(r,axis);
+        return dot(r,towards)<.366f&&x>-.04f&&x<3.55f&&
+               (x<1.f||vertex.y>world.ground(vertex.flat())+2.54f);
+    });
+
+    for(int id:{108,116}){
+        bool rose=id==116;
+        const auto& f=world.find(id);
+        int i=rose?3:2;
+        V start=f.pts[i],d=f.pts[i+1]-start,u=d.unit(),v=-u.left();
+        auto row=apronRow(world,f,u,d.len());
+        V p=start+u*row.centre,face=p+v*.245f;
+        fittingEnvelope(rose?"116 outlet":"108 wire",230,[&](World& m){
+            plazaJambHardware(m,face,u,world.ground(p),row.half,rose);
+        },[&](P vertex){
+            V delta=vertex.flat()-face;
+            float x=dot(delta,u)*(rose?1.f:-1.f);
+            return x>row.half+.19f&&x<(rose?d.len()-row.centre:row.centre)&&dot(delta,v)<.20f;
+        });
+        if(rose)continue;
+        float mid=(row.edge(1,d.len())+row.edge(2,d.len()))*.5f;
+        V q=start+u*mid,cabinet=q+u*.967f+v*.42f;
+        fittingEnvelope("108 cabinet",120,[&](World& m){
+            fishCabinet(m,cabinet,u,world.ground(q)+.036f);
+        },[&](P vertex){
+            V r=vertex.flat()-cabinet;
+            return fabsf(dot(r,v))<.24f&&fabsf(dot(r,u))<.73f&&dot(vertex.flat()-q,u)>.231f;
+        });
+    }
+
+    // Follow the gap at three offsets, including the side-door station.
+    int errors=0;
+    for(float offset:{.77f,1.20f,1.65f}){
+        V base=corner+towards*offset-axis*.45f,prev=base;
+        for(int i=1;i<=124;i++){
+            V next=base+axis*((62-abs(i-62))*.08f);
+            if(!world.validSpawn(next)||(world.step(prev,next-prev)-next).len()>.003f)++errors;
+            prev=next;
+        }
+    }
+    std::cout<<"Fittings 116/108 gap blocked "<<errors<<"/372\n";
+    check(!errors,"plaza service gap or side door approach");
 }
 
 void suseongCheck(){
@@ -2973,6 +3027,7 @@ int main(int argc,char** argv){
     suseongCheck();
     suseongFittingsCheck();
     passageFittingsCheck();
+    plazaHardwareCheck();
     plazaPairCheck();
     northPairCheck();
     passageCheck();

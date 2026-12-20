@@ -3,6 +3,7 @@
 #include "storefront.hpp"
 #include "north_pair.hpp"
 #include "passages.hpp"
+#include "plaza_fittings.hpp"
 
 namespace village::places {
 // The two independent aprons face the same street. The intervening
@@ -100,7 +101,15 @@ inline void plazaReveal(World& w,ApronRow row,V a,V u,float span,float bottom,fl
             w.face(band+v*.013f+u*((hi-lo)*(.2f*i-.5f)),u,.011f,head,cap-head,{0x999191,Plain});
         northLintel(w,p,u,y,head,row.id==93,row.half);
     }
-    else plazaDirectory(w,p,u,head,rose);
+    else{
+        plazaDirectory(w,p,u,head,rose);
+        plazaJambHardware(w,face,u,y,row.half,rose);
+        if(rose){
+            const V corner=a+u*span;
+            const V along=(w.find(row.id).pts.front()-corner).unit();
+            iPlazaPipes(w,corner,along,w.ground(corner));
+        }
+    }
 }
 
 // Only the attached trim. The right-hand shop does not extend onto
@@ -126,9 +135,8 @@ inline void plazaShop(World& w,V q,V u,float width,float y,bool fish,bool porrid
         mounted(w,cabinet,u,1.43f,.40f,y-.02f,.67f,{0xd7d6cf,Panels});
         mounted(w,cabinet,u,1.39f,.38f,y+.65f,.36f,{0x23607c,Glass});
         for(float h:{.63f,1.01f})mounted(w,cabinet,u,1.44f,.414f,y+h,.043f,rail);
+        fishCabinet(w,cabinet,u,y);
         w.select(q,1);
-        for(int i=-1;i<=1;++i)
-            w.face(cabinet+u*(i*.68f)+v*.207f,u,.024f,y+.67f,.346f,rail);
     }
     for(float side:{-1.f,1.f}){
         V a=back+d*side,b=lip+d*side;
