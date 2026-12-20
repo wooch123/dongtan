@@ -103,6 +103,24 @@ inline vector<ShopStop> fireWestRoute(const World& w){
         {889,p(13.4f,47),p(12.8f,31)}
     };
 }
+inline vector<ShopStop> bankTurnRoute(const World& w){
+    if(!w.localBuildings)return {};
+    northshops::Lane lane(w);
+    auto p=[&](float s,float z){return lane.kerb(s,-1,z);};
+    // On the approaches, at both ends of the diagonal and across
+    // the zebra. Use the southern kerb as the datum for all nine.
+    return {
+        {941,p(11.28f,11),p(11.37f,5.85f)},
+        {942,p(11.38f,6.1f),p(15.65f,2.83f)},
+        {943,p(13.75f,2.83f),p(11.4f,9)},
+        {944,p(15.65f,2.83f),p(15.65f,-6.5f)},
+        {945,p(15.65f,-3.31f),p(15.65f,2.83f)},
+        {946,p(19.11f,-3.25f),p(13.24f,2.43f)},
+        {947,p(18.69f,2.1f),p(11.82f,2.82f)},
+        {948,p(15.65f,1.23f),p(14.34f,7.45f)},
+        {949,p(11.42f,4.2f),p(11.39f,13.75f)}
+    };
+}
 inline vector<ShopStop> bankWalkRoute(const World& w){
     if(!w.localBuildings)return {};
     const auto& bank=w.find(93).pts;
