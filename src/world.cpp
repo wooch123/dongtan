@@ -68,7 +68,10 @@ V World::step(V p,V delta)const {
         for(int i:grid[bin(q.z)*bins+bin(q.x)]){
             auto b=barriers[i];V v=q-nearest(q,b.a,b.b);
             float l=v.len(),limit=.29f+b.r;
-            if(l<limit){q=q+v*((limit-l)/max(l,.0001f));hit=true;}
+            // At the far edge of the map, rounding a contact back to
+            // world space can leave it just inside the next spawn test.
+            // Keep a tenth of a millimetre on the walkable side.
+            if(l<limit){q=q+v*((limit+.0001f-l)/max(l,.0001f));hit=true;}
         }
         for(int id:nearCars){
             const auto& c=fleet[id];
@@ -80,7 +83,7 @@ V World::step(V p,V delta)const {
             float distance=edge.len();
             if(distance<.30f&&distance>.0001f){q=q+edge*((.30f-distance)/distance);hit=true;}
         }
-        if(q.len()>radius)q=q.unit()*radius;
+        if(q.len()>radius)q=q.unit()*(radius-.0001f);
         if(!hit)break;
     }
 
