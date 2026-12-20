@@ -11,6 +11,7 @@
 #include "gate-walk.hpp"
 #include "garage.hpp"
 #include "frontage.hpp"
+#include "north_square.hpp"
 #include <iostream>
 
 using namespace village;
@@ -181,6 +182,7 @@ int main(int argc,char** argv){
         ok&=mobility::parkingQA::visitorTrials(w,5,60);
     }
     ok&=mobility::frontage::inspect(w,false);
+    ok&=mobility::checkNorthSquare(w);
     ok&=gate.report();
     ok&=mobility::parkingQA::testArms(w);
     ok&=mobility::parkingQA::sweep(w,true);

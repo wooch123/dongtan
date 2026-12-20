@@ -23,7 +23,7 @@ struct Walk {
         for(int j=cz-reach;j<=cz+reach;j+=2)for(int i=cx-reach;i<=cx+reach;i+=2){
             V p{float(i),float(j)};
             float x=dot(p-corner,u),z=dot(p-corner,v);
-            float weight=fade((x+span+10)/9)*fade((20-x)/11)*fade((z+26)/20)*fade((23-z)/16);
+            float weight=fade((x+span+10)/9)*fade((17-x)/10)*fade((z+26)/17)*fade((20-z)/13);
             if(weight<=0||w.pixel(p).asphalt)continue;
             float target=h+slope*x-.021f*z;
             float& height=sample(i,j);
