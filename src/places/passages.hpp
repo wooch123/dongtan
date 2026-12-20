@@ -1,5 +1,6 @@
 #pragma once
 #include "jiseong.hpp"
+#include "passage_fittings.hpp"
 
 namespace village::places {
 // Looking south from the street. The numeric panels are transcribed
@@ -44,6 +45,7 @@ inline void passageTrim(World& w,V face,V u,V run,float y,float head,float cap,c
         for(float s:{-1.f,1.f})
             w.face(blade+u*(s*.128f)+v*.132f,u,.112f,y+1.55f,1.26f,s>0?gold:Paint(0x426781,Steel));
     }
+    passageWiring(w,face,u,y,row.half,high);
     // Alternating edge paint stays on the INSIDE of the returns. Never
     // place a kerb across the apron, duplicate its grille, or infer a ramp.
     for(float side:{-1.f,1.f}){
@@ -64,8 +66,10 @@ inline void passageShop(World& w,V q,V u,float bay,float y,bool high){
     // the yellow canopy and the adjacent timber frontage anonymous.
     const V sill=mid+v*.332f,lip=sill+v*(high?.83f:.545f),d=u*(bay*.5f-.185f);
     const Paint fabric(high?0xe9bd33u:0xb69a88u,Sunshade);
-    w.quad({sill-d,y+3.128f},{lip-d,y+2.835f},{lip+d,y+2.835f},{sill+d,y+3.128f},fabric);
-    w.face(lip,u,d.len()*2,y+2.713f,.122f,fabric);
+    if(high){
+        w.quad({sill-d,y+3.128f},{lip-d,y+2.835f},{lip+d,y+2.835f},{sill+d,y+3.128f},fabric);
+        w.face(lip,u,d.len()*2,y+2.713f,.122f,fabric);
+    }else foldedAwning(w,mid,u,d.len(),y);
     for(float side:{-1.f,1.f}){
         w.tri({sill+d*side,y+3.128f},{sill+d*side,y+2.835f},{lip+d*side,y+2.835f},fabric);
         mounted(w,mid+d*side+v*.219f,u,.112f,.13f,y-.22f,3.34f,trim);
@@ -76,8 +80,6 @@ inline void passageShop(World& w,V q,V u,float bay,float y,bool high){
         const V sign=sill+v*.111f;
         mounted(w,sign,u,1.16f,.183f,y+3.17f,.543f,{0x2c2626,Steel});
         jisCrop(w,sign+v*.114f,u,y+3.218f,1.08f,.442f,GreenBar,72,80);
-        for(float s:{-1.f,1.f})for(float h:{.74f,1.54f,2.22f})
-            w.face(mid+v*.203f+u*(s*.99f),u,.69f,y+h,.045f,trim);
     }
 }
 }

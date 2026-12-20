@@ -74,7 +74,12 @@ inline void plazaReveal(World& w,ApronRow row,V a,V u,float span,float bottom,fl
         float width=(side>0?hi:-lo)-row.half;
         V jamb=face+end*side,mid=jamb+u*(side*width*.5f);
         w.face(mid,u,width,bottom,head-bottom,stone);
-        for(int i=0;i<4;i++){
+        const bool plant=row.id==80&&side<0;
+        if(plant){
+            passageSide(w,jamb,run,y,head,bottom);
+            w.select(p);
+        }
+        for(int i=0;i<(plant?2:4);i++){
             constexpr uint32_t tones[]={0x9c9284,0x6d655a,0x423e3b,0x242328};
             w.face(jamb+run*((i+.5f)*.25f),-run.unit()*side,run.len()*.25f,bottom,head-bottom,{tones[i],Panels});
         }

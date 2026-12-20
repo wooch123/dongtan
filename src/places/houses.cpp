@@ -862,6 +862,7 @@ static void glaze(World& w,const Feature& f){
         if((apron==80&&index==1)||(apron==78&&index==2)){
             places::storefront(w,front,q,u,floor,-1,params,apron==80?0x353c3d:0x553725,false,0,false,false);
             places::passageShop(w,q,u,bay,floor,apron==80);
+            if(apron==78)places::timberFascia(w,q,u,floor,front);
             return;
         }
         if(apron==93&&index==1){
