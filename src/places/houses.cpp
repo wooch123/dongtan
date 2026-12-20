@@ -452,7 +452,7 @@ void World::house(const Feature& f){
             if(l>0)face(a+u*(l*.5f),u,l,bottom-1.3f,cap-bottom+1.3f,stone);
             if(r<width)face(a+u*((width+r)*.5f),u,width-r,bottom-1.3f,cap-bottom+1.3f,stone);
             if(row.id==92)places::suseongReveal(*this,row,a,u,width,bottom-1.3f,cap);
-            else if(row.id==116||row.id==108||row.id==93||row.id==85)
+            else if(row.id==116||row.id==108||row.id==93||row.id==85||row.id==80||row.id==78)
                 places::plazaReveal(*this,row,a,u,width,bottom-1.3f,cap);
             else places::jiseongReveal(*this,row,a,u,width,bottom-1.3f,cap);
         }else if(opening.bay>=0){
@@ -608,6 +608,13 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
                 [&](const auto& t){return t.art==label&&t.signOnly;});
             unsigned variant=uint32_t(id)*713u+j*127u+uint32_t(k)*31u;
             auto front=places::layout(cell,market?3:label,display,variant);
+            // Preserve the outer shop's original leaf when subdividing the row.
+            if((row.id==80&&j==3)||(row.id==78&&j==0)){
+                const int oldIndex=j?2:0;
+                const float oldBay=width/(j?3:2);
+                auto old=places::layout(oldBay,label,display,variant-(j?127u:0u));
+                front.centre=(oldIndex+.5f)*oldBay+old.centre-start-cell*.5f;
+            }
             if(row.id==85&&j==3){
                 // The pier moved, the neighbouring pedestrian leaf did not.
                 auto old=places::layout(bay,label,display,variant);
@@ -626,14 +633,14 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
             }
             if(label==54)front.centre=0;
             if(lobby)front=lobbyLayout(cell);
-            if(lobby&&(row.id==79||row.id==77||row.id==108)){
+            if(lobby&&(row.id==79||row.id==77||row.id==108||row.id==80)){
                 // The directory pier moves to the right. Retain the hospital
                 // leaf at its previous centre in the eastern half of the wall.
                 front.left-=1.52f;
                 front.right-=1.52f;
                 front.centre=row.id==79?width*.75f+lobbyLayout(width*.5f).centre-start-cell*.5f:
                                         (front.left+front.right)*.5f;
-                if(row.id==108)front.centre=width*.5f+lobbyLayout(width/3).centre-start-cell*.5f;
+                if(row.id==108||row.id==80)front.centre=width*.5f+lobbyLayout(width/3).centre-start-cell*.5f;
             }
             float inset=lobby&&highvillEntry(f,n)?places::highvillDepth:0.f;
             if(row.id==93&&j==1)inset=-places::EinsteinGlass::offset;
@@ -775,6 +782,11 @@ static void glaze(World& w,const Feature& f){
             places::storefront(w,front,q,u,floor,label,params,0x4a714c,false,0,false,false);
             return;
         }
+        if((apron==80&&index==1)||(apron==78&&index==2)){
+            places::storefront(w,front,q,u,floor,-1,params,apron==80?0x353c3d:0x553725,false,0,false,false);
+            places::passageShop(w,q,u,bay,floor,apron==80);
+            return;
+        }
         if(apron==93&&index==1){
             V sill=q+u*front.centre+v*(places::EinsteinGlass::offset+places::leafOffset);
             places::einsteinEntry(w,q,u,bay,w.ground(sill)+.045f,front,params);
@@ -876,7 +888,7 @@ static void glaze(World& w,const Feature& f){
         places::storefront(w,front,glazing,u,floor,label,params,trim,false,0,awning,recessed);
         if(lobby){
             places::lobby(w,q,u,floor,front,*b,south&&f.name=="107-2"&&front.width,
-                          apron==77||apron==79||apron==108);
+                          apron==77||apron==79||apron==108||apron==80);
             if(south)places::streetLobby(w,f,q,u,floor,front);
         }
         else if(study)places::arcade(w,front,q,u,floor,label,variant,b->form==places::Form::Mixed);

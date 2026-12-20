@@ -14,12 +14,16 @@ struct ApronRow {
     float soffit(const World& w,V a,V u,float base)const{
         return max(base,w.ground(a+u*centre)+3.24f);
     }
-    int garage()const{return (id==116||id==85)?4:id==72?2:0;}
-    int lobby()const{return (id==108||id==85)?2:(id==92||id==93)?-1:id==72?0:1;}
-    int count()const{return (id==116||id==85)?5:(id==108||id==93)?4:id==79?2:3;}
+    int garage()const{return (id==116||id==85)?4:id==78?3:id==72?2:0;}
+    int lobby()const{return (id==108||id==85||id==80)?2:(id==92||id==93)?-1:id==72?0:1;}
+    int count()const{return (id==116||id==85)?5:(id==108||id==93||id==80||id==78)?4:id==79?2:3;}
     float edge(int i,float span)const{
         if(!i)return 0;
         if(i==count())return span;
+        // East to west. An intervening shop separates each passage from
+        // its own lobby. These edges must not move the adjoining doors.
+        if(id==80)return i==1?centre+half+.56f:i==2?8.95f:13.83f;
+        if(id==78)return i==1?7.72f:i==2?11.53f:centre-half-.60f;
         if(id==93)return i==1?centre+half+.36f:span*i/4;
         // Keep the Lohas pier clear of the west end of the awning.
         if(id==85)return span*i/5-(i==4?.13f:0.f);
@@ -51,6 +55,10 @@ inline ApronRow jiseong(const World& w,const Feature& f,V u,float span){
 // No public substitute building inherits a real parking sign.
 inline ApronRow apronRow(const World& w,const Feature& f,V u,float span){
     if(w.localBuildings&&f.type=='B'&&u.x<-.90f&&u.z>.35f&&record(f)){
+        if(f.id==80&&f.name=="91-5"&&span>19.50f&&span<19.60f)
+            return {80,.15f*span,2.13f};
+        if(f.id==78&&f.name=="91-6"&&span>19.40f&&span<19.48f)
+            return {78,.873f*span,1.59f};
         if(f.id==93&&f.name=="91-1"&&span>30.6f&&span<31.f)
             return {93,.139f*span,2.05f};
         if(f.id==85&&f.name=="91-2"&&span>33.1f&&span<33.4f)

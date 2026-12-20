@@ -202,7 +202,7 @@ void jiseongStreetCheck(){
             margin=min(margin,(nearest(q,b.a,b.b)-q).len()-b.r-1.04f);
     }
     std::cout<<"Jiseong aligned "<<aligned<<" walk "<<blocked<<"/"<<samples<<" hotel margin "<<margin<<'\n';
-    check(aligned==3&&margin>=.1245f,"parking alignment or Hotel J clearance");
+    check(aligned==3&&margin>=.1248f,"parking alignment or Hotel J clearance");
     check(samples==5058&&!blocked,"apron walk changed");
 }
 #endif
@@ -281,7 +281,8 @@ void plazaPairCheck(){
         namespace ns=mobility::northshops;
         ns::Lane lane(world);
         float left=0,right=0;
-        int matched=0,northMatched=0;
+        int matched=0,northMatched=0,stepMatched=0;
+        float highEnd=0,lowStart=0;
         for(auto c:lane.cuts){
             auto at=[&](float x,float d){return lane.kerb(c.s+x,c.side,d);};
             if(c.id==103){
@@ -297,9 +298,10 @@ void plazaPairCheck(){
                 ++matched;
             }
             const bool north=c.id==93||c.id==85;
-            if(!north&&c.id!=116&&c.id!=108)continue;
+            const bool stepped=c.id==80||c.id==78;
+            if(!north&&!stepped&&c.id!=116&&c.id!=108)continue;
             const auto& f=world.find(c.id);
-            const int i=north?0:c.id==116?3:2;
+            const int i=stepped?(c.id==80?4:1):north?0:c.id==116?3:2;
             V a=f.pts[i],b=f.pts[i+1],u=(b-a).unit();
             auto row=apronRow(world,f,u,(b-a).len());
             V centre=a+u*row.centre;
@@ -330,6 +332,27 @@ void plazaPairCheck(){
             check(grates==1&&ns::lip(lane,at(0,0))<.01f,"plaza drain or lowered kerb");
             for(float d=0;d<c.depth-1.14f;d+=.08f)
                 check(world.clear(at(0,d),1.03f),"plaza vehicle line");
+            if(stepped){
+                ++stepMatched;
+                const bool high=c.id==80;
+                if(high)highEnd=c.s+c.half;
+                else lowStart=c.s-c.half;
+                check(c.side<0&&fabsf(c.half*2-(high?5.02f:3.85f))<.001f&&
+                      fabsf(c.depth-(high?11.22f:4.37f))<.025f,"north apron boundary");
+                const auto paving=Paint(high?0x986e65u:0xa39c91u,BrickGrey).code();
+                int brick=0;
+                for(auto& [key,batch]:world.batches)for(auto& x:batch.vert){
+                    if(x.color!=paving)continue;
+                    V q=x.p.flat(),d=q-at(0,0);
+                    float t=dot(d,axis);
+                    if(t<.3f||t>c.depth||fabsf(dot(d,axis.left()))>c.half-.2f)continue;
+                    if(fabsf(x.p.y-world.ground(q)-.029f)<.002f)++brick;
+                }
+                check(brick>100,"brick surface missing or at wrong height");
+                std::cout<<"Passage "<<c.id<<" apron "<<2*c.half<<" depth "<<c.depth
+                         <<" rise "<<world.ground(centre)-world.ground(at(0,0))<<'\n';
+                continue;
+            }
             if(north){++northMatched;continue;}
             if(c.id==116)left=c.s+c.half;
             else{
@@ -342,6 +365,8 @@ void plazaPairCheck(){
             ++matched;
         }
         check(northMatched==2,"missing north pair returns");
+        check(stepMatched==2&&fabsf(lowStart-highEnd-2.004f)<.02f&&
+              ns::lip(lane,lane.kerb((lowStart+highEnd)*.5f,-1))>.09f,"passage kerbs joined");
         check(matched==3&&right-left>3.4f&&ns::lip(lane,lane.kerb((left+right)*.5f,1))>.12f,
               "plaza divider between the two kerb cuts");
         float cross=ns::crossings[0].station;
@@ -362,6 +387,73 @@ void plazaPairCheck(){
 }
 // On the north-facing walls, positive station along the wall is west
 // (right when seen from the street). Detect leaves in the finished mesh.
+// The two north aprons end at different setbacks. Test the built shop
+// panes and leaves, not just the intended opening in the layout table.
+void passageCheck(){
+    using namespace places;
+    int count=0,samples=0,blocked=0;
+    for(const auto& f:world.data)if(f.type=='B'&&(f.id==78||f.id==80)){
+        const bool high=f.id==80;
+        for(size_t i=0;i<f.pts.size();++i){
+            V a=f.pts[i],d=f.pts[(i+1)%f.pts.size()]-a;
+            V u=d.unit(),v=-u.left();
+            auto row=apronRow(world,f,u,d.len());
+            if(row.id!=f.id)continue;
+            ++count;
+            const V p=a+u*row.centre,out=(v-u*(high?.0512f:.0594f)).unit();
+            check(i==(high?4:1)&&v.z>.9f&&!mouth(world,f,u,d.len()).width&&
+                  fabsf(row.half-(high?2.13f:1.59f))<.001f&&!world.clear(p,.08f),"passage edge or routing");
+            float spare=99;
+            for(const auto& wall:world.barriers){
+                V q=nearest(p,wall.a,wall.b)-p;
+                if(fabsf(dot(q,v))>1.f||fabsf(wall.r-.065f)<.001f)continue;
+                spare=min(spare,fabsf(dot(q,u))-wall.r-row.half);
+            }
+            check(spare>.29f,"glass or post intrudes on passage");
+            const float eye=world.ground(p)+1.55f;
+            for(float side:{-1.f,1.f}){
+                V edge=p+u*(row.half*side);
+                check(clearView({edge-u*(side*.106f)-out*3.f,out,.16f,4.f,-1},eye)&&
+                     !clearView({edge+u*(side*.11f)-v*.32f,v,.16f,1.f,-1},eye),"discontinuous passage wall");
+            }
+            float head=world.ground(p)+(high?3.46f:2.52f);
+            check(clearView({p-out*3.1f,out,2*row.half,4.45f,-1},head-.13f)&&
+                 !clearView({p-v*.31f,v,1.f,1.25f,-1},head+.12f)&&
+                 !clearView({p-out*3.62f,out,1.6f,4.24f,-1},eye),"passage height or back stop");
+            int panes=0,leaves=0,found=0;
+            for(auto& [key,m]:world.batches)for(size_t j=0;j+3<m.vert.size();++j){
+                auto& l=m.vert[j];auto& r=m.vert[j+1];
+                if((l.color>>24)!=Shop||l.color!=r.color||l.uv.z||r.uv.z||l.uv.x>=r.uv.x)continue;
+                V mid=(l.p.flat()+r.p.flat())*.5f,w=r.p.flat()-l.p.flat();
+                float x=dot(mid-p,u);
+                if(fabsf(dot(mid-p,v))>.52f||dot(w.unit(),u)<.999f)continue;
+                if(fabsf(x)<row.half+w.len()*.5f)++panes;
+                if(l.uv.x<=.001f||r.uv.x>=.999f||x+row.centre<0||x+row.centre>d.len())continue;
+                ++leaves;
+                float dist=high?x:-x;
+                if(fabsf(dist-(high?4.354f:3.814f))<.03f&&fabsf(w.len()-1.12f)<.01f)found|=1;
+                if(fabsf(dist-(high?7.687f:6.497f))<.03f&&fabsf(w.len()-(high?2.32f:1.40f))<.01f)found|=2;
+                if(fabsf(dist-(high?14.337f:10.651f))<.03f&&fabsf(w.len()-1.91f)<.01f)found|=4;
+                // Follow three tracks from each leaf to the pavement and back.
+                for(float off:{-.28f,0.f,.28f}){
+                    V start=mid+u*off+v*.56f,prev=start;
+                    int n=high?110:30;
+                    for(int k=1;k<=2*n;k++){
+                        V q=start+v*(.08f*(n-abs(k-n)));
+                        if(!world.validSpawn(q)||(world.step(prev,q-prev)-q).len()>.003f)++blocked;
+                        prev=q;++samples;
+                    }
+                }
+            }
+            std::cout<<f.id<<" passage panes "<<panes<<" edge margin "<<spare<<" doors "<<leaves
+                     <<" order "<<found<<" blocked "<<blocked<<'\n';
+            check(!panes&&leaves==3&&found==7,"passage door or storefront order");
+        }
+    }
+    check(count==(world.localBuildings?2:0)&&!blocked,"passage isolation or return walk");
+    if(count)std::cout<<"Passage walk failures "<<blocked<<"/"<<samples<<'\n';
+}
+
 void northPairCheck(){
     using namespace places;
     int count=0,samples=0,errors=0;
@@ -1678,7 +1770,9 @@ void surveyedBuildings(){
         int crop=(x-cell.x-35)%32;
         bool validX=stacked?(x>=cell.x+35&&x<=cell.x+189&&(crop==0||crop==26)):
                    label==places::BestParking?(x==cell.x+101||x==cell.x+123):
-                   label>=places::No14&&label<=places::No20?(x==cell.x+96||x==cell.x+128):
+                   label==places::GreenBar?(x==cell.x+72||x==cell.x+152):
+                   ((label>=places::No14&&label<=places::No20)||(label>=places::CielP&&label<=places::GreenThree))?
+                   (x==cell.x+96||x==cell.x+128):
                    (x==cell.x+4||x==cell.x+places::labelWidth-4);
         check(label>=0&&label<int(data.labels.size())&&cell.tile==int(tile)&&validX&&
               (y-cell.y==2||y-cell.y==places::labelHeight-2),"directory crop or full-tile alias");
@@ -1783,7 +1877,7 @@ void surveyedBuildings(){
         check(p.size()==(world.localBuildings?4:0),"missing/duplicate lane caption");
         if(p.size()!=4)continue;
         V v=-(p[1]-p[0]).flat().unit().left();
-            float facing=(label>=places::EinsteinTitle&&label<=places::LohasFood)?v.z:
+            float facing=(label>=places::EinsteinTitle&&label<=places::GreenBar)?v.z:
                          label==places::SpesName||label==places::TownP?v.x:
                      (label>=places::HyperIn&&label<=places::CityP)?-v.x:
                      label<=places::BlueParking||label==places::StarP||label==places::StayP?-v.x:
@@ -1805,6 +1899,29 @@ void surveyedBuildings(){
             }
             check(title[0].y>directions[2].y&&directions[0].y>world.ground(centre)+3.1f,
                   "Suseong sign order or head clearance");
+        }
+        for(int label=CielP;label<=GreenThree;++label){
+            const auto& panel=directoryPanels[label];
+            if(panel.size()!=4)continue;
+            const bool high=label==CielP;
+            const auto& f=world.find(high?80:78);
+            int k=high?4:1;
+            V a=f.pts[k],d=f.pts[k+1]-a,u=d.unit();
+            V q=a+d*(high?.15f:.873f);
+            float x=dot(panel[0].flat()-q,u);
+            check(dot((panel[1]-panel[0]).flat().unit(),u)>.9999f&&
+                  fabsf(dot(panel[0].flat()-q,-u.left())-(high?.463f:.508f))<.005f&&
+                  fabsf(x-(high?-2.605f:label==GreenThree?1.726f:.973f))<.01f,
+                  "parking or floor mark on wrong jamb");
+        }
+        auto& bar=directoryPanels[GreenBar];
+        auto& upper=directoryPanels[GreenFive];
+        auto& lower=directoryPanels[GreenFour];
+        auto& side=directoryPanels[GreenThree];
+        if(bar.size()==4&&upper.size()==4&&lower.size()==4&&side.size()==4){
+            V u=(upper[1]-upper[0]).flat().unit();
+            check(dot(upper[0].flat()-bar[1].flat(),u)>3.f&&upper[0].y>lower[2].y&&
+                  dot(side[0].flat()-lower[1].flat(),u)>.12f,"Green passage shop and floor signs");
         }
         auto& beef=directoryPanels[TaraeBeef];
         auto& notice=directoryPanels[TaraeWarning];
@@ -1862,6 +1979,7 @@ int main(int argc,char** argv){
     suseongCheck();
     plazaPairCheck();
     northPairCheck();
+    passageCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
     if(world.localBuildings)jiseongStreetCheck();
 #endif

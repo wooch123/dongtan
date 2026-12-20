@@ -102,6 +102,13 @@ void Canvas::signs(){
             const bool parking=i==places::IPlazaPark,food=i==places::Bonjuk;
             rect(x+7,y+2,210,26,parking?0xe5c039:food?0x254d2e:0x203d54);
             text(title,x+112,y+1,food?21:size,parking?0x231f1b:0xfff6ec,true,800);
+        }else if(i>=places::CielP&&i<=places::GreenThree){
+            rect(x+7,y+2,210,26,i==places::GreenFour?0xefd553:i==places::GreenThree?0xb3d8ec:0x21222b);
+            text(title,x+112,y+1,21,i==places::GreenFour?0xad3426:i==places::GreenFive?0xffe66a:
+                 i==places::GreenThree?0x1d304a:0xf5f1ef,true,800);
+        }else if(i==places::GreenBar){
+            rect(x+7,y+2,210,26,0xeae6db);
+            text(title,x+112,y+1,20,0x802526,true,800);
         }else if(i==places::EinsteinTitle){
             rect(x+7,y+2,210,26,0x262738);
             text(title,x+112,y+1,21,0xf3f0ec,true,800);
