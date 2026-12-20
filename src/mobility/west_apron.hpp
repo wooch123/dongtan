@@ -18,6 +18,8 @@ struct WestApron {
     }
     float lip(V p)const{
         float t=along(p),x=depth(p);
+        if(t>20.8f&&t<24.5f&&x>=-.08f&&x<5.5f)
+            return .009f+.113f*clamp((t-22.52f)/1.78f,0.f,1.f);
         if(t< -1||t>3.16f||x<-.12f||x>6.3f)return .122f;
         float a=atan2f(t+1,4-x);
         return .009f+.113f*clamp(max((.69f-a)/.46f,(x-5.05f)/1.15f),0.f,1.f);
@@ -25,41 +27,60 @@ struct WestApron {
     void fit(World& w,vector<V>& curb)const{
         auto first=std::find_if(curb.begin(),curb.end(),[&](V p){return (p-at(3.29f,.10f)).len()<.16f;});
         auto last=std::find_if(first,curb.end(),[&](V p){return (p-at(17.80f,6.75f)).len()<.16f;});
-        if(first==curb.end()||last==curb.end()||last-first!=16)return;
+        auto end=std::find_if(last,curb.end(),[&](V p){return (p-at(42.12f,.02f)).len()<.16f;});
+        if(first==curb.end()||last==curb.end()||last-first!=16||
+           end==curb.end()||end-last!=14)return;
         vector<V> points;
         for(int i=0;i<=16;++i)points.push_back(corner(i*pi/32,0));
         for(V v:{V{south,22.82f},V{3.18f,23.49f},V{3.65f,23.97f},V{4.33f,24.16f},
                  V{8.6f,24.16f},V{9.28f,23.97f},V{9.75f,23.49f},V{north,22.82f},
                  V{north,6.52f},V{10.09f,5.94f},V{10.51f,5.52f},V{11.09f,split},
-                 V{16.52f,split},V{17.15f,5.53f},V{17.62f,6.02f}})points.push_back(at(v.x,v.z));
-        auto pos=curb.erase(first,last);
+                 V{14.29f,split},V{14.67f,5.48f},V{14.93f,5.78f},V{14.93f,6.94f},
+                 V{20.99f,6.94f},V{20.99f,5.31f},V{21.46f,4.90f},V{21.88f,2.97f},
+                 V{22.31f,.94f},V{22.46f,.54f},V{22.74f,.24f},V{23.1f,.06f},
+                 V{23.53f,0},V{39.16f,0}})points.push_back(at(v.x,v.z));
+        auto pos=curb.erase(first,end);
         curb.insert(pos,points.begin(),points.end());
 
         // Drain the shared crossing toward the street. Behind it, keep
         // a shallow landing instead of climbing the hill at the map edge.
         float base=w.ground(at(5,0));
         auto ease=[](float a){a=clamp(a,0.f,1.f);return a*a*(3-2*a);};
-        gradeLand(w,at(4,13),57,[&](V p,float& h){
+        gradeLand(w,at(4,13),58,[&](V p,float& h){
             float t=along(p),x=depth(p);
-            float blend=ease((t+35)/17)*ease((45-t)/21)*ease((x+8)/7)*ease((49-x)/24);
+            float blend=ease((t+35)/17)*ease((55-t)/19)*ease((x+8)/7)*ease((49-x)/24);
             if(blend<=0)return;
             float rise=.017f*max(0.f,t-6)+.004f*max(0.f,2-t);
-            float target=base+rise+.014f*fabsf(x)-.025f*max(0.f,x-7.1f);
+            float target=base+rise+.014f*fabsf(x)-.025f*max(0.f,x-7.1f)*ease((21-t)/5);
+            // Grade the short covered threshold without pulling down the
+            // crossing, adjoining parking pads or the centre's entrance.
+            target-=.57f*ease((x-5.12f)/3.66f)*ease((13-x)/3.7f)*
+                    ease((t-13)/2.84f)*ease((20.7f-t)/2.38f);
             h+=blend*(target-h);
         });
 
-        // Keep the walk mask continuous past the corner and open the
-        // second mouth all the way to the shrub bed. Keep the side road
-        // and the end of the lot beyond the building unchanged.
+        // Replace the stub of the original side street with a forecourt.
+        // The cycle strip resumes on the diagonal return to the north.
         constexpr float scale=maskN/1280.f;
-        V mid=at(1,12);
-        int cx=int((mid.x+640)*scale),cz=int((mid.z+640)*scale),n=int(32*scale);
+        V mid=at(8,12);
+        int cx=int((mid.x+640)*scale),cz=int((mid.z+640)*scale),n=int(41*scale);
         if(cx<n||cz<n||cx+n>=maskN||cz+n>=maskN)return;
         for(int j=cz-n;j<=cz+n;++j)for(int i=cx-n;i<=cx+n;++i){
             V p{(i+.5f)/scale-640,(j+.5f)/scale-640};
             float t=along(p),x=depth(p);
-            if(t< -22.9f||t>22.28f||x<-.38f||x>25)continue;
-            if((t< -1.1f&&x>8.7f)||(t>16.52f&&x>split)||(t>14.34f&&x>7.34f))continue;
+            if(t< -22.9f||t>40.5f||x<-.38f||x>25)continue;
+            if(t>=14.9f&&x>=0){
+                if(x>10.58f)continue;
+                auto& m=w.mask[j*maskN+i];
+                float lane=22.51f-x*.215f-t;
+                bool bay=t>=21.f&&t<33.49f&&x>=5.17f;
+                float road=max(lane,-x);
+                if(bay)road=max(road,x-5.17f);
+                m.asphalt=uint8_t(255*clamp(.5f+scale*road,0.f,1.f));
+                m.path=!bay&&lane<=.18f?255:0;
+                continue;
+            }
+            if((t< -1.1f&&x>8.7f)||(t>14.34f&&x>7.34f))continue;
             float bend=t<=-1?-x:x>=4?t-south:hypotf(t+1,x-4)-4;
             float dist=min(bend,min(24.16f-x,max(split-x,north-t)));
             if(x>22.82f)dist=min(dist,1.34f-hypotf(max(0.f,max(4.34f-t,t-8.59f)),x-22.82f));
@@ -158,6 +179,25 @@ struct WestApron {
                    {tone,Granite},.47f,north-south,x,0);
         }
     }
+    void bicycle(World& w,V bike)const{
+        auto vertex=[&](V p,float h){return P{p,w.ground(p)+h};};
+        auto stroke=[&](V a,V b){
+            V z=(b-a).unit().left()*.023f;
+            w.quad(vertex(a+z,.034f),vertex(b+z,.034f),vertex(b-z,.034f),vertex(a-z,.034f),
+                   {0xe5d4c3,RoadPaint});
+        };
+        w.select(bike,1);
+        for(float sign:{-1.f,1.f}){
+            V wheel=bike+edge.u.left()*(.365f*sign)-edge.u*.165f;
+            for(int k=0;k<16;++k)
+                stroke(wheel+dir(k*pi/8)*.23f,wheel+dir((k+1)*pi/8)*.23f);
+        }
+        auto icon=[&](float x,float y){return bike+edge.u.left()*x+edge.u*y;};
+        V rear=icon(-.365f,-.165f),pedal=icon(0,-.165f),seat=icon(-.14f,.188f),fork=icon(.268f,.188f);
+        stroke(rear,pedal);stroke(pedal,seat);stroke(seat,rear);stroke(fork,seat);stroke(fork,pedal);
+        stroke(icon(.365f,-.165f),icon(.23f,.33f));stroke(icon(.23f,.33f),icon(.35f,.33f));
+        stroke(icon(-.22f,.202f),icon(-.07f,.202f));
+    }
     void paint(World& w)const{
         portal(w);
         auto vertex=[&](V p,float h){return P{p,w.ground(p)+h};};
@@ -205,23 +245,7 @@ struct WestApron {
             if(t<1.48f)course(guide-.15f,guide+.15f,.033f,{0xe4b23c,Guide});
         }
         // Faded white bicycle stencil on the red strip by the tree bed.
-        V bike=at(-3.85f,4.15f);
-        auto stroke=[&](V a,V b){
-            V z=(b-a).unit().left()*.023f;
-            w.quad(vertex(a+z,.034f),vertex(b+z,.034f),vertex(b-z,.034f),vertex(a-z,.034f),
-                   {0xe5d4c3,RoadPaint});
-        };
-        w.select(bike,1);
-        for(float sign:{-1.f,1.f}){
-            V wheel=bike+edge.u.left()*(.365f*sign)-edge.u*.165f;
-            for(int k=0;k<16;++k)
-                stroke(wheel+dir(k*pi/8)*.23f,wheel+dir((k+1)*pi/8)*.23f);
-        }
-        auto icon=[&](float x,float y){return bike+edge.u.left()*x+edge.u*y;};
-        V rear=icon(-.365f,-.165f),pedal=icon(0,-.165f),seat=icon(-.14f,.188f),fork=icon(.268f,.188f);
-        stroke(rear,pedal);stroke(pedal,seat);stroke(seat,rear);stroke(fork,seat);stroke(fork,pedal);
-        stroke(icon(.365f,-.165f),icon(.23f,.33f));stroke(icon(.23f,.33f),icon(.35f,.33f));
-        stroke(icon(-.22f,.202f),icon(-.07f,.202f));
+        bicycle(w,at(-3.85f,4.15f));
         // Slight changes in block colour and the transverse drain distinguish
         // the garage apron from the asphalt in front of the two mouths.
         for(int i=0;i<31;++i){
@@ -276,7 +300,8 @@ struct WestApron {
         post(-.39f,.78f,false);
         post(.83f,1.20f,false);
         post(1.47f,3.03f,false);
-        for(float t:{11.07f,12.82f,14.57f,16.32f})post(t,4.48f,true);
+        for(float t:{11.07f,12.43f,13.79f,14.59f})post(t,4.48f,true);
+        for(float t:{11.75f,13.11f,14.47f})post(t,3.33f,true);
     }
 };
 }

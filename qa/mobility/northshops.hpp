@@ -1,6 +1,6 @@
 #pragma once
 #include "../../src/mobility/northshops.hpp"
-#include "../../src/mobility/west_apron.hpp"
+#include "../../src/mobility/civic_gate.hpp"
 #include <iostream>
 
 namespace village::mobility::northshops {
@@ -117,7 +117,85 @@ inline bool inspectWestApron(const World& w,const TaxiRank& rank){
              <<" room "<<room<<" roof "<<roof<<" posts "<<posts<<" curb "<<cuts<<"/"<<turn
              <<" slots "<<gutters/4<<" lid "<<caps/4<<" bars "<<bars/20<<"\n";
     if(crossing!=5520||driving!=2688||rise>.046f||bank>.03f||room<.3f||roof<2.26f||
-       posts!=9||cuts<6||gutters!=384||caps!=4||bars!=460||stencil!=160)fail("west apron",west.at(4,4));
+       posts!=12||cuts<6||gutters!=384||caps!=4||bars!=460||stencil!=160)fail("west apron",west.at(4,4));
+    return !errors;
+}
+inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
+    CivicGate c(rank);
+    int errors=0,steps=0,corners=0,carsHere=0,slots=0,guide=0,warning=0,blue=0,kerb=0;
+    float rise=0,carry=0,board=99,high=-99;
+    auto fail=[&](const char* what,V p){
+        if(errors++<7)std::cout<<"Civic "<<what<<" at "<<c.along(p)<<","<<c.depth(p)<<"\n";
+    };
+    // Continue in both directions from the planted island to the
+    // bevelled landing, stopping at the actual circular walk limit.
+    for(float x:{1.62f,1.98f,2.31f})for(float sign:{-1.f,1.f}){
+        for(int j=0;j<240;++j){
+            float t=16.25f+sign*(j-120)*.05f;
+            V a=c.at(t,x),b=c.at(t+sign*.05f,x);
+            if(!w.validSpawn(b)||!w.clear(b,.42f)||(w.step(a,b-a)-b).len()>.003f)fail("walk",b);
+            rise=max(rise,fabsf(w.ground(a)-w.ground(b))/.05f);
+            carry=max(carry,fabsf(w.ground(c.at(t,x+.5f))-w.ground(c.at(t,x-.5f))));
+            ++steps;
+        }
+    }
+    for(float t:{16.3f,17.94f,19.49f}){
+        V a=c.at(t,3);
+        for(int j=0;j<80;++j){
+            V b=w.step(a,c.edge.u.left()*.05f);
+            if(!w.validSpawn(b)||c.depth(b)>c.armX-.35f)fail("arm",b);
+            a=b;
+        }
+        if(c.depth(a)<c.armX-.4f)fail("early stop",a);
+        for(int j=0;j<60;++j)a=w.step(a,-c.edge.u.left()*.05f);
+        if(c.depth(a)>2.7f||!w.validSpawn(a))fail("return",a);
+    }
+    // Check the whole 4.90 x 2.06 m envelope up to the lowered arm.
+    float room=sweptGap(w,c.at(c.mid,-1),c.at(c.mid,3.05f),c.edge.u.left());
+    for(int i=0;i<=81;++i)for(float s:{-1.f,1.f})for(float end:{-1.f,1.f}){
+        V p=c.at(c.mid+s*1.03f,-1+i*.05f+end*2.45f);
+        if(!w.validSpawn(p)||w.pixel(p).asphalt<128)fail("gate approach",p);
+        if(c.depth(p)>4.92f)high=max(high,w.ground(p)+.031f);
+        ++corners;
+    }
+    for(auto& [id,b]:w.batches)if(b.parked&&(b.center-c.at(26,8)).len()<6.6f){
+        float t=c.along(b.center);
+        if(min(fabsf(t-c.bay(0)),fabsf(t-c.bay(2)))>.1f)fail("vehicle",b.center);
+        ++carsHere;
+    }
+    // The bays and the remainder of the tactile guide are visible
+    // beyond the 500 m boundary. Inspect their geometry, not spawns.
+    for(float t:{c.bay(1),c.accessibleStart+.6f,c.accessibleStart+2.49f}){
+        for(int j=0;j<=76;++j){
+            V a=c.at(t,c.step+.1f+j*.05f);
+            if(!w.clear(a,.45f)||w.pixel(a).asphalt<128)fail("bay",a);
+        }
+    }
+    for(auto& [id,b]:w.batches)if(b.detail==1&&(b.center-c.at(22,5)).len()<88){
+        for(auto& v:b.vert){
+            V p=v.p.flat();
+            float t=c.along(p),x=c.depth(p);
+            if(t<14.8f||t>40.1f||x<.1f||x>10.4f)continue;
+            if(fabsf(t-c.mid)<1.f&&fabsf(x-5.02f)<.09f&&
+               (v.color==Paint(0xf4c342,Metal).code()||v.color==Paint(0xe2ab3c,Metal).code()))
+                board=min(board,v.p.y);
+            if(v.color==Paint(0x827e78,Metal).code()&&x>4.9f&&x<5.2f)++slots;
+            if(v.color==Paint(0xe5b442,Guide).code())++guide;
+            if(v.color==Paint(0xe4b24c,Tactile).code())++warning;
+            if(v.color==Paint(0x326590,RoadPaint).code())++blue;
+            if(t>21.73f&&t<22.38f&&x>1.37f&&x<2.65f&&
+               fabsf(t+.215f*x-22.52f)<.12f&&(v.color>>24)==Granite){
+                if(v.p.y-w.ground(p)>.038f)fail("high kerb",p);
+                ++kerb;
+            }
+        }
+    }
+    float headroom=board-high;
+    if(steps!=1440||rise>.04f||carry>.03f||corners!=328||room<.30f||headroom<2.2f||headroom>2.5f||
+       carsHere!=2||slots!=400||guide<184||warning!=36||blue!=24||!kerb)fail("coverage",c.at(18,5));
+    std::cout<<"Civic gate steps "<<steps<<" grade "<<rise<<" cross "<<carry<<" corners "<<corners
+             <<" spare "<<room<<" board "<<headroom<<" cars "<<carsHere<<" slots "<<slots/4
+             <<" guide "<<guide<<" warning "<<warning<<" blue "<<blue<<" kerb "<<kerb<<" errors "<<errors<<"\n";
     return !errors;
 }
 inline bool inspect(const World& w){
@@ -134,6 +212,7 @@ inline bool inspect(const World& w){
     };
     TaxiRank rank(lane);
     if(!inspectWestApron(w,rank))++failed;
+    if(!inspectCivicGate(w,rank))++failed;
     int rankWalk=0,taxis=0,grilles=0;
     float rankGrade=0,crossSlope=0,spare=99,lowestLight=100;
     for(float d:{1.86f,2.50f,3.16f})for(float sign:{-1.f,1.f}){

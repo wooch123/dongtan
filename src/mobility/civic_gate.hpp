@@ -1,0 +1,211 @@
+#pragma once
+#include "west_apron.hpp"
+#include "streets.hpp"
+
+namespace village::mobility::northshops {
+// Dongtan 1-dong community centre. Local distances are measured from
+// the same kerb as the other garage, on the far side of the planted bed.
+struct CivicGate : WestApron {
+    using WestApron::WestApron;
+    static constexpr float mid=17.96f,half=3.03f,lipX=5.24f,armX=5.94f;
+    static constexpr float nearBay=21.47f,pitch=2.56f,step=5.19f;
+    static constexpr float bay(int i){return nearBay+(i+.5f)*pitch;}
+    static constexpr float accessibleStart=nearBay+3*pitch;
+
+    void entrance(World& w)const{
+        V u=edge.u;
+        float floor=w.ground(at(mid,lipX));
+        Paint rail{0x544943,Steel},light{0xc1b9aa,Metal},wall{0xb4a797,Granite};
+        Paint dark{0x292427,Steel},amber{0xe2ab3c,Metal};
+        auto box=[&](float t,float x,float width,float deep,float h,float height,Paint m){
+            w.box(at(t,x),u,width,deep,floor+h,height,m);
+        };
+        auto rib=[&](float t,float x,float h){return P{at(mid+t,x),floor+h};};
+        auto deck=[&](float t,float x,float y){
+            V p=at(t,x);
+            return P{p,w.ground(p)+y};
+        };
+        w.select(at(mid,lipX));
+        // The arm stays closed. Back the shallow recess immediately
+        // before the building wall, leaving the public footway open.
+        box(mid,6.86f,6.07f,.19f,-.74f,3.41f,{0x17151a,Plain});
+        box(mid,6.74f,5.98f,.08f,1.18f,1.43f,dark);
+        for(float s:{-1.f,1.f}){
+            float t=mid+s*half;
+            box(t,6.08f,.186f,1.86f,-.6f,1.31f,wall);
+            box(t,6.08f,.205f,1.86f,.71f,.055f,light);
+            box(t-s*.135f,6.76f,.41f,.42f,-.52f,3.26f,wall);
+            w.block(at(t,5.2f),at(t,6.9f),.105f);
+        }
+        w.block(at(mid-half,armX),at(mid+half,armX),.069f);
+        w.solid(at(mid,6.84f),u,6.06f,.23f);
+        // Shallow bronze arch with rolled ends and a visible underside.
+        auto roof=[&](int i,float depth){
+            float t=(i-10)*.326f;
+            return rib(t,depth,3.13f-.049f*t*t);
+        };
+        for(int i=0;i<20;++i){
+            auto a=roof(i,5.01f),b=roof(i+1,5.01f),c=roof(i+1,7.08f),d=roof(i,7.08f);
+            Paint sheet{i%4==2?0x8a7060u:0x826757u,Metal};
+            w.quad(a,b,c,d,sheet);
+            w.quad(d,c,b,a,{0x715a4d,Metal});
+            w.pole(a,b,.047f,light,6);
+        }
+        w.select(at(mid,lipX),1);
+        for(int i=0;i<=20;++i)w.pole(roof(i,5.02f),roof(i,7.08f),.021f,rail,5);
+        for(float x:{5.09f,5.92f,6.91f}){
+            for(int i=0;i<20;++i)w.pole(roof(i,x),roof(i+1,x),.033f,rail,5);
+            box(mid,x,6.14f,.058f,2.51f,.09f,rail);
+        }
+        for(float s:{-1.f,1.f}){
+            float t=mid+s*half;
+            for(float x:{5.25f,6.76f}){
+                box(t,x,.11f,.113f,.03f,2.61f,rail);
+                box(t,x,.151f,.144f,-.1f,.24f,light);
+                box(t,x,.127f,.126f,2.32f,.07f,light);
+                w.pole(rib(s*half,x,2.19f),rib(s*2.61f,x,2.55f),.033f,rail);
+            }
+            box(t,6.02f,.054f,1.55f,1.26f,.041f,light);
+            for(int j=0;j<6;++j)box(t,5.37f+j*.246f,.025f,.027f,.76f,.50f,light);
+            for(int j=0;j<10;++j){
+                float x=5.2f+.162f*j;
+                box(t-.14f*s,x,.088f,.162f,w.ground(at(t,x))-floor-.046f,.23f,j%2?dark:amber);
+            }
+        }
+        for(int i=0;i<8;++i)box(mid,6.668f,5.46f,.112f,1.31f+.16f*i,.051f,{0x786254,Metal});
+        // Recessed grille, faded panel and two downslope kerb guards.
+        box(mid,6.585f,2.36f,.028f,1.66f,.32f,{0xcabda5,Metal});
+        mallramp::lettering(w,at(mid,6.563f),u,floor+1.912f,.168f,L"민원인 외 주차금지",{0x88392e,Plain});
+        for(float s:{-1.f,1.f})for(int j=0;j<9;++j){
+            float a=mid+s*2.71f,b=mid+s*2.91f,x=5.28f+j*.163f;
+            Paint finish{j%2?0x514739u:0xc49e47u,Granite};
+            w.quad(deck(a,x,.14f),deck(b,x,.14f),deck(b,x+.163f,.14f),deck(a,x+.163f,.14f),finish);
+            w.quad(deck(a,x,.02f),deck(a,x,.14f),deck(a,x+.163f,.14f),deck(a,x+.163f,.02f),finish);
+        }
+        for(int j=0;j<10;++j){
+            float x=5.15f+.167f*j;
+            unsigned level=123-10*j;
+            for(int i=0;i<8;++i){
+                float t=15.03f+i*.733f;
+                w.quad(deck(t,x,.026f),deck(t,x+.167f,.026f),
+                       deck(t+.733f,x+.167f,.026f),deck(t+.733f,x,.026f),
+                       {level*0x010101u,Granite},.167f,.733f,x,t);
+            }
+        }
+        // Orange motor housing, hinge and striped arm. The yellow
+        // clearance board applies to this arch alone.
+        box(15.51f,armX,.334f,.431f,-.19f,1.21f,{0xd88b24,Metal});
+        box(15.51f,armX,.35f,.447f,.95f,.118f,{0x284258,Steel});
+        box(15.51f,armX,.36f,.45f,-.12f,.16f,dark);
+        box(15.51f,armX-.223f,.136f,.022f,.80f,.081f,dark);
+        box(15.51f,armX-.218f,.282f,.012f,.061f,.625f,{0xab701f,Metal});
+        box(15.51f,armX-.228f,.263f,.013f,.082f,.583f,{0xcb8428,Metal});
+        for(int i=0;i<4;++i)box(15.51f,armX-.242f,.163f,.009f,.153f+.028f*i,.012f,rail);
+        // Weathered parking notice on the planted side of the post.
+        V notice=at(14.57f,5.42f);
+        box(14.57f,5.42f,.46f,.14f,-.07f,.13f,rail);
+        box(14.57f,5.42f,.427f,.075f,.05f,.968f,{0xbcb9ac,Metal});
+        box(14.57f,5.372f,.352f,.029f,.612f,.352f,{0x30506f,CarPaint});
+        mallramp::lettering(w,at(14.57f,5.35f),u,floor+.921f,.266f,L"P",{0xe9ebde,Plain});
+        mallramp::lettering(w,at(14.57f,5.377f),u,floor+.538f,.102f,L"입구",dark);
+        box(14.57f,5.377f,.327f,.015f,.228f,.083f,{0x9a4536,Metal});
+        w.solid(notice,u,.46f,.14f);
+        box(18.12f,armX,5.19f,.055f,.893f,.101f,{0xf2ead9,Metal});
+        for(int i=0;i<7;++i)box(15.98f+.705f*i,armX-.036f,.363f,.02f,.901f,.084f,{0xa63e33,Metal});
+        box(mid,armX-.055f,.66f,.03f,.835f,.212f,amber);
+        mallramp::lettering(w,at(mid,armX-.074f),u,floor+.996f,.116f,L"정지",dark);
+        for(float dt:{-.72f,.72f})box(mid+dt,5.064f,.025f,.026f,2.44f,.42f,rail);
+        box(mid,5.025f,1.91f,.062f,2.32f,.344f,{0xf4c342,Metal});
+        mallramp::lettering(w,at(mid-.412f,4.988f),u,floor+2.601f,.166f,L"제한높이",dark);
+        for(int i=0;i<4;++i){
+            constexpr float offset[]={.199f,.329f,.454f,.657f};
+            mallramp::lettering(w,at(mid+offset[i],4.987f),u,floor+2.607f,.181f,
+                                std::wstring_view(L"2.2m"+i,1),{0xa33021,Plain});
+        }
+        for(int i=0;i<32;++i)box(mid-.922f+.059f*i,4.988f,.059f,.018f,2.316f,.064f,i%2?amber:dark);
+    }
+
+    void landing(World& w)const{
+        entrance(w);
+        auto point=[&](float t,float x,float h){
+            V p=at(t,x);
+            return P{p,w.ground(p)+h};
+        };
+        auto panel=[&](float a,float b,float x,float y,float h,Paint mat){
+            w.select(at(a,x),1);
+            w.quad(point(a,x,h),point(a,y,h),point(b,y,h),point(b,x,h),mat,y-x,b-a,x,a);
+        };
+        for(int j=0;j<10;++j){
+            float t=15.19f+j*.556f;
+            panel(t,t+.547f,4.945f,5.155f,.026f,{0x4c4948,Steel});
+            for(int k=0;k<10;++k){
+                float a=t+.011f+k*.055f;
+                panel(a,a+.022f,4.96f,5.14f,.031f,{0x827e78,Metal});
+            }
+        }
+        // A square catch pit sits beside the north post. The round cover
+        // occupies the worn gap between the two groups of white stripes.
+        panel(21.10f,21.68f,4.95f,5.32f,.027f,{0x534e4b,Steel});
+        for(int i=0;i<9;++i){
+            float t=21.13f+.061f*i;
+            panel(t,t+.023f,4.95f,5.32f,.031f,{0x8a847f,Metal});
+        }
+        w.select(at(15.51f,3.45f),1);
+        w.quad(point(15.12f,3.06f,.036f),point(15.12f,3.84f,.036f),
+               point(15.90f,3.84f,.036f),point(15.90f,3.06f,.036f),
+               {0x594637,Cover},2,2,-1,-1);
+        // Follow the bevelled kerb back to the cycle path. Half tiles
+        // at the ramp prevent a square step across the diagonal joint.
+        for(int j=0;j<62;++j){
+            float t=21.40f+j*.30f;
+            auto strip=[&](float x,float y,float h,Paint mat){
+                auto begin=[&](float d){return max(t,22.65f-.215f*d+.31f*max(0.f,1.f-d));};
+                float a=min(t+.30f,begin(x)),b=min(t+.30f,begin(y));
+                if(a==t+.30f&&b==a)return;
+                w.select(at(t,x),1);
+                w.quad(point(a,x,h),point(b,y,h),point(t+.30f,y,h),point(t+.30f,x,h),mat,y-x,.30f,x,t);
+            };
+            for(int i=0;i<10;++i){
+                float x=.12f+i*.3f;
+                unsigned c=(i+5*j)%19==1?0xaea797u:(i*3+j)%8?0x91877cu:0x9c9388u;
+                strip(x,x+.3f,.016f,{c,BrickGrey});
+            }
+            strip(3.12f,3.26f,.019f,{0xa29890,Granite});
+            strip(3.26f,4.98f,.018f,{j%12?0xb15e55u:0xa05d52u,Granite});
+            strip(4.98f,5.13f,.016f,{0x9f9184,Granite});
+            if(t>=22.6f)strip(guide-.15f,guide+.15f,.031f,{0xe5b442,Guide});
+        }
+        for(int i=0;i<9;++i){
+            float x=.63f+.3f*i,a=22.64f-.215f*x+.31f*max(0.f,1.f-x);
+            panel(a,a+.60f,x,x+.30f,.036f,{0xe4b24c,Tactile});
+        }
+        bicycle(w,at(26.65f,4.1f));
+    }
+    // The bays sit beyond the walking radius but are visible from the
+    // crossing. Leave both the middle bay and the transfer space free.
+    void parking(World& w)const{
+        V u=edge.u,into=u.left();
+        auto stripe=[&](float a,float x,float b,float y){
+            w.marking(at(a,x),at(b,y),.088f,district::ivory);
+        };
+        float end=accessibleStart+3.762f;
+        stripe(nearBay,step,end,step);
+        stripe(nearBay,step+5.04f,end,step+5.04f);
+        for(int i=0;i<=3;++i){
+            float t=nearBay+i*pitch;
+            stripe(t,step,t,step+5.04f);
+            float c=i==3?accessibleStart+2.49f:bay(i);
+            for(float d:{-.738f,.738f})wheelStop(w,at(c+d,step+4.19f),u);
+        }
+        accessible(w,at(accessibleStart+2.49f,step+2.52f),-u,into);
+        stripe(end,step,end,step+5.04f);
+        for(int i:{0,2}){
+            int model=i?0:3;
+            auto car=cars[model];
+            V p=at(bay(i)+(i?.038f:-.032f),step+(i?2.52f:2.67f));
+            w.vehicle(p,(-into+u*(i?-.012f:.015f)).unit(),model,car.length,car.width,car.height,
+                      i?0xe9e7e1u:0xfaf8f4u);
+        }
+    }
+};
+}

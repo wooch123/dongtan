@@ -67,7 +67,8 @@ void curbs(World& w){
         bool stationRamp=w.localBuildings&&f.id==1593&&(nearest(south,a,b)-south).len()<4.3f;
         bool back=rear&&f.id==1592&&(rear->pad(a)||rear->pad(b));
         bool westDrop=westApron&&f.id==1533&&
-            (nearest(westApron->at(1,2),a,b)-westApron->at(1,2)).len()<4;
+            ((nearest(westApron->at(1,2),a,b)-westApron->at(1,2)).len()<4||
+             (nearest(westApron->at(22,2),a,b)-westApron->at(22,2)).len()<4);
         bool towers=w.localBuildings&&f.id==1599&&
             min(tower.along(a),tower.along(b))<12&&max(tower.along(a),tower.along(b))>3&&
             max(fabsf(tower.north(a)),fabsf(tower.north(b)))<12;
