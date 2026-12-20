@@ -276,22 +276,86 @@ struct Apron {
             w.quad(pt(j,0),pt(j+1,0),pt(j+1,.009f),pt(j,.009f),{0x6e6c68,Plain});
         }
     }
+    // I Plaza and Leaders open onto the same street but have distinct
+    // aprons. The grey island between them is continuous at the back.
+    void plazaPair(){
+        bool west=c.id==116;
+        float length=c.depth-.05f;
+        float pitch=west?.87f:.308f,step=west?.88f:.148f;
+        for(int row=0;;++row){
+            float z=.17f+row*step;
+            if(z>=length-.004f)break;
+            float end=min(z+step,length);
+            for(int col=0;;++col){
+                float l=-c.half+(col-(!west&&row%2?.5f:0.f))*pitch;
+                if(l>=c.half)break;
+                float r=min(l+pitch,c.half);
+                l=max(-c.half,l);
+                if(r-l<.009f)continue;
+                unsigned hash=(col*7523u+row*3769u)*2654435761u;
+                float wheel=fabsf(fabsf((l+r)*.5f)-.83f);
+                int tone=west?int(hash>>30):int(hash>>28)-(wheel<.25f?10:0);
+                float gap=west?.0006f:.003f;
+                tile(l+gap,r-gap,z+.002f,end-.002f,
+                     {(west?0xb4aba0u:0x958e86u)+tone*0x010101u,Granite},.029f);
+            }
+        }
+        for(int i=0;i<6;i++){
+            float l=c.half*(i/3.f-1);
+            tile(l+.003f,l+c.half/3-.003f,-.114f,.17f,{0x969492,Granite},.032f);
+        }
+        // Curve the corners back from the road. Terminate the guidance
+        // strip on the shop side of each drive, clear of the wheel path.
+        for(float side:{-1.f,1.f}){
+            auto pt=[&](int i,float radius){
+                float angle=i*pi/24;
+                V p=at(side*(c.half+.82f-radius*sinf(angle)),.951f-radius*cosf(angle));
+                return P{p,w.ground(p)+.038f};
+            };
+            for(int j=0;j<12;++j){
+                w.select(pt(j,.82f).flat(),1);
+                w.quad(pt(j,.721f),pt(j+1,.721f),pt(j+1,.848f),pt(j,.848f),{0x777578,Granite});
+            }
+            float x=side*(c.half+.046f);
+            for(float a=.95f;a<length-.01f;a+=.62f)
+                tile(x-.056f,x+.056f,a,min(a+.618f,length),{0x787574,Granite},.034f);
+        }
+        float outside=west?-1.f:1.f;
+        for(int i=0;i<2;++i)for(int j=0;j<5;++j){
+            float x=outside*(c.half+.27f+i*.30f),z=1.44f+j*.30f;
+            tile(x-.148f,x+.148f,z,z+.296f,{0xc8a95c,Tactile},.036f);
+        }
+        for(int i=0;i<12;++i){
+            float x=outside*(c.half+1.02f+i*.60f);
+            tile(x-.299f,x+.299f,2.04f,2.34f,{0xbca05a,Guide},.035f);
+        }
+        if(!west)return;
+        for(auto& next:lane.cuts)if(next.id==108){
+            float left=c.half,right=next.s-c.s-next.half;
+            if(right-left<1.8f)return;
+            for(int j=0;j<12;++j)for(int i=0;i<9;++i){
+                float l=left+(right-left)*i/9,r=left+(right-left)*(i+1)/9;
+                float a=.138f+j*.319f;
+                unsigned shade=(i*71u+j*43u+i*j*19u)%31u;
+                tile(l+.003f,r-.003f,a,a+.314f,{0x706e6du+shade*0x010101u,Granite},.026f);
+            }
+            auto cover=[&](float x,float z,float size){
+                auto point=[&](float u,float v){
+                    V p=at(x+u*size,z+v*size);
+                    return P{p,w.ground(p)+.043f};
+                };
+                w.select(at(x,z),1);
+                w.quad(point(-1,-1),point(1,-1),point(1,1),point(-1,1),{0x604f43,Cover},2,2,-1,-1);
+            };
+            cover(left+.97f,1.37f,.238f);
+            cover(right+.26f,2.77f,.117f);
+        }
+    }
     void paving(){
         if(c.id==93||c.id==85){northPair();return;}
         if(c.id==78||c.id==80){passage();return;}
         if(c.id==92||c.id==94||c.id==103){approach();return;}
-        float d=c.depth-.042f;
-        int n=max(2,int(ceilf(c.half*2/.454f)));
-        for(int j=0;j<n;j++){
-            float l=c.half*(2.f*j/n-1),r=c.half*(2.f*(j+1)/n-1);
-            for(int i=0;i*.43f<d;i++){
-                float a=i*.43f,b=min(a+.43f,d);
-                bool edge=j==0||j==n-1;
-                Paint paving(c.id==116?0xb4aa95u:0xa39c91u,BrickGrey);
-                tile(l,r,a,b,edge?Paint{0x8d8376,Granite}:paving,.029f);
-            }
-            tile(l,r,-.11f,.19f,{0x9c998f,Granite},.031f);
-        }
+        if(c.id==116||c.id==108)plazaPair();
     }
     void grate(float start,float end,float d){
         if(d<=.18f)return;
@@ -310,7 +374,9 @@ struct Apron {
     void gutter(){
         // Split the water grate at the white centre channel in front
         // of Suseong. Keep the gap between its entrance and the ramp.
-        if(c.id==92){
+        if(c.id==116){
+            grate(-c.half+.06f,c.half-.06f,c.depth-.34f);
+        }else if(c.id==92){
             grate(-c.half+.07f,-.23f,3.14f);
             grate(.23f,c.half-.07f,3.14f);
             tile(-.125f,.125f,3.25f,c.depth-.21f,cream,.038f);
@@ -327,7 +393,7 @@ struct Apron {
                 float x=side*(c.half-.19f);
                 tile(x-.135f,x+.135f,d-.252f,d,j%2?yellow:black,.042f);
             }
-        }else{
+        }else if(c.id!=108){
             float drain=c.id==103?c.depth-1.29f:c.id==78?c.depth-.46f:min(c.depth-.75f,2.99f);
             grate(-c.half+.25f,c.half-.25f,drain);
             if(c.id==103){

@@ -31,6 +31,7 @@ struct Lane {
 struct Crossing {float station,half;};
 inline constexpr Crossing crossings[]={{15.65f,1.92f},{92.46f,3.28f},{153.4f,1.97f}};
 float lip(const Lane&,V p);
+void gradeStreet(World&);
 void fit(World&);
 void paint(World&);
 void thresholds(World&,const Lane&);

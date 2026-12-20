@@ -34,6 +34,7 @@ void World::marking(V a,V b,float width,uint32_t color,float gap){
 }
 void World::roads(){
     constexpr uint32_t white=0xfffdf1,yellow=0xefae2e;
+    mobility::northshops::gradeStreet(*this);
     mobility::prepareEstates(*this);
     mobility::daeun::pave(*this);
     mobility::district::artsPaving(*this);

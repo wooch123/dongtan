@@ -74,8 +74,27 @@ inline bool inspect(const World& w){
             ++through;
         }
     }
-    int lips=0,points=0,arms=0;
+    int lips=0,points=0,arms=0,grades=0;
+    float longest=0,crossfall=0,roadGrade=0;
+    auto slope=[&](V a,V b){return fabsf(w.ground(a)-w.ground(b))/(a-b).len();};
     for(auto& c:lane.cuts){
+        for(float inset:{1.5f,2.12f,2.58f}){
+            V prev=lane.kerb(c.s-4.5f,c.side,inset);
+            for(int j=1;j<=150;++j){
+                float s=c.s-4.5f+j*.06f;
+                V p=lane.kerb(s,c.side,inset),n=lane.base.u.left()*.25f;
+                float run=slope(prev,p),crossing=slope(p-n,p+n);
+                float road=slope(lane.center(s-.25f),lane.center(s+.25f));
+                longest=max(longest,run);
+                crossfall=max(crossfall,crossing);
+                roadGrade=max(roadGrade,road);
+                if(!(run<.055f&&crossing<.03f&&road<.055f))fail("approach grade",p);
+                if(w.pixel(p).asphalt>127||w.pixel(p).path<128||!w.validSpawn(p)||
+                   (w.step(prev,p-prev)-p).len()>.003f)fail("approach surface",p);
+                prev=p;
+                ++grades;
+            }
+        }
         // Sample both sides of the lowered mouth, including the return
         // behind the drain. The opposite kerb has its own set of cuts.
         float stop=c.id==103?c.depth-.23f:c.depth;
@@ -109,7 +128,9 @@ inline bool inspect(const World& w){
         if(fabsf(side)>4.64f)continue;
         for(auto c:lane.cuts)if(c.contains(s,side>0?1.f:-1.f,2.97f))fail("car in entrance",b.center);
     }
-    if(arms!=3||lips!=369||points<1600)fail("drive coverage",lane.center(66));
+    if(arms!=3||lips!=369||points<1600||grades!=4050)fail("drive coverage",lane.center(66));
+    std::cout<<"North approach samples "<<grades<<" grade "<<longest*100
+             <<"% crossfall "<<crossfall*100<<"% road "<<roadGrade*100<<"%\n";
     std::cout<<"North driveways "<<lane.cuts.size()<<" points "<<points<<" kerb "<<lips
              <<" arm "<<arms<<" errors "<<failed<<"\n";
     std::cout<<"North shops steps "<<steps<<" through "<<through<<" parked "<<parked<<" errors "<<failed<<"\n";
