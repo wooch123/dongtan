@@ -6,6 +6,7 @@
 #include "../../src/places/plaza_fittings.hpp"
 #include "../../src/places/north_pair.hpp"
 #include "../../src/places/hotel_fittings.hpp"
+#include "../../src/places/station.hpp"
 #include "../../src/places/streetwall.hpp"
 #include "../../src/places/south.hpp"
 #include "../../src/places/trim.hpp"
@@ -1406,6 +1407,83 @@ void northFittingsCheck(){
     }
     std::cout<<"Fittings 85 lobby blocked "<<blocked<<'/'<<samples<<'\n';
     check(!blocked&&samples==540,"Lohas unit and lobby path");
+}
+
+void stationCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    const auto& f=world.find(86);
+    const bool valid=station::matches(world,f,6)&&station::matches(world,f,7);
+    check(valid,"station wall and left return");
+    if(!valid)return;
+    int found=0;
+    for(size_t k=0;k<f.pts.size();++k)found+=station::matches(world,f,k);
+    check(found==2,"station wall duplicated on a side street");
+    V a=f.pts[7],d=f.pts[8]-a,u=d.unit(),v=-u.left();
+    int vehicles=0,walk=0,errors=0,masked=0,frames=0;
+    float spare=100.f;
+    // These are the five independent guide axes, not the centres of
+    // the three sectional doors. Verify the gap in the real triangles.
+    for(float t:{.11f,.28f,.49f,.66f,.88f}){
+        V p=a+d*t;
+        float y=world.ground(p);
+        int slot=t<.36f?0:t<.77f?1:2;
+        auto bay=station::bays[slot];
+        spare=min(spare,d.len()*min(t-bay.left,bay.right-t)-.215f-1.31f);
+        // The original 1.26 m sweep starts 1.36 m from the wall.
+        // A 1.31 m circle at that very first centre must touch exactly
+        // the original 65 mm perimeter, never a window or another prop.
+        V contact=p+v*1.36f;
+        int touches=0;
+        for(const auto& b:world.barriers){
+            if((contact-nearest(contact,b.a,b.b)).len()>=1.31f+b.r)continue;
+            ++touches;
+            check((b.a-a).len()<.001f&&(b.b-f.pts[8]).len()<.001f&&
+                  fabsf(b.r-.065f)<.0001f,"station unexpected threshold barrier");
+        }
+        check(touches==1&&!world.clear(contact,1.31f),"station perimeter contact");
+        for(int i=0;i<=90;++i){
+            float offset=.1f*i;
+            errors+=!world.clear(p+v*(1.36f+offset),1.26f);
+            errors+=!world.clear(p+v*(1.41f+offset),1.31f);
+            vehicles+=2;
+        }
+        for(float h:{1.61f,3.49f}){
+            masked+=!clearView({p-v*3.14f,v,4.60f,4.33f,-1},y+h);
+            masked+=!clearView({p-v*3.14f,v,.10f,4.33f,-1},y+h);
+        }
+        check(!world.clear(p,.09f)&&!clearView({p-v*3.68f,v,1.f,1.f,-1},y+1.61f),
+              "station interior or collision boundary opened");
+    }
+    for(float t:{.3905f,.767f}){
+        V q=a+d*t;
+        check(!clearView({q-v*.4f,v,.33f,.9f,-1},world.ground(q)+1.63f),
+              "missing pier between station doors");
+    }
+    // No generic window layer across the face of the three doors.
+    for(auto& [key,b]:world.batches)for(auto& vert:b.vert){
+        V p=vert.p.flat();
+        float x=dot(p-a,u),z=dot(p-a,v);
+        if(x<.12f||x>d.len()-.12f||fabsf(z)>.41f)continue;
+        unsigned m=vert.color>>24;
+        if(m==Tower||m==Shop||m==Facade)++frames;
+    }
+    V wing=f.pts[7]-f.pts[6],right=wing.unit(),out=-right.left();
+    V door=f.pts[6]+wing*station::entry;
+    for(float side:{-.36f,0.f,.36f}){
+        V p=door+right*side+out*.64f;
+        for(int i=1;i<=160;++i){
+            V q=door+right*side+out*(.64f+(80-abs(i-80))*.05f);
+            errors+=!world.validSpawn(q)||(world.step(p,q-p)-q).len()>.003f;
+            ++walk;p=q;
+        }
+    }
+    check(!clearView({door-out*.36f,out,1.3f,.83f,-1},world.ground(door)+1.61f)&&
+           clearView({door+out*.25f,out,1.44f,2.52f,-1},world.ground(door)+1.61f),
+          "station visitor glazing or approach");
+    std::cout<<"Station approaches "<<vehicles<<" return "<<walk<<" errors "<<errors
+             <<" masks "<<masked<<"/20 windows "<<frames<<" spare "<<spare<<'\n';
+    check(!masked&&!frames&&!errors&&vehicles==910&&walk==480&&spare>.22f,"station entrance clearance");
 }
 
 void jiseongFittingsCheck(){
@@ -3020,6 +3098,19 @@ void surveyedBuildings(){
         check(p.size()==(world.localBuildings?4:0),"missing/duplicate lane caption");
         if(p.size()!=4)continue;
         V v=-(p[1]-p[0]).flat().unit().left();
+        if(label==places::BansongName||label==places::BansongOffice||label==places::BansongDoor){
+            const auto& f=world.find(86);
+            const bool door=label==places::BansongDoor;
+            V u=(f.pts[8]-f.pts[7]).unit(),mid=(p[0]+p[1]).flat()*.5f;
+            V normal=door?-(f.pts[7]-f.pts[6]).unit():-u.left();
+            check(dot(v,normal)>.999f&&p[0].y>world.ground(mid)+2.1f,"station caption direction");
+            if(!door){
+                float x=(label==places::BansongName?.765f:.803f);
+                V axis=f.pts[7]+(f.pts[8]-f.pts[7])*x;
+                check((mid-axis-normal*.232f).len()<.003f,"station fascia or name moved");
+            }
+            continue;
+        }
         if(label==places::HighvillSilver){
             const auto& f=world.find(33);
             V bay=(f.pts[2]-f.pts[1])*(1.f/7),u=bay.unit();
@@ -3157,6 +3248,7 @@ int main(int argc,char** argv){
     portalCheck();
     jiseongCheck();
     jiseongFittingsCheck();
+    stationCheck();
     suseongCheck();
     suseongFittingsCheck();
     passageFittingsCheck();
