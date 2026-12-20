@@ -452,7 +452,8 @@ void World::house(const Feature& f){
             if(l>0)face(a+u*(l*.5f),u,l,bottom-1.3f,cap-bottom+1.3f,stone);
             if(r<width)face(a+u*((width+r)*.5f),u,width-r,bottom-1.3f,cap-bottom+1.3f,stone);
             if(row.id==92)places::suseongReveal(*this,row,a,u,width,bottom-1.3f,cap);
-            else if(row.id==116||row.id==108)places::plazaReveal(*this,row,a,u,width,bottom-1.3f,cap);
+            else if(row.id==116||row.id==108||row.id==93||row.id==85)
+                places::plazaReveal(*this,row,a,u,width,bottom-1.3f,cap);
             else places::jiseongReveal(*this,row,a,u,width,bottom-1.3f,cap);
         }else if(opening.bay>=0){
             block(a,end,.065f);
@@ -515,6 +516,13 @@ void World::house(const Feature& f){
             // the continuous wall and pier, but omit the phantom glazing.
             if((row.id&&j==row.garage())||j==opening.bay||(j==0&&places::twinPortals(*this,f,u,n)))continue;
             V glass=q+v*.126f;
+            if(row.id==93&&j==1){
+                places::EinsteinGlass(q,u,cell).block(*this);
+                const V foot=q-u*(cell*.5f)+v*.54f;
+                block(foot+u*3.67f,foot+u*4.34f,.143f);
+                block(glass+u*(4.48f-cell*.5f),glass+u*(cell*.5f-.13f),.21f);
+                continue;
+            }
             if(row.id==108&&j==1){
                 V cabinet=q+u*.967f+v*.42f;
                 block(cabinet-u*.51f,cabinet+u*.51f,.20f);
@@ -600,6 +608,12 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
                 [&](const auto& t){return t.art==label&&t.signOnly;});
             unsigned variant=uint32_t(id)*713u+j*127u+uint32_t(k)*31u;
             auto front=places::layout(cell,market?3:label,display,variant);
+            if(row.id==85&&j==3){
+                // The pier moved, the neighbouring pedestrian leaf did not.
+                auto old=places::layout(bay,label,display,variant);
+                front.centre=3.5f*bay+old.centre-start-cell*.5f;
+            }
+            if(row.id==93&&j==1)front=places::EinsteinGlass::layout(cell);
             if(row.id==108&&j==1){
                 front.width=1.32f;
                 front.centre=-.73f;
@@ -622,6 +636,7 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
                 if(row.id==108)front.centre=width*.5f+lobbyLayout(width/3).centre-start-cell*.5f;
             }
             float inset=lobby&&highvillEntry(f,n)?places::highvillDepth:0.f;
+            if(row.id==93&&j==1)inset=-places::EinsteinGlass::offset;
             positionDoor(w,q-v*inset,u,front,label>=0);
             visit(ShopBay{q,u,cell,front,label,lobby,!display||j%2==0,variant,j,n,market,k==entrance,row.id});
         }
@@ -758,6 +773,16 @@ static void glaze(World& w,const Feature& f){
             places::mounted(w,q+v*.165f,u,bay-.38f,.29f,floor+3.08f,1.31f,{0x597942,Panels});
             w.face(q+v*.33f,u,bay-.44f,floor+3.22f,.99f,{0x438841,Cladding});
             places::storefront(w,front,q,u,floor,label,params,0x4a714c,false,0,false,false);
+            return;
+        }
+        if(apron==93&&index==1){
+            V sill=q+u*front.centre+v*(places::EinsteinGlass::offset+places::leafOffset);
+            places::einsteinEntry(w,q,u,bay,w.ground(sill)+.045f,front,params);
+            return;
+        }
+        if(apron==85&&index==3){
+            places::storefront(w,front,q,u,floor,-1,params,0x4c2b26,false,0,false,false);
+            places::lohasShop(w,q,u,bay,floor);
             return;
         }
         if(apron==92&&index==1){

@@ -5,7 +5,7 @@
 namespace village::places {
 // These apron ends are not routes in frontage::locate. Keep the
 // existing driveway contract unchanged. All distances are relative to
-// the south wall; neither a road centre nor a private map point is stored.
+// the wall start; neither a road centre nor a private map point is stored.
 struct ApronRow {
     int id=0;
     float centre=0,half=0;
@@ -14,12 +14,15 @@ struct ApronRow {
     float soffit(const World& w,V a,V u,float base)const{
         return max(base,w.ground(a+u*centre)+3.24f);
     }
-    int garage()const{return id==116?4:id==72?2:0;}
-    int lobby()const{return id==108?2:id==92?-1:id==72?0:1;}
-    int count()const{return id==116?5:id==108?4:id==79?2:3;}
+    int garage()const{return (id==116||id==85)?4:id==72?2:0;}
+    int lobby()const{return (id==108||id==85)?2:(id==92||id==93)?-1:id==72?0:1;}
+    int count()const{return (id==116||id==85)?5:(id==108||id==93)?4:id==79?2:3;}
     float edge(int i,float span)const{
         if(!i)return 0;
         if(i==count())return span;
+        if(id==93)return i==1?centre+half+.36f:span*i/4;
+        // Keep the Lohas pier clear of the west end of the awning.
+        if(id==85)return span*i/5-(i==4?.13f:0.f);
         if(id==116){
             // West display, lobby, red and green awnings, pink jambs.
             if(i==4)return centre-half-.48f;
@@ -44,9 +47,15 @@ inline ApronRow jiseong(const World& w,const Feature& f,V u,float span){
     return {};
 }
 
-// Guard the short south walls by the linked records and their direction.
+// Guard both sides of the street by the linked records and their direction.
 // No public substitute building inherits a real parking sign.
 inline ApronRow apronRow(const World& w,const Feature& f,V u,float span){
+    if(w.localBuildings&&f.type=='B'&&u.x<-.90f&&u.z>.35f&&record(f)){
+        if(f.id==93&&f.name=="91-1"&&span>30.6f&&span<31.f)
+            return {93,.139f*span,2.05f};
+        if(f.id==85&&f.name=="91-2"&&span>33.1f&&span<33.4f)
+            return {85,.867f*span,1.85f};
+    }
     if(w.localBuildings&&f.type=='B'&&u.x>.90f&&u.z<-.30f&&record(f)){
         if(f.id==92&&f.name=="88-8"&&span>20.6f&&span<21.f)
             return {92,.205f*span,3.12f};

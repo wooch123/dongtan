@@ -281,7 +281,7 @@ void plazaPairCheck(){
         namespace ns=mobility::northshops;
         ns::Lane lane(world);
         float left=0,right=0;
-        int matched=0;
+        int matched=0,northMatched=0;
         for(auto c:lane.cuts){
             auto at=[&](float x,float d){return lane.kerb(c.s+x,c.side,d);};
             if(c.id==103){
@@ -296,9 +296,10 @@ void plazaPairCheck(){
                 walk(at(0,1.95f),at(0,c.depth-1.1f));
                 ++matched;
             }
-            if(c.id!=116&&c.id!=108)continue;
+            const bool north=c.id==93||c.id==85;
+            if(!north&&c.id!=116&&c.id!=108)continue;
             const auto& f=world.find(c.id);
-            const int i=c.id==116?3:2;
+            const int i=north?0:c.id==116?3:2;
             V a=f.pts[i],b=f.pts[i+1],u=(b-a).unit();
             auto row=apronRow(world,f,u,(b-a).len());
             V centre=a+u*row.centre;
@@ -329,6 +330,7 @@ void plazaPairCheck(){
             check(grates==1&&ns::lip(lane,at(0,0))<.01f,"plaza drain or lowered kerb");
             for(float d=0;d<c.depth-1.14f;d+=.08f)
                 check(world.clear(at(0,d),1.03f),"plaza vehicle line");
+            if(north){++northMatched;continue;}
             if(c.id==116)left=c.s+c.half;
             else{
                 right=c.s-c.half;
@@ -339,6 +341,7 @@ void plazaPairCheck(){
             }
             ++matched;
         }
+        check(northMatched==2,"missing north pair returns");
         check(matched==3&&right-left>3.4f&&ns::lip(lane,lane.kerb((left+right)*.5f,1))>.12f,
               "plaza divider between the two kerb cuts");
         float cross=ns::crossings[0].station;
@@ -356,6 +359,121 @@ void plazaPairCheck(){
 #endif
     check(!blocked,"plaza return walk blocked");
     if(count)std::cout<<"Plaza pair walk failures "<<blocked<<"/"<<walks<<'\n';
+}
+// On the north-facing walls, positive station along the wall is west
+// (right when seen from the street). Detect leaves in the finished mesh.
+void northPairCheck(){
+    using namespace places;
+    int count=0,samples=0,errors=0;
+    V towerLeaf{};
+    auto walk=[&](V a,V b){
+        int n=int(ceilf((a-b).len()/.08f));
+        V prev=a;
+        for(int j=1;j<=2*n;j++){
+            V q=a+(b-a)*(float(n-abs(n-j))/n);
+            ++samples;
+            if(!world.validSpawn(q)||(world.step(prev,q-prev)-q).len()>.003f)++errors;
+            prev=q;
+        }
+    };
+    for(const auto& f:world.data)if(f.type=='B'&&f.pts.size()>1){
+        V a=f.pts.back();
+        for(V b:f.pts){
+            const V start=a;a=b;
+            float span=(b-start).len();
+            if(span<1)continue;
+            V u=(b-start).unit(),v=-u.left();
+            auto row=apronRow(world,f,u,span);
+            if(row.id!=85&&row.id!=93)continue;
+            ++count;
+            const bool tower=f.id==93;
+            const V p=start+u*row.centre;
+            check(row.id==f.id&&v.z>.9f&&fabsf(row.half-(tower?2.05f:1.85f))<.001f&&
+                  !mouth(world,f,u,span).width&&!world.clear(p,.08f),"north pair wall or duplicate driveway");
+            int panes=0,blocks=0,folds=0,doors=0,red=0;
+            float margin=99;
+            for(const auto& wall:world.barriers){
+                V d=nearest(p,wall.a,wall.b)-p;
+                if(fabsf(dot(d,v))>1.03f||fabsf(wall.r-.065f)<.001f)continue;
+                float spare=fabsf(dot(d,u))-wall.r-row.half;
+                margin=min(margin,spare);
+                if(spare<0)++blocks;
+                if(tower&&dot(d,u)>row.half&&dot(d,u)<4&&fabsf(wall.r-.093f)<.001f&&
+                   fabsf(dot(wall.a-wall.b,v))>.4f)++folds;
+            }
+            for(auto& [key,mesh]:world.batches)for(size_t j=0;j+3<mesh.vert.size();++j){
+                const auto& l=mesh.vert[j];const auto& r=mesh.vert[j+1];
+                V mid=(l.p.flat()+r.p.flat())*.5f;
+                if(fabsf(dot(mid-p,v))>1.42f)continue;
+                if(l.color==Paint(0xc43b34,Sunshade).code()&&fabsf(dot(l.p.flat()-p,u))<10){
+                    ++red;
+                    check(dot(l.p.flat()-p,u)<-row.half,"red awning crosses the parking sign");
+                }
+                if((l.color>>24)!=Shop||l.color!=r.color||l.uv.z||r.uv.z||l.uv.x>=r.uv.x||
+                   dot((r.p.flat()-l.p.flat()).unit(),u)<.99f)continue;
+                float x=dot(mid-p,u),width=(r.p.flat()-l.p.flat()).len();
+                if(fabsf(x)<row.half+width*.5f)++panes;
+                if(l.uv.x<=.001f||r.uv.x>=.999f)continue;
+                if(tower?(x<3.7f||x>6.2f):(x> -3||x< -7.6f))continue;
+                if(tower)towerLeaf=mid;
+                ++doors;
+                check(fabsf(x)-width*.5f>row.half+.6f,"pedestrian leaf touches portal");
+                if(tower)check(dot(mid-p,v)>.5f&&fabsf(width-1.26f)<.002f,"folded door geometry");
+                else check(fabsf(x+4.55f)<.02f&&fabsf(width-1.91f)<.002f,"Lohas shop leaf shifted");
+                for(float d:{-.28f,0.f,.28f})
+                    walk(mid+u*d+v*.56f,mid+u*d+v*(tower?3.84f:2.85f));
+            }
+            check(!panes&&!blocks&&margin>.1f,"glass or pier in north garage");
+            check(doors==1&&folds==int(tower)&&(tower?red==0:red>=4),"north leaf, glass fold or awning");
+            float eye=world.ground(p)+1.62f;
+            V out=(v-u*(tower?.0645f:.0453f)).unit();
+            for(float sign:{-1.f,1.f}){
+                V rim=p+u*(sign*row.half);
+                check(clearView({rim-u*(sign*.10f)-out*2.97f,out,.17f,4.f,-1},eye)&&
+                     !clearView({rim+u*(sign*.10f)-v*.38f,v,.17f,1.f,-1},eye),"north jamb width");
+            }
+            for(float h:{eye,eye+.76f})
+                check(clearView({p-out*3.1f,out,3.3f,4.6f,-1},h),"masked north parking width");
+            for(float z=1.14f;z<4.8f;z+=.08f)
+                check(world.clear(p+out*z,1.03f),"north frontage vehicle clearance");
+            std::cout<<f.id<<" north pair panes "<<panes<<" obstructions "<<blocks<<" door "<<doors
+                     <<" edge margin "<<margin<<'\n';
+        }
+    }
+    check(count==(world.localBuildings?2:0),"north pair map isolation");
+#if __has_include("../../src/mobility/northshops.hpp")
+    if(world.localBuildings){
+        namespace ns=mobility::northshops;
+        ns::Lane lane(world);
+        int cuts=0;
+        for(auto c:lane.cuts)if(c.id==93||c.id==85){
+            ++cuts;
+            auto at=[&](float x,float d){return lane.kerb(c.s+x,c.side,d);};
+            check(c.side<0&&ns::lip(lane,at(c.half+1.35f,0))>.115f,"raised north kerb");
+            if(c.id!=93||!towerLeaf.len())continue;
+            // Walk from the built west crossing to the front walk, then
+            // follow the observed turn. The final yellow tiles belong to A.
+            float station=ns::crossings[0].station;
+            V pad=lane.kerb(station,-1,.73f);
+            bool tactile=false;
+            for(auto& [k,batch]:world.batches)for(auto& x:batch.vert)
+                if((x.color>>24)==Tactile&&(x.p.flat()-pad).len()<.35f)tactile=true;
+            check(tactile,"south tactile pad missing");
+            float turn=lane.along(towerLeaf);
+            check(turn<c.s-c.half-1&&turn>station,"Einstein turn crosses driveway");
+            V track=lane.kerb(station,-1,2.06f);
+            walk(pad,track);
+            for(float x=station;x<turn;x+=.5f){
+                V next=lane.kerb(min(turn,x+.5f),-1,2.06f);
+                walk(track,next);track=next;
+            }
+            walk(track,towerLeaf+(at(0,0)-at(0,c.depth)).unit()*.56f);
+        }
+        check(cuts==2,"north pair apron count");
+    }
+#endif
+    if(count)std::cout<<"North pair walks "<<errors<<"/"<<samples<<'\n';
+    check(errors==0,"north pair return walk");
 }
 // Independent of A's driveway registry. Verify the mesh and colliders
 // on the real frontage, including the door that must stay under the shade.
@@ -1665,7 +1783,8 @@ void surveyedBuildings(){
         check(p.size()==(world.localBuildings?4:0),"missing/duplicate lane caption");
         if(p.size()!=4)continue;
         V v=-(p[1]-p[0]).flat().unit().left();
-        float facing=label==places::SpesName||label==places::TownP?v.x:
+            float facing=(label>=places::EinsteinTitle&&label<=places::LohasFood)?v.z:
+                         label==places::SpesName||label==places::TownP?v.x:
                      (label>=places::HyperIn&&label<=places::CityP)?-v.x:
                      label<=places::BlueParking||label==places::StarP||label==places::StayP?-v.x:
                      label==places::PrimeHotel||label==places::GwangjangGarage||
@@ -1742,6 +1861,7 @@ int main(int argc,char** argv){
     jiseongCheck();
     suseongCheck();
     plazaPairCheck();
+    northPairCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
     if(world.localBuildings)jiseongStreetCheck();
 #endif

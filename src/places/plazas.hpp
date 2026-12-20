@@ -1,6 +1,7 @@
 #pragma once
 #include "jiseong.hpp"
 #include "storefront.hpp"
+#include "north_pair.hpp"
 
 namespace village::places {
 // The two independent aprons face the same street. The intervening
@@ -38,19 +39,21 @@ inline void plazaDirectory(World& w,V p,V u,float head,bool rose){
 }
 
 inline void plazaReveal(World& w,ApronRow row,V a,V u,float span,float bottom,float top){
-    const bool rose=row.id==116;
+    const bool rose=row.id==116,north=row.id==93||row.id==85;
     const V v=-u.left(),p=a+u*row.centre;
     const float y=w.ground(p),head=y+(rose?3.04f:2.98f);
     const float lo=row.edge(row.garage(),span)-row.centre;
     const float hi=row.edge(row.garage()+1,span)-row.centre;
     const float cap=max(top,head+1.31f);
     const V face=p+v*.245f,band=face+u*((hi+lo)*.5f);
-    const Paint stone(rose?0xc69282u:0x958e80u,Granite);
+    const Paint stone(north?(row.id==93?0xe1ded5u:0xc9b8a6u):rose?0xc69282u:0x958e80u,
+                      north?Panels:Granite);
     w.select(p);
     // End the view in shadow. No new floor, threshold blocker or gate.
     // Both cuts cross the wall at a slight angle. Continue the line
     // from the grate to the jambs for the length of the visible return.
-    const V run=(u.left()+u*(rose?.0485f:.0462f))*3.595f;
+    const float skew=north?(row.id==93?.0645f:.0453f):(rose?.0485f:.0462f);
+    const V run=(u.left()+u*skew)*3.595f;
     V rear=face+run;
     w.face(rear,u,2*row.half,bottom,head-bottom,{0x11141b,Plain});
     V end=u*row.half;
@@ -75,13 +78,21 @@ inline void plazaReveal(World& w,ApronRow row,V a,V u,float span,float bottom,fl
         }
         for(int i=1;i<=4;i++)
             w.face(mid+v*.011f,u,width,y+i*.63f,.013f,{rose?0x966f66u:0x615f5eu,Plain});
+        if(north)continue;
         // Keep the edge guards on the masonry side of the clear width.
         V edge=jamb+u*(side*.104f)+v*.035f;
         mounted(w,edge,u,.176f,.055f,y+.025f,rose?.69f:.75f,{0xe7b320,Steel});
         if(rose)for(int i=0;i<4;i++)
             w.face(edge+v*.043f,u,.177f,y+.04f+i*.172f,.082f,{0x222325,Steel});
     }
-    plazaDirectory(w,p,u,head,rose);
+    if(north){
+        for(float h=head+1.27f;h<cap;h+=.73f)
+            w.face(band+v*.012f,u,hi-lo,h,.014f,{0x8d8682,Plain});
+        for(int i=1;i<5;i++)
+            w.face(band+v*.013f+u*((hi-lo)*(.2f*i-.5f)),u,.011f,head,cap-head,{0x999191,Plain});
+        northLintel(w,p,u,y,head,row.id==93,row.half);
+    }
+    else plazaDirectory(w,p,u,head,rose);
 }
 
 // Only the attached trim. The right-hand shop does not extend onto
