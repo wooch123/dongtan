@@ -18,6 +18,15 @@ void highvillReveal(World& w,V q,V u,const Front& f,float bottom,float top){
     w.face(p-v*depth,u,span,bottom,top-bottom,sill);
     w.face(p,u,span,head,top-head,sill);
     w.box(p-v*(depth*.5f),u,span,depth+.16f,y-.17f,.186f,stone);
+    // The three visible stone edges belong to the building. Compress
+    // their rise to the existing sill, without changing walk height.
+    for(int i=0;i<3;++i){
+        V step=p+v*(.19f+.22f*i);
+        float tread=y+.051f-.014f*i;
+        w.box(step,u,span-.19f,.22f,tread-.063f,.063f,stone);
+        w.face(step+v*.113f,u,span-.19f,tread-.021f,.021f,sill);
+        w.box(step+v*.079f,u,span-.19f,.043f,tread,.004f,sash);
+    }
     w.box(p-v*(depth*.5f-.06f),u,span,depth+.12f,head,.09f,sash);
     for(float side:{-1.f,1.f}){
         V edge=p+u*(side*span*.5f);

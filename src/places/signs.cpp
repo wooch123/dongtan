@@ -80,12 +80,128 @@ void Canvas::signs(){
         int saved=SaveDC(dc);
         IntersectClipRect(dc,x+7,y+2,x+217,y+places::labelHeight-2);
         int size=clamp(207/(n-1),10,21);
-        if(i==places::DreamTitle){
+        if(i==places::DreamTitle||i==places::VehicleEntry){
             // Five upright glyphs from one cell, with a gutter on both sides.
-            rect(x+7,y+2,210,26,0xf7c736);
+            const bool entry=i==places::VehicleEntry;
+            rect(x+7,y+2,210,26,entry?0x1f357a:0xf7c736);
             for(int j=0;j<5&&j<n-1;++j){
                 wchar_t glyph[]={title[j],0};
-                text(glyph,x+48+32*j,y+3,21,0x19255b,true,750);
+                text(glyph,x+48+32*j,y+(entry?1:3),21,entry?0xf5f3ea:0x19255b,true,750);
+            }
+        }else if(i>=places::Gyeongseong&&i<=places::No20){
+            const bool food=i==places::Gyeongseong,with=i==places::WithNotice;
+            rect(x+7,y+2,210,26,food?0xf0e3d4:with?0xf0c737:i==places::GolfParking?0x27794b:
+                 i>=places::No14?0x192e53:0x17171d);
+            if(i==places::GolfParking){
+                text(L"P   GOLFZON PARK",x+112,y+2,14,0xfffcec,true,800);
+                text(L"주차장 입구",x+112,y+15,11,0xfffcec,true,700);
+            }else{
+                text(title,x+112,y+1,21,food?0x312422:with?0x1c2136:0xfaf8ed,true,800);
+            }
+        }else if(i==places::IPlazaPark||i==places::LeadersInfo||i==places::Bonjuk){
+            const bool parking=i==places::IPlazaPark,food=i==places::Bonjuk;
+            rect(x+7,y+2,210,26,parking?0xe5c039:food?0x254d2e:0x203d54);
+            text(title,x+112,y+1,food?21:size,parking?0x231f1b:0xfff6ec,true,800);
+        }else if(i>=places::CielP&&i<=places::GreenThree){
+            rect(x+7,y+2,210,26,i==places::GreenFour?0xefd553:i==places::GreenThree?0xb3d8ec:0x21222b);
+            text(title,x+112,y+1,21,i==places::GreenFour?0xad3426:i==places::GreenFive?0xffe66a:
+                 i==places::GreenThree?0x1d304a:0xf5f1ef,true,800);
+        }else if(i==places::GameLand){
+            rect(x+7,y+2,210,26,0xbd8627);
+            text(L"짱 게 임 랜 드",x+113,y+2,21,0x272328,true,900);
+            text(L"짱 게 임 랜 드",x+112,y,21,0xffecb2,true,900);
+        }else if(i==places::Daegu){
+            rect(x+7,y+2,210,26,0xf8efe4);
+            text(L"대구",x+85,y+1,22,0x2d2429,true,900);
+            text(L"막창",x+138,y+1,22,0xb23525,true,900);
+        }else if(i==places::HighvillSilver||i==places::HighvillBronze){
+            bool silver=i==places::HighvillSilver;
+            rect(x+7,y+2,210,26,silver?0x655f59:0x938980);
+            for(int j=0;j<8;++j){
+                wchar_t letter[]={title[j],0};
+                text(letter,x+43+20*j,y+2,21,0x342f2f,true,900);
+                text(letter,x+42+20*j,y,21,silver?0xe0e5e9:0x935d13,true,900);
+            }
+        }else if(i==places::StrikeBoard){
+            rect(x+5,y+2,214,26,0xe0d8c6);
+            text(L"골프존의",x+51,y+4,16,0x413930,true,800);
+            text(L"스트라이크존",x+147,y+1,20,0x866338,true,900);
+        }else if(i==places::GrillGuide){
+            rect(x+5,y+2,214,26,0xf2eee3);
+            text(L"세광양대창",x+70,y+1,21,0x962325,true,900);
+            text(L"입구",x+154,y+1,16,0x223254,true,800);
+            line(x+138,y+22,x+197,y+22,0x223254,3);
+            line(x+197,y+22,x+197,y+7,0x223254,3);
+            line(x+190,y+14,x+197,y+7,0x223254,3);
+            line(x+197,y+7,x+204,y+14,0x223254,3);
+        }else if(i==places::HotelJ){
+            rect(x+7,y+2,210,26,0x262732);
+            text(L"boutique",x+97,y+1,9,0xdcc69f,true,700);
+            text(L"HOTEL.",x+104,y+9,15,0xf7ead2,true,800);
+            text(L"J",x+141,y,23,0xe6c390,true,900);
+            text(L"7F",x+193,y+10,11,0xf7ead2,true,750);
+        }else if(i==places::Jeongcheol){
+            rect(x+7,y+2,210,26,0xe6dcd4);
+            text(title,x+112,y+1,21,0x251f25,true,900);
+        }else if(i==places::EelTown){
+            rect(x+7,y+2,210,26,0x97222b);
+            for(int j=0;j<4;++j){
+                wchar_t glyph[]={title[j],0};
+                text(glyph,x+64+32*j,y+1,21,0xffede7,true,800);
+            }
+        }else if(i==places::ParkShop){
+            rect(x+7,y+2,210,26,0x16679c);
+            rect(x+10,y+12,63,5,0x72cdeb);
+            rect(x+151,y+12,63,5,0x72cdeb);
+            text(L"GS",x+98,y+1,21,0xf6f8fe,true,900);
+            text(L"25",x+126,y+1,21,0x70dded,true,900);
+        }else if(i==places::ParkRamp||i==places::CityShop){
+            bool ramp=i==places::ParkRamp;
+            rect(x+7,y+2,210,26,ramp?0xe0d9be:0x1a202c);
+            text(title,x+112,y+1,ramp?17:21,ramp?0x29392d:0xe3e1e0,true,800);
+        }else if(i==places::GreenBar){
+            rect(x+7,y+2,210,26,0xeae6db);
+            text(title,x+112,y+1,20,0x802526,true,800);
+        }else if(i==places::EinsteinTitle){
+            rect(x+7,y+2,210,26,0x262738);
+            text(title,x+112,y+1,21,0xf3f0ec,true,800);
+        }else if(i==places::LohasGarage){
+            rect(x+7,y+2,210,26,0xc9b8a6);
+            text(title,x+113,y+2,21,0x534435,true,800);
+            text(title,x+112,y,21,0xb59a56,true,800);
+        }else if(i==places::LohasFood){
+            rect(x+7,y+2,210,26,0x50251f);
+            text(title,x+112,y+1,21,0xfaf1df,true,800);
+        }else if(i==places::IPlazaEntry){
+            rect(x+7,y+2,210,26,0xb18a73);
+            text(title,x+113,y+2,21,0x62463b,true,800);
+            text(title,x+112,y,21,0xf0d391,true,800);
+        }else if(i==places::GigaFish){
+            rect(x+7,y+2,210,26,0xe6e4df);
+            text(L"기가막",x+102,y-1,18,0x183680,true,800);
+            text(L"회",x+138,y-1,18,0xa62b33,true,800);
+            for(int j=0;j<178;j++)
+                rect(x+23+j,y+24+int(1.6f*sinf(j*.14f)),1,3,0x2257a5);
+        }else if(i==places::SuseongTitle||i==places::SuseongLanes){
+            rect(x+7,y+2,210,26,0x161821);
+            if(i==places::SuseongTitle){
+                text(title,x+112,y+1,21,0xf3f0eb,true,800);
+            }else{
+                // Arrows point out towards the viewer on the left and
+                // into the building on the right, as seen from the street.
+                for(int side:{-1,1}){
+                    int cx=x+(side<0?22:169);
+                    rect(cx-7,y+7,15,16,0xb72639);
+                    rect(cx-1,y+10,3,10,0xffeeee);
+                    for(int j=0;j<5;j++){
+                        int tip=y+14-side*(5-j);
+                        rect(cx-j,tip,2,2,0xffeeee);
+                        rect(cx+j,tip,2,2,0xffeeee);
+                    }
+                }
+                text(L"OUT",x+48,y+4,16,0xff594f,true,800);
+                text(L"제한높이 2.3M",x+112,y+5,14,0xffc441,true,800);
+                text(L"IN",x+191,y+4,16,0xff594f,true,800);
             }
         }else if(i==places::JoTitle||i==places::JoRestaurant){
             // Two independently observed multi-colour signs. Keep a dark

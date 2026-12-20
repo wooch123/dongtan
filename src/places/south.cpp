@@ -91,8 +91,8 @@ void shopShade(World& w,V q,V u,float width,float y,int art){
     const float reach=market?1.30f:tofu?1.55f:.98f;
     const float lip=y+(market?2.77f:tofu?2.71f:2.84f),root=y+(market?3.19f:3.11f);
     const float drop=market?.176f:tofu?.245f:.168f;
-    const Paint cloth(market?0x12837du:tofu?0x802f29u:0x60443au,Cloth);
-    const Paint seam(market?0x0d726du:tofu?0x923f35u:0x684a40u,Cloth);
+    const Paint cloth(market?0x286654u:tofu?0x802f29u:0x60443au,Cloth);
+    const Paint seam(market?0x245c4bu:tofu?0x923f35u:0x684a40u,Cloth);
     const Paint hem(market?0x96bdb0u:0xe0c8a2u,Cloth);
     V v=-u.left(),a=q+v*.304f,b=q+v*reach,edge=u*(width*.5f);
     w.select(q);
@@ -164,10 +164,17 @@ void marketBay(World& w,const Block& b,const Front& front,V q,V u,float bay,floa
                     w.box(panel-u*(pitch*.5f)+v*.309f,u,.088f,.07f,datum+.914f,2.132f,rib);
             }
             if(index==count-1){
-                V end=q+u*(bay*.205f)+v*.345f;
-                w.box(end,u,bay*.565f,.047f,datum+3.19f,1.39f,orange);
-                crop(w,end+v*.047f,u,bay*.55f,datum+3.68f,.85f,53,6,75,884,122);
-                crop(w,end+v*.047f,u,bay*.54f,datum+3.22f,.37f,53,196,205,504,48);
+                // The east nameplate sits below the last vegetable panel.
+                // Leave the upper red folds continuous all the way to the lot.
+                V end=q+u*pitch;
+                w.box(end+v*.330f,u,pitch-.155f,.060f,datum+.091f,.731f,orange);
+                crop(w,end+v*.384f,u,pitch-.278f,datum+.256f,.398f,53,6,75,884,122);
+                w.select(q,1);
+                V joint=end-u*(pitch*.5f+.10f)+v*.377f;
+                w.pole({joint-u*1.77f,datum+.194f},{joint,datum+.194f},.036f,rib,7);
+                w.pole({joint,datum+.198f},{joint,datum+.093f},.038f,rib,7);
+                w.pole({joint,datum+.096f},{end+u*(pitch*.5f-.22f)+v*.403f,datum+.096f},
+                       .026f,{0xbbaea0,Steel},6);
             }
         }else{
             w.select(q,1);
@@ -189,6 +196,22 @@ void marketBay(World& w,const Block& b,const Front& front,V q,V u,float bay,floa
     }
     storefront(w,f,q,u,floor,3,room,0x243732,false,0,false,false);
     shopShade(w,q,u,bay,datum,53);
+    if(!index){
+        // Short canvas return at the east end, above the walking strip.
+        w.select(q);
+        V root=q-u*(bay*.5f-.024f)+v*.31f,lip=root+v*.986f;
+        w.quad({root,datum+2.596f},{lip,datum+2.596f},{lip,datum+2.763f},{root,datum+3.175f},
+               {0x205445,Cloth});
+        // Gathered fabric at the corner stays within the existing pier's
+        // depth at shoulder height. The route to the glass remains clear.
+        for(int i=0;i<4;++i){
+            V foot=q-u*(bay*.5f-.054f-i*.047f)+v*.303f;
+            V top=foot+v*(.015f+i*.025f);
+            w.quad({foot,datum+.15f},{foot+u*.047f,datum+.15f},
+                   {top+u*.047f,datum+2.59f},{top,datum+2.59f},
+                   {i%2?0x9b774au:0xc2a46eu,Cloth});
+        }
+    }
     if(entrance){
         w.select(q);
         crop(w,q+v*.343f,u,min(6.44f,bay-.12f),datum+3.37f,1.30f,53,6,75,884,122);
