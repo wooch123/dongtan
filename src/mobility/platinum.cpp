@@ -1,4 +1,5 @@
 #include "platinum.hpp"
+#include "northshops.hpp"
 #include "parking_sign.hpp"
 
 namespace village::mobility::platinum {
@@ -14,29 +15,58 @@ constexpr Paint granite{0x484c53,Granite},charcoal{0x2d3038,Granite},sand{0xaba1
         tile{0xa89e97,BrickGrey},trim{0x88878a,Steel},black{0x24262b,Metal},white{0xf4f0ea,Metal},
         red{0xd14731,Metal},gold{0xe7b542,Metal},glass{0x41545b,Glass},dark{0x15161a,Plain};
 constexpr float chamfer=4.37f,curve=9.37f;
-// The elevation grid would otherwise leave a large step between
-// the paving and the foot of the west lobby. Blend over the setback.
+// The north-west landing, the one-way street and the tower share a
+// grade. The coarse land grid rises several metres between the crossing
+// and the tower centre. Matching only the footprint put that rise inside
+// the narrow strip of paving with the tactile tiles.
 void grade(World& w,const Site& s){
-    auto gain=[&](V p){
-        float x=s.x(p),z=s.z(p);
-        float d=min(min((x+39.6f)/11.8f,(39.3f-x)/11.4f),min((z+40.6f)/12,(25.28f-z)/7.73f));
-        d=clamp(d,0.f,1.f);
-        return d*d*(3-2*d);
+    northshops::Lane lane(w);
+    const V entry=lane.center(northshops::crossings[2].station);
+    const float datum=w.ground(entry);
+    auto rise=[&](V p){return .012f*s.x(p)-.009f*s.z(p);};
+    const float base=datum-rise(entry);
+    auto fade=[](float f){
+        f=clamp(f,0.f,1.f);
+        return f*f*(3-2*f);
     };
-    const float y=w.ground(s.axis.p);
     auto level=[&](int x,int z)->float&{return w.terrain[641*(320+z/2)+320+x/2];};
-    int x0=int(s.axis.p.x/2)*2,z0=int(s.axis.p.z/2)*2;
-    for(int x=x0-58;x<=x0+58;x+=2)for(int z=z0-58;z<=z0+58;z+=2){
+    // Leave the western shop entrances at their established crossfall.
+    // Ease the two shoulders into Jiseong-ro and the hotel district.
+    // Centre the bounds on the full blend rectangle, not on the tower.
+    // Its half diagonal is under 244 m, plus rounding and the normal ring.
+    const V mid=entry+lane.base.u*58+lane.base.u.left()*23.5f;
+    constexpr int span=250;
+    int cx=int(mid.x/2)*2,cz=int(mid.z/2)*2;
+    int x0=max(cx-span,-636),x1=min(cx+span,636);
+    int z0=max(cz-span,-636),z1=min(cz+span,636);
+    for(int z=z0;z<=z1;z+=2)for(int x=x0;x<=x1;x+=2){
         V p{float(x),float(z)};
-        float h=y+.012f*s.x(p)-.009f*s.z(p);
-        level(x,z)+=(h-level(x,z))*gain(p);
+        float d=dot(p-entry,lane.base.u),v=dot(p-entry,lane.base.u.left());
+        float width=25+43*fade((-v-9)/52)+84*fade((v-10)/46);
+        float weight=fade(1+(d-12)/width)*fade((213-d)/120)*
+                     fade((211-v)/98)*fade((164+v)/99);
+        if(weight<=0)continue;
+        float& g=level(x,z);
+        // Keep the mountain profile beyond the eastern cycle path.
+        // Ease out of the correction with a continuous first derivative.
+        // The one-way street turns north along the parking rows.
+        // Start climbing beyond the first row and ease into the grade
+        // over 20 m, without bending the crossing or garage threshold.
+        float ramp=clamp((v-10)/20,0.f,1.f);
+        float climb=.045f*(10*ramp*ramp+max(0.f,v-30));
+        float delta=base+rise(p)+climb-g;
+        float t=clamp((fabsf(delta)-8.f)*.5f,0.f,1.f);
+        float shift=min(fabsf(delta),8.f)+t*(2-t);
+        g+=weight*copysignf(shift,delta);
     }
+    // Synchronize all tile copies, including normals one vertex outside
+    // the changed area, before the pavements are generated.
     for(auto& [key,b]:w.batches){
-        if(b.detail||fabsf(b.center.x-s.axis.p.x)>100||fabsf(b.center.z-s.axis.p.z)>100)continue;
+        if(b.detail||fabsf(b.center.x-cx)>span+64||fabsf(b.center.z-cz)>span+64)continue;
         for(auto& a:b.vert){
             if((a.color>>24)!=Ground)continue;
             int x=int(a.p.x),z=int(a.p.z);
-            if(abs(x-x0)>60||abs(z-z0)>60)continue;
+            if(x<x0||x>x1||z<z0||z>z1)continue;
             a.p.y=level(x,z);
             a.n=P{level(x-2,z)-level(x+2,z),4,level(x,z-2)-level(x,z+2)}.unit();
         }
