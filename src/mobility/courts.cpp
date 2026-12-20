@@ -295,7 +295,7 @@ struct Apron {
         bool glass=c.id==93;
         float side=glass?-1.f:1.f;
         float margin=c.half+.12f;
-        float end=glass?9.28f:13.84f;
+        float end=glass?towerApron:13.84f;
         auto pad=[&](float l,float r,float a,float b,Paint m,float h){
             tile(glass?-r:l,glass?-l:r,a,b,m,h);
         };
@@ -338,7 +338,7 @@ struct Apron {
         }
         tile(-c.half,c.half,-.08f,.15f,{0x85817b,Granite},.031f);
         pad(c.half,c.half+.11f,1.04f,c.depth-.14f,{0x8c8a85,Granite},.033f);
-        pad(margin+.62f,end,1.93f,2.23f,{0xbda054,Guide},.036f);
+        pad(margin+(glass?.60f:.62f),end,apronInset-.15f,apronInset+.15f,{0xbda054,Guide},.036f);
         for(int i=0;i<2;++i)for(int j=0;j<5;++j)
             pad(margin+.30f*i,margin+.30f*i+.296f,1.33f+j*.3f,1.626f+j*.3f,{0xc8a959,Tactile},.036f);
         if(!glass){

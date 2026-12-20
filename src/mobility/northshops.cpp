@@ -6,6 +6,7 @@
 #include "street_grade.hpp"
 #include "parking_meter.hpp"
 #include "station_corner.hpp"
+#include "tower_walk.hpp"
 #include "civic_gate.hpp"
 
 namespace village::mobility::northshops {
@@ -351,6 +352,11 @@ void crosswalk(World& w,const Lane& lane,Crossing c){
 void paint(World& w){
     if(!w.localBuildings)return;
     Lane lane(w);
+    float towerStart=0,towerEnd=0;
+    for(auto& c:lane.cuts)if(c.id==93){
+        towerStart=lane.along(w.find(93).pts[1]);
+        towerEnd=c.s-towerApron;
+    }
     for(float side:{-1.f,1.f}){
         for(float s=13;s<156;s+=.5f){
             if(side>0&&s<Lane::tangent)continue;
@@ -364,13 +370,20 @@ void paint(World& w){
                        mat,.5f,right-left,s,left);
             };
             strip(.118f,.39f,{0x938f85,Granite},.014f);
-            strip(.39f,1.32f,{0x8b8885,BrickGrey},.013f);
-            strip(1.32f,2.66f,{0xa5a39e,BrickGrey},.013f);
-            strip(2.66f,2.84f,{0x86817b,Granite},.014f);
             float back=depth(w,lane,s+.25f,side);
-            for(float z=2.84f;z<back;z+=.64f){
-                bool seam=int(s*2)%10==0;
-                strip(z,min(back,z+.64f),{seam?0x898882u:0xb0aaa3u,BrickGrey},.012f);
+            if(side<0&&s+.25f>towerStart&&s+.25f<towerEnd){
+                // Cool joints between the replacement blocks and a
+                // matching low-detail surface beyond the shop window.
+                for(float z=.39f;z<back;z+=.64f)
+                    strip(z,min(back,z+.64f),{0x606878,BrickGrey},.012f);
+            }else{
+                strip(.39f,1.32f,{0x8b8885,BrickGrey},.013f);
+                strip(1.32f,2.66f,{0xa5a39e,BrickGrey},.013f);
+                strip(2.66f,2.84f,{0x86817b,Granite},.014f);
+                for(float z=2.84f;z<back;z+=.64f){
+                    bool seam=int(s*2)%10==0;
+                    strip(z,min(back,z+.64f),{seam?0x898882u:0xb0aaa3u,BrickGrey},.012f);
+                }
             }
             bool drive=std::any_of(lane.cuts.begin(),lane.cuts.end(),[&](const Cut& c){
                 return c.contains(s+.25f,side,.44f);
@@ -400,6 +413,7 @@ void paint(World& w){
     if(jiseong::RearDrive::available(w)){
         jiseong::RearDrive rear(w);
         jiseong::BankTurn{rear,lane}.paint(w);
+        for(auto& c:lane.cuts)if(c.id==93)TowerWalk(w,lane,c).paint(w);
     }
     for(float s:{19.16f,25.67f,31.87f,72.825f,85.245f,107.45f,140.62f})meter(w,lane,s,1);
     for(float s:{26.335f,38.755f,71.425f,83.845f,106.715f,142.825f})meter(w,lane,s,-1);
