@@ -24,6 +24,7 @@ struct Street {
     V edge(float s,float out=0)const{return at(s,width(s)+out);}
     float lip(V p)const;
 };
+void gradeStreet(World&);
 void fit(World&);
 void paint(World&);
 }

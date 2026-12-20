@@ -1,4 +1,5 @@
 #include "jiseong.hpp"
+#include "street_grade.hpp"
 #include "streets.hpp"
 #include "parking_sign.hpp"
 
@@ -50,6 +51,37 @@ float Street::lip(V p)const{
         if(d<1.14f)return .008f+.114f*clamp((d-.28f)/.86f,0.f,1.f);
     }
     return .122f;
+}
+void gradeStreet(World& w){
+    if(!w.localBuildings)return;
+    Street st(w);
+    // The raw grid drops up to 19% across the paved entries. Keep the
+    // direction of drainage and share one profile from road to threshold.
+    const V mid=st.at(77,8);
+    // Anchor near the east end where the Hanbit road crosses. The ground
+    // at this tie-in must agree with the already graded Platinum frontage.
+    const float datum=w.ground(st.at(136,8));
+    auto fade=[](float t){
+        t=clamp(t,0.f,1.f);
+        return t*t*(3.f-2.f*t);
+    };
+    // Spread the western transition past the fire station. Fading the
+    // adjustment inside its apron would steepen the approach to 17%.
+    gradeLand(w,mid,200,[&](V p,float& h){
+        float s=st.along(p);
+        V origin=st.at(s),normal=st.at(s,1)-origin;
+        float d=dot(p-origin,normal)/dot(normal,normal);
+        // Return to the untouched grid before either parallel shop street
+        // or the Hanbit crossing, including a full triangle of separation.
+        float weight=fade((s+100.f)/127.f)*fade((154.f-s)/44.f)*
+                     fade((d+55.f)/48.f)*fade((54.f-d)/25.f);
+        if(weight<=0)return;
+        // Ease the adjustment into the hill behind the storefronts.
+        float target=datum-.032f*(s-136.f)-.018f*(d-8.f);
+        float delta=target-h,t=clamp(fabsf(delta)-5.5f,0.f,1.f);
+        float shift=min(fabsf(delta),5.5f)+t*(1.f-.5f*t);
+        h+=.93f*weight*copysignf(shift,delta);
+    });
 }
 void fit(World& w){
     if(!w.localBuildings)return;
@@ -208,6 +240,99 @@ void fireExit(World& w,const Street& st){
         w.marking(st.at(s,21.08f),st.at(s,26.71f),.105f,amber);
     }
 }
+// The three south-facing approaches on Jiseong-ro have different
+// finishes, although the continuous public walk crosses all three.
+struct Forecourt {
+    World& w;
+    const Street& st;
+    Approach c;
+    P at(float x,float d,float lift)const{
+        V p=st.edge(c.center+x,d);
+        return {p,w.ground(p)+lift};
+    }
+    void tile(float l,float r,float a,float b,float h,Paint paint){
+        w.select(at(l,a,h).flat(),1);
+        w.quad(at(l,a,h),at(r,a,h),at(r,b,h),at(l,b,h),paint,r-l,b-a,l,a);
+    }
+    void cover(float x,float d,float size){
+        auto lid=[&](float radius,float h,Paint paint){
+            auto pt=[&](float u,float v){return at(x+radius*u,d+radius*v,h);};
+            w.select(pt(0,0).flat(),1);
+            w.quad(pt(-1,-1),pt(1,-1),pt(1,1),pt(-1,1),paint,2,2,-1,-1);
+        };
+        lid(size,.032f,{0x524642,Cover});
+        lid(size-.032f,.035f,{0x806253,Cover});
+    }
+    void inlet(float x){
+        // Recessed grate in the gutter, on the asphalt side of the lip.
+        tile(x-.272f,x+.272f,-.424f,-.112f,.029f,{0x676460,Steel});
+        for(int i=-4;i<=4;++i){
+            float t=x+i*.056f;
+            tile(t-.019f,t+.019f,-.405f,-.13f,.032f,{0x282a2b,Metal});
+        }
+        for(float z:{-.323f,-.234f})
+            tile(x-.256f,x+.256f,z,z+.015f,.035f,{0x625d59,Steel});
+    }
+    void build(){
+        bool clinic=c.building==79,brown=c.building==77;
+        float stop=c.back-st.width(c.center)-.045f;
+        int cols=brown?17:clinic?20:10;
+        int rows=brown?21:clinic?16:19;
+        float cell=2*c.half/cols,depth=(stop-.119f)/rows;
+        for(int j=0;j<rows;j++)for(int i=0;i<cols;i++){
+            float l=-c.half+cell*i,d=.119f+depth*j;
+            unsigned h=(i*8609u+j*7907u)*2654435761u;
+            h=(h^(h>>12))*2246822519u;
+            if(brown&&j<rows-4){
+                // Pairs of long clay blocks turn a quarter turn on the
+                // approach. The bricks at the sill are noticeably paler.
+                bool turn=(i+j)%2;
+                for(int k=0;k<2;k++){
+                    float x=l+(turn?0:cell*.5f*k),z=d+(turn?depth*.5f*k:0);
+                    unsigned shade=h>>(k*8);
+                    unsigned tone=shade%13<2?0x835b4eu:shade%13<4?0x9a7461u:0xaa927au;
+                    if(j==rows-5&&i>=3&&i<=11)tone=0xb4aaa4u;
+                    tile(x+.003f,x+(turn?cell:cell*.5f)-.003f,z+.003f,z+(turn?depth*.5f:depth)-.003f,
+                         .021f,{tone+((shade>>4)%12)*0x010101u,Granite});
+                }
+            }else{
+                unsigned stone=clinic?0xbab9b6u:brown?0xa59f99u:0xb7ada2u;
+                if((h>>24)<35)stone-=0x101010u;
+                tile(l+.003f,l+cell-.003f,d+.003f,d+depth-.003f,.021f,
+                     {stone+((h>>7)%16)*0x010101u,Granite});
+            }
+        }
+        // Short granite returns at both ends of the dropped kerb.
+        for(float side:{-1.f,1.f})for(int k=0;k<8;k++){
+            auto pt=[&](int j,float r){
+                float a=pi*j/16.f;
+                return at(side*(c.half+.68f-r*sinf(a)),.80f-r*cosf(a),.024f);
+            };
+            w.select(pt(k,.67f).flat(),1);
+            w.quad(pt(k,.57f),pt(k+1,.57f),pt(k+1,.69f),pt(k,.69f),{0x8d8d8d,Granite});
+        }
+        if(clinic){
+            // The ochre stripe fades before the building, beyond the
+            // through path. The two tactile stems point to the windows.
+            tile(-.074f,.074f,.18f,3.94f,.027f,{0xc8964f,RoadPaint});
+            inlet(1.86f);
+            cover(c.half+2.15f,3.02f,.294f);
+            cover(c.half+4.34f,1.24f,.324f);
+        }else if(brown){
+            cover(-c.half-1.38f,3.22f,.314f);
+            cover(-c.half-1.65f,1.09f,.302f);
+        }else{
+            inlet(3.26f);
+            cover(1.71f,3.13f,.297f);
+            cover(2.91f,3.44f,.288f);
+            tile(-c.half-.74f,-c.half-.14f,.31f,.72f,.032f,{0x585653,Steel});
+            for(int k=0;k<9;k++){
+                float x=-c.half-.718f+.063f*k;
+                tile(x,x+.039f,.333f,.696f,.035f,{0x313033,Metal});
+            }
+        }
+    }
+};
 void pavement(World& w,const Street& st){
     for(float s=start;s<end;s+=.5f){
         const float mid=s+.25f;
@@ -241,10 +366,17 @@ void pavement(World& w,const Street& st){
         }
         if(drive)continue;
         slab(1.95f,2.25f,.026f,{0xe6b641,border?Tactile:Guide});
-        if(border)slab(.74f,1.95f,.026f,{0xe9b643,Tactile});
+        if(border){
+            bool shop=(mid>57&&mid<80)||(mid>120&&mid<128);
+            if(shop)slab(2.25f,2.96f,.026f,{0xe9b643,Tactile});
+            slab(shop?1.27f:.74f,1.95f,.026f,{0xe9b643,Tactile});
+        }
     }
     for(float s=start;s<end;s+=.5f){
         if(s>=28&&s<48.5f)continue;
+        // Unpainted resurfaced strip outside KM Tower. The small inlet
+        // at Samhyeon sits between dashes, not underneath a yellow line.
+        if((s>=57.5f&&s<67)||(s>=127&&s<128))continue;
         bool red=(s>=23&&s<28)||(s>=48.5f&&s<53)||(s>=79&&s<94);
         bool dashed=(s>57&&s<79)||(s>93&&s<100)||(s>120&&s<130);
         if(!dashed||int(s*2)%4<2)
@@ -254,10 +386,7 @@ void pavement(World& w,const Street& st){
     for(auto c:entries)if(c.building!=86){
         // Leave the shared walk flush. The drain is on the building side.
         drain(w,st,c.center,c.half-.27f,c.back-.55f,.19f);
-        if(c.building==79||c.building==72){
-            float z=st.width(c.center)+.165f;
-            for(float side:{-1.f,1.f})drain(w,st,c.center+side*(c.half-.43f),.384f,z,.257f);
-        }
+        if(c.building)Forecourt{w,st,c}.build();
     }
     // Closely spaced black balusters in front of the pharmacy, open
     // at the pedestrian passage. Follow the bend along the actual kerb.
