@@ -50,20 +50,22 @@ void gradeStreet(World& w){
     auto height=[&](int x,int z)->float&{return w.terrain[641*(320+z/2)+320+x/2];};
     // Keep all indices inside the existing 2 m mesh, including the
     // one-ring samples for the normals at the boundary.
-    constexpr int reach=150;
+    constexpr int reach=204;
     int cx=int(mid.x/2)*2,cz=int(mid.z/2)*2;
     int x0=max(cx-reach,-636),x1=min(cx+reach,636);
     int z0=max(cz-reach,-636),z1=min(cz+reach,636);
     for(int j=z0;j<=z1;j+=2)for(int i=x0;i<=x1;i+=2){
         V p{float(i),float(j)};
         float s=lane.along(p),d=lane.across(p)-lane.section(s).centre;
-        float weight=fade((117.f-fabsf(s-centre))/62.f)*fade((74.f-fabsf(d))/62.f);
+        // Reach past both end crossings before fading the correction.
+        // Starting this blend at the driveways steepens the west zebra.
+        float weight=fade((166.f-fabsf(s-centre))/92.f)*fade((74.f-fabsf(d))/62.f);
         if(weight<=0)continue;
         float& h=height(i,j);
         // Limit corrections outside the shopfronts. The quadratic
         // shoulder matches both the central slope and the flat cap.
-        float delta=datum-h,t=clamp(fabsf(delta)-3.4f,0.f,1.f);
-        float magnitude=min(fabsf(delta),3.4f)+t*(1.f-.5f*t);
+        float delta=datum-h,t=clamp(fabsf(delta)-5.f,0.f,1.f);
+        float magnitude=min(fabsf(delta),5.f)+t*(1.f-.5f*t);
         float correction=copysignf(magnitude,delta);
         for(auto [c,slope]:drains){
             float z=d*c.side-lane.section(s).half;

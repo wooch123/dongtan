@@ -77,6 +77,19 @@ inline bool inspect(const World& w){
     int lips=0,points=0,arms=0,grades=0;
     float longest=0,crossfall=0,roadGrade=0;
     auto slope=[&](V a,V b){return fabsf(w.ground(a)-w.ground(b))/(a-b).len();};
+    float corridor=0.f;
+    for(float offset:{-6.f,0.f,6.f}){
+        V normal=lane.base.u.left()*offset;
+        V prev=lane.center(13)+normal;
+        for(int i=1;i<=1410;i++){
+            V p=lane.center(13+.1f*i)+normal;
+            float grade=slope(prev,p);
+            if(!(grade<.065f))fail("end crossing grade",p);
+            corridor=max(corridor,grade);
+            prev=p;
+        }
+    }
+    std::cout<<"North corridor samples 4230 grade "<<corridor*100<<"%\n";
     for(auto& c:lane.cuts){
         for(float inset:{1.5f,2.12f,2.58f}){
             V prev=lane.kerb(c.s-4.5f,c.side,inset);
