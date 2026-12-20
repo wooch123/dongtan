@@ -1218,7 +1218,8 @@ key	tenant	floor	unit	facing	entry	signFloor:tile	floorStatus	source	asOf	note	r
 91-6	트라이앵글	4	-	-	-	-	listed	S	-	-	1	예술·스포츠	-	-
 91-6	해찬푸드	2	-	-	-	-	listed	S	-	-	1	음식	index	-
 91-1	노하우영어학원	-	-	-	-	-	unknown	S	-	-	1	교육	-	-
-91-1	동탄떡방	1	-	-	-	-	listed	S	-	-	1	음식	index	-
+91-1	동탄떡방	1	-	W	W	-	checked	S+RC93+RW93+RD93	2026-06	동탄반석로 서면 유리문 / 호수 미상	1	음식	index	-
+91-1	LG유플러스 동탄북광장점	1	-	W	-	-	checked	LG93+RW93+RC93	2026-06	서면 유리창과 코너 / 전용문·호수 미배정	1	소매	-	-
 91-1	미소자인교정치과의원	4	401·402	-	-	-	listed	S+U40	-	호만 별도 확인 / 층은 상권 정보	1	보건의료	index	-
 91-1	석필학원	-	-	-	-	-	unknown	S	-	-	1	교육	-	-
 91-1	세무사정호진	-	-	-	-	-	unknown	S	-	-	1	과학·기술	-	-

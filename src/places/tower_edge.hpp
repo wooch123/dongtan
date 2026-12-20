@@ -160,4 +160,93 @@ inline void bankReturn(const Wall& s){
     shade(s,3.599f,6.679f,.889f,jade);
     bankFence(s);
 }
+
+// The existing north bay contains two shop fronts and the shaded return
+// beside the rice shop. Keep the original leaf and the through walk clear.
+inline void shopShade(const Wall& s,float a,float b,float reach,Paint cloth){
+    auto& w=s.w;
+    w.select(s.base,1);
+    auto p=[&](float x,float t){return s.pt(x,.29f+(reach-.29f)*t,3.157f-.397f*t);};
+    w.quad(p(a,0),p(a,1),p(b,1),p(b,0),cloth,b-a,1);
+    s.panel((a+b)*.5f,reach,2.661f,b-a,.041f,.108f,cloth);
+    w.select(s.base,2);
+    for(float x:{a+.044f,b-.044f}){
+        w.pole(p(x,0),p(x,1),.018f,silver,6);
+        w.pole(s.pt(x,.248f,2.564f),p(x,.91f),.017f,dark,6);
+    }
+    s.plate((a+b)*.5f,reach+.029f,2.667f,b-a-.02f,.016f,{0x483e40,Steel});
+}
+
+inline void riceDisplay(const Wall& s){
+    auto& w=s.w;
+    const Paint shell(0xaaaeb0,Steel),paper(0xf3f2ee,Panels);
+    // Shallow relief against the existing plinth. The visible condenser
+    // has a square wire guard and a hose curling back against the jamb.
+    w.select(s.base,1);
+    s.panel(-.866f,.204f,-.19f,1.92f,.09f,.261f,wood);
+    s.panel(-1.407f,.199f,.161f,.802f,.052f,.732f,shell);
+    s.plate(-1.376f,.231f,.197f,.644f,.655f,{0x222633,Steel});
+    for(float x:{-1.704f,-1.1f})s.panel(x,.224f,.07f,.081f,.031f,.094f,silver);
+    s.panel(-.409f,.219f,.709f,.879f,.079f,.044f,silver);
+    s.panel(-.396f,.224f,.753f,.364f,.06f,.321f,paper);
+    w.select(s.base,2);
+    services::disc(s,-1.376f,.235f,.524f,.284f,{0x30353e,Steel},18);
+    services::disc(s,-1.376f,.239f,.524f,.067f,{0x434751,Steel},10);
+    for(int i=-3;i<=3;++i){
+        s.plate(-1.376f+i*.089f,.246f,.197f,.01f,.654f,{0x676e74,Metal});
+        s.plate(-1.376f,.252f,.524f+i*.089f,.642f,.009f,{0x626972,Metal});
+    }
+    services::pipe(w,{s.pt(-1.753f,.237f,.485f),s.pt(-1.753f,.237f,.32f),
+                      s.pt(-1.674f,.239f,.194f),s.pt(-1.47f,.241f,.135f),
+                      s.pt(-1.075f,.238f,.134f),s.pt(-.959f,.214f,.204f)},.018f,dark,6);
+    for(float h:{.902f,1.014f})s.plate(-.396f,.259f,h,.362f,.009f,{0xd9d8d6,Steel});
+    for(float side:{-1.f,1.f}){
+        float x=-.409f+side*.385f;
+        services::pipe(w,{s.pt(x,.188f,.716f),s.pt(x,.188f,.105f),s.pt(x,.199f,.082f),
+                          s.pt(x,.237f,.082f),s.pt(x,.248f,.105f),s.pt(x,.248f,.716f)},.012f,silver,6);
+    }
+    pot(s,-.916f,.069f,{0xc7ccc2,Steel});
+}
+
+inline void riceCorner(const Wall& s){
+    auto& w=s.w;
+    const Paint cream(0xe3ded8,Panels),slate(0x2b2b36,Panels),coffee(0x5a4135,Sunshade);
+    w.select(s.base);
+    s.panel(-2.58f,.163f,3.12f,2.211f,.25f,1.46f,slate);
+    s.panel(.359f,.163f,3.12f,3.64f,.25f,1.46f,cream);
+    s.panel(2.936f,.163f,3.12f,1.493f,.25f,1.46f,tile);
+    plaque(w,s.at(-2.58f,.32f),s.along,1.994f,s.level+3.407f,.656f,TowerMobile);
+    plaque(w,s.at(.359f,.32f),s.along,3.476f,s.level+3.399f,.714f,TowerCake);
+    plaque(w,s.at(2.936f,.32f),s.along,1.39f,s.level+3.266f,.32f,TowerHall);
+    // Screen the unbroken stock display beyond the door. This marks
+    // the return in shadow, without introducing a second doorway.
+    s.panel(2.935f,.201f,-.29f,1.44f,.066f,3.43f,{0x27242b,Panels});
+    w.select(s.base,1);
+    for(float x:{2.338f,3.542f}){
+        s.panel(x,.22f,-.269f,.215f,.07f,3.389f,tile);
+        for(int i=0;i<5;++i)s.plate(x,.261f,.091f+.567f*i,.214f,.011f,{0x635b56,Granite});
+    }
+    s.panel(2.939f,.218f,2.83f,1.078f,.062f,.283f,{0x55515a,Granite});
+    // Preserve the near edge of the dark reveal at a grazing angle.
+    for(float x:{2.483f,3.376f})s.plate(x,.243f,-.246f,.068f,3.073f,{0x3c3740,Granite});
+    s.plate(2.906f,.245f,2.412f,.801f,.126f,{0x403947,Panels});
+    s.panel(-1.653f,.197f,.08f,.53f,.061f,3.047f,cream);
+    s.plate(-.594f,.182f,.187f,1.366f,.484f,{0xb1c0c2,Panels});
+    s.plate(-.594f,.188f,2.137f,1.366f,.394f,cream);
+    for(float x:{-3.137f,-2.368f}){
+        s.plate(x,.182f,1.233f,.566f,.316f,{0xe1dada,Panels});
+        s.plate(x,.185f,.3f,.58f,.64f,{0x989699,Steel});
+    }
+    shopShade(s,-3.67f,-1.49f,1.129f,{0x555666,Sunshade});
+    shopShade(s,-1.45f,2.137f,.978f,coffee);
+    for(float x:{-3.137f,-2.368f}){
+        s.plate(x,.19f,1.447f,.492f,.059f,{0xa98588,Panels});
+        for(int j=0;j<3;++j)s.plate(x-.042f*(j==0),.19f,1.265f+.05f*j,
+                                       j?.461f:.377f,.017f,{0x555362,Steel});
+    }
+    // Two small abrasions on the folded edge, no repeated decal.
+    for(float x:{-.235f,-.096f})s.plate(x,1.006f,2.725f,.049f,.019f,{0xbfa897,Sunshade});
+    Wall display{s.w,s.base,s.along,w.ground(s.at(-.83f,.22f))+.03f};
+    riceDisplay(display);
+}
 }

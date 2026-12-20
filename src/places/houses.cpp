@@ -771,6 +771,11 @@ static void glaze(World& w,const Feature& f){
         unsigned params=room|(min(255u,unsigned(span*16))<<8)|((variant%255u)<<16);
         w.select(q);
         if(!lobby&&label<0&&places::tower::tower93(w,f)){
+            if(count==2&&!index&&v.x<-.89f){
+                places::storefront(w,front,q,u,floor,-1,(params&~255u)|1u,0x73584d,false,0,false,false);
+                places::tower::riceCorner({w,q,u,floor});
+                return;
+            }
             if(count==2&&index==1&&v.x<-.89f){
                 places::storefront(w,front,q,u,floor,-1,(params&~255u)|1u,0x303533,false,0,false,false);
                 places::tower::bankCorner({w,q,u,floor});
