@@ -9,6 +9,10 @@
 #include <set>
 #include "../../src/mobility/streets.hpp"
 #include "../../src/mobility/walk.hpp"
+#if __has_include("../../src/mobility/mallnorth.hpp")
+#include "../../src/mobility/mallnorth.hpp"
+#include "../../src/mobility/mallramp.hpp"
+#endif
 #if __has_include("../../src/mobility/whitearch.hpp")
 #include "../../src/mobility/whitearch.hpp"
 #include "../../src/mobility/frontage.hpp"
@@ -782,6 +786,96 @@ void plazaWalkCheck(){
 #endif
     check(!errors&&inside==117,"plaza threshold, drive or corner walk");
 }
+// Preserve the original leaf decisions at both mall corners. Check the
+// emitted glass itself (including the sloping entrance beside the ramp).
+void terraceWalkCheck(){
+    if(!world.localBuildings)return;
+    int steps=0,errors=0;
+    vector<V> stops;
+    auto walk=[&](V from,V to){
+        int n=max(1,int(ceilf((to-from).len()/.04f)));
+        V last=from;
+        for(int i=0;i<=2*n;++i){
+            V p=from+(to-from)*(float(n-abs(n-i))/n);
+            if(!world.validSpawn(p)||!world.clear(p,.30f)||
+               (world.step(last,p-last)-p).len()>.003f)++errors;
+            ++steps;last=p;
+        }
+    };
+    for(int k:{16,17,7}){
+        const auto& f=world.find(k==7?69:95);
+        if(f.pts.size()<=size_t(k+1)||f.name!=(k==7?"98":"96")){
+            check(false,"mall feature / address mismatch");continue;
+        }
+        V a=f.pts[k],d=f.pts[k+1]-a,u=d.unit(),v=-u.left();
+        int leaves=0,outside=0,start=steps;
+        float delta=0;
+        for(const auto& [key,b]:world.batches)for(size_t i=0;i+3<b.vert.size();++i){
+            const auto &l=b.vert[i],&r=b.vert[i+1];
+            if((l.color>>24)!=Shop||l.color!=r.color||l.uv.z||r.uv.z||
+               l.uv.x<=.001f||r.uv.x>=.999f||l.uv.x>=r.uv.x)continue;
+            V p=(l.p.flat()+r.p.flat())*.5f,edge=r.p.flat()-l.p.flat();
+            float station=dot(p-a,u);
+            if(station<(k==16?30.f:0.f)||station>d.len()||fabsf(dot(p-a,v))>.3f||
+               dot(edge.unit(),u)<.9999f)continue;
+            ++leaves;
+            check(fabsf(edge.len()-1.91f)<.002f&&fabsf(dot(p-a,v)-places::leafOffset)<.002f,
+                  "mall doorway width or alignment");
+            delta=max(delta,fabsf(l.p.y-world.ground(p)-.036f));
+            check(clearView({p,v,edge.len(),1.56f,-1},l.p.y+1.51f),"mall doorway screened");
+            // The fourth north leaf lies beyond the original playable disc.
+            if(p.len()>500.f){
+                ++outside;
+                check(k==17&&station>22.f,"unexpected out-of-range door");
+                continue;
+            }
+            for(float off:{-.32f,0.f,.32f})walk(p+u*off+v*.56f,p+u*off+v*1.56f);
+            if(k==16||(k==17&&station<5.f)||(k==7&&station<13.f))
+                stops.push_back(p+v*.65f);
+        }
+        std::cout<<"Terrace "<<f.id<<" edge "<<k<<" leaves "<<leaves<<" outside "<<outside
+                 <<" max sill error "<<delta<<" samples "<<steps-start<<" errors "<<errors<<'\n';
+        check(leaves==(k==16?2:k==17?4:8)&&outside==(k==17?1:0)&&delta<.002f,
+              "mall threshold datum or count");
+    }
+#if __has_include("../../src/mobility/mallnorth.hpp")
+    mobility::mallnorth::Entry a(world);
+    mobility::mallramp::Mouth b(world);
+    int start=steps,masks=0;
+    // Follow the paved turn around the existing bed, then the east return.
+    walk(a.at(8.51f,-13.84f),a.at(22.65f,-13.84f));
+    walk(a.at(22.65f,-13.84f),a.at(22.65f,-10.37f));
+    walk(a.at(22.65f,-10.37f),a.at(37.55f,-10.37f));
+    // B: ground traversability is distinct from actual paving coverage.
+    walk(b.at(10,-8.25f),b.at(46,-8.25f));
+    walk(b.at(46,-8.25f),b.at(46,-18.84f));
+    walk(b.at(10,-18.84f),b.at(46,-18.84f));
+    // Tie the routes to the generated glass, not estimated door centres.
+    check(stops.size()==5,"mall corner door links");
+    for(V p:stops){
+        V foot=p;
+        float distance=100.f;
+        auto link=[&](V x,V y){
+            V nearPoint=nearest(p,x,y);
+            if((nearPoint-p).len()<distance){foot=nearPoint;distance=(foot-p).len();}
+        };
+        link(a.at(22.65f,-13.84f),a.at(22.65f,-10.37f));
+        link(a.at(22.65f,-10.37f),a.at(37.55f,-10.37f));
+        link(b.at(46,-8.25f),b.at(46,-18.84f));
+        check(distance<3.5f,"mall corner route no longer meets the doors");
+        walk(foot,p);
+    }
+    for(float z:{-3.24f,2.17f,4.96f})for(float h:{1.25f,2.23f}){
+        V p=a.at(11,z),q=b.at(13,z);
+        if(!clearView({p,a.road.u,1.92f/.54f,13.2f,-1},world.ground(p)+h))++masks;
+        if(!clearView({q,b.north,1.92f/.54f,11.9f,-1},world.ground(q)+h))++masks;
+    }
+    std::cout<<"Terrace links "<<steps-start<<" masks "<<masks<<"/12 errors "<<errors<<'\n';
+    check(!masks,"mall ramp view obstructed");
+#endif
+    check(!errors,"mall corner walk");
+}
+
 // These two doors open onto the street. The side modules underneath
 // the hotel sign must never read as extra shopfronts inside the lane.
 void hotelJCheck(){
@@ -2446,6 +2540,7 @@ int main(int argc,char** argv){
     hotelJCheck();
     southWalkCheck();
     plazaWalkCheck();
+    terraceWalkCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
     if(world.localBuildings)jiseongStreetCheck();
 #endif
