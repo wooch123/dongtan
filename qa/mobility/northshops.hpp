@@ -121,6 +121,61 @@ inline bool inspectWestApron(const World& w,const TaxiRank& rank){
        posts!=12||cuts<6||gutters!=384||caps!=4||bars!=460||stencil!=160)fail("west apron",west.at(4,4));
     return !errors;
 }
+inline bool inspectPlazaIsland(const World& w,const Lane& lane,const Cut& west){
+    auto east=std::find_if(lane.cuts.begin(),lane.cuts.end(),[](const Cut& c){return c.id==108;});
+    if(east==lane.cuts.end())return false;
+    float left=west.s+west.half,right=east->s-east->half;
+    float a=west.s-west.half,b=east->s+east->half;
+    int steps=0,errors=0,joints=0,raised=0,rear=0,ties=0,paint=0;
+    float peak=0,clearance=99,seam=0;
+    // Walk across both drive mouths, including the low side of the
+    // bevel. The kerb itself is outside the pedestrian through line.
+    for(int sign:{-1,1})for(float z:{1.14f,1.85f,2.65f}){
+        V prev;
+        for(int i=0;i<=360;i++){
+            float s=a+(b-a)*(float(sign>0?i:360-i)/360);
+            V p=lane.kerb(s,1,z);
+            if(!w.validSpawn(p)||w.pixel(p).asphalt>127||w.pixel(p).path<128)++errors;
+            if(i){
+                if((w.step(prev,p-prev)-p).len()>.003f)++errors;
+                peak=max(peak,fabsf(w.ground(p)-w.ground(prev))/(p-prev).len());
+                ++steps;
+            }
+            prev=p;
+        }
+    }
+    for(auto& [key,batch]:w.batches){
+        if(batch.detail!=1||(batch.center-lane.kerb(left,1)).len()>68)continue;
+        for(const auto& v:batch.vert){
+            V p=v.p.flat();
+            float s=lane.along(p);
+            if(s<a-.95f||s>b+.6f)continue;
+            float z=dot(p-lane.kerb(s,1),lane.base.u.left());
+            if(z<-.8f||z>5.6f)continue;
+            if(v.color==Paint(0x504c48,Metal).code()&&z<0&&fabsf(v.p.y-w.ground(p)-.042f)<.002f)++ties;
+            if(v.color==Paint(0x514e49,Plain).code()&&fabsf(z+.442f)<.002f)++joints;
+            if(v.color==Paint(district::amber,RoadPaint).code()&&z<0){
+                clearance=min(clearance,-.442f-z);
+                ++paint;
+            }
+            if(s<left||s>right||v.color!=Paint(0x494a50,Granite).code())continue;
+            float h=v.p.y-w.ground(p);
+            if(z<.1f&&h>.04f){
+                seam=max(seam,fabsf(h+.005f-(lip(lane,lane.kerb(s,1))-.007f)));
+                ++raised;
+            }
+            if(z>5.35f)++rear;
+            if(z>1.051f&&fabsf(h-.023f)>.002f)++errors;
+        }
+    }
+    if(steps!=2160||peak>.055f||ties!=24||joints<24||raised<8||rear<20||
+       paint<20||clearance<.02f||seam>.003f)++errors;
+    std::cout<<"Plaza divider "<<steps<<" grade "<<peak<<" joint edges "<<joints<<" curb "<<raised
+             <<" seam "<<seam<<" rear "<<rear<<" ties "<<ties<<" paint "<<paint<<" gap "<<clearance
+             <<" errors "<<errors<<"\n";
+    return !errors;
+}
+
 inline bool inspectPlazaGuide(const World& w,const Lane& lane,const Cut& c){
     int steps=0,errors=0,edges=0;
     float peak=0,spare=99;
@@ -521,6 +576,7 @@ inline bool inspect(const World& w){
     std::cout<<"North corridor samples 4230 grade "<<corridor*100<<"%\n";
     for(auto& c:lane.cuts){
         if(c.id==116&&!inspectPlazaGuide(w,lane,c))++failed;
+        if(c.id==116&&!inspectPlazaIsland(w,lane,c))++failed;
         if(c.id==116||c.id==108){
             auto at=[&](float x,float d){return lane.kerb(c.s+x,c.side,d);};
             float inlet=-c.half+(c.id==108?.64f:-.61f);

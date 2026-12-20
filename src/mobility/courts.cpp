@@ -462,6 +462,86 @@ struct Apron {
             tile(l,l+.269f,z,z+.266f,{(i+j)%3?0x996154u:0x915951u,Granite},.035f);
         }
     }
+    // The two drives share one pale gutter, interrupted by the iron
+    // inlets. Cast the joints along the slope, not through either grate.
+    void plazaGutter(const Cut& next){
+        float left=-c.half-.94f,right=next.s-c.s+next.half+.64f;
+        float a=c.basinStart(),b=next.s-c.s+next.basinStart();
+        auto run=[&](float start,float end){
+            int count=max(1,int(roundf((end-start)/.91f)));
+            for(int i=0;i<count;i++){
+                float l=start+(end-start)*i/count,r=start+(end-start)*(i+1)/count;
+                unsigned tone=i%4==1?0xa4a4a1u:i%4==2?0xbab7afu:0xb0aeabu;
+                if(r>b-2.05f&&l<b)tone=i%2?0x898882u:0x999992u;
+                tile(l+.004f,r-.004f,-.421f,-.084f,{tone,Granite},.018f);
+                tile(l,r,-.442f,-.422f,{0x514e49,Plain},.016f);
+                tile(l,r,-.133f,-.089f,{0x797975,Granite},.021f);
+            }
+        };
+        run(left,a-.034f);
+        run(a+.496f,b-.034f);
+        run(b+.496f,right);
+        for(float d:{a,b}){
+            tile(d-.034f,d+.496f,-.421f,-.365f,{0x706e69,Granite},.022f);
+            // Short ties crossing the seven slots in the old iron grid.
+            for(float z:{-.209f,-.148f,-.093f})
+                tile(d-.012f,d+.475f,z,z+.011f,{0x504c48,Metal},.042f);
+        }
+        // Broken joint just upstream of the lower drain.
+        float x=b-.428f;
+        for(int i=0;i<7;i++){
+            float r=x+(i%3==0?.087f:-.038f);
+            auto v=[&](float t,float d){
+                V p=at(t,d);
+                return P{p,w.ground(p)+.024f};
+            };
+            float z=-.411f+i*.047f;
+            w.select(at(x,z),1);
+            w.quad(v(x,z),v(x+.012f,z),v(r+.012f,z+.047f),v(r,z+.047f),{0x53504a,Plain});
+            x=r;
+        }
+    }
+    float islandHeight(float x,float z)const{
+        if(z>=1.05f)return .028f;
+        float top=lip(lane,at(x,0));
+        return .028f+max(0.f,top-.035f)*clamp((1.05f-z)/.96f,0.f,1.f);
+    }
+    // The narrow landing between the garages falls to both carriage
+    // entrances. Meet the inside of the kerb at its actual height and
+    // finish the bevel before the lid and the through walking line.
+    void plazaIsland(const Cut& next){
+        const float left=c.half,right=next.s-c.s-next.half;
+        if(right-left<1.8f)return;
+        plazaGutter(next);
+        const float length=min(c.depth,next.depth)-.14f;
+        const int rows=max(4,int(roundf((length-.09f)/.31f)));
+        const int cols=max(6,int(roundf((right-left)/.31f)));
+        float dx=(right-left)/cols,dz=(length-.09f)/rows;
+        for(int j=0;j<rows;j++)for(int i=0;i<cols;i++){
+            float l=left+dx*i,r=l+dx,a=.09f+j*dz,b=a+dz;
+            unsigned k=(i*1601u+j*3917u+i*j*257u)*2654435761u;
+            k^=k>>13;
+            unsigned shade=(k%19)*0x010101u;
+            unsigned base=j<5?0x686d76u:0x717177u;
+            if(j>=5&&(i<2||i>=cols-2))base=k%3?0x95815du:0x8f8069u;
+            if(j>10)base=i>cols/2?0x615c56u:0x666064u;
+            if(j<4&&(i==0||i==cols-1))base=0x8a8684u;
+            if(k%11==0||((i==3||i==4)&&j>3&&j<9))base-=0x141414u;
+            auto point=[&](float x,float z,float drop){
+                V p=at(x,z);
+                return P{p,w.ground(p)+islandHeight(x,z)-drop};
+            };
+            w.select(at(l,a),1);
+            // Recess the joint bed slightly so it does not disappear
+            // into the slope behind the raised middle of the kerb.
+            w.quad(point(l,a,.005f),point(r,a,.005f),point(r,b,.005f),point(l,b,.005f),{0x494a50,Granite});
+            l+=.003f;r-=.003f;a+=.003f;b-=.003f;
+            w.quad(point(l,a,0),point(r,a,0),point(r,b,0),point(l,b,0),
+                   {base+shade,Granite},r-l,b-a,l,a);
+        }
+        cover(left+1.16f,1.37f,.238f);
+        cover(right+.26f,2.77f,.117f);
+    }
     // I Plaza and Leaders open onto the same street but have distinct
     // aprons. The grey island between them is continuous at the back.
     void plazaPair(){
@@ -506,14 +586,34 @@ struct Apron {
         // Curve the corners back from the road. Terminate the guidance
         // strip on the shop side of each drive, clear of the wheel path.
         for(float side:{-1.f,1.f}){
+            bool inner=side==(west?1.f:-1.f);
             auto pt=[&](int i,float radius){
                 float angle=i*pi/24;
-                V p=at(side*(c.half+.82f-radius*sinf(angle)),.951f-radius*cosf(angle));
-                return P{p,w.ground(p)+.038f};
+                float x=side*(c.half+.82f-radius*sinf(angle)),z=.951f-radius*cosf(angle);
+                V p=at(x,z);
+                return P{p,w.ground(p)+(inner?islandHeight(x,z)+.009f:.038f)};
             };
+            if(inner){
+                // The rounded returns expose two slivers of the drive
+                // surface. Continue each finish as far as its own arc.
+                auto shoulder=[&](int i,bool edge){
+                    float angle=max(0,i)*pi/24;
+                    float x=side*(c.half+(edge?.82f-.803f*sinf(angle):0.f));
+                    float z=i<0?.085f:.951f-.803f*cosf(angle);
+                    V p=at(x,z);
+                    return P{p,w.ground(p)+islandHeight(x,z)+.005f};
+                };
+                for(int i=-1;i<12;++i){
+                    P a=shoulder(i,!west),b=shoulder(i,west);
+                    w.select(a.flat(),1);
+                    w.quad(a,b,shoulder(i+1,west),shoulder(i+1,!west),
+                           {west?0xaba19cu:0x908a86u,Granite});
+                }
+            }
             for(int j=0;j<12;++j){
                 w.select(pt(j,.82f).flat(),1);
-                w.quad(pt(j,.721f),pt(j+1,.721f),pt(j+1,.848f),pt(j,.848f),{0x777578,Granite});
+                w.quad(pt(j,.721f),pt(j+1,.721f),pt(j+1,.848f),pt(j,.848f),
+                       {inner?0x99999cu:0x777578u,Granite});
             }
             float x=side*(c.half+.046f);
             for(float a=.95f;a<length-.01f;a+=.62f)
@@ -530,20 +630,7 @@ struct Apron {
             tile(x-half,x+half,plazaInset-.15f,plazaInset+.15f,{0xbca05a,Guide},.035f);
         }
         if(!west)return;
-        for(auto& next:lane.cuts)if(next.id==108){
-            float left=c.half,right=next.s-c.s-next.half;
-            if(right-left<1.8f)return;
-            for(int j=0;j<12;++j)for(int i=0;i<11;++i){
-                float l=left+(right-left)*i/11,r=left+(right-left)*(i+1)/11;
-                float a=.138f+j*.319f;
-                unsigned shade=(i*71u+j*43u+i*j*19u)%31u;
-                unsigned base=j<4?0x615f60u:0x746c66u;
-                if(j>=6&&(i<=1||i>=9))base=shade<11?0x927858u:0xb39357u;
-                tile(l+.003f,r-.003f,a,a+.314f,{base+shade*0x010101u,Granite},.026f);
-            }
-            cover(left+1.16f,1.37f,.238f);
-            cover(right+.26f,2.77f,.117f);
-        }
+        for(auto& next:lane.cuts)if(next.id==108)plazaIsland(next);
     }
     void paving(){
         if(c.id==93||c.id==85){northPair();return;}
