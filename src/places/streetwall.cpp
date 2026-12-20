@@ -1,4 +1,5 @@
 #include "streetwall.hpp"
+#include "red_corner.hpp"
 #include "trim.hpp"
 #include "../buildings.hpp"
 
@@ -108,6 +109,7 @@ Skin streetSkin(const World& w,const Feature& f,V c,V v,float width){
     // Include the north edge even when the centre is beyond the walk circle.
     if(f.use==3101&&f.levels==3&&c.z>300&&v.x>.53f&&v.z<.05f)return Skin::Civic;
     if(f.use==3104&&f.levels==2&&c.z>300&&v.x<-.82f)return Skin::Station;
+    if(redcorner::matches(w,f)&&dot(v.left(),redcorner::run(f,true))>.9999f)return Skin::Parade;
     if(f.use==3999&&f.levels==1&&c.z>300&&fabsf(c.x)<100&&v.x>.62f)return Skin::Parade;
     if(f.use==21999&&f.levels==2&&c.x>=100&&c.x<300&&c.z>=300&&c.z<=500&&
        (v.z>.8f||v.x<-.8f))return Skin::Museum;
@@ -695,6 +697,18 @@ bool plazaVault(World& w,const Feature& f,V centre,float y,float bottom){
 
 bool streetWall(World& w,const Feature& f,V centre,V p,V u,float width,float y,const Elevation& e){
     V v=-u.left();
+    if(redcorner::matches(w,f)){
+        bool north=dot(u,redcorner::run(f,true))>.9999f;
+        if(!north&&dot(u,redcorner::run(f,false))<=.9999f)return false;
+        auto s=redcorner::side(w,f,north);
+        float cap=max(4.058f,y+e.slab(2)-s.level+.391f);
+        if(north)redcorner::northSide(s,width,cap);
+        else{
+            redcorner::east(s,width,cap);
+            redcorner::fold(s,redcorner::run(f,true),cap);
+        }
+        return true;
+    }
     auto skin=streetSkin(w,f,centre,v,width);
     if(skin==Skin::Generic)return false;
     // Keep the lower weatherproof wall and foundation. Start above it if

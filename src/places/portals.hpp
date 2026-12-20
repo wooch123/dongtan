@@ -28,7 +28,8 @@ enum WallText { JoTitle=IconParking+2, JoParking, JoDigits, JoRestaurant, BluePa
                 GameLand, Daegu, HighvillSilver, HighvillBronze,
                 BansongName, BansongOffice, BansongDoor, Hydrant, DispatchLimit, Enforcement,
                 TowerToast, TowerAuto, TowerSide, TowerMobile, TowerCake, TowerHall,
-                TowerPink, TowerPhone, IpClothing, IpSnack, IpBank, IpMini, Ip196, IpCash };
+                TowerPink, TowerPhone, IpClothing, IpSnack, IpBank, IpMini, Ip196, IpCash,
+                RedName, RedSide, RedFood };
 inline constexpr const char* wallNames[]={"호텔애니콜","주 차 장","7080","불티나 꼬막짬뽕","Parking",
                                           "정기주차","3STAR 한우","COZY HOTEL  8F","지 하 주 차 장","진입금지",
                                           "P  Parking","옷  수  선","스타프라자 주차장 입구","PARKING",
@@ -51,7 +52,8 @@ inline constexpr const char* wallNames[]={"호텔애니콜","주 차 장","7080"
                                           "U+","동탄떡방","아인슈타인타워",
                                           "baskin  BR  robbins","휴대폰 할인매장",
                                           "속옷 · 잠옷","고봉민김밥인","신한은행",
-                                          "7-ELEVEN","196","신한은행   365코너"};
+                                          "7-ELEVEN","196","신한은행   365코너",
+                                          "현대","현대","참맛집"};
 static_assert(legacyLabels+std::size(portalNames)+1==JoTitle);
 static_assert(JoTitle+std::size(wallNames)<=labelCount);
 struct Mouth {
