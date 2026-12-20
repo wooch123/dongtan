@@ -2,11 +2,36 @@
 #include "../../src/mobility/mallnorth.hpp"
 #include "../../src/mobility/mallramp.hpp"
 #include "../../src/mobility/northshops.hpp"
+#include "../../src/mobility/hanbit.hpp"
+#include "../../src/mobility/hanbitlot.hpp"
+#include "../../src/mobility/platinum.hpp"
 
 namespace village::mobility {
 // Surveyed approaches, derived at runtime from the private map. Check
 // the starting point rather than silently testing a different street.
 struct ShopStop {int id; V eye,target;};
+// Match the surveyed crossing, the protected shoulder, garage, hotel
+// parking aisle and both mall entrances in a single nine-stop pass.
+inline vector<ShopStop> eastRoute(const World& w){
+    if(!w.localBuildings)return {};
+    hanbit::Street street(w);
+    auto& out=street.arms[3].road;
+    platinum::Site site(w.find(70));
+    hanbitlot::Site lot(w);
+    mallnorth::Entry na(w);
+    mallramp::Mouth so(w);
+    return {
+        {211,out.at(-.5f,1.1f),out.at(15,-2.75f)},
+        {212,out.at(1.45f,.7f),out.at(8,-5.1f)},
+        {213,out.at(8.35f,-.62f),out.at(19,-3.87f)},
+        {214,out.at(13.62f,-4.43f),out.at(6,-4.73f)},
+        {215,site.gate(7.91f,-1.07f),site.gate(.25f)},
+        {216,lot.at(20),lot.at(36)},
+        {217,lot.at(70),lot.at(78,5)},
+        {69,so.at(12.7f,3.3f),so.at(21.77f,6.16f)},
+        {95,na.at(12,-3.33f),na.at(19.1f,-6.71f)}
+    };
+}
 inline vector<ShopStop> shopRoute(const World& w,bool driveways=false){
     vector<ShopStop> result;
     if(!w.localBuildings)return result;

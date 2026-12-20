@@ -1,5 +1,8 @@
 #pragma once
 #include "../../src/mobility/platinum.hpp"
+#include "../../src/mobility/hanbit.hpp"
+#include "../../src/mobility/hanbitlot.hpp"
+#include "../../src/mobility/northshops.hpp"
 #include <iostream>
 
 namespace village::mobility::platinum {
@@ -10,6 +13,53 @@ inline bool inspect(const World& w){
     auto fail=[&](const char* why,V p){
         if(++bad<18)std::cout<<"Platinum "<<why<<" x "<<s.x(p)<<" z "<<s.z(p)<<"\n";
     };
+    // A passable crossing can still have a severe grade discontinuity.
+    // Check the complete landing, all four sides and the adjacent lot so
+    // a fix cannot simply push the rise onto the next street.
+    int samples=0;
+    float longitudinal=0,transverse=0;
+    auto profile=[&](V a,V b){
+        int count=int(ceilf((b-a).len()/.10f));
+        V side=(b-a).unit().left()*.20f;
+        V p=a;
+        for(int i=1;i<=count;i++){
+            V q=a+(b-a)*(float(i)/count);
+            float grade=fabsf(w.ground(q)-w.ground(p))/(q-p).len();
+            float across=fabsf(w.ground(q+side)-w.ground(q-side))/.4f;
+            if(!(grade<.055f&&across<.045f))fail("street grade",q);
+            longitudinal=max(longitudinal,grade);
+            transverse=max(transverse,across);
+            ++samples;
+            p=q;
+        }
+    };
+    northshops::Lane lane(w);
+    for(float offset:{-8.f,-6.f,-3.f,0.f,3.f,6.f,8.f})
+        profile(lane.base.at(154,offset),lane.base.at(196,offset));
+    for(float x:{-32.f,32.f})profile(s.at(x,-33),s.at(x,20));
+    for(float z:{-33.f,20.f})profile(s.at(-32,z),s.at(32,z));
+    hanbitlot::Site lot(w);
+    for(float offset:{-6.f,0.f,5.f,18.f,29.f})profile(lot.at(1,offset),lot.at(104,offset));
+    hanbit::Street street(w);
+    for(auto& arm:street.arms)for(float offset:{-5.5f,0.f,5.5f})
+        profile(arm.road.at(0,offset),arm.road.at(arm.finish,offset));
+    auto& exit=street.arms[3].road;
+    for(int i=0;i<5;i++){
+        V post=exit.at(10.33f+i*1.948f,-2.08f);
+        int found=0;
+        for(auto& f:w.barriers)
+            if((post-nearest(post,f.a,f.b)).len()<.08f+f.r)++found;
+        if(found!=1||w.clear(post,.04f))fail("shoulder post",post);
+    }
+    for(int i=0;i<=180;i++){
+        float x=6.f+.10f*i;
+        for(float shift:{-.50f,0.f,.50f}){
+            V p=exit.at(x,shift);
+            if(!w.clear(p,1.04f))fail("shoulder clearance",p);
+        }
+    }
+    std::cout<<"Platinum and Hanbit profiles "<<samples<<" grade "<<longitudinal*100
+             <<"% cross "<<transverse*100<<"% shoulder checks 543\n";
     auto walk=[&](V a,V b){
         int n=int(ceilf((b-a).len()/.061f));
         for(float side:{-1.f,1.f}){

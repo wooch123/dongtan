@@ -48,6 +48,57 @@ void bollard(World& w,V p){
     w.block(p,p,.083f);
 }
 
+// June 2026, looking east past the corner of Platinum. The short
+// hatched strip belongs on the road, not on the tactile landing.
+void eastShoulder(World& w,const Axis& out){
+    constexpr float start=10.27f,end=18.26f;
+    auto mark=[&](float a,float z,float b,float t){
+        w.marking(out.at(a,z),out.at(b,t),.108f,district::amber);
+    };
+    mark(start,-2.08f,end,-2.08f);
+    for(int i=0;i<9;i++){
+        float t=start+i*.92f;
+        mark(t,-2.08f,t+.58f,-2.89f);
+    }
+    for(int i=0;i<5;i++){
+        V p=out.at(start+.06f+1.948f*i,-2.08f);
+        float g=w.ground(p);
+        w.select(p,1);
+        Paint rubber{i==2?0xac5234u:0xc84b29u,Plain};
+        w.box(p,out.u,.191f,.184f,g+.014f,.036f,{0x562f28,Plain});
+        w.pole({p,g+.049f},{p,g+.738f},.063f,rubber,9,.77f);
+        w.block(p,p,.068f);
+        w.select(p,2);
+        for(float band:{.424f,.522f,.62f})
+            w.pole({p,g+band},{p,g+band+.042f},.065f-.019f*band,{0xd9d2bb,Metal},9);
+    }
+    // Two drain panels set into the gutter just inside the yellow line.
+    for(int i=0;i<2;i++){
+        float s=11.02f+.54f*i;
+        tile(w,out,s-.266f,s+.266f,-3.258f,-3.006f,.017f,{0x423f3b,Steel});
+        for(int j=-5;j<=5;j++)
+            tile(w,out,s+.043f*j-.012f,s+.043f*j+.012f,-3.23f,-3.032f,.021f,{0x201f1d,Plain});
+    }
+    // Flush metal covers in the intersection. Sample all four corners
+    // of each decal so they follow the grade without floating rims.
+    auto lid=[&](float s,float z,float r){
+        V p=out.at(s,z);
+        auto point=[&](float x,float y){
+            V q=out.at(s+x*r,z+y*r);
+            return P{q,w.ground(q)+.027f};
+        };
+        w.select(p,1);
+        w.quad(point(-1,-1),point(1,-1),point(1,1),point(-1,1),
+               {0x514c46,Cover},2,2,-1,-1);
+    };
+    lid(-2.46f,-2.18f,.31f);
+    lid(-2.52f,-.75f,.36f);
+    lid(-.88f,-.71f,.39f);
+    lid(.47f,-1.52f,.418f);
+    lid(.38f,-3.16f,.455f);
+    lid(3.04f,1.49f,.28f);
+}
+
 void zebra(World& w,const Arm& a,Zebra c){
     float s=c.station;
     bool two=c.half>3;
@@ -182,6 +233,7 @@ void pave(World& w){
     auto& out=street.arms[3].road;
     arrow(w,out.at(15.64f),out.u,0,true,.91f);
     district::oneWay(w,{out.at(11.98f),out.u});
+    eastShoulder(w,out);
     hotelApproach(w,street);
 }
 }
