@@ -5,6 +5,7 @@
 #include "corner-play.hpp"
 #include "scanout.hpp"
 #include "parking-play.hpp"
+#include "mobility/shoproute.hpp"
 using namespace village;
 // Query between timed routes only. A process-wide nonlocal memory spike
 // cannot tell us which mesh pages, if any, moved.
@@ -120,6 +121,8 @@ int main(int argc,char** argv){
     bool fixed=flag("--fixed-sky"),rapid=flag("--rapid-sky");
     if((fixed&&rapid)||((fixed||rapid)&&!gate))return 2;
     bool parking=flag("--parking-play")||gate||south||startup||driver;
+    bool shopfronts=flag("--shopfronts");
+    if(shopfronts&&(parking||play||estates||closeups))return 2;
     if(flag("--probe-window")&&(!probeOptions.monitor||flag("--test-strip")))return 2;
     if((probeOptions.monitor||flag("--test-strip")||flag("--probe-window"))&&
        (!parking||startup||play||flag("--hidden")))return 2;
@@ -161,18 +164,34 @@ int main(int argc,char** argv){
     constexpr float heading[]={322,180,328,225,21,335,52,245,76};
     constexpr V lots[]={{-252,0},{-260,-18},{-254,-42},{-281,-62},{-411,-13},{-181,-116},{-207,-120},{129,13},{145,20}};
     constexpr float lotHeading[]={188,178,176,181,162,253,264,42,34};
+    vector<mobility::ShopStop> shopsRoute;
+    if(shopfronts){
+        shopsRoute=mobility::shopRoute(app.world);
+        if(shopsRoute.size()!=9){std::cerr<<"Nine local-map shop approaches required\n";return 2;}
+        for(auto stop:shopsRoute)if(!app.world.validSpawn(stop.eye)||!app.world.clear(stop.eye,.30f)){
+            std::cerr<<"Invalid shop approach "<<stop.id<<"\n";return 2;
+        }
+    }
     auto& mesh=app.gpu.geometry;
     UINT before=0;
     const int count=(closeups||estates)?300:600;
     std::cout<<"1920x1080 hidden window, moving with minimap, "
              <<(fromFirst?"from first input, ":"10 warmup frames per stop, ")
-             <<count<<" frames measured per stop, "<<(estates?"estates":closeups?"closeups":"standard")<<"\n";
+             <<count<<" frames measured per stop, "<<(shopfronts?"shopfronts":estates?"estates":closeups?"closeups":"standard")<<"\n";
     std::cout<<"Stop  weather  light  distance_m  fps  p95_ms  p99_ms  max_ms  over_25ms\n";
     double total=0;
     vector<double> all;
     for(int k=0;k<9;k++){
         auto& p=app.player;
         p.reset(k);
+        if(shopfronts){
+            const auto& stop=shopsRoute[k];
+            auto ray=stop.target-stop.eye;
+            p.p=stop.eye;
+            p.yaw=atan2f(ray.x,ray.z);
+            p.pitch=-9.f*rad;
+            std::cout<<"Approach "<<stop.id<<std::endl;
+        }
         if(closeups||estates){
             p.p=estates?lots[k]:positions[k];
             p.yaw=(estates?lotHeading[k]:heading[k])*rad;
@@ -210,6 +229,9 @@ int main(int argc,char** argv){
             auto pos=p.p;
             p.yaw+=6.2831853f/count;
             p.move(app.world,1.f/60.f,1,0,i>=180&&i<420);
+            if(shopfronts&&!app.world.validSpawn(p.p)){
+                std::cerr<<"Invalid walk at "<<shopsRoute[k].id<<" frame "<<i<<"\n";return 1;
+            }
             dist+=(p.p-pos).len();
             draw();cap.wait();
             auto now=Clock::now();
