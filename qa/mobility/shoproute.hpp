@@ -69,6 +69,24 @@ inline vector<ShopStop> fireRoute(const World& w){
         {869,at(5.68f,-1.4f),at(-3,8)}
     };
 }
+// Use fixed street stations so changes to the kerb and the tactile
+// guides cannot move the test cameras away from the junction.
+inline vector<ShopStop> fireCrossingRoute(const World& w){
+    if(!w.localBuildings)return {};
+    jiseong::Street st(w);
+    auto p=[&](float s,float z){return st.at(s,z);};
+    return {
+        {871,p(26,4.35f),p(9,6)},
+        {872,p(21,6.86f),p(13,9.1f)},
+        {873,p(14.85f,10.14f),p(14.85f,-7)},
+        {874,p(14.85f,-7),p(14.85f,11)},
+        {875,p(12,10.14f),p(26,10.14f)},
+        {876,p(23,10.61f),p(9.5f,10.1f)},
+        {877,p(8,3.55f),p(23,7)},
+        {878,p(18,-3.56f),p(10,10)},
+        {879,p(11.75f,13),p(15,4)}
+    };
+}
 inline vector<ShopStop> shopRoute(const World& w,bool driveways=false){
     vector<ShopStop> result;
     if(!w.localBuildings)return result;

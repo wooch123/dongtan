@@ -123,8 +123,8 @@ int main(int argc,char** argv){
     bool parking=flag("--parking-play")||gate||south||startup||driver;
     bool driveways=flag("--driveways"),traceGaps=flag("--trace-gaps");
     bool east=flag("--east-crossing"),jiseong=flag("--jiseong");
-    bool fire=flag("--fire-apron");
-    int routes=int(east)+int(driveways)+int(jiseong)+int(fire)+int(flag("--shopfronts"));
+    bool fire=flag("--fire-apron"),crossing=flag("--fire-crossing");
+    int routes=int(east)+int(driveways)+int(jiseong)+int(fire)+int(crossing)+int(flag("--shopfronts"));
     if(routes>1)return 2;
     bool shopfronts=routes!=0;
     if(shopfronts&&(parking||play||estates||closeups))return 2;
@@ -171,7 +171,8 @@ int main(int argc,char** argv){
     constexpr float lotHeading[]={188,178,176,181,162,253,264,42,34};
     vector<mobility::ShopStop> shopsRoute;
     if(shopfronts){
-        if(fire)shopsRoute=mobility::fireRoute(app.world);
+        if(crossing)shopsRoute=mobility::fireCrossingRoute(app.world);
+        else if(fire)shopsRoute=mobility::fireRoute(app.world);
         else if(jiseong)shopsRoute=mobility::jiseongRoute(app.world);
         else if(east)shopsRoute=mobility::eastRoute(app.world);
         else shopsRoute=mobility::shopRoute(app.world,driveways);
@@ -185,7 +186,7 @@ int main(int argc,char** argv){
     const int count=(closeups||estates)?300:600;
     std::cout<<"1920x1080 hidden window, moving with minimap, "
              <<(fromFirst?"from first input, ":"10 warmup frames per stop, ")
-             <<count<<" frames measured per stop, "<<(fire?"fire apron":jiseong?"jiseong":east?"east crossing":driveways?"driveways":shopfronts?"shopfronts":estates?"estates":closeups?"closeups":"standard")<<"\n";
+             <<count<<" frames measured per stop, "<<(crossing?"fire crossing":fire?"fire apron":jiseong?"jiseong":east?"east crossing":driveways?"driveways":shopfronts?"shopfronts":estates?"estates":closeups?"closeups":"standard")<<"\n";
     std::cout<<"Stop  weather  light  distance_m  fps  p95_ms  p99_ms  max_ms  over_25ms\n";
     double total=0;
     vector<double> all;
