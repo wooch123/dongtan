@@ -1,10 +1,7 @@
 #pragma once
 #include "storefront.hpp"
 #include "trim.hpp"
-#if __has_include("../mobility/mallnorth.hpp")
-#include "../mobility/mallnorth.hpp"
-#include "../mobility/mallramp.hpp"
-#endif
+#include "mall_fittings.hpp"
 
 namespace village::places {
 // Map features and parcel keys are different namespaces. The anonymous
@@ -99,17 +96,40 @@ inline bool terraceBay(World& w,const Feature& f,const Front& front,V q,V u,floa
     mounted(w,q+u*front.centre+v*.336f,u,front.width+.26f,.096f,sill+2.66f,.39f,
             {north?0x616b71u:0x97745eu,Metal});
     terraceSkin(w,q,u,bay,y,north?TerraceFinish::Fold:TerraceFinish::Curve,index==first,index==count-1);
+    if(!north){
+        // A light return around the darker header and glass. Keep the
+        // existing leaves, room UVs, projections and clear central view.
+        w.select(q,1);
+        const Paint satin(0xc4c0b5,Steel);
+        V mid=q+u*front.centre;
+        mounted(w,mid+v*.356f,u,front.width+.337f,.104f,sill+2.556f,.11f,satin);
+        for(float sign:{-1.f,1.f}){
+            V post=mid+u*(sign*(front.width*.5f+.109f));
+            mounted(w,post+v*.287f,u,.061f,.052f,sill+.055f,2.51f,satin);
+            mounted(w,post+v*.311f,u,.074f,.042f,sill+.013f,.24f,{0x787d7c,Steel});
+        }
+        // Circular recesses under the silver skin, no new emitters.
+        w.select(q,2);
+        for(float t:{-.33f,0.f,.33f}){
+            V light=q+u*(bay*t)+v*1.25f;
+            w.pole({light,y-.033f},{light,y+.006f},.094f,{0x48494a,Metal},10);
+            for(int k=0;k<10;++k)
+                w.tri({light,y-.029f},{light+dir(k*pi*.2f)*.091f,y-.029f},
+                      {light+dir((k+1)*pi*.2f)*.091f,y-.029f},{0xe1dfd6,Plain});
+        }
+    }
     return true;
 }
 
-// Only the joined model supplies the ramps. Dress the building above the
-// existing slabs. No approach, post, soffit, sign, wall or barrier below.
+// The joined model supplies the ramp frames. Only add exterior finishes
+// and service fittings. Preserve the existing signs and traffic geometry.
 inline void terraceReturns(World& w){
 #if __has_include("../mobility/mallnorth.hpp")
     if(!w.localBuildings)return;
     if(terraceBlock(w,w.find(95),true)){
         mobility::mallnorth::Entry e(w);
         float y=w.ground(e.at(17.8f))+6.85f+1.86f;
+        gardenEquipment(w,e,y-1.86f);
         V u=-e.road.u.left(),p=e.at(17.84f,-4.12f);
         w.select(p);
         w.box(e.at(25.7f,-4.12f),u,9.35f,15.66f,y-.035f,4.895f,{0xbaaa9b,Panels});
@@ -132,6 +152,7 @@ inline void terraceReturns(World& w){
         mobility::mallramp::Mouth e(w);
         V p=e.at(mobility::mallramp::entrance-5.02f),u=-e.north.left();
         float y=mobility::mallramp::roof(w,e)+.82f+.91f;
+        exhaustEquipment(w,e,mobility::mallramp::roof(w,e));
         terraceSkin(w,p,u,14.9f,y,TerraceFinish::Inbound,true,true);
         w.select(p);
         w.box(p+e.north*2.55f,u,14.84f,5.04f,y-.035f,6.635f,{0xabafaf,Panels});
