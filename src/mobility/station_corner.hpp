@@ -13,7 +13,7 @@ struct BankTurn {
     V walk(int i)const{
         if(i==0)return drive.bank(RearDrive::bankEnd,1.374f);
         if(i==1)return drive.bank(26.94f,1.374f);
-        return lane.kerb(i==2?13.75f:i==3?mid:i==4?18.f:21.55f,-1,2.83f);
+        return lane.kerb(i==2?13.75f:i==3?mid:i==4?18.f:northshops::towerJoin,-1,northshops::cornerInset);
     }
     void paint(World& w)const{
         auto point=[&](V p,float h){return P{p,w.ground(p)+h};};

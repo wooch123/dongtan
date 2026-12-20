@@ -6,6 +6,7 @@
 #include "culture.hpp"
 #include "boulevard.hpp"
 #include "northshops.hpp"
+#include "tower_walk.hpp"
 #include "west_apron.hpp"
 #include "hanbitlot.hpp"
 #include "hanbitarch.hpp"
@@ -60,6 +61,7 @@ void World::roads(){
     mobility::northSquare(*this);
     if(localBuildings){
         mobility::northshops::Lane lane(*this);
+        for(auto& c:lane.cuts)if(c.id==93)mobility::northshops::TowerWalk(*this,lane,c).grade(*this);
         mobility::northshops::TaxiRank rank(lane);
         rank.grade(*this);
         for(auto& f:data)if(f.type=='C'&&f.id==1533)

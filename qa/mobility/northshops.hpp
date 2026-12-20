@@ -1,6 +1,7 @@
 #pragma once
 #include "../../src/mobility/northshops.hpp"
 #include "../../src/mobility/civic_gate.hpp"
+#include "../../src/mobility/tower_walk.hpp"
 #include <iostream>
 
 namespace village::mobility::northshops {
@@ -120,6 +121,91 @@ inline bool inspectWestApron(const World& w,const TaxiRank& rank){
        posts!=12||cuts<6||gutters!=384||caps!=4||bars!=460||stencil!=160)fail("west apron",west.at(4,4));
     return !errors;
 }
+inline bool inspectTowerWalk(const World& w,const Lane& lane,const Cut& cut){
+    TowerWalk walk(w,lane,cut);
+    int errors=0,steps=0,stones=0;
+    float grade=0,crossfall=0,spare=99;
+    float end=cut.s-cut.half-.72f;
+    auto center=[&](float s){
+        return s<walk.end()?walk.guide(s):walk.at(s,apronInset);
+    };
+    // Sweep the guide and both shoulders. The two street fixtures
+    // beside the western end must stay outside the full walking radius.
+    int count=int(ceilf((end-towerJoin)/.04f));
+    for(float d:{-.52f,0.f,.52f})for(int sign:{-1,1}){
+        V prev;
+        for(int i=0;i<=count;i++){
+            float s=towerJoin+(end-towerJoin)*(sign>0?i:count-i)/count;
+            V p=center(s)+lane.base.u.left()*d;
+            if(!w.validSpawn(p)||w.pixel(p).asphalt>127||w.pixel(p).path<128)++errors;
+            if(i){
+                if((w.step(prev,p-prev)-p).len()>.003f)++errors;
+                grade=max(grade,fabsf(w.ground(p)-w.ground(prev))/(p-prev).len());
+                ++steps;
+            }
+            if(!d&&sign>0){
+                V v=lane.base.u.left()*.5f;
+                crossfall=max(crossfall,fabsf(w.ground(p+v)-w.ground(p-v)));
+            }
+            if(sign>0&&i%4==0)for(const auto& b:w.barriers)
+                spare=min(spare,(nearest(p,b.a,b.b)-p).len()-b.r-.29f);
+            prev=p;
+        }
+    }
+    // Cross from the guide to the two glazed entrances and back.
+    float approach=0;
+    for(float s:{22.0f,27.3f})for(int sign:{-1,1}){
+        V a=center(s),b=walk.at(s,walk.depth(s)-.72f);
+        if(sign<0)std::swap(a,b);
+        V prev=a;
+        for(int i=1;i<=140;i++){
+            V p=a+(b-a)*(i/140.f);
+            if(!w.validSpawn(p)||(w.step(prev,p-prev)-p).len()>.003f)++errors;
+            approach=max(approach,fabsf(w.ground(prev)-w.ground(p))/(p-prev).len());
+            prev=p;
+        }
+    }
+    // Check the built mesh, including both old sections. The guide
+    // must cover every sample irrespective of batch splitting.
+    vector<std::pair<float,float>> spans;
+    for(const auto& [key,b]:w.batches){
+        if(b.detail!=1||(b.center-walk.guide(26)).len()>70)continue;
+        for(size_t i=0;i+3<b.vert.size();i++){
+            const auto& a=b.vert[i];
+            if(a.color==Paint(0x746e69,Granite).code()&&
+               a.uv.x>16&&a.uv.x<35&&a.uv.z>4)++stones;
+            if((a.color>>24)!=Guide||(a.p.flat()-walk.guide(28)).len()>13)continue;
+            const auto &q=b.vert[i+1],&r=b.vert[i+2],&f=b.vert[i+3];
+            if(q.color!=a.color||r.color!=a.color||f.color!=a.color||
+               a.uv.z!=q.uv.z||q.uv.x<=a.uv.x||f.uv.z<=a.uv.z)continue;
+            V first=(a.p.flat()+f.p.flat())*.5f,last=(q.p.flat()+r.p.flat())*.5f;
+            float l=lane.along(first),h=lane.along(last);
+            if(h<towerJoin-.1f||l>end+.001f||l>h)continue;
+            if((first-center(l)).len()>.009f||(last-center(h)).len()>.009f)continue;
+            if(fabsf((a.p.flat()-f.p.flat()).len()-.30f)>.004f||
+               fabsf((q.p.flat()-r.p.flat()).len()-.30f)>.004f)++errors;
+            for(auto p:{a.p,q.p,r.p,f.p}){
+                float dz=p.y-w.ground(p.flat());
+                if(dz<.030f||dz>.040f)++errors;
+            }
+            spans.emplace_back(l,h);
+        }
+    }
+    std::sort(spans.begin(),spans.end());
+    float limit=towerJoin-.1f,gap=0;
+    for(auto [a,b]:spans){
+        gap=max(gap,a-limit);
+        limit=max(limit,b);
+    }
+    gap=max(gap,end-limit);
+    if(gap>.003f||fabsf(limit-end)>.005f||grade>.065f||crossfall>.03f||approach>.05f||
+       spare<.13f||stones<96||steps<2600)++errors;
+    std::cout<<"Tower walk "<<steps<<" grade "<<grade<<" cross "<<crossfall<<" spare "<<spare
+             <<" door steps 560 grade "<<approach
+             <<" guide "<<spans.size()<<" gap "<<gap<<" stones "<<stones<<" errors "<<errors<<"\n";
+    return errors==0;
+}
+
 inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
     CivicGate c(rank);
     int errors=0,steps=0,corners=0,carsHere=0,slots=0,guide=0,warning=0,blue=0,kerb=0;
@@ -419,6 +505,7 @@ inline bool inspect(const World& w){
                 fail("inlet alignment",at(inlet,-.257f));
         }
         if(c.id==93){
+            if(!inspectTowerWalk(w,lane,c))++failed;
             auto at=[&](float x,float d){return lane.kerb(c.s+x,c.side,d);};
             const auto& wall=w.find(93).pts;
             V u=(wall[1]-wall[0]).unit(),mouth=at(0,c.depth);
