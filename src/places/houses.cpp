@@ -14,6 +14,7 @@
 #include "square.hpp"
 #include "landmarks.hpp"
 #include "streetwall.hpp"
+#include "station.hpp"
 #include "trim.hpp"
 #include "places.hpp"
 #include "../buildings.hpp"
@@ -442,6 +443,13 @@ void World::house(const Feature& f){
         float width=(a-end).len();
         if(width<.02f)continue;
         select(p);roadMask(a,end,.25f,2,1.62f);
+        if(places::station::matches(*this,f,k)){
+            block(a,end,.065f);
+            const places::services::Wall side{*this,a,u,ground(p)};
+            if(k==7)places::station::dispatch(side,width,top-side.level);
+            else places::station::returnWall(side,width,top-side.level);
+            continue;
+        }
         const auto opening=places::mouth(*this,f,u,width);
         const auto row=places::apronRow(*this,f,u,width);
         const int n=row.id?row.count():bayCount(f,width,opening);

@@ -114,6 +114,15 @@ void Canvas::signs(){
             rect(x+7,y+2,210,26,0xf8efe4);
             text(L"대구",x+85,y+1,22,0x2d2429,true,900);
             text(L"막창",x+138,y+1,22,0xb23525,true,900);
+        }else if(i==places::BansongName||i==places::BansongOffice){
+            rect(x+7,y+2,210,26,0x384553);
+            text(title,x+113,y+2,21,0x131c2a,true,900);
+            text(title,x+112,y,21,0x8baed3,true,900);
+        }else if(i==places::BansongDoor){
+            rect(x+7,y+2,210,26,0xe7e2d9);
+            rect(x+7,y+23,210,5,0x98222a);
+            text(title,x+65,y,20,0xbf2030,true,900);
+            text(L"반송119안전센터",x+147,y+5,10,0x362f32,true,800);
         }else if(i==places::HighvillSilver||i==places::HighvillBronze){
             bool silver=i==places::HighvillSilver;
             rect(x+7,y+2,210,26,silver?0x655f59:0x938980);

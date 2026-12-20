@@ -4,6 +4,7 @@
 #include "square.hpp"
 #include "landmarks.hpp"
 #include "streetwall.hpp"
+#include "station.hpp"
 #include "../buildings.hpp"
 
 namespace village::places {
@@ -150,7 +151,7 @@ void upperWalls(World& w,const Feature& f,const Elevation& e,V centre,float y,ui
         if(width<.02f)continue;
         w.select(p);
         int retail=max(1,e.retail);
-        const bool special=landmarkWall(w,f,p,u,width,y,e)||
+        const bool special=station::matches(w,f,k)||landmarkWall(w,f,p,u,width,y,e)||
                            streetWall(w,f,centre,p,u,width,y,e);
         if(!special&&f.name=="104-6"&&e.base==9&&e.levels==9)
             primeUpper(w,f,e,k,p,u,width,y);
@@ -180,6 +181,7 @@ void upperWalls(World& w,const Feature& f,const Elevation& e,V centre,float y,ui
             w.wallSkin(f.id,p,u,width,ledge-low,low,e.base-retail,e.retail?Hotel:Tower,color);
         }
         w.select(p);
+        if(k==7&&station::matches(w,f,k))continue;
         if(width>3)w.box(p,u,width,.31f,ledge-.27f,.63f,{0x9c9f9c,Steel});
         if(!(e.office||e.hotel)||e.levels<=e.base)continue;
         V l=upper[k],r=upper[next],q=(l+r)*.5f,v=-u.left();
