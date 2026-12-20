@@ -121,6 +121,56 @@ inline bool inspectWestApron(const World& w,const TaxiRank& rank){
        posts!=12||cuts<6||gutters!=384||caps!=4||bars!=460||stencil!=160)fail("west apron",west.at(4,4));
     return !errors;
 }
+inline bool inspectPlazaGuide(const World& w,const Lane& lane,const Cut& c){
+    int steps=0,errors=0,edges=0;
+    float peak=0,spare=99;
+    const float start=Lane::tangent,end=c.s-c.half-plazaLead;
+    auto guide=[&](float s){
+        float t=clamp((s-start)/(plazaJoin(c)-start),0.f,1.f);
+        return lane.kerb(s,1,2.35f+(plazaInset-2.35f)*t);
+    };
+    for(int sign:{-1,1})for(float d:{-.42f,0.f,.42f}){
+        V prev;
+        for(int j=0;j<=400;j++){
+            float s=start+(end-start)*((sign>0?j:400-j)/400.f);
+            V p=guide(s)+lane.base.u.left()*d;
+            if(!w.validSpawn(p)||w.pixel(p).asphalt>127||w.pixel(p).path<128)++errors;
+            if(j){
+                if((w.step(prev,p-prev)-p).len()>.003f)++errors;
+                peak=max(peak,fabsf(w.ground(p)-w.ground(prev))/(p-prev).len());
+                ++steps;
+            }
+            if(sign>0&&j%4==0)for(auto& b:w.barriers)
+                spare=min(spare,(nearest(p,b.a,b.b)-p).len()-b.r-.29f);
+            prev=p;
+        }
+    }
+    // Locate the ends of the two independently built strips, including
+    // their width. A painted centreline alone can hide an open wedge.
+    float west=start,east=end;
+    V w0,w1,e0,e1;
+    for(const auto& [key,b]:w.batches){
+        if(b.detail!=1||(b.center-guide(26)).len()>68)continue;
+        for(size_t i=0;i+3<b.vert.size();++i){
+            const auto& a=b.vert[i];
+            if(a.color==Paint(0x686463,Granite).code()&&a.uv.x>18&&a.uv.x<35)++edges;
+            if((a.color>>24)!=Guide||a.uv.z!=b.vert[i+1].uv.z||a.uv.x>=b.vert[i+1].uv.x||
+               a.uv.z>=b.vert[i+3].uv.z||a.color!=b.vert[i+3].color)continue;
+            V p=a.p.flat(),q=b.vert[i+1].p.flat(),r=b.vert[i+2].p.flat(),t=b.vert[i+3].p.flat();
+            float s=lane.along((p+t)*.5f),f=lane.along((q+r)*.5f);
+            if((p-guide(s)).len()>.17f||s<start-.01f||f>end+.01f)continue;
+            if(a.color==Paint(0xe4b43c,Guide).code()&&f>west){west=f;w0=q;w1=r;}
+            if(a.color==Paint(0xbca05a,Guide).code()&&s<east){east=s;e0=p;e1=t;}
+        }
+    }
+    if(west<=start||east>=end)return false;
+    float gap=max((w0-e0).len(),(w1-e1).len());
+    if(gap>.003f||fabsf(east-west)>.003f||peak>.055f||spare<.025f||edges<96)++errors;
+    std::cout<<"Plaza guide "<<steps<<" edge gap "<<gap<<" grade "<<peak<<" spare "<<spare
+             <<" stone "<<edges<<" errors "<<errors<<"\n";
+    return errors==0;
+}
+
 inline bool inspectTowerWalk(const World& w,const Lane& lane,const Cut& cut){
     TowerWalk walk(w,lane,cut);
     int errors=0,steps=0,stones=0;
@@ -470,6 +520,7 @@ inline bool inspect(const World& w){
     }
     std::cout<<"North corridor samples 4230 grade "<<corridor*100<<"%\n";
     for(auto& c:lane.cuts){
+        if(c.id==116&&!inspectPlazaGuide(w,lane,c))++failed;
         if(c.id==116||c.id==108){
             auto at=[&](float x,float d){return lane.kerb(c.s+x,c.side,d);};
             float inlet=-c.half+(c.id==108?.64f:-.61f);

@@ -240,14 +240,17 @@ void northLanding(World& w,const Lane& lane){
     }
     // Continue along the avenue and connect to the wide warning
     // pad, leaving room on the shop side for the outdoor display.
-    auto tile=[&](V a,V b,float width,float h,Paint mat){
+    auto tile=[&](V a,V b,float width,float h,Paint mat,bool atApron=false){
         V v=(b-a).unit().left()*(width*.5f);
         float length=(b-a).len();
         int n=int(ceilf(length/.30f));
         for(int j=0;j<n;++j){
             V p=a+(b-a)*(float(j)/n),q=a+(b-a)*(float(j+1)/n);
             w.select(p,1);
-            w.quad(point(p-v,h),point(q-v,h),point(q+v,h),point(p+v,h),
+            bool last=atApron&&j+1==n;
+            V e=last?lane.base.u.left()*(width*.5f):v;
+            float y=last?.035f:h;
+            w.quad(point(p-v,h),point(q-e,y),point(q+e,y),point(p+v,h),
                    mat,length/n,width,length*j/n,0);
         }
     };
@@ -255,10 +258,12 @@ void northLanding(World& w,const Lane& lane){
     rank.walk(w,lane);
     WestApron(rank).paint(w);
     CivicGate(rank).landing(w);
+    auto garage=std::find_if(lane.cuts.begin(),lane.cuts.end(),[](const Cut& c){return c.id==116;});
+    if(garage==lane.cuts.end())return;
     V p[]={lane.base.at(12,11.8f),lane.base.at(12,10.10f),
            lane.kerb(crossings[0].station,1,2.83f),lane.kerb(16.72f,1,2.35f),
-           lane.kerb(18,1,2.35f),lane.kerb(25.66f,1,2.35f)};
-    for(int j=1;j<6;++j)tile(p[j-1],p[j],.30f,.033f,{0xe4b43c,Guide});
+           lane.kerb(Lane::tangent,1,2.35f),lane.kerb(plazaJoin(*garage),1,plazaInset)};
+    for(int j=1;j<6;++j)tile(p[j-1],p[j],.30f,.033f,{0xe4b43c,Guide},j==5);
     for(int j:{1,2,3}){
         V d=lane.base.u*.30f;
         tile(p[j]-d,p[j]+d,.60f,.038f,{0xdeb348,Tactile});
