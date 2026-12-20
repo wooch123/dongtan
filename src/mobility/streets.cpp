@@ -18,6 +18,7 @@
 #include "whitearch.hpp"
 #include "daeun.hpp"
 #include "district.hpp"
+#include "north_square.hpp"
 namespace village {
 void World::marking(V a,V b,float width,uint32_t color,float gap){
     float len=(b-a).len(); V u=(b-a).unit(),v=u.left()*(width*.5f);
@@ -33,6 +34,7 @@ void World::marking(V a,V b,float width,uint32_t color,float gap){
 }
 void World::roads(){
     constexpr uint32_t white=0xfffdf1,yellow=0xefae2e;
+    mobility::northSquare(*this);
     mobility::prepareEstates(*this);
     mobility::daeun::pave(*this);
     mobility::district::artsPaving(*this);
