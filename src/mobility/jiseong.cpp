@@ -13,6 +13,33 @@ constexpr float breaks[]={start,18,27,78,97,140,end};
 // the straight portion of the dropped kerb. Also used by the road mask.
 constexpr V corner[]={{9.9f,10.24f},{10.03f,9.50f},{10.43f,8.80f},
                       {11.1f,8.27f},{11.75f,8.07f},{start,mouth}};
+// Continue along the mapped west kerb of the station, up to the side
+// street. Use the two tangents of C1592 on either side of the kink.
+struct WestWalk {
+    const Street& st;
+    V joint{},last{};
+    WestWalk(const World& w,const Street& street):st(street){
+        for(V p:w.find(1592).pts){
+            float s=st.along(p);
+            if(s<9||s>12)continue;
+            V n=st.at(s,1)-st.at(s);
+            float z=dot(p-st.at(s),n)/dot(n,n);
+            if(z>18&&z<22)joint={s,z};
+            if(z>47&&z<49)last={s,z};
+        }
+    }
+    bool valid()const{return joint.z>0&&last.z>joint.z;}
+    float kerb(float z)const{
+        V a=z<joint.z?corner[0]:joint,b=z<joint.z?joint:last;
+        return a.x+(b.x-a.x)*(z-a.z)/(b.z-a.z);
+    }
+    V at(float z,float offset)const{
+        // At a mitred bend, a unit station increment is not a metre.
+        V u=(st.at(1,z)-st.at(0,z)).unit();
+        return st.at(kerb(z),z)+u*offset;
+    }
+    void pave(World& w)const;
+};
 }
 Street::Street(const World& w){
     auto& main=w.find(1018).pts;
@@ -106,6 +133,32 @@ void gradeStreet(World& w){
         float slope=.034f-.012f*fade(depth/15.f);
         float y=low-slope*(s-fire.center)+max(-.026f*depth,.013f*depth);
         h+=blend*(y-h);
+    });
+    // The raw grid climbs to a crest behind the station and drops
+    // sharply at the side street. Ease into the lower northern block.
+    WestWalk west(w,st);
+    if(!west.valid())return;
+    float origin=w.ground(west.at(12,1.5f)),tie=w.ground(west.at(86,3.8f));
+    // Integrate the two linear changes in grade. The two tangents
+    // intersect at stations 36 and 85, with a level exit to the north.
+    auto ramp=[](float x,float length){
+        float t=clamp(x,0.f,length);
+        return .5f*t*t/length+max(0.f,x-length);
+    };
+    float fall=(tie-origin+.041f*24)/49;
+    gradeLand(w,west.at(50,0),70,[&](V p,float& h){
+        float s=st.along(p);
+        V n=st.at(s,1)-st.at(s);
+        float z=dot(p-st.at(s),n)/dot(n,n);
+        float d=s-west.kerb(z);
+        // Narrow the blend before the west zebra of JungSimsangga 2-gil.
+        float north=fade((z-53)/27);
+        float east=fade((15-10*north-d)/(10-7*north));
+        float weight=fade((z-9)/10)*fade((106-z)/15)*fade((d+22)/17)*east;
+        if(weight<=0)return;
+        float y=origin-.041f*(z-12)+(fall+.041f)*ramp(z-23,26)-fall*ramp(z-78,14);
+        y+=.018f*(fabsf(d)-1.5f)*(1-north);
+        h+=weight*(y-h);
     });
 }
 void fit(World& w){
@@ -468,7 +521,137 @@ struct Forecourt {
         }
     }
 };
+constexpr float elbow=mouth+3.52f;
+void WestWalk::pave(World& w)const{
+    if(!valid())return;
+    // The through guide turns north on the inside of the two landings.
+    // Keep each course short enough to follow the actual terrain facets.
+    auto course=[&](float z,float end,float l,float r,float u,float v,float lift,Paint paint,bool soil=false){
+        int n=max(1,int(ceilf(max(r-l,v-u)/.58f)));
+        auto vertex=[&](float x,float depth){
+            V p=st.at(x,depth);
+            return P{p,w.ground(p)+lift};
+        };
+        for(int j=0;j<n;++j){
+            float a=l+(r-l)*j/n,b=l+(r-l)*(j+1)/n;
+            float c=u+(v-u)*j/n,d=u+(v-u)*(j+1)/n;
+            w.select(st.at(a,z),1);
+            if(b-a<.001f){
+                w.tri(vertex(a,z),vertex(d,end),vertex(c,end),paint);
+                continue;
+            }
+            Paint color=paint;
+            if(soil){
+                // Patches of exposed aggregate and darker soil at
+                // the wall. Keep the world's tree random stream intact.
+                int k=int(7*a+3*z)+int(5*sinf(z*1.16f+a*.69f));
+                if(j==n-1)color={0x5f554b,Granite};
+                else if(j)color={k%9<3?0x6a634b:k%7<4?0x776958u:0x706352u,Granite};
+            }
+            w.quad(vertex(a,z),vertex(b,z),vertex(d,end),vertex(c,end),color,
+                   b-a,end-z,a,z);
+        }
+    };
+    auto ribbon=[&](float z,float end,float a,float b,float lift,Paint paint){
+        course(z,end,kerb(z)+a,kerb(z)+b,kerb(end)+a,kerb(end)+b,lift,paint);
+    };
+    // Fan the last few paving courses into the curved kerb.
+    for(size_t k=1;k<std::size(corner);++k){
+        V a=corner[k],b=corner[k-1];
+        course(a.z,b.z,min(start,a.x+.1f),start,b.x+.1f,start,.013f,{0xa8a6a3,BrickGrey});
+    }
+    const auto& wall=w.find(86).pts;
+    auto soilEnd=[&](float z){
+        float right=24.5f;
+        V p=st.at(0,z),u=st.at(1,z)-p;
+        for(size_t k=0;k<wall.size();k++){
+            V a=wall[k],d=wall[(k+1)%wall.size()]-a;
+            float den=cross(d,u);
+            if(fabsf(den)<.0001f)continue;
+            float t=cross(p-a,u)/den;
+            if(t>=0&&t<=1)right=min(right,st.along(a+d*t));
+        }
+        return right;
+    };
+    auto back=[&](float z){return kerb(z)+3.01f+2.92f*clamp((16.f-z)/(16.f-elbow),0.f,1.f);};
+    auto granite=[](int j){
+        constexpr unsigned tone[]={0x857562,0x807060,0x877661,0x806e5e,0x8a7b67};
+        return Paint{tone[j%5],Granite};
+    };
+    float stop=last.z-.5f;
+    for(float z=corner[0].z;z<stop;){
+        float end=min(z+.46f,stop);
+        if(z<elbow)end=min(end,elbow);
+        if(z<joint.z)end=min(end,joint.z);
+        ribbon(z,end,-.31f,-.10f,.012f,{0x88867f,Granite});
+        ribbon(z,end,.098f,.30f,.014f,{0x8e8e89,Granite});
+        if(z<elbow){
+            course(z,end,kerb(z)+.30f,start,kerb(end)+.30f,start,.013f,{0xaba9a5,BrickGrey});
+        }else{
+            int j=int(z*2.18f);
+            course(z,end,kerb(z)+.30f,back(z),kerb(end)+.30f,back(end),.013f,
+                   {j%13==3?0x93989cu:0xa1a6aau,BrickGrey});
+            // Bare earth behind the paving follows the chamfered wall.
+            float a=soilEnd(z),b=soilEnd(end);
+            course(z,end,back(z),back(z)+.13f,back(end),back(end)+.13f,.014f,{0xa5967d,Granite});
+            course(z,end,back(z)+.13f,a,back(end)+.13f,b,.012f,granite(j),true);
+            // Scuffed tile corners and scattered leaf litter along
+            // the dirt seam. Leave tactile paving and the kerb clear.
+            w.select(st.at(back(z),z),2);
+            for(int i=0;i<7;i++){
+                float t=(i+.5f)/7.f;
+                float s=back(z)*(1-t)+back(end)*t+.145f+.24f*sinf(j*61.f+i*27.f);
+                float y=z+(end-z)*t;
+                auto leaf=[&](float x,float d){
+                    V p=st.at(s+x,y+d);
+                    return P{p,w.ground(p)+.022f};
+                };
+                float r=.008f+.003f*((j+i*7)%6);
+                w.tri(leaf(-r,-r),leaf(2*r,0),leaf(0,r),{(i+j)%2?0x887249u:0x514c36u,Granite});
+            }
+            if(j%4!=1){
+                float x=.52f+((j*7)%9)*.21f;
+                ribbon(z,end,x,x+.22f,.021f,{j%3?0xbfc1bdu:0x777f84u,BrickGrey});
+            }
+        }
+        z=end;
+    }
+    for(float z=mouth+2.25f;z<stop;z+=.48f){
+        float end=min(stop,z+.48f);
+        float width=.15f;
+        auto pt=[&](float t,float x){
+            V p=at(t,2.10f+x);
+            return P{p,w.ground(p)+.026f};
+        };
+        w.select(at(z,2.10f),1);
+        w.quad(pt(z,width),pt(end,width),pt(end,-width),pt(z,-width),
+               {0xe6b641,Guide},end-z,2*width,z,0);
+    }
+    // Drop inlet on the far side of the north crossing. The second
+    // yellow stripe stops beside the cabinet, short of the paired covers.
+    ribbon(12.68f,13.41f,-.41f,-.112f,.026f,{0x464640,Steel});
+    for(int i=0;i<11;i++){
+        float z=12.7f+i*.064f;
+        ribbon(z,z+.035f,-.385f,-.134f,.030f,{0x282829,Metal});
+    }
+    for(float z=13.83f;z<19.8f;z+=.5f)
+        district::surface(w,at(z,-.606f),at(min(z+.5f,19.8f),-.606f),.112f,amber,.03f);
+    Forecourt details{w,st,{0,0,0,0}};
+    auto lid=[&](float z,float d,float r){
+        float x=kerb(z)+d;
+        details.cover(x,z-st.width(x),r);
+    };
+    lid(22.25f,2.39f,.233f);
+    lid(23.22f,1.51f,.248f);
+    lid(32.63f,1.35f,.21f);
+    details.cover(13.79f,2.83f,.32f);
+    details.cover(10.37f,-.66f,.292f);
+    details.cover(11.60f,-.93f,.264f);
+    details.cover(12.96f,-2.28f,.30f);
+}
 void pavement(World& w,const Street& st){
+    WestWalk west(w,st);
+    west.pave(w);
     for(float s=start;s<end;s+=.5f){
         const float mid=s+.25f;
         const Approach* drive=nullptr;
@@ -490,6 +673,7 @@ void pavement(World& w,const Street& st){
         };
         slab(.095f,.325f,.014f,{0x99948a,Granite});
         float back=drive?drive->back-st.width(mid):min(14.13f-st.width(mid),7.29f);
+        if(west.valid()&&mid<24.5f)back=elbow-st.width(mid);
         bool lobby=mid>=24.5f&&mid<28;
         bool alley=mid>=48.5f&&mid<50.5f;
         if(lobby)back=18.8f-st.width(mid);
@@ -499,6 +683,7 @@ void pavement(World& w,const Street& st){
             bool joint=int(s*2)%9==0||fabsf(d-3.58f)<.03f;
             uint32_t paving=joint?0x999489:0xb9b4ae;
             if(d<1.5f&&!drive)paving=0x938c83;
+            if(mid<24.5f)paving=joint?0x93989c:0xa1a6aa;
             if(lobby&&d>=3.5f)paving=0xb4b1af;
             if(alley&&d>=3.5f)paving=0x817e7d;
             if(drive&&drive->building==77)paving=joint?0x987158:0xb4917a;
@@ -513,7 +698,7 @@ void pavement(World& w,const Street& st){
         }
         if(drive)continue;
         if(border&&(lobby||alley))continue; // pads set back from the returns above
-        bool crossingTurn=s==14.5f;
+        bool crossingTurn=s==14.5f||s==start;
         slab(1.95f,2.25f,.026f,{0xe6b641,border||crossingTurn?Tactile:Guide});
         if(border){
             bool shop=(mid>57&&mid<80)||(mid>120&&mid<128);
