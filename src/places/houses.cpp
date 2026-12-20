@@ -865,7 +865,8 @@ static void glaze(World& w,const Feature& f){
             return;
         }
         if((apron==80&&index==1)||(apron==78&&index==2)){
-            places::storefront(w,front,q,u,floor,-1,params,apron==80?0x353c3d:0x553725,false,0,false,false);
+            // The door on the two granite steps has no projecting metal mat.
+            places::storefront(w,front,q,u,floor,-1,params,apron==80?0x353c3d:0x553725,false,0,false,apron==78);
             places::passageShop(w,q,u,bay,floor,apron==80);
             return;
         }
