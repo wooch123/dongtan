@@ -243,6 +243,52 @@ struct Apron {
             tile(-1.29f,-.81f,-.276f,-.254f,steel,.042f);
         }
     }
+    // The two red strips are visible in the shadow behind the white
+    // jambs. The closed building line still bounds travel at street level.
+    void towerGate(V u){
+        V mouth=at(0,c.depth),in=u.left(),run=in+u*.0645f;
+        V pivot=mouth+run*1.78f;
+        float y=w.ground(mouth);
+        w.select(mouth,1);
+        for(float side:{-1.f,1.f})for(int k=0;k<10;k++){
+            V p=mouth+run*(.285f*k-.272f)+u*(side*1.931f);
+            float h=w.ground(p);
+            w.box(p,run.unit(),.285f,.224f,h-.04f,.19f,k%2?black:Paint{0xc79032,Metal});
+        }
+        V post=pivot-u*1.624f;
+        w.box(post,u,.39f,.43f,y-.07f,1.21f,{0x33343b,Steel});
+        w.box(post,u,.396f,.442f,y+1.09f,.065f,black);
+        w.face(post-in*.222f,u,.23f,y+1.03f,.021f,{0x9cc254,Bulb});
+        w.box(pivot+u*.12f,u,3.16f,.086f,y+.887f,.109f,{0x42363b,Metal});
+        for(float x:{-.89f,.97f}){
+            V strip=pivot+u*x-in*.045f;
+            w.face(strip,u,.94f,y+.906f,.071f,{0x872534,Plain});
+            w.face(strip-in*.004f,u,.91f,y+.921f,.039f,{0xff3948,Bulb});
+        }
+    }
+    // Shallow, worn imprints on the concrete. Draw each shared edge
+    // once, conforming the corners to the ground below the two tracks.
+    void stampedJoints(){
+        constexpr float dx=.218f,dz=.126f;
+        for(int i=-5;i<=5;++i)for(int j=0;j<13;++j){
+            V centre={i*dx*2+(j%2)*dx,.16f+j*dz*3};
+            auto edge=[&](V a,V b){
+                a=a+centre; b=b+centre;
+                if(max(fabsf(a.x),fabsf(b.x))>=c.half||min(a.z,b.z)<.153f)return;
+                V width=(a-b).unit().left()*.005f;
+                auto corner=[&](V q){
+                    V p=at(q.x,q.z);
+                    return P{p,w.ground(p)+.032f};
+                };
+                w.select(at(a.x,a.z),2);
+                w.quad(corner(a-width),corner(a+width),corner(b+width),corner(b-width),
+                       {((i-j)%3)?0x797775u:0x83817eu,Plain});
+            };
+            edge({dx,-dz},{dx,dz});
+            edge({dx,dz},{0,2*dz});
+            edge({0,2*dz},{-dx,dz});
+        }
+    }
     // North-facing pair next to the western crossing. The warning
     // blocks stop before each cut, outside the width used by a car.
     void northPair(){
@@ -269,12 +315,14 @@ struct Apron {
             }
         }
         for(float d=.15f;d<c.depth-.04f;){
-            float b=min(c.depth-.04f,d+(glass?.63f:.17f));
+            float b=min(c.depth-.04f,d+(glass?.48f:.17f));
             float pitch=glass?.77f:.322f;
             for(float x=-c.half;x<c.half-.008f;x+=pitch){
                 float r=min(c.half,x+pitch);
                 float gap=glass?.0004f:.003f;
-                if(b-d>gap*2)tile(x+gap,r-gap,d+gap,b-gap,{glass?0x999790u:0x9d968au,Granite},.029f);
+                unsigned tint=glass?(d>c.depth-.83f?0x706f71u:0x929193u):
+                                    (fabsf(x+.16f)<.37f?0x979698u:0x89898au);
+                if(b-d>gap*2)tile(x+gap,r-gap,d+gap,b-gap,{tint,Granite},.029f);
             }
             d=b;
         }
@@ -293,12 +341,33 @@ struct Apron {
         pad(margin+.62f,end,1.93f,2.23f,{0xbda054,Guide},.036f);
         for(int i=0;i<2;++i)for(int j=0;j<5;++j)
             pad(margin+.30f*i,margin+.30f*i+.296f,1.33f+j*.3f,1.626f+j*.3f,{0xc8a959,Tactile},.036f);
-        if(!glass)return;
+        if(!glass){
+            // Stone at the end of the shop walk, flush with the pavers.
+            for(int i=0;i<15;i++){
+                float l=margin+i*.418f;
+                pad(l,l+.412f,4.f,4.32f,{0x807d79,Granite},.027f);
+            }
+            return;
+        }
         // Two different lids. The red one sits in front of the glass
         // return, the darker one has a square frame in the grey walk.
         const auto& wall=w.find(93).pts;
         V u=(wall[1]-wall[0]).unit();
         V door=at(0,c.depth)+u*5.05f-u.left()*.655f;
+        towerGate(u);
+        stampedJoints();
+        // Grey stone landing. Follow the angled glazing instead of
+        // extending the path's warning strip across the service lid.
+        for(int i=0;i<10;i++)for(int j=0;j<3;j++){
+            V p=door+u*(i*.53f-2.48f)-u.left()*(j*.477f);
+            auto corner=[&](float x,float z){
+                V q=p+u*x+u.left()*z;
+                return P{q,w.ground(q)+.028f};
+            };
+            w.select(p,1);
+            w.quad(corner(-.26f,-.236f),corner(.26f,-.236f),corner(.26f,.236f),corner(-.26f,.236f),
+                   {(i+3*j)%4?0x858487u:0x777679u,Granite});
+        }
         auto lid=[&](V p,float size,Paint color,Paint edging){
             auto pt=[&](float x,float z,float scale,float h){
                 V q=p+(u*x+u.left()*z)*(scale*size);
@@ -311,7 +380,7 @@ struct Apron {
             square(1.22f,.035f,edging);
             square(1,.041f,color);
         };
-        lid(door-u.left()*.58f,.297f,{0xb5453f,Cover},{0xafaaa2,Granite});
+        lid(door-u.left()*.97f,.311f,{0xb5453f,Cover},{0xafaaa2,Granite});
         lid(at(-c.half-5.9f,1.38f),.321f,{0x765b52,Cover},{0x806861,Steel});
         // Hairline repairs run across the poured apron, clear of the grate.
         for(int i=0;i<3;++i)for(int j=0;j<9;++j){
@@ -515,6 +584,12 @@ struct Apron {
                 float x=side*(c.half-.19f);
                 tile(x-.135f,x+.135f,d-.252f,d,j%2?yellow:black,.042f);
             }
+        }else if(c.id==93){
+            // A fine expansion joint precedes the dark channel by
+            // the white pier. Neither crosses the public walking line.
+            const float d=c.depth-.55f;
+            tile(-c.half,c.half,d-.95f,d-.901f,{0x555456,Metal},.037f);
+            grate(-c.half+.25f,c.half-.25f,d);
         }else if(c.id!=108){
             float drain=c.id==103?c.depth-1.29f:c.id==78?c.depth-.46f:min(c.depth-.75f,2.99f);
             grate(-c.half+.25f,c.half-.25f,drain);

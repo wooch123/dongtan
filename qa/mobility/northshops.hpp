@@ -144,7 +144,43 @@ inline bool inspect(const World& w){
             if(slots!=127||obsolete||fabsf(c.basinStart()-inlet)>.001f)
                 fail("inlet alignment",at(inlet,-.257f));
         }
-        if(c.id==94||c.id==92||c.id==80||c.id==78||c.id==116||c.id==108){
+        if(c.id==93){
+            auto at=[&](float x,float d){return lane.kerb(c.s+x,c.side,d);};
+            const auto& wall=w.find(93).pts;
+            V u=(wall[1]-wall[0]).unit(),mouth=at(0,c.depth);
+            float h=w.ground(mouth);
+            int lights=0,trench=0,old=0;
+            for(const auto& [key,b]:w.batches){
+                if(b.detail!=1)continue;
+                for(size_t j=1;j<b.vert.size();j++){
+                    const auto& v=b.vert[j-1];
+                    V p=v.p.flat(),q=b.vert[j].p.flat();
+                    if(v.color==Paint(0xff3948,Bulb).code()&&v.uv.x==0&&v.uv.z==0&&
+                       fabsf(v.p.y-h-.921f)<.004f&&fabsf((q-p).len()-.91f)<.005f){
+                        V mid=(p+q)*.5f-mouth;
+                        if(fabsf(dot(mid,u.left())-1.73f)<.015f)
+                            lights|=dot(mid,u)<0?1:2;
+                    }
+                    if(v.color!=Paint(0x252629,Metal).code())continue;
+                    auto grate=[&](float d){
+                        return (p-at(-c.half+.25f,d-.119f)).len()<.005f&&
+                               (q-at(c.half-.25f,d-.119f)).len()<.005f;
+                    };
+                    if(grate(c.depth-.55f))++trench;
+                    if(grate(2.99f))++old;
+                }
+            }
+            if(lights!=3||trench!=1||old||w.clear(mouth,.22f))fail("tower threshold",mouth);
+            V start=at(-5.08f,2.08f),end=mouth+u*5.05f-u.left()*1.16f;
+            for(int i=0;i<80;++i){
+                V p=start+(end-start)*(i/80.f),q=start+(end-start)*((i+1)/80.f);
+                walk(p,q);
+                walk(q,p);
+                if(slope(p,q)>.055f)fail("glass door grade",q);
+            }
+            std::cout<<"North tower lights "<<lights<<" trench "<<trench<<" old "<<old<<" glass walk 160\n";
+        }
+        if(c.id!=103){
             for(int track=-1;track<=1;++track){
                 // Only Suseong has two marked lanes.
                 if(c.id==92 ? track==0 : track!=0)continue;
@@ -221,7 +257,7 @@ inline bool inspect(const World& w){
         if(fabsf(side)>4.64f)continue;
         for(auto c:lane.cuts)if(c.contains(s,side>0?1.f:-1.f,2.97f))fail("car in entrance",b.center);
     }
-    if(arms!=3||lips!=369||points<1600||grades!=4050||lanes!=7)fail("drive coverage",lane.center(66));
+    if(arms!=3||lips!=369||points<1600||grades!=4050||lanes!=9)fail("drive coverage",lane.center(66));
     std::cout<<"North approach samples "<<grades<<" grade "<<longest*100
              <<"% crossfall "<<crossfall*100<<"% road "<<roadGrade*100<<"%\n";
     std::cout<<"North driveways "<<lane.cuts.size()<<" points "<<points<<" kerb "<<lips
