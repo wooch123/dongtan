@@ -18,7 +18,7 @@ inline bool hotelTurn(const World& w,const Street& street){
         if((nearest(curb,b.a,b.b)-curb).len()<16+b.r)nearLane.push_back(b);
     // The 4.90 x 2.08 m body extends 1.04 m behind the rear axle.
     // Even the outermost corner moves less than 22 mm per half step.
-    float gap=100,lipMax=0,far=0,grade=0;
+    float gap=100,lipMax=0,frontDepth=0,grade=0;
     int samples=0,tyres=0;
     V last[4]{};
     for(int k=-100;k<=320;k++){
@@ -50,13 +50,13 @@ inline bool hotelTurn(const World& w,const Street& street){
             }
             last[i++]=p;
         }
-        far=a.across(axle+u*3.86f)-a.half;
+        frontDepth=a.across(axle+u*3.86f)-a.half;
         ++samples;
     }
     float lower=gap-.022f;
-    std::cout<<"Hotel turn poses "<<samples<<" depth "<<far<<" tyres "<<tyres<<" lip "<<lipMax
+    std::cout<<"Hotel turn poses "<<samples<<" depth "<<frontDepth<<" tyres "<<tyres<<" lip "<<lipMax
              <<" grade "<<grade<<" gap "<<gap<<" lower "<<lower<<"\n";
-    return tyres==4&&lipMax<.009f&&grade<.065f&&far>7.55f&&lower>.09f;
+    return tyres==4&&lipMax<.009f&&grade<.065f&&frontDepth>7.55f&&lower>.09f;
 }
 inline bool inspect(const World& w){
     if(!w.localBuildings)return true;
