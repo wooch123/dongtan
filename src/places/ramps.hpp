@@ -1,6 +1,7 @@
 #pragma once
 #include "jiseong.hpp"
 #include "storefront.hpp"
+#include "services.hpp"
 
 namespace village::places {
 // South street front. Keep the full original edge for collision and
@@ -29,12 +30,134 @@ inline void parkCooler(World& w,V base,V axis,float y){
     }
     w.face(base+axis*.364f+v*.426f,axis,.142f,y+.10f,.98f,fan);
 }
+// The slope is A's. Equipment sits on the building side of the coping.
+// The visible duct bends are traced only as far as the wall and slab.
+inline void parkEquipment(World& w,V start,V axis,float len,float y,float coping){
+    using namespace services;
+    Wall s{w,start,axis,y};
+    const Paint zinc(0xadb2b0,Steel),iron(0x41474c,Metal),pale(0xc2bcab,Granite);
+    V centre=s.at(len*.5f,0);
+    const float shelf=coping-y;
+    w.select(centre);
+    s.panel(len*.5f,.294f,4.11f,len,.596f,.205f,pale);
+    w.select(centre,1);
+    // Low support continues the existing retaining wall towards the
+    // building. Leave a dark reveal between the feet and cabinet.
+    s.panel(3.84f,.233f,shelf-.097f,5.34f,.457f,.097f,pale);
+    cooler(s,1.75f,.105f,shelf,.89f,1.31f,2,true);
+    cooler(s,2.79f,.115f,shelf,.83f,1.31f,0);
+    cooler(s,3.73f,.124f,shelf,.866f,1.26f,2);
+    s.panel(5.30f,.321f,shelf,2.06f,.622f,.681f,pale);
+    s.plate(5.30f,.644f,shelf+.045f,1.91f,.571f,{0x282f31,Grate});
+    cooler(s,4.78f,.112f,shelf+.681f,.887f,.747f,1,true);
+    cooler(s,5.79f,.116f,shelf+.681f,.884f,1.062f,2);
+    rail(s,len,.559f,4.315f,.96f);
+    for(int i=0;i<3;++i)
+        cooler(s,2.26f+i*.93f,.046f,4.315f,.812f,1.26f,0);
+    // Silver trunk above the rail, with a jog around the corner.
+    pipe(w,{s.pt(.68f,.22f,4.30f),s.pt(.68f,.22f,6.36f),s.pt(.74f,.22f,6.50f),
+            s.pt(.87f,.22f,6.56f),s.pt(3.71f,.22f,6.56f),s.pt(4.33f,.22f,5.97f),
+            s.pt(5.18f,.22f,5.97f),s.pt(5.33f,.22f,5.90f),s.pt(5.40f,.22f,5.75f),
+            s.pt(5.40f,.22f,5.14f),s.pt(5.47f,.22f,4.99f),s.pt(5.62f,.22f,4.92f),
+            s.pt(len-.45f,.22f,4.92f),s.pt(len-.31f,.22f,4.83f),s.pt(len-.17f,.22f,4.73f),
+            s.pt(len,.22f,4.73f)},.126f,zinc,10);
+    // The lower elbow disappears behind the back return. The dark run
+    // is separate from the light conduit on the floor above.
+    pipe(w,{s.pt(3.21f,.32f,4.12f),s.pt(3.21f,.32f,3.79f),s.pt(3.28f,.32f,3.66f),
+            s.pt(3.41f,.32f,3.60f),s.pt(5.13f,.32f,3.60f),s.pt(5.75f,.32f,3.48f),
+            s.pt(6.91f,.32f,3.48f)},.112f,zinc,10);
+    pipe(w,{s.pt(6.87f,.32f,3.48f),s.pt(7.04f,.32f,3.41f),s.pt(7.13f,.32f,3.28f),
+            s.pt(7.29f,.32f,2.83f),s.pt(7.47f,.32f,2.71f),s.pt(len,.32f,2.71f)},.115f,iron);
+    w.select(centre,2);
+    for(float x:{1.32f,3.35f})
+        w.pole(s.pt(x-.025f,.22f,6.56f),s.pt(x+.025f,.22f,6.56f),.135f,iron,10);
+    w.pole(s.pt(5.40f,.22f,5.35f),s.pt(5.40f,.22f,5.40f),.135f,iron,10);
+    for(int i=0;i<7;++i)
+        s.panel(5.30f,.672f,shelf+.069f+.078f*i,1.917f,.045f,.024f,zinc);
+    s.panel(5.30f,.698f,shelf+.044f,.039f,.045f,.574f,zinc);
+    for(float x:{3.64f,4.92f,5.91f,6.65f}){
+        float h=x<5.14f?3.60f:3.48f;
+        w.pole(s.pt(x-.022f,.32f,h),s.pt(x+.022f,.32f,h),.12f,iron,10);
+    }
+    for(float x:{3.06f,3.57f}){
+        w.pole(s.pt(x,.19f,2.88f),s.pt(x,.19f,4.13f),.119f,iron,8);
+        w.pole(s.pt(x,.19f,2.85f),s.pt(x,.19f,3.09f),.134f,zinc,8);
+    }
+    // The thin light hose sags down from the slab. Its connection
+    // behind the lower unit cannot be seen from the street.
+    pipe(w,{s.pt(2.51f,.47f,4.32f),s.pt(2.51f,.598f,4.23f),s.pt(2.46f,.62f,4.02f),
+            s.pt(2.12f,.41f,3.07f),s.pt(1.68f,.093f,2.28f),s.pt(1.29f,.12f,1.18f),
+            s.pt(1.21f,.20f,shelf+.04f),s.pt(1.09f,.323f,shelf+.01f)},.016f,{0xbfbda8,Metal},6);
+}
+
+// West wall of City Plus, looking past the blue frame. The lighter
+// conduit across the lane belongs to the Leaders side.
+// Use the higher end of the wall, including the outer edge of the slab.
+// The passage is not level across a complete bay.
+inline float cityDeckLevel(const World& w,V q,V u,float bay){
+    float high=w.ground(q);
+    for(int i=0;i<=8;++i)for(float out:{0.f,.65f})
+        high=max(high,w.ground(q+u*(bay*(i/8.f-.5f))-u.left()*out));
+    return high+.036f;
+}
+inline void cityEquipment(World& w,V q,V u,float bay,float y,float deckLevel){
+    using namespace services;
+    Wall s{w,q,u,y};
+    const Paint steel(0x898b89,Steel),dark(0x34383c,Steel);
+    float half=bay*.5f,x=half-2.02f;
+    w.select(q,1);
+    // Maintain the upper clearance and keep the rail behind the shop corner.
+    Wall deck{w,s.at(-half+.055f,0),u,deckLevel};
+    float len=bay-.34f;
+    deck.panel(len*.5f,.333f,3.15f,len,.616f,.205f,{0x79746e,Granite});
+    rail(deck,len,.60f,3.355f,1.09f);
+    cooler(deck,len-2.7f,.074f,3.355f,.82f,.802f,0);
+    cooler(deck,len-3.92f,.074f,3.355f,.86f,.69f,0);
+    float pipeX=len-1.49f;
+    pipe(w,{deck.pt(pipeX,.286f,3.34f),deck.pt(pipeX,.286f,4.75f),
+            deck.pt(pipeX,.239f,4.858f),deck.pt(pipeX,.137f,4.914f),
+            deck.pt(pipeX,.024f,4.914f)},.103f,steel);
+    // Split the lower blue panes and leave the two wall boxes unlabelled.
+    s.plate(x,.159f,2.197f,1.54f,.043f,steel);
+    s.plate(x,.161f,1.839f,.04f,.36f,steel);
+    w.select(q,2);
+    for(float offset:{.98f,-1.37f}){
+        s.panel(x+offset,.108f,1.12f,.24f,.135f,.353f,dark);
+        s.plate(x+offset,.185f,1.196f,.18f,.214f,{0x525655,Metal});
+        pipe(w,{s.pt(x+offset,.096f,1.12f),s.pt(x+offset,.096f,.49f),
+                s.pt(x+offset-.05f,.096f,.432f),s.pt(x+offset-.37f,.096f,.432f)},.016f,dark,6);
+    }
+    // Paired corner guards hug the masonry, inside the existing jamb.
+    for(float h:{.36f,.64f}){
+        pipe(w,{s.pt(half-.485f,.034f,h),s.pt(half-.485f,.122f,h),
+                s.pt(half-.430f,.159f,h),s.pt(half-.084f,.159f,h),
+                s.pt(half-.041f,.122f,h),s.pt(half-.041f,.034f,h)},.037f,{0xd8af41,Metal});
+        w.pole(s.pt(half-.19f,.159f,h),s.pt(half-.114f,.159f,h),.041f,dark,8);
+    }
+    w.select(q);
+}
+
+inline void leadersConduit(World& w,V q,V u,float bay,float y){
+    using namespace services;
+    Wall s{w,q,u,y};
+    const Paint zinc(0xb0b5b3,Steel);
+    w.select(q,2);
+    float x=.55f-bay*.5f;
+    s.panel(x,.104f,1.02f,.36f,.139f,.56f,{0x777973,Metal});
+    pipe(w,{s.pt(x,.124f,1.55f),s.pt(x,.124f,3.26f),s.pt(x+.036f,.124f,3.344f),
+            s.pt(x+.12f,.124f,3.38f),s.pt(bay*.49f,.124f,3.38f),
+            s.pt(bay*.49f,.035f,3.38f)},.042f,zinc);
+    pipe(w,{s.pt(x-.13f,.139f,1.52f),s.pt(x-.046f,.156f,2.41f),s.pt(x+.27f,.17f,2.46f),
+            s.pt(x+.73f,.17f,2.72f),s.pt(x+1.47f,.16f,3.4f)},.014f,{0x474949,Steel},5);
+    w.select(q);
+}
+
 inline void parkReturn(World& w,const Feature& f,const ApronRow& row,float bottom,float top){
     const auto shell=parkShell(f,row);
     V u=(shell[3]-shell[2]).unit(),v=-u.left(),p=shell[2]+u*row.centre;
     const V run=shell[4]-shell[3],axis=run.unit();
     const float len=run.len();
-    const Paint red(0x6b3730,Panels),stone(0xbfac8f,Granite),steel(0x888780,Steel);
+    const Paint red(0x6b3730,Panels),stone(0xbfac8f,Granite);
     w.select(p);
     // One continuous side wall and an opaque back, not a vehicle route.
     w.face(shell[3]+run*.5f,axis,len,bottom,top-bottom,red);
@@ -58,20 +181,7 @@ inline void parkReturn(World& w,const Feature& f,const ApronRow& row,float botto
                    {j%2?0xe1b644u:0x2d2e30u,Steel});
         }
     }
-    float y=w.ground(shell[3]);
-    V pipe=shell[3]+u*.206f;
-    w.pole({pipe+axis*.237f,y+3.63f},{pipe+run-axis*.185f,y+3.63f},.111f,steel,8);
-    V ledge=shell[3]+run*.5f+u*.49f;
-    w.box(ledge-u*.24f,axis,len,.50f,y+4.11f,.205f,stone);
-    w.face(ledge,axis,len,y+4.32f,.86f,{0x7c7974,Grate});
-    w.box(ledge,axis,len,.065f,y+5.18f,.06f,steel);
-    w.select(shell[3]+run*.5f,1);
-    for(float d:{1.35f,2.71f,4.12f}){
-        V at=shell[3]+axis*d;
-        parkCooler(w,at,axis,y+.98f);
-        V duct=at+u*.184f+axis*.31f;
-        w.pole({duct,y+2.18f},{duct,y+3.63f},.052f,steel,6);
-    }
+    parkEquipment(w,shell[3],axis,len,w.ground(shell[3]),w.ground(p-u*2.008f)+.943f);
     w.select(p);
 }
 inline void parkFront(World& w,V q,V u,float bay,float y,const Front& front,unsigned params,bool west){
@@ -128,16 +238,18 @@ inline void serviceFinish(World& w,V q,V u,float bay,float y,float top,int id,bo
         for(int i=-2;i<=2;i++)
             w.face(q+v*.067f+u*(bay*i*.20f),u,.085f,y+.34f,1.71f,{0xb6a68c,Steel});
         w.face(q+v*.066f,u,bay,y+2.05f,.085f,{0xb6a68c,Steel});
-        mounted(w,q+v*.072f,u,bay,.076f,y+3.15f,.205f,{0x534e49,Granite});
+        if(!corner)mounted(w,q+v*.072f,u,bay,.076f,y+3.15f,.205f,{0x534e49,Granite});
         if(corner){
             // Blue panel behind the street corner. Its lettering is unresolved.
             V panel=q+u*(bay*.5f-2.02f);
             mounted(w,panel+v*.104f,u,1.61f,.048f,y+1.78f,1.21f,{0xbdb7a2,Steel});
             w.face(panel+v*.146f,u,1.49f,y+1.84f,1.09f,{0x244560,Panels});
+            cityEquipment(w,q,u,bay,y,cityDeckLevel(w,q,u,bay));
         }
     }else{
         w.face(q+v*.047f,u,bay,y+2.76f,.72f,{0xb69534,Panels});
         w.face(q+v*.061f,u,bay,y+.12f,.99f,{0x937566,Brick});
+        if(corner)leadersConduit(w,q,u,bay,y);
     }
 }
 inline void cityShop(World& w,V q,V u,float bay,float y,const Front& f,unsigned params){

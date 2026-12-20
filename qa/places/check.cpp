@@ -5,6 +5,7 @@
 #include "../../src/places/streetwall.hpp"
 #include "../../src/places/south.hpp"
 #include "../../src/places/trim.hpp"
+#include "../../src/places/ramps.hpp"
 #include "../../src/buildings.hpp"
 #include <set>
 #include "../../src/mobility/streets.hpp"
@@ -984,6 +985,77 @@ void hotelJCheck(){
 
 // Look down the open-air corner, then along each shop return. The
 // unchanged boundary at the street must still stop a simulated vehicle.
+// Inspect the added triangles independently of paving and then verify
+// that the real building pass emits them on the correct side and LOD.
+void equipmentCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    const auto& park=world.find(94);
+    auto shell=parkShell(park,parkCorner(world,park));
+    int totals[3]={};
+    for(int id:{94,103,108}){
+        const auto& f=world.find(id);
+        V start,axis;
+        float len=0;
+        auto sample=std::make_unique<World>();
+        if(id==94){
+            start=shell[3];
+            V run=shell[4]-start;
+            axis=run.unit();len=run.len();
+            V u=(shell[3]-shell[2]).unit();
+            float sill=world.ground(shell[2]+u*(parkCorner(world,park).centre-2.008f))+.943f;
+            parkEquipment(*sample,start,axis,len,world.ground(start),sill);
+        }else{
+            int k=id==103?1:3;
+            V d=f.pts[(k+1)%4]-f.pts[k];
+            axis=d.unit();len=d.len()/(id==103?4:5);
+            start=id==103?f.pts[2]-axis*len:f.pts[3];
+            V mid=start+axis*(len*.5f);
+            float y=world.ground(mid)+.036f;
+            if(id==103)cityEquipment(*sample,mid,axis,len,y,cityDeckLevel(world,mid,axis,len));
+            else leadersConduit(*sample,mid,axis,len,y);
+        }
+        float bound=0;
+        int fans=0,errors=0,markers=0;
+        for(auto& [key,b]:sample->batches){
+            if(b.detail<0||b.detail>2||b.idx.size()%3){++errors;continue;}
+            totals[b.detail]+=int(b.idx.size()/3);
+            auto real=world.batches.find(key);
+            if(real==world.batches.end()){++errors;continue;}
+            for(size_t i=0;i<b.idx.size();i+=3){
+                auto a=b.idx[i],c=b.idx[i+1],d=b.idx[i+2];
+                if(max(a,max(c,d))>=b.vert.size()){++errors;continue;}
+                P p=b.vert[a].p;
+                if(!(cross(b.vert[c].p-p,b.vert[d].p-p).len()>1.e-7f))++errors;
+            }
+            for(size_t i=0;i<b.vert.size();++i){
+                auto& v=b.vert[i];
+                V delta=v.p.flat()-start;
+                float x=dot(delta,axis),out=dot(delta,-axis.left());
+                if(!(fabsf(v.n.len()-1)<.002f&&x>=-.001f&&x<=len+.001f))++errors;
+                if(id==94||v.p.y<world.ground(start)+3.10f)bound=max(bound,out);
+                if(id==103&&out>.202f&&(out>.65f||v.p.y-world.ground(v.p.flat())<3.10f))++errors;
+                if(v.color==Paint(0x565954,Steel).code()||v.color==Paint(0x272c2d,Steel).code()){
+                    ++fans;
+                    if(b.detail!=1)++errors;
+                }
+                if(i%127==0||i==b.vert.size()-1){
+                    ++markers;
+                    auto& vertices=real->second.vert;
+                    if(!std::any_of(vertices.begin(),vertices.end(),[&](const Vertex& a){
+                        return a.color==v.color&&(a.p-v.p).len()<.002f;
+                    }))++errors;
+                }
+            }
+        }
+        std::cout<<"Fittings "<<id<<" projection "<<bound<<" markers "<<markers<<" errors "<<errors<<'\n';
+        check(!errors&&markers&&sample->lights.empty()&&sample->barriers.empty(),"service mesh / placement");
+        check(fans==(id==94?7*21:0),"Park View fan backing");
+        check(bound>0&&bound<=(id==94?.725f:id==103?.202f:.186f),"equipment outside wall clearance");
+    }
+    check(totals[0]<=12&&totals[1]<2000&&totals[2]<3000,"service LOD budget");
+}
+
 void rampCheck(){
     if(!world.localBuildings)return;
     using namespace places;
@@ -2601,6 +2673,7 @@ int main(int argc,char** argv){
     northPairCheck();
     passageCheck();
     rampCheck();
+    equipmentCheck();
     hotelJCheck();
     southWalkCheck();
     plazaWalkCheck();

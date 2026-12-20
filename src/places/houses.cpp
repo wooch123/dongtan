@@ -521,7 +521,9 @@ void World::house(const Feature& f){
             float floor=ground(q)+.036f;
             if(park.id&&k==3&&!j)continue;
             if(places::serviceSide(*this,f,k,j,n)){
-                places::serviceFinish(*this,q,u,cell,floor,y+e.first,id,j==n-1);
+                // The two blind walls run in opposite directions.
+                const bool streetCorner=id==108?j==0:j==n-1;
+                places::serviceFinish(*this,q,u,cell,floor,y+e.first,id,streetCorner);
                 continue;
             }
             if(places::alleyBay(*this,f,u,width,j,n)){
