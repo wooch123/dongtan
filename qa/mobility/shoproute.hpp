@@ -250,6 +250,27 @@ inline vector<ShopStop> leadersBayRoute(const World& w){
         {1029,p(end+1,2.32f),p(a,2.32f)}
     };
 }
+inline vector<ShopStop> cityApronRoute(const World& w){
+    if(!w.localBuildings)return {};
+    northshops::Lane lane(w);
+    auto city=std::find_if(lane.cuts.begin(),lane.cuts.end(),[](const auto& c){return c.id==103;});
+    if(city==lane.cuts.end())return {};
+    auto p=[&](float s,float d){return lane.kerb(s,1,d);};
+    float x=city->s,l=x-city->half,r=x+city->half;
+    float m=northshops::cityMeter(*city),end=m+4*northshops::bayHalf;
+    V inlet=p(x+city->basinStart()+.23f,-.25f);
+    return {
+        {1031,p(l-1.5f,2.32f),p(x,2.06f)},
+        {1032,p(l-.29f,1.55f),inlet},
+        {1033,p(x,1.4f),p(x,city->depth)},
+        {1034,p(x,4.5f),p(r,.52f)},
+        {1035,p(r+.42f,2.06f),p(l,2.32f)},
+        {1036,p(m,1.83f),inlet},
+        {1037,p(m+2,2.1f),p(m+4,-1.1f)},
+        {1038,p(m+6.2f,1.88f),p(end,2.06f)},
+        {1039,p(end-1,2.58f),p(m,1.5f)}
+    };
+}
 inline vector<ShopStop> northReturnRoute(const World& w){
     if(!w.localBuildings)return {};
     northshops::Lane lane(w);
