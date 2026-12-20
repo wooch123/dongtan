@@ -2,6 +2,7 @@
 #include "../../src/places/doors.hpp"
 #include "../../src/places/portals.hpp"
 #include "../../src/places/suseong.hpp"
+#include "../../src/places/passages.hpp"
 #include "../../src/places/streetwall.hpp"
 #include "../../src/places/south.hpp"
 #include "../../src/places/trim.hpp"
@@ -1403,6 +1404,57 @@ void suseongFittingsCheck(){
         return dot(vertex.flat()-p,u)>row.half&&fabsf(dot(r,u))<width*.5f&&
                (vertex.y>y+2.74f||(dot(r,v)<.25f&&dot(r,u)<-1.65f));
     });
+}
+
+void passageFittingsCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    for(int id:{78,80}){
+        bool high=id==80;
+        const auto& f=world.find(id);
+        int i=high?4:1;
+        V a=f.pts[i],d=f.pts[(i+1)%f.pts.size()]-a;
+        V u=d.unit(),v=-u.left();
+        auto row=apronRow(world,f,u,d.len());
+        V p=a+u*row.centre,face=p+v*.245f;
+        float y=world.ground(p);
+        fittingEnvelope(high?"80 heads":"78 wiring",high?210:330,[&](World& m){
+            passageWiring(m,face,u,y,row.half,high);
+        },[&](P vertex){
+            V delta=vertex.flat()-face;
+            float x=dot(delta,u),h=vertex.y-y,z=dot(delta,v);
+            // Keep the heads and cable above the lintels and off the
+            // 3F blade, the two opposing lane edges and the P panel.
+            if(high)return h>3.46f&&fabsf(x)>row.half-.12f&&fabsf(x)<row.half+.25f&&z<.44f;
+            // Along both 60 degree sightlines, stay clear of the right edge of 5F.
+            const float projected=x-max(0.f,z-.263f)*1.733f;
+            return h>3.43f&&projected>1.555f&&x<row.half+.63f&&z<.47f;
+        });
+        if(high){
+            V jamb=face-u*row.half,run=(u.left()+u*.0512f)*3.595f;
+            V axis=run.unit();
+            fittingEnvelope("80 side unit",540,[&](World& m){
+                passagePlant(m,jamb,run,y);
+            },[&](P vertex){
+                V delta=vertex.flat()-jamb;
+                float s=dot(delta,axis),recess=dot(delta,axis.left());
+                return recess>.06f&&recess<.59f&&s>run.len()*.5f&&s<run.len()
+                    &&vertex.y>y+1.07f&&vertex.y<y+3.46f;
+            });
+        }else{
+            int ribs=0;
+            float l=row.edge(2,d.len()),r=row.edge(3,d.len());
+            for(const auto& [key,b]:world.batches)if(b.detail==2)for(auto& vert:b.vert){
+                if(vert.color!=Paint(0xb1796b,Steel).code())continue;
+                V pos=vert.p.flat()-a;
+                if(dot(pos,u)<l||dot(pos,u)>r||fabsf(dot(pos,v))>1.4f)continue;
+                check(dot(pos,u)<row.centre-row.half-.55f&&
+                      vert.p.y-world.ground(vert.p.flat())>2.50f,"low shop fold beside portal");
+                ++ribs;
+            }
+            check(ribs==48*4,"folded metal above timber shop");
+        }
+    }
 }
 
 void suseongCheck(){
@@ -2920,6 +2972,7 @@ int main(int argc,char** argv){
     jiseongCheck();
     suseongCheck();
     suseongFittingsCheck();
+    passageFittingsCheck();
     plazaPairCheck();
     northPairCheck();
     passageCheck();
