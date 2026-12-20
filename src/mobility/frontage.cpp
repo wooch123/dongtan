@@ -53,7 +53,16 @@ constexpr Opening observed[]={
     {59,0,1593,.127f,6.6f,Style::Gold},
     {51,2,1586,1.f,5.3f,Style::Magellan,2.95f},
     {58,2,1593,1.f,6.0f,Style::WeaverSide,4.40f},
-    {58,1,1593,.22f,6.8f,Style::WeaverFront}
+    {58,1,1593,.22f,6.8f,Style::WeaverFront},
+    {82,3,1582,.14f,4.18f,Style::HotelRow},
+    {88,2,1582,.84f,4.14f,Style::HotelRow},
+    {99,0,1582,.71f,7.94f,Style::HotelRow},
+    {119,2,1582,.15f,6.3f,Style::HotelRow},
+    {125,2,1585,.87f,4.2f,Style::Bend},
+    {132,3,1585,.164f,3.98f,Style::Bend},
+    {35,1,1595,.165f,3.78f,Style::CultureAccess},
+    {42,1,1595,.108f,3.80f,Style::CultureAccess},
+    {48,0,1595,.165f,3.72f,Style::CultureAccess}
 };
 // Low modular black-and-yellow threshold, across the driveway only.
 // The public road and the pedestrian strip remain at grade.
@@ -124,7 +133,7 @@ vector<Drive> locate(const World& w){
             V l=project(curb->pts[i-1]),r=project(curb->pts[i]);
             if(l.x>r.x)std::swap(l,r);
             if(r.x<lo-2||l.x>hi+2||r.x-l.x<.001f)continue;
-            if(max(l.z,r.z)<2.6f||min(l.z,r.z)>limit)continue;
+            if(max(l.z,r.z)<(s.style==Style::HotelRow?1.4f:2.6f)||min(l.z,r.z)>limit)continue;
             d.segments.push_back({l,r});
         }
         d.depth=d.distance(0);
@@ -220,7 +229,7 @@ float Drive::distance(float x)const{
     for(auto [a,b]:segments){
         if(x<a.x-.0001f||x>b.x+.0001f)continue;
         float z=a.z+(b.z-a.z)*((x-a.x)/(b.x-a.x));
-        if(z>=2.6f)result=min(result,z);
+        if(z>=(style==Style::HotelRow?1.4f:2.6f))result=min(result,z);
     }
     return result<(style==Style::Stars?40.f:24.f)?result:depth;
 }
@@ -461,6 +470,7 @@ void alleyCrossing(World& w,const Drive& d){
 
 void pave(World& w,const vector<Drive>& sites){
     for(auto& d:sites){
+        if(d.style==Style::HotelRow||d.style==Style::Bend||d.style==Style::CultureAccess){serviceAccess(w,d);continue;}
         if(d.style==Style::Bandal){bandal(w,d);continue;}
         if(d.style==Style::Boulevard){boulevardMouth(w,d);continue;}
         if(d.style==Style::Stars){
@@ -469,6 +479,8 @@ void pave(World& w,const vector<Drive>& sites){
         }
         if(northSide(d.style)){
             northApproach(w,d);
+            if(d.style==Style::ParagonIn||d.style==Style::ParagonOut||
+               d.style==Style::Gold||d.style==Style::WeaverFront)serviceAccess(w,d);
             continue;
         }
         if(d.style==Style::Anycall)alleyCrossing(w,d);

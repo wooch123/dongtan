@@ -6,7 +6,7 @@ namespace village::mobility::frontage {
 // estimated from the photograph, pavement depth from the mapped curb.
 enum class Style { Avenue, Lane, Hotel, Icon, Anycall, Blue, Paragon, Star, Stay, Passage, Lift, Pharmacy,
                    Spes, Triumph, STown, HyperionOut, HyperionWest, Gwell, City, Bandal, Boulevard, Stars, ParagonIn, ParagonOut, Gold,
-                   Magellan, WeaverSide, WeaverFront };
+                   Magellan, WeaverSide, WeaverFront, HotelRow, Bend, CultureAccess };
 inline constexpr float hotelExit=-31.f;
 inline bool northSide(Style s){
     return s==Style::Spes||s==Style::Triumph||s==Style::STown||s==Style::HyperionOut||
@@ -27,6 +27,7 @@ struct Drive {
     bool blocksBay(V p,float reach)const;
     float lip(V p)const;
 };
+void serviceAccess(World&,const Drive&);
 void hotelCourt(World&,const Drive&);
 void edgeLine(World&,const vector<Drive>&,V a,V b,float width,uint32_t color,
               vector<std::pair<float,float>> cuts={});
