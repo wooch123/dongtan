@@ -54,7 +54,7 @@ inline bool squareEdge(World& w,const Feature& f,const Front& front,V q,V u,floa
         V l=at(front.centre-half,.28f),r=l+u*(half*2);
         V a=l+v*.57f,b=r+v*.57f;
         P outerL{a,w.ground(a)+.044f},outerR{b,w.ground(b)+.044f};
-        w.quad(outerL,outerR,{r,y+.012f},{l,y+.012f},{metal?0xa6aaa9u:0x595451u,Grate});
+        w.quad(outerL,outerR,{r,y+.012f},{l,y+.012f},{metal?0xa6aaa9u:0x595451u,Tread});
         if(metal){
             for(int i=0;i<3;++i)
                 trim(front.centre,.39f+i*.151f,half*1.94f,.052f,-.086f-i*.022f,.08f,{0x373835,Steel});
