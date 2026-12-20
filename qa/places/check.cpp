@@ -1576,6 +1576,72 @@ void stationCornerCheck(){
 }
 #endif
 
+void towerRiceCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    const auto& f=world.find(93);
+    if(!tower::tower93(world,f))return; // Checked in towerBankCheck.
+    V d=f.pts[3]-f.pts[2],u=d.unit(),v=-u.left(),mid=f.pts[2]+d*.25f;
+    auto front=layout(d.len()*.5f,-1,false,1);
+    int leaves=0,walk=0,blocked=0,errors=0,tris=0,markers=0;
+    float margin=100,depth=0,width=100,overhead=100;
+    for(auto& [key,b]:world.batches){
+        if((b.center-mid).len()>80)continue;
+        for(auto& t:b.vert){
+            V p=t.p.flat()-mid;
+            if(t.color>>24!=Shop||fabsf(dot(p,v)-leafOffset)>.002f||fabsf(dot(p,u))>d.len()*.25f)continue;
+            ++leaves;
+            if(fabsf(fabsf(dot(p,u)-front.centre)-front.width*.5f)>.002f)++errors;
+        }
+    }
+    for(int i=-3;i<=3;++i){
+        V p=mid+u*(front.centre+i*.17f)+v*.56f;
+        for(int j=1;j<=60;++j){
+            V q=mid+u*(front.centre+i*.17f)+v*(.56f+.04f*(30-abs(j-30)));
+            blocked+=!world.clear(q,.29f)||!world.validSpawn(q)||(world.step(p,q-p)-q).len()>.003f;
+            ++walk;p=q;
+        }
+    }
+#if __has_include("../../src/mobility/station_drive.hpp")
+    const mobility::jiseong::RearDrive drive(world);
+#endif
+    auto g=std::make_unique<World>();
+    g->terrain=world.terrain;
+    tower::riceCorner({*g,mid,u,world.ground(mid)+.036f});
+    for(auto& [key,b]:g->batches){
+        auto it=world.batches.find(key);
+        if(it==world.batches.end()){++errors;continue;}
+        tris+=int(b.idx.size()/3);
+        int k=0;
+        for(auto& t:b.vert){
+            V p=t.p.flat();
+            float x=dot(p-mid,u),z=dot(p-mid,v),h=t.p.y-world.ground(p);
+            if(z>.34f)overhead=min(overhead,h);
+            if(h<2.3f){
+                margin=min(margin,max(front.jamb(-1)-x,x-front.jamb(1)));
+                depth=max(depth,z);
+#if __has_include("../../src/mobility/station_drive.hpp")
+                width=min(width,drive.along(p)-drive.bankEdge(drive.offset(p)));
+#endif
+            }
+            if(fabsf(t.n.len()-1)>.002f)++errors;
+            if(k++%23==0){
+                auto& actual=it->second.vert;
+                if(!std::any_of(actual.begin(),actual.end(),[&](const Vertex& a){
+                    return a.color==t.color&&(a.p-t.p).len()<.002f;
+                }))++errors;
+                ++markers;
+            }
+        }
+    }
+    std::cout<<"Tower 93 rice leaf "<<leaves<<" walk "<<walk<<" blocked "<<blocked<<" margin "<<margin
+             <<" depth "<<depth<<" verge "<<width<<" headroom "<<overhead<<" triangles "<<tris
+             <<" markers "<<markers<<" errors "<<errors<<'\n';
+    check(leaves==4&&walk==420&&!blocked&&margin>.06f&&depth<.27f&&overhead>2.3f,
+          "rice leaf or street clearance");
+    check(!errors&&markers>=25&&tris<1200&&width>2.23f,"rice cabinet and canopy mesh");
+}
+
 void towerBankCheck(){
     using namespace places;
     if(!world.localBuildings)return;
@@ -3412,6 +3478,15 @@ void surveyedBuildings(){
         check(p.size()==(world.localBuildings?4:0),"missing/duplicate lane caption");
         if(p.size()!=4)continue;
         V v=-(p[1]-p[0]).flat().unit().left();
+        if(label>=places::TowerMobile&&label<=places::TowerHall){
+            const auto& f=world.find(93);
+            V d=f.pts[3]-f.pts[2],u=d.unit(),ref=f.pts[2]+d*.25f;
+            V delta=(p[1].flat()+p[0].flat())*.5f-ref;
+            float x=label==places::TowerMobile?-2.58f:label==places::TowerCake?.359f:2.936f;
+            check(dot(v,-u.left())>.9999f&&fabsf(dot(delta,u)-x)<.002f&&
+                  fabsf(dot(delta,v)-.32f)<.002f&&p[0].y>world.ground(ref)+3.19f,"93 shop and hall order");
+            continue;
+        }
         if(label>=places::TowerToast&&label<=places::TowerSide){
             const auto& f=world.find(93);
             bool side=label==places::TowerSide;
@@ -3577,6 +3652,7 @@ int main(int argc,char** argv){
     stationCheck();
     stationWindowCheck();
     towerBankCheck();
+    towerRiceCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
     stationFurnitureCheck();
     stationCornerCheck();
