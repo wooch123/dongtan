@@ -166,59 +166,121 @@ void meter(World& w,const Lane& lane,float s,float side){
     V u=lane.frame(s).u;
     parkingMeter(w,lane.kerb(s,side,.65f),u,u.left()*(-side));
 }
-// The two blue meters have a second, taller steel rail on the shop
-// side. Leave the yellow/black hoops and payment face open to the road.
-void leadersParking(World& w,const Lane& lane){
-    for(float s:{leadersBay-bayHalf,leadersBay+bayHalf}){
-        V u=lane.frame(s).u,v=u.left(),p=lane.kerb(s,1,.65f);
-        if(!w.clear(p,.61f)||w.pixel(p).asphalt>127)continue;
-        meter(w,lane,s,1);
-        const float h=w.ground(p);
-        w.select(p,1);
-        Paint rail{0x999ea3,Steel};
-        auto panel=[&](V a,V b){
-            for(float y:{.19f,1.12f})w.pole({a,h+y},{b,h+y},.023f,rail,7);
-            for(int i=0;i<5;i++){
-                V q=a+(b-a)*(i*.2f);
-                w.pole({q,i?h+.19f:w.ground(q)},{q,h+1.12f},i?.011f:.024f,rail,6);
-            }
-            w.block(a,b,.035f);
-        };
-        V a=p-u*.46f,b=p+u*.46f;
-        // End the side returns at the cabinet face. Extending the rail
-        // towards the tyre traps a pedestrian between two contact normals.
-        constexpr float front=.146f;
-        panel(a-v*front,a+v*.36f);
-        panel(a+v*.36f,b+v*.36f);
-        panel(b+v*.36f,b-v*front);
-        w.pole({b-v*front,h},{b-v*front,h+1.12f},.024f,rail,6);
-    }
-    // Rubber delineators on the shoulder. One west post has folded
-    // flat, so only standing posts obstruct the pedestrian capsule.
-    for(float s:{50.04f,51.26f,59.55f,60.81f,62.04f}){
-        bool bent=s==51.26f;
-        V p=lane.kerb(s,1,-1.45f);
-        V u=lane.frame(s).u;
-        V tip=p+u*(bent?.58f:s>61?.081f:-.024f);
-        float h=w.ground(p),top=w.ground(tip)+(bent?.054f:.756f);
-        w.select(p,1);
-        Paint orange{bent?0xb74b35u:0xdb4a26u,Metal};
-        // Close the moulded rubber foot and tie it into the stem.
-        w.pole({p,h+.002f},{p,h+.027f},.13f,orange,10);
-        w.pole({p,h+.027f},{p,h+.063f},.13f,orange,10,.35f);
-        for(int i=0;i<3;i++){
-            V q=p+dir(i*2*pi/3)*.102f;
-            w.box(q,u,.019f,.019f,h+.032f,.014f,{0x734b39,Steel});
+// The tall rail wraps the shop side. Leave the striped guard facing traffic.
+void guardedMeter(World& w,const Lane& lane,float s,float side){
+    V u=lane.frame(s).u,v=u.left()*side,p=lane.kerb(s,side,.65f);
+    if(!w.clear(p,.61f)||w.pixel(p).asphalt>127)return;
+    meter(w,lane,s,side);
+    const float h=w.ground(p);
+    w.select(p,1);
+    Paint rail{0x999ea3,Steel};
+    auto panel=[&](V a,V b){
+        for(float y:{.19f,1.12f})w.pole({a,h+y},{b,h+y},.023f,rail,7);
+        for(int i=0;i<5;i++){
+            V q=a+(b-a)*(i*.2f);
+            w.pole({q,i?h+.19f:w.ground(q)},{q,h+1.12f},i?.011f:.024f,rail,6);
         }
-        auto point=[&](float t){return P{p+(tip-p)*t,h+.06f+(top-h-.06f)*t};};
-        w.pole(point(0),point(1),.046f,orange,8);
-        for(float t:{.65f,.85f})w.pole(point(t),point(t+.08f),.049f,{0xc8c8b6,Metal},8);
-        if(!bent)w.block(p,tip,.075f);
+        w.block(a,b,.035f);
+    };
+    V a=p-u*.46f,b=p+u*.46f;
+    // End the side returns at the cabinet face. Extending the rail
+    // towards the tyre traps a pedestrian between two contact normals.
+    constexpr float front=.146f;
+    panel(a-v*front,a+v*.36f);
+    panel(a+v*.36f,b+v*.36f);
+    panel(b+v*.36f,b-v*front);
+    w.pole({b-v*front,h},{b-v*front,h+1.12f},.024f,rail,6);
+}
+void delineator(World& w,const Lane& lane,float s,float side,bool bent=false){
+    V p=lane.kerb(s,side,-1.45f);
+    V u=lane.frame(s).u;
+    V tip=p+u*(bent?.58f:s>61?.081f:-.024f);
+    float h=w.ground(p),top=w.ground(tip)+(bent?.054f:.756f);
+    w.select(p,1);
+    Paint orange{bent?0xb74b35u:0xdb4a26u,Metal};
+    // Close the moulded rubber foot and tie it into the stem.
+    w.pole({p,h+.002f},{p,h+.027f},.13f,orange,10);
+    w.pole({p,h+.027f},{p,h+.063f},.13f,orange,10,.35f);
+    for(int i=0;i<3;i++){
+        V q=p+dir(i*2*pi/3)*.102f;
+        w.box(q,u,.019f,.019f,h+.032f,.014f,{0x734b39,Steel});
     }
+    auto point=[&](float t){return P{p+(tip-p)*t,h+.06f+(top-h-.06f)*t};};
+    w.pole(point(0),point(1),.046f,orange,8);
+    for(float t:{.65f,.85f})w.pole(point(t),point(t+.08f),.049f,{0xc8c8b6,Metal},8);
+    if(!bent)w.block(p,tip,.075f);
+}
+void leadersParking(World& w,const Lane& lane){
+    for(float s:{leadersBay-bayHalf,leadersBay+bayHalf})guardedMeter(w,lane,s,1);
+    // One west post has folded flat and no longer obstructs a pedestrian.
+    for(float s:{50.04f,51.26f,59.55f,60.81f,62.04f})delineator(w,lane,s,1,s==51.26f);
     // The continuous yellow stripe stops before the dashed ramp edge.
     for(int i=0;i<4;i++){
         float s=leadersBay+bayHalf+.16f+i*.88f;
         w.marking(lane.kerb(s,1,-.31f),lane.kerb(s+.88f,1,-.31f),.111f,district::amber);
+    }
+}
+// South side of JungSimsangga 2-gil. The yellow guide passes behind
+// both pairs of bays, over small grey blocks with occasional pale repairs.
+void southParking(World& w,const Lane& lane,const Cut& drive){
+    const float start=drive.s+southApron;
+    if(start>=southEnd)return;
+    auto at=[&](float s,float d){return lane.kerb(s,-1,d);};
+    auto tile=[&](float a,float b,float l,float r,float h,Paint m){
+        auto pt=[&](float x,float z){V p=at(x,z);return P{p,w.ground(p)+h};};
+        w.select(at(a,l),1);
+        w.quad(pt(a,r),pt(b,r),pt(b,l),pt(a,l),m,b-a,r-l,a,l);
+    };
+    // Carry the last guide block across the short seam at the apron.
+    const int cols=max(1,int(roundf((southEnd-start)/.294f)));
+    float pitch=(southEnd-start)/cols;
+    for(int i=0;i<cols;i++){
+        float a=start+i*pitch,b=a+pitch;
+        for(int j=0;j<12;j++){
+            float d=.184f+j*.295f;
+            unsigned k=(i*4231u+j*1777u+71u)*2654435761u;
+            k^=k>>17;
+            unsigned tone=k%24==2?0x656872u:k%23==5?0xb9b7afu:0x898b92u;
+            if(j==0||j==11)tone-=0x0c0c0cu;
+            tile(a+.003f,b-.003f,d,d+.289f,.025f,{tone+(k%11)*0x010101u,Granite});
+        }
+    }
+    int units=max(1,int(roundf((southGuideJoint-start)/.6f)));
+    auto guide=[&](int j,float side){
+        float t=float(j)/units;
+        V p=at(start+(southGuideJoint-start)*t,apronInset+(2.06f-apronInset)*t+side*.15f);
+        return P{p,w.ground(p)+.036f};
+    };
+    for(int j=0;j<units;j++){
+        w.select(guide(j,1).flat(),1);
+        w.quad(guide(j,1),guide(j+1,1),guide(j+1,-1),guide(j,-1),{0xbda054,Guide});
+    }
+    for(float s:{southPay,southPayEnd}){
+        // Worn concrete infill at the feet of the stainless cage.
+        tile(s-.56f,s+.56f,.183f,1.124f,.032f,{0x79756b,Granite});
+        tile(s-.493f,s+.493f,.222f,1.011f,.034f,{0x9a9484,Stone});
+        for(int i=0;i<11;i++){
+            float x=s-.45f+.09f*i,d=.215f+.153f*(i*7%6);
+            tile(x,x+.042f,d,d+.032f,.037f,{0x625e56,Granite});
+        }
+        guardedMeter(w,lane,s,-1);
+    }
+    // The grate lies just beyond the end stripe, beside the sedan.
+    float a=southPay+.20f,b=a+.52f;
+    for(int j=-4;j<=5;j++){
+        float t=a+j*.62f;
+        tile(t,t+.615f,-.423f,-.055f,.019f,{j%3?0x8f8b88u:0x999593u,Granite});
+    }
+    tile(a,b,-.406f,-.067f,.023f,{0x524e48,Steel});
+    tile(a+.018f,b-.018f,-.388f,-.085f,.025f,{0x222326,Plain});
+    for(int i=1;i<11;i++){
+        float x=a+i*.047f;
+        tile(x,x+.013f,-.391f,-.081f,.028f,{0x5d605f,Steel});
+    }
+    for(float d:{-.295f,-.19f})tile(a,b,d,d+.013f,.031f,{0x696862,Steel});
+    for(int i=0;i<3;i++){
+        float s=southRow-.57f-1.24f*i;
+        if(!drive.contains(s,-1,.41f))delineator(w,lane,s,-1);
     }
 }
 // Black delivery scooter at the low kerb, parallel with the parked
@@ -461,7 +523,7 @@ void paint(World& w){
             bool drive=std::any_of(lane.cuts.begin(),lane.cuts.end(),[&](const Cut& c){
                 return c.contains(s+.25f,side,.44f);
             });
-            if(!drive&&s>=cityGuideJoint&&s<114&&fabsf(s-crossings[1].station)>.25f)
+            if(!drive&&s>=(side>0?cityGuideJoint:southGuideJoint)&&s<114&&fabsf(s-crossings[1].station)>.25f)
                 strip(1.91f,2.21f,{0xe5b13c,Guide},side>0&&s<86?.035f:.023f);
             bool opening=false;
             for(auto c:crossings)if(fabsf(s+.25f-c.station)<c.half+.57f)opening=true;
@@ -478,6 +540,7 @@ void paint(World& w){
                     continue;
                 }
                 if(side>0&&s+.5f>leadersBay-bayHalf-.06f&&s<deliveryStop+1.9f)continue;
+                if(side<0&&s+.5f>southRow-.06f&&s<southEnd+.06f)continue;
                 // The City apron owns the dashed line up to its first
                 // metered bay. Keep yellow off the gutter and parking paint.
                 if(side>0&&city&&s+.5f>city->s-city->half-1.f&&s<cityMeter(*city)+4*bayHalf+.07f)continue;
@@ -498,15 +561,16 @@ void paint(World& w){
     }
     for(float s:{19.16f,25.67f,31.87f,107.45f,140.62f})meter(w,lane,s,1);
     if(city)for(float s:{cityMeter(*city),cityMeter(*city)+4*bayHalf})meter(w,lane,s,1);
-    for(float s:{26.335f,38.755f,71.425f,83.845f,106.715f,142.825f})meter(w,lane,s,-1);
+    for(float s:{26.335f,38.755f,106.715f,142.825f})meter(w,lane,s,-1);
+    for(const auto& c:lane.cuts)if(c.id==85)southParking(w,lane,c);
     leadersParking(w,lane);
     for(float s:{40.f,110.f}){
         auto r=lane.frame(s);
         for(float x:{-1.f,1.f})for(float y:{-1.f,1.f})
             w.marking(r.at(1.72f*x),r.at(0,.61f*y),.145f,district::ivory);
     }
-    for(float s:{33.f,84.f,148.f})arrow(w,lane.center(s),lane.frame(s).u,0,true,.81f);
-    for(float s:{28.7f,79.6f,143.7f})district::oneWay(w,lane.frame(s));
+    for(float s:{33.f,80.225f,148.f})arrow(w,lane.center(s),lane.frame(s).u,0,true,.81f);
+    for(float s:{28.7f,75.825f,143.7f})district::oneWay(w,lane.frame(s));
     for(float s:{22.1f,137.1f})market::safetyMark(w,lane.frame(s));
 }
 
@@ -516,13 +580,20 @@ void bays(World& w){
     if(!w.localBuildings)return;
     Lane lane(w);
     auto drives=frontage::locate(w);
-    auto group=[&](float side,float start,int count,int seed,bool cityPair=false){
+    auto group=[&](float side,float start,int count,int seed,const int* lineup=nullptr,float half=bayHalf){
         bool join=false;
         for(int i=0;i<count;i++){
             int n=i+seed;
-            float s=start+i*2*bayHalf;
+            float s=start+i*2*half;
             V p=lane.kerb(s,side,-1.134f);
             V u=(lane.kerb(s+2.9f,side)-lane.kerb(s-2.9f,side)).unit();
+            V at=p+u*(.063f*((n*5)%7-3));
+            // On the short bays, sample the actual car centre. At the
+            // kerb bend the nominal centre can land on the pavement mask.
+            if(lineup&&side<0){
+                if(i)at=p;
+                p=at;
+            }
             bool free=w.clear(p,1.24f);
             for(auto c:lane.cuts)if(c.contains(s,side,3.29f))free=false;
             for(auto& d:drives)if(d.blocksBay(p,3.21f))free=false;
@@ -532,26 +603,25 @@ void bays(World& w){
             }
             if(!free){join=false;continue;}
             auto end=[&](float d){w.marking(lane.kerb(d,side,-2.08f),lane.kerb(d,side,-.16f),.111f,district::ivory);};
-            float a=s-bayHalf,b=s+bayHalf;
+            float a=s-half,b=s+half;
             if(!join)end(a);
             end(b);
-            for(int j=0;j<4;j++)w.marking(lane.kerb(a+j*1.5525f,side,-2.08f),
-                lane.kerb(a+(j+1)*1.5525f,side,-2.08f),.116f,district::ivory);
+            for(int j=0;j<4;j++)w.marking(lane.kerb(a+j*half*.5f,side,-2.08f),
+                lane.kerb(a+(j+1)*half*.5f,side,-2.08f),.116f,district::ivory);
             join=true;
-            if(!cityPair&&n%6==4)continue;
+            if(!lineup&&n%6==4)continue;
             constexpr int types[]={3,1,0,5,0,4,1,2,3,0,4,1,5};
-            // Baked dark finish nearest the ramp, then a white SUV.
-            int model=cityPair?(i?5:4):types[n%std::size(types)];
+            int model=lineup?lineup[i]:types[n%std::size(types)];
             auto car=cars[model];
-            V at=p+u*(.063f*((n*5)%7-3));
             w.vehicle(at,u,model,car.length,car.width,car.height,n%4?0xffffff:0x54606f);
         }
     };
     group(1,22.56f,2,1);
     group(-1,23.23f,3,5);
     group(1,leadersBay,1,3);
-    for(auto& c:lane.cuts)if(c.id==103)group(1,cityMeter(c)+bayHalf,2,9,true);
-    group(-1,68.32f,3,14);
+    constexpr int cityPair[]={4,5},southCars[]={5,0,1,5};
+    for(auto& c:lane.cuts)if(c.id==103)group(1,cityMeter(c)+bayHalf,std::size(cityPair),9,cityPair);
+    group(-1,southRow+southHalf,std::size(southCars),13,southCars,southHalf);
     group(1,104.35f,2,18);
     group(-1,103.61f,1,20);
     group(1,137.51f,2,23);

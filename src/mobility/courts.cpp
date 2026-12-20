@@ -378,7 +378,7 @@ struct Apron {
         bool glass=c.id==93;
         float side=glass?-1.f:1.f;
         float margin=c.half+.12f;
-        float end=glass?towerApron:13.84f;
+        float end=glass?towerApron:southApron;
         auto pad=[&](float l,float r,float a,float b,Paint m,float h){
             tile(glass?-r:l,glass?-l:r,a,b,m,h);
         };

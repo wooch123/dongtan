@@ -176,6 +176,71 @@ inline bool inspectPlazaIsland(const World& w,const Lane& lane,const Cut& west){
     return !errors;
 }
 
+inline bool inspectSouthParking(const World& w,const Lane& lane,const Cut& drive){
+    auto at=[&](float s,float d){return lane.kerb(s,-1,d);};
+    float start=drive.s+southApron;
+    int errors=0,mask=0,meters=0,posts=0,ribs=0,walk=0,invalid=0;
+    float grade=0,spare=20;
+    for(float d:{1.5f,2.06f,2.58f})for(int sign:{-1,1}){
+        V prev;
+        for(int i=0;i<=650;i++){
+            float t=(sign>0?i:650-i)/650.f;
+            V p=at(southRow-1+(southEnd-southRow+2)*t,d);
+            if(!w.validSpawn(p)||w.pixel(p).path<128||w.pixel(p).asphalt>=128)++errors;
+            if(i){
+                if((w.step(prev,p-prev)-p).len()>.003f)++errors;
+                grade=max(grade,fabsf(w.ground(p)-w.ground(prev))/(p-prev).len());
+                ++walk;
+            }
+            prev=p;
+            if(d==1.5f&&sign>0)for(auto& b:w.barriers)
+                spare=min(spare,(p-nearest(p,b.a,b.b)).len()-b.r-.29f);
+        }
+    }
+    for(float s:{southPay,southPayEnd}){
+        if(!w.clear(at(s,.65f),.08f)&&!w.clear(at(s,1.01f),.08f))++meters;
+        for(int side:{-1,1}){
+            Player p;
+            p.p=at(s+2*side,2.72f);
+            V ray=at(s,.65f)-p.p;
+            p.yaw=atan2f(ray.x,ray.z);
+            for(int i=0;i<600;i++){
+                p.yaw+=2*pi/600;
+                p.move(w,1.f/60.f,1,0,i>=180&&i<420);
+                if(!w.validSpawn(p.p))++invalid;
+            }
+        }
+    }
+    for(int i=0;i<3;i++)if(!w.clear(at(southRow-.57f-1.24f*i,-1.45f),.05f))++posts;
+    vector<std::pair<float,float>> runs;
+    for(auto& [key,b]:w.batches){
+        if(b.parked){
+            for(int i=0;i<4;i++)if((b.center-at(southRow+(2*i+1)*southHalf,-1.134f)).len()<.24f)
+                mask|=1<<i;
+            continue;
+        }
+        if(b.detail!=1||(b.center-at(southPay,0)).len()>67)continue;
+        for(size_t j=0;j<b.vert.size();j++){
+            auto& v=b.vert[j];
+            if(v.color==Paint(0x5d605f,Steel).code()&&(v.p.flat()-at(southPay+.46f,-.23f)).len()<.36f)++ribs;
+            if((v.color>>24)!=Guide||j+3>=b.vert.size())continue;
+            float a=lane.along(v.p.flat()),z=lane.along(b.vert[j+1].p.flat());
+            if((v.p.flat()-at(a,2.06f)).len()<.22f&&a>=start-.01f&&a<southGuideJoint-.01f&&z>a+.01f)
+                runs.emplace_back(a,z);
+            j+=3;
+        }
+    }
+    std::sort(runs.begin(),runs.end());
+    float joint=0,end=start;
+    for(auto [a,b]:runs){joint=max(joint,fabsf(a-end));end=b;}
+    if(mask!=15||meters!=2||posts!=3||ribs!=40||joint>.003f||fabsf(end-southGuideJoint)>.003f||
+       grade>.055f||spare<.06f||invalid)++errors;
+    std::cout<<"South parking mask "<<mask<<" meters "<<meters<<" posts "<<posts<<" ribs "<<ribs
+             <<" walk "<<walk<<" grade "<<grade<<" spare "<<spare<<" invalid turns "<<invalid
+             <<" guide "<<start<<" to "<<end<<" joint "<<joint<<" errors "<<errors<<"\n";
+    return !errors;
+}
+
 inline bool inspectDeliveryStop(const World& w,const Lane& lane,const Cut& c){
     const V p=lane.kerb(deliveryStop,1,deliveryInset),u=lane.frame(deliveryStop).u;
     int bodies=0,capsules=0,panels=0,screen=0,treads=0,walk=0,invalid=0;
@@ -795,6 +860,7 @@ inline bool inspect(const World& w){
         if(c.id==108&&!inspectLeaders(w,lane,c))++failed;
         if(c.id==103&&!inspectCityApron(w,lane,c))++failed;
         if(c.id==103&&!inspectDeliveryStop(w,lane,c))++failed;
+        if(c.id==85&&!inspectSouthParking(w,lane,c))++failed;
         if(c.id==116||c.id==108){
             auto at=[&](float x,float d){return lane.kerb(c.s+x,c.side,d);};
             float inlet=-c.half+(c.id==108?.64f:-.61f);

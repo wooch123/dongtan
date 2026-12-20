@@ -58,6 +58,10 @@ inline constexpr float deliveryStop=leadersBay+bayHalf+1.86f,deliveryInset=-.566
 // Start the two City Plus spaces beyond the eastern kerb return.
 inline float cityMeter(const Cut& c){return c.s+c.half+.98f;}
 inline constexpr float cityGuideJoint=70.5f;
+// Two pairs across the street from City Plus share a meter per pair.
+inline constexpr float southApron=13.84f,southRow=64.165f,southHalf=2.915f;
+inline constexpr float southPay=southRow+2*southHalf,southPayEnd=southPay+4*southHalf;
+inline constexpr float southEnd=southRow+8*southHalf,southGuideJoint=88.f;
 inline float plazaJoin(const Cut& c){
     return c.s-c.half-plazaLead-plazaUnits*plazaPitch;
 }
