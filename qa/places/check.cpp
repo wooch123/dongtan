@@ -6,6 +6,7 @@
 #include "../../src/places/south.hpp"
 #include "../../src/places/trim.hpp"
 #include "../../src/places/ramps.hpp"
+#include "../../src/places/terrace.hpp"
 #include "../../src/buildings.hpp"
 #include <set>
 #include "../../src/mobility/streets.hpp"
@@ -804,6 +805,58 @@ void plazaWalkCheck(){
 }
 // Preserve the original leaf decisions at both mall corners. Check the
 // emitted glass itself (including the sloping entrance beside the ramp).
+// A supplies the complete traffic geometry. Test just the added vertices
+// in its road frames and verify the existing sign / approach tests too.
+void terraceFittingsCheck(){
+#if __has_include("../../src/mobility/mallnorth.hpp")
+    if(!world.localBuildings)return;
+    mobility::mallnorth::Entry a(world);
+    mobility::mallramp::Mouth b(world);
+    for(int id:{69,95}){
+        auto mesh=std::make_unique<World>();
+        // These helpers use local ground heights. Take the terrain only,
+        // so a new collision or light cannot be hidden by existing ones.
+        mesh->terrain=world.terrain;
+        mesh->localBuildings=true;
+        if(id==95)places::gardenEquipment(*mesh,a,world.ground(a.at(17.8f))+6.85f);
+        else places::exhaustEquipment(*mesh,b,mobility::mallramp::roof(world,b));
+        int errors=0,markers=0,triangles=0;
+        for(auto& [key,batch]:mesh->batches){
+            auto real=world.batches.find(key);
+            if(real==world.batches.end()){++errors;continue;}
+            if(batch.detail<1||batch.detail>2)++errors;
+            triangles+=int(batch.idx.size()/3);
+            for(size_t i=0;i<batch.vert.size();++i){
+                auto& v=batch.vert[i];
+                V at=v.p.flat();
+                if(id==69){
+                    float x=b.into(at),z=b.west(at);
+                    if(z<6.43f||z>7.30f||x<20.14f||x>24.70f)++errors;
+                    if(x<20.37f&&world.clear(at,.11f))++errors;
+                }else{
+                    float x=a.along(at),z=a.across(at);
+                    bool corner=x>17.46f&&x<18.16f&&z>-8.39f&&z< -7.38f;
+                    bool onPier=false;
+                    for(float t:{21.12f,23.78f})
+                        if((at-a.at(t)).len()<.52f)onPier=true;
+                    if(!corner&&!onPier)++errors;
+                }
+                if(i%61==0||i+1==batch.vert.size()){
+                    auto& vs=real->second.vert;
+                    ++markers;
+                    if(!std::any_of(vs.begin(),vs.end(),[&](const Vertex& found){
+                        return v.color==found.color&&(v.p-found.p).len()<.002f;
+                    }))++errors;
+                }
+            }
+        }
+        std::cout<<"Mall fittings "<<id<<" samples "<<markers<<" triangles "<<triangles<<" errors "<<errors<<'\n';
+        check(!errors&&markers>4&&triangles<900&&mesh->barriers.empty()&&mesh->lights.empty(),
+              "mall fitting envelope or missing detail");
+    }
+#endif
+}
+
 void terraceWalkCheck(){
     if(!world.localBuildings)return;
     int steps=0,errors=0;
@@ -2789,6 +2842,7 @@ int main(int argc,char** argv){
     southWalkCheck();
     plazaWalkCheck();
     terraceWalkCheck();
+    terraceFittingsCheck();
     squareEdgeCheck();
     squareFittingsCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
