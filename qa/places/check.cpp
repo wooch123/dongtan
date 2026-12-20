@@ -9,6 +9,7 @@
 #include "../../src/places/station.hpp"
 #include "../../src/places/station_street.hpp"
 #include "../../src/places/tower_edge.hpp"
+#include "../../src/places/tower_north.hpp"
 #if __has_include("../../src/mobility/station_drive.hpp")
 #include "../../src/mobility/station_drive.hpp"
 #endif
@@ -1575,6 +1576,95 @@ void stationCornerCheck(){
     check(leaf&&post&&ends&&spare>.48f&&steps==7164&&!blocked,"station corner walk or pads");
 }
 #endif
+
+void towerNorthCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    const auto& f=world.find(93);
+    if(!tower::tower93(world,f))return;
+    V d=f.pts[1]-f.pts[0],u=d.unit(),v=-u.left();
+    float span=d.len()*.25f,margin=100;
+    int leaves=0,walk=0,blocked=0,tris=0,errors=0,markers=0;
+    auto step=[&](V& p,V q){
+        blocked+=!world.clear(q,.29f)||!world.validSpawn(q)||(world.step(p,q-p)-q).len()>.003f;
+        ++walk;p=q;
+    };
+    auto g=std::make_unique<World>();
+    g->terrain=world.terrain;
+    for(int i:{2,3}){
+        V mid=f.pts[0]+u*(span*(i+.5f));
+        auto front=layout(span,-1,false,i==2?1:0);
+        for(auto& [key,b]:world.batches){
+            if((b.center-mid).len()>80)continue;
+            for(auto& t:b.vert){
+                V p=t.p.flat()-mid;
+                if(t.color>>24!=Shop||fabsf(dot(p,v)-leafOffset)>.002f||fabsf(dot(p,u))>span*.5f)continue;
+                ++leaves;
+                if(fabsf(fabsf(dot(p,u)-front.centre)-front.width*.5f)>.002f)++errors;
+            }
+        }
+        for(int j=-3;j<=3;++j){
+            V p=mid+u*(front.centre+j*.17f)+v*.56f;
+            for(int k=1;k<=200;++k)
+                step(p,mid+u*(front.centre+j*.17f)+v*(.56f+.044f*(100-abs(k-100))));
+        }
+        tower::northShop({*g,mid,u,world.ground(mid)+.036f},front,i==2);
+        for(auto& [key,b]:g->batches)for(auto& t:b.vert){
+            V p=t.p.flat()-mid;
+            float x=dot(p,u);
+            if(fabsf(x)>span*.5f||t.p.y-world.ground(t.p.flat())>2.24f)continue;
+            margin=min(margin,max(front.jamb(-1)-x,x-front.jamb(1)));
+            if(dot(p,v)>.36f)++errors;
+        }
+    }
+    check(leaves==8&&walk==2800&&margin>.078f&&!blocked,"tower north shop fronts");
+#if __has_include("../../src/mobility/northshops.hpp")
+    mobility::northshops::Lane lane(world);
+    tower::NorthVerge pad(lane);
+    check(!world.clear(pad.box,.09f)&&!world.clear(pad.trunk,.09f),"missing verge collisions");
+    check(std::count_if(world.grove.begin(),world.grove.end(),[&](const auto& tree){
+        return (tree.pose.p.flat()-pad.trunk).len()<.35f;
+    })==1,"north street tree count");
+    tower::cabinet({*g,pad.box,-pad.u,world.ground(pad.box)});
+    float kerb=100,gap=100;
+    for(auto& [key,b]:g->batches)for(auto& t:b.vert){
+        V p=t.p.flat();
+        if((p-pad.box).len()>2)continue;
+        float z=-dot(p-lane.kerb(lane.along(p),-1),lane.base.u.left());
+        kerb=min(kerb,z);gap=min(gap,2.83f-.46f-.29f-z);
+    }
+    const float edgeGap=gap-(2.37f-1.50f);
+    // Include the three avenue walks in addition to the turning guide.
+    for(float z:{1.5f,2.12f,2.58f,2.37f,2.83f,3.29f}){
+        V p=lane.kerb(18,-1,z);
+        for(int j=1;j<=400;++j)step(p,lane.kerb(18+.04f*(200-abs(j-200)),-1,z));
+    }
+    check(walk==5200&&!blocked&&kerb>.25f&&gap>.58f&&edgeGap>.09f,
+          "tower verge, road or tactile path");
+    std::cout<<"Tower 93 vent kerb "<<kerb<<" guide spare "<<gap
+             <<" edge spare "<<edgeGap
+             <<" frontage "<<(f.pts[1]-lane.kerb(lane.along(f.pts[1]),-1)).len()<<'\n';
+#endif
+    for(auto& [key,b]:g->batches){
+        auto it=world.batches.find(key);
+        if(it==world.batches.end()){++errors;continue;}
+        tris+=int(b.idx.size()/3);
+        int k=0;
+        for(auto& t:b.vert){
+            if(!(fabsf(t.n.len()-1.f)<.002f))++errors;
+            if(k++%31==0){
+                auto& actual=it->second.vert;
+                if(!std::any_of(actual.begin(),actual.end(),[&](const Vertex& a){
+                    return a.color==t.color&&(a.p-t.p).len()<.002f;
+                }))++errors;
+                ++markers;
+            }
+        }
+    }
+    std::cout<<"Tower 93 north leaf "<<leaves<<" walk "<<walk<<" blocked "<<blocked<<" margin "<<margin
+             <<" triangles "<<tris<<" markers "<<markers<<" errors "<<errors<<'\n';
+    check(!errors&&markers>20&&tris<1500,"north shop and vent meshes");
+}
 
 void towerRiceCheck(){
     using namespace places;
@@ -3478,6 +3568,16 @@ void surveyedBuildings(){
         check(p.size()==(world.localBuildings?4:0),"missing/duplicate lane caption");
         if(p.size()!=4)continue;
         V v=-(p[1]-p[0]).flat().unit().left();
+        if(label==places::TowerPink||label==places::TowerPhone){
+            const auto& f=world.find(93);
+            V d=f.pts[1]-f.pts[0],u=d.unit();
+            bool pink=label==places::TowerPink;
+            V ref=f.pts[0]+d*(pink?.625f:.875f);
+            V delta=(p[1].flat()+p[0].flat())*.5f-ref;
+            check(dot(v,-u.left())>.9999f&&fabsf(dot(delta,u)-(pink?.085f:-.894f))<.002f&&
+                  fabsf(dot(delta,v)-.326f)<.002f&&p[0].y>world.ground(ref)+3.3f,"93 north captions");
+            continue;
+        }
         if(label>=places::TowerMobile&&label<=places::TowerHall){
             const auto& f=world.find(93);
             V d=f.pts[3]-f.pts[2],u=d.unit(),ref=f.pts[2]+d*.25f;
@@ -3653,6 +3753,7 @@ int main(int argc,char** argv){
     stationWindowCheck();
     towerBankCheck();
     towerRiceCheck();
+    towerNorthCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
     stationFurnitureCheck();
     stationCornerCheck();

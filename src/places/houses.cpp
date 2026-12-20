@@ -16,6 +16,7 @@
 #include "streetwall.hpp"
 #include "station.hpp"
 #include "tower_edge.hpp"
+#include "tower_north.hpp"
 #include "trim.hpp"
 #include "places.hpp"
 #include "../buildings.hpp"
@@ -891,6 +892,16 @@ static void glaze(World& w,const Feature& f){
             places::storefront(w,front,q,u,floor,-1,params,apron==80?0x353c3d:0x553725,false,0,false,false);
             places::passageShop(w,q,u,bay,floor,apron==80);
             if(apron==78)places::timberFascia(w,q,u,floor,front);
+            return;
+        }
+        if(apron==93&&(index==2||index==3)){
+            const bool pink=index==2;
+            places::storefront(w,front,q,u,floor,-1,(params&~255u)|(pink?1u:6u),
+                               pink?0xa94c79:0x846a41,false,0,false,false);
+            places::tower::northShop({w,q,u,floor},front,pink);
+#if __has_include("../mobility/northshops.hpp")
+            if(pink)places::tower::northVerge(w);
+#endif
             return;
         }
         if(apron==93&&index==1){
