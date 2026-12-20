@@ -87,6 +87,22 @@ inline vector<ShopStop> fireCrossingRoute(const World& w){
         {879,p(11.75f,13),p(15,4)}
     };
 }
+inline vector<ShopStop> fireWestRoute(const World& w){
+    if(!w.localBuildings)return {};
+    jiseong::Street st(w);
+    auto p=[&](float s,float z){return st.at(s,z);};
+    return {
+        {881,p(12,10.7f),p(12,28)},
+        {882,p(12,15),p(12,9)},
+        {883,p(6,12),p(16,11)},
+        {884,p(12,19),p(13,34)},
+        {885,p(13,23),p(10,16)},
+        {886,p(13,30),p(12,14)},
+        {887,p(12.8f,36),p(13,47)},
+        {888,p(13.1f,42),p(13,26)},
+        {889,p(13.4f,47),p(12.8f,31)}
+    };
+}
 inline vector<ShopStop> shopRoute(const World& w,bool driveways=false){
     vector<ShopStop> result;
     if(!w.localBuildings)return result;
