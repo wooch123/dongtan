@@ -45,6 +45,7 @@ void World::roads(){
     mobility::hanbitlot::fit(*this);
     mobility::hanbitarch::fit(*this);
     mobility::platinum::pave(*this);
+    mobility::jiseong::gradeStreet(*this);
     mobility::jiseong::fit(*this);
     mobility::nojak::prepare(*this);
     mobility::metagate::fit(*this);

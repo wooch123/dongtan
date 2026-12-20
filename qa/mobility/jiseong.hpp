@@ -20,6 +20,21 @@ inline bool inspect(const World& w){
         if(w.pixel(st.edge(s,-.37f)).asphalt<128||w.pixel(st.edge(s,.37f)).asphalt>=128)
             fail("asphalt",p);
     }
+    // Mesh copies can disagree with wheel and pedestrian heights even
+    // when the collision masks are clear. Sample both sides of the kerb.
+    int land=0;
+    V mid=st.at(77,8);
+    for(auto& [key,b]:w.batches)if(!b.detail&&(b.center-mid).len()<150){
+        for(const auto& v:b.vert)if((v.color>>24)==Ground){
+            V p=v.p.flat();
+            float s=st.along(p);
+            if(s<14||s>150||(p-st.at(s,8)).len()>14)continue;
+            if(fabsf(v.p.y-w.ground(p))>.001f)fail("terrain seam",p);
+            ++land;
+        }
+    }
+    if(land<800)fail("missing terrain",mid);
+    float walkGrade=0,endGrade=0;
     for(float sign:{1.f,-1.f})for(float z:{1.48f,2.1f,2.74f}){
         float from=sign>0?14.f:150.f;
         V p=st.edge(from,z);
@@ -27,11 +42,71 @@ inline bool inspect(const World& w){
             V q=st.edge(from+.08f*j*sign,z);
             if(w.pixel(q).path<128||w.pixel(q).asphalt>127)fail("tiles",q);
             if(!w.validSpawn(q)||(w.step(p,q-p)-q).len()>.003f)fail("walk",q);
+            float slope=fabsf(w.ground(q)-w.ground(p))/(q-p).len();
+            float s=from+.08f*j*sign;
+            if(s>=30&&s<=134)walkGrade=max(walkGrade,slope);
+            else endGrade=max(endGrade,slope);
             p=q;
             ++walk;
         }
     }
+    std::cout<<"Jiseong land "<<land<<" walk grade "<<walkGrade<<" approaches "<<endGrade<<"\n";
+    if(walkGrade>.055f||endGrade>.12f)fail("walk grade",st.edge(30));
     for(auto c:entries){
+        if(c.building==72||c.building==77||c.building==79){
+            auto at=[&](float x,float z){return st.edge(c.center+x,z);};
+            bool clinic=c.building==79,sam=c.building==72;
+            float offset=clinic?1.86f:3.26f,grade=0,crossfall=0,paintGap=100;
+            int slots=0,lids=0,old=0,red=0,channels=0;
+            for(auto& [key,b]:w.batches){
+                if(b.detail!=1)continue;
+                for(size_t j=1;j<b.vert.size();++j){
+                    const auto& v=b.vert[j-1];
+                    V p=v.p.flat(),q=b.vert[j].p.flat();
+                    if((p-at(0,0)).len()>10.f)continue;
+                    if(v.color==Paint(0x282a2b,Metal).code()){
+                        for(int k=-4;k<=4;k++){
+                            float x=offset+k*.056f;
+                            if((p-at(x-.019f,-.405f)).len()<.003f&&(q-at(x+.019f,-.405f)).len()<.003f&&
+                               fabsf(v.p.y-w.ground(p)-.032f)<.002f)slots|=1<<(k+4);
+                        }
+                    }
+                    if(v.color==Paint(0x494743,Steel).code()){
+                        if((p-at(0,0)).len()<c.half+.1f)++old;
+                        if((p-st.at(c.center-c.half+.27f,c.back-.55f)).len()<.003f)++channels;
+                    }
+                    if(v.color==Paint(0x806253,Cover).code()&&v.uv.x==-1&&v.uv.z==-1){
+                        auto lid=[&](int bit,float x,float d,float radius){
+                            if((p-at(x-radius,d-radius)).len()<.003f)lids|=bit;
+                        };
+                        if(clinic){lid(1,c.half+2.15f,3.02f,.262f);lid(2,c.half+4.34f,1.24f,.292f);}
+                        else if(sam){lid(1,1.71f,3.13f,.265f);lid(2,2.91f,3.44f,.256f);}
+                        else{lid(1,-c.half-1.38f,3.22f,.282f);lid(2,-c.half-1.65f,1.09f,.270f);}
+                    }
+                    if(v.color==Paint(0xbb453d,Granite).code()||v.color==Paint(0xc95247,Granite).code())++red;
+                    if((clinic||sam)&&v.color==Paint(district::amber,RoadPaint).code()&&v.uv.x==0&&v.uv.z==0&&b.vert[j].uv.x>0){
+                        V centre=at(offset,-.27f);
+                        paintGap=min(paintGap,(nearest(centre,p,q)-centre).len()-.317f);
+                    }
+                }
+            }
+            float back=c.back-st.width(c.center);
+            for(float x:{-.86f,.86f}){
+                V prev=at(x,-.5f);
+                for(int k=1;k<=120;k++){
+                    V p=at(x,-.5f+k*back/120),q=at(-x,-.5f+k*back/120);
+                    grade=max(grade,fabsf(w.ground(p)-w.ground(prev))/(p-prev).len());
+                    crossfall=max(crossfall,fabsf(w.ground(p)-w.ground(q))/(p-q).len());
+                    prev=p;
+                }
+            }
+            std::cout<<"Jiseong "<<c.building<<" slots "<<slots<<" old "<<old<<" lid mask "<<lids;
+            if(clinic||sam)std::cout<<" paint gap "<<paintGap;
+            std::cout<<" red "<<red<<" rise "<<grade<<" cross "<<crossfall<<"\n";
+            if(lids!=3||old||channels!=1||slots!=(clinic||sam?511:0)||(!clinic&&!sam&&!red)||paintGap<.04f)
+                fail("apron details",at(0,0));
+            if(grade>.06f||crossfall>.04f)fail("apron grade",at(0,0));
+        }
         for(int i=-20;i<=20;i++){
             V p=st.edge(c.center+c.half*i/20);
             if(st.lip(p)>.009f)fail("kerb",p);

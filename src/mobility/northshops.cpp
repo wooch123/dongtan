@@ -3,6 +3,7 @@
 #include "market.hpp"
 #include "autos.hpp"
 #include "northshops.hpp"
+#include "street_grade.hpp"
 #include "parking_meter.hpp"
 
 namespace village::mobility::northshops {
@@ -47,21 +48,12 @@ void gradeStreet(World& w){
         float rise=w.ground(lane.kerb(c.s,c.side,c.depth))-w.ground(lane.kerb(c.s,c.side));
         drains.push_back({c,rise/c.depth});
     }
-    auto height=[&](int x,int z)->float&{return w.terrain[641*(320+z/2)+320+x/2];};
-    // Keep all indices inside the existing 2 m mesh, including the
-    // one-ring samples for the normals at the boundary.
-    constexpr int reach=204;
-    int cx=int(mid.x/2)*2,cz=int(mid.z/2)*2;
-    int x0=max(cx-reach,-636),x1=min(cx+reach,636);
-    int z0=max(cz-reach,-636),z1=min(cz+reach,636);
-    for(int j=z0;j<=z1;j+=2)for(int i=x0;i<=x1;i+=2){
-        V p{float(i),float(j)};
+    gradeLand(w,mid,204,[&](V p,float& h){
         float s=lane.along(p),d=lane.across(p)-lane.section(s).centre;
         // Reach past both end crossings before fading the correction.
         // Starting this blend at the driveways steepens the west zebra.
         float weight=fade((166.f-fabsf(s-centre))/92.f)*fade((74.f-fabsf(d))/62.f);
-        if(weight<=0)continue;
-        float& h=height(i,j);
+        if(weight<=0)return;
         // Limit corrections outside the shopfronts. The quadratic
         // shoulder matches both the central slope and the flat cap.
         float delta=datum-h,t=clamp(fabsf(delta)-5.f,0.f,1.f);
@@ -74,17 +66,7 @@ void gradeStreet(World& w){
             correction+=blend*slope*z;
         }
         h+=.76f*weight*correction;
-    }
-    // Land is already triangulated. Update every matching copy at batch
-    // seams before any street meshes, entrances or parking are built.
-    for(auto& [key,b]:w.batches)if(!b.detail&&(b.center-mid).len()<reach+64){
-        for(auto& v:b.vert)if((v.color>>24)==Ground){
-            int i=int(v.p.x),j=int(v.p.z);
-            if(i<x0||i>x1||j<z0||j>z1)continue;
-            v.p.y=height(i,j);
-            v.n=P{height(i-2,j)-height(i+2,j),4,height(i,j-2)-height(i,j+2)}.unit();
-        }
-    }
+    });
 }
 void fit(World& w){
     if(!w.localBuildings)return;

@@ -113,6 +113,12 @@ void curbs(World& w){
             bool cut=min(hp,hq)<.121f;
             float yp=w.ground(p)+hp,yq=w.ground(q)+hq;
             Paint stone(0xbcb5a9+((j*7+f.id)%4)*0x030303,Granite);
+            if(service){
+                // Hydrant side of the Geumjeong entrance, on the
+                // sloped stone itself and clear of the lowered opening.
+                float s=avenue.along(mid);
+                if(s>78.12f&&s<80.24f)stone=Paint(j%3?0xbb453d:0xc95247,Granite);
+            }
             w.select(mid,1);
             float bevel=close?.016f:0.f;
             V t=v*(.099f-bevel);
