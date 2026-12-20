@@ -13,6 +13,53 @@ inline bool inspect(const World& w){
         ++errors;
     };
     auto& line=w.find(1592);
+    // Check actual clearances against the map centreline rather than
+    // reconstructing the mitres used to paint the two unequal sides.
+    int through=0,divider=0,lids=0,limits[2]={},oldLines=0,shoes=0;
+    float spare=99,peakNorth=0,bank=0;
+    for(int i=0;i<=640;++i){
+        float z=14.94f+.059f*i;
+        auto axis=district::road(w,1418,z);
+        V mid=axis.at(0,-1.76f);
+        if(w.clear(mid,.12f))fail("north median gap",mid);
+        ++divider;
+        for(float d:{-7.43f,-3.9f,-.38f,3.9f,7.42f}){
+            V q=axis.at(0,-d);
+            if(!w.clear(q,1.31f)||w.pixel(q).asphalt<128)fail("north lane",q);
+            float delta=fabsf(w.ground(q+axis.u*.05f)-w.ground(q));
+            peakNorth=max(peakNorth,delta/.05f);
+            V half=axis.u.left()*.83f;
+            bank=max(bank,fabsf(w.ground(q+half)-w.ground(q-half))/1.66f);
+            if(i%10==0)for(auto& b:w.barriers){
+                V foot=nearest(q,b.a,b.b);
+                spare=min(spare,(q-foot).len()-b.r-1.31f);
+            }
+            ++through;
+        }
+    }
+    const auto& north=district::stationNorth;
+    for(int i=-20;i<=20;++i)for(int j=-5;j<=5;++j){
+        V q=north.r.at(north.width*.096f*j,north.half*.05f*i);
+        if(!w.clear(q,.45f))fail("north crossing",q);
+    }
+    auto axis=district::road(w,1418,23.49f);
+    for(auto& [key,b]:w.batches)if((b.center-axis.p).len()<76)for(auto& v:b.vert){
+        V p=v.p.flat();
+        float z=dot(p-axis.p,axis.u)+23.49f,x=-dot(p-axis.p,axis.u.left());
+        if(z<12.6f||z>54||fabsf(x)>10)continue;
+        if(v.color==Paint(0x745d50,Cover).code()&&v.uv.x==-1&&v.uv.z==-1)++lids;
+        if(v.color==Paint(0x625d57,Steel).code()&&fabsf(x-1.76f)<.35f)++shoes;
+        if(v.color!=Paint(district::ivory,RoadPaint).code())continue;
+        for(int k=0;k<2;++k){
+            if(fabsf(z-23.49f)<1.48f&&fabsf(x-(k?7.42f:3.9f))<.97f)++limits[k];
+        }
+        if(z>16&&z<39&&fabsf(x-3.18f)<.13f&&fabsf(z-23.49f)>1.6f)++oldLines;
+    }
+    std::cout<<"Banseok lanes "<<through<<" spare "<<spare<<" grade "<<peakNorth
+             <<" cross "<<bank<<" median "<<divider<<" shoes "<<shoes<<" covers "<<lids<<" 50s "<<limits[0]
+             <<"/"<<limits[1]<<" old "<<oldLines<<"\n";
+    if(through!=3205||spare<=0||peakNorth>.09f||bank>.04f||divider!=641||lids!=3||shoes!=19*24||
+       limits[0]<92||limits[1]<92||oldLines)fail("north markings",axis.p);
     // Run actual steps all the way across the asymmetric road, including
     // both landings, rather than ending inside the old two-lane footprint.
     int crossingSteps=0;

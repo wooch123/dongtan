@@ -146,7 +146,7 @@ void gradeStreet(World& w){
         return .5f*t*t/length+max(0.f,x-length);
     };
     float fall=(tie-origin+.041f*24)/49;
-    gradeLand(w,west.at(50,0),70,[&](V p,float& h){
+    gradeLand(w,west.at(56,0),110,[&](V p,float& h){
         float s=st.along(p);
         V n=st.at(s,1)-st.at(s);
         float z=dot(p-st.at(s),n)/dot(n,n);
@@ -154,10 +154,15 @@ void gradeStreet(World& w){
         // Narrow the blend before the west zebra of JungSimsangga 2-gil.
         float north=fade((z-53)/27);
         float east=fade((15-10*north-d)/(10-7*north));
-        float weight=fade((z-9)/10)*fade((106-z)/15)*fade((d+22)/17)*east;
+        // Carry the profile past both kerbs. Blending in the oncoming
+        // lanes left a steep transverse ridge beside the divider.
+        float road=fade((-d-.3f)/4.5f);
+        float south=fade((z-9+14*road)/(10+8*road));
+        float weight=south*fade((148-z)/52)*fade((d+68)/43)*east;
         if(weight<=0)return;
         float y=origin-.041f*(z-12)+(fall+.041f)*ramp(z-23,26)-fall*ramp(z-78,14);
         y+=.018f*(fabsf(d)-1.5f)*(1-north);
+        y+=.013f*max(0.f,-d-5);
         h+=weight*(y-h);
     });
 }
