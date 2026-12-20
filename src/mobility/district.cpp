@@ -1,5 +1,6 @@
 #include "district.hpp"
 #include "streets.hpp"
+#include "frontage.hpp"
 
 namespace village::mobility::district {
 // Break the paving at terrain grid intervals, including curved cycle tracks.
@@ -121,7 +122,7 @@ void busway(World& w){
         }
     }
 }
-void stripeRoad(World& w,int id,bool divided){
+void stripeRoad(World& w,int id,bool divided,const vector<frontage::Drive>& sites){
     auto& feature=w.find(id);
     auto& path=feature.pts;
     for(size_t j=1;j<path.size();++j){
@@ -148,7 +149,7 @@ void stripeRoad(World& w,int id,bool divided){
                 if(divided)for(float x:{3.18f,6.28f})w.marking(p+v*x,q+v*x,.135f,ivory,6.3f);
                 if(feature.name=="동탄지성로")w.marking(p+v*2.39f,q+v*2.39f,.121f,ivory,5.63f);
                 float edge=feature.width*.5f-.38f;
-                w.marking(p+v*edge,q+v*edge,.12f,amber);
+                frontage::edgeLine(w,sites,p+v*edge,q+v*edge,.12f,amber);
             }
         });
     }
@@ -230,9 +231,10 @@ void routes(World& w){
     plazaWalks(w);
     nojakMedian(w);
     busway(w);
-    for(int id:{1115,1066,1397,1418,1408,1407})stripeRoad(w,id,true);
-    for(int id:{1069,1345,1343,1312,1124})stripeRoad(w,id,false);
-    if(!w.localBuildings)for(int id:{1018,1344})stripeRoad(w,id,false);
+    auto sites=frontage::locate(w);
+    for(int id:{1115,1066,1397,1418,1408,1407})stripeRoad(w,id,true,sites);
+    for(int id:{1069,1345,1343,1312,1124})stripeRoad(w,id,false,sites);
+    if(!w.localBuildings)for(int id:{1018,1344})stripeRoad(w,id,false,sites);
     // Lane markings at both ends of Changjo Bridge.
     for(float s:{-1.f,1.f})for(int j=0;j<3;j++)
         fifty(w,{creative.at(s<0?62.f:9.f,-s*(1.69f+j*3.06f)),creative.u*s});

@@ -216,14 +216,14 @@ void walks(World& w){
     }
     for(int id:{1235,1234})promenade(w,id,1.f);
     promenade(w,1163,.91f);
-    promenade(w,1216,.93f);
+    auto drives=frontage::locate(w);
+    promenade(w,1216,.93f,drives);
     promenade(w,1240,-.88f);
     promenade(w,1237,-.88f);
     promenade(w,1273,.84f);
     promenade(w,1270,.82f);
     promenade(w,1189,.82f);
     promenade(w,1443,-.87f);
-    auto drives=frontage::locate(w);
     promenade(w,1381,.84f,drives);
     frontage::pave(w,drives);
     for(int id:{1053,1054,1076,1077,1078,1176})trail(w,id,true);

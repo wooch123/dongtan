@@ -18,9 +18,24 @@
 #include "platinum.hpp"
 
 namespace village::mobility::frontage {
+// Select only the three flexible separators on the centre of the hotel
+// approach. Require the exact shape and placement, and reject overlaps.
+inline bool soleSeparator(const World& w,const Drive& d,V q){
+    if(d.style!=Style::Stars)return false;
+    int count=0;
+    for(auto& b:w.barriers){
+        if((q-nearest(q,b.a,b.b)).len()>=.09f+b.r)continue;
+        if(fabsf(b.r-.044f)>.0001f||(b.a-b.b).len()>.0002f)return false;
+        bool matched=false;
+        for(float z:{4.73f,6.28f,7.83f})
+            if((b.a-(d.door+d.out*z)).len()<.001f)matched=true;
+        if(!matched||++count>1)return false;
+    }
+    return count==1;
+}
 inline bool inspect(const World& w,bool vehicle){
     auto drives=locate(w);
-    bool ok=int(drives.size())==(w.localBuildings?34:0);
+    bool ok=int(drives.size())==(w.localBuildings?41:0);
     ok&=culture::inspect(w);
     ok&=boulevard::inspect(w);
     ok&=northshops::inspect(w);
@@ -150,11 +165,68 @@ inline bool inspect(const World& w,bool vehicle){
                 }
             }
         }
+        if(d.style==Style::ParagonOut){
+            for(float s:{-1.f,1.f}){
+                for(float x:{-3.14f,-3.86f,-4.6f}){
+                    V p=d.door+d.u*x+d.out*(s>0?1.3f:13.3f);
+                    for(int i=0;i<120;i++){
+                        V q=p+d.out*(.1f*s);
+                        walk(p,q);
+                        p=q;
+                    }
+                }
+                // Walk behind the new fence to the next building.
+                for(float inset:{1.92f,2.66f,3.43f}){
+                    V p=d.at(s>0?2.39f:11.19f,inset);
+                    for(int i=1;i<=110;i++){
+                        V q=d.at((s>0?2.39f:11.19f)+s*.08f*i,inset);
+                        walk(p,q);
+                        p=q;
+                    }
+                }
+            }
+        }
+        if(d.style==Style::Stars){
+            auto at=[&](float x,float z){return d.door+d.u*x+d.out*z;};
+            for(float z:{4.73f,6.28f,7.83f})
+                if(!soleSeparator(w,d,at(0,z)))++failed;
+            // Traverse the sidewalk over both cuts. Test the link past
+            // the existing shelter and the crossing to the front door.
+            for(float s:{-1.f,1.f}){
+                for(float x:{-2.5f,0.f,2.5f})if(d.lip(d.at(hotelExit+x,0))>.009f)++failed;
+                for(float depth:{1.59f,2.41f,3.27f}){
+                    float x0=s>0?hotelExit-3.44f:3.62f;
+                    V p=d.at(x0,depth);
+                    for(int j=1;j<=475;j++){
+                        V q=d.at(x0+j*.08f*s,depth);
+                        walk(p,q);p=q;
+                    }
+                }
+                V p=at(-6.69f,s>0?2.5f:12.f);
+                for(int j=1;j<=95;j++){
+                    V q=p+d.out*(s*.1f);
+                    walk(p,q);p=q;
+                }
+                if(!vehicle)continue;
+                for(float z=1.14f;z<d.depth+.8f;z+=.08f)
+                    if(!w.clear(at(1.55f*s,z),1.03f))++obstacles;
+                for(float z=7.5f;z<d.distance(hotelExit)+.9f;z+=.08f)
+                    if(!w.clear(at(hotelExit+1.27f*s,z),1.03f))++obstacles;
+                for(float x=hotelExit;x<-1.5f;x+=.10f){
+                    V q=at(x,7.69f+1.66f*s);
+                    if(!w.clear(q,1.03f)||w.pixel(q).asphalt<128)++obstacles;
+                }
+                for(float x:{-8.f,-14.f,-22.f}){
+                    if(w.pixel(at(x,13.83f)).asphalt||w.pixel(at(x,13.83f)).path)++failed;
+                    if(!w.pixel(at(x,20.f)).path)++failed;
+                }
+            }
+        }
         if(northSide(d.style)){
             // Both car tracks must be clear through the walking strip.
             // The narrow Hyperion exits take a single car down the centre.
             for(float side:{-1.f,1.f}){
-                float x=d.half<2.f?0:side*d.half*.5f;
+                float x=d.half<2.f||d.style==Style::ParagonOut?0:side*d.half*.5f;
                 // The twin garage remains closed at the wall. Don't
                 // allow the shop glass collider in front of either door.
                 if(d.style==Style::Triumph&&w.clear(d.door+d.u*x,.09f))++failed;
@@ -233,7 +305,7 @@ inline bool inspect(const World& w,bool vehicle){
             for(float s=1.1f;s<d.distance(x)+.5f;s+=.12f){
                 if(s<3.f&&((d.half>2&&fabsf(x)<.36f)||fabsf(x)>d.half-.32f))continue;
                 V p=d.door+d.u*x+d.out*s;
-                if(!w.clear(p,.09f))++obstacles;
+                if(!w.clear(p,.09f)&&!soleSeparator(w,d,p))++obstacles;
             }
         }
         std::cout<<"Frontage "<<d.id<<" drop "<<highest*1000<<" mm return "<<lowest*1000

@@ -55,7 +55,7 @@ void World::roads(){
     auto aprons=mobility::frontage::locate(*this);
     mobility::boulevard::Row shops(*this);
     auto edgeLine=[&](V a,V b,float width){
-        V u=(b-a).unit();float d=0,length=(b-a).len();
+        V u=(b-a).unit();float length=(b-a).len();
         vector<std::pair<float,float>> cuts;
         // The pair of narrow parking drives shares one broken yellow
         // edge line. Keep the double line on the opposite carriageway.
@@ -70,23 +70,7 @@ void World::roads(){
             float t=dot(e.start-a,u);
             if(t>0&&t<length&&e.contains(a+u*t))cuts.emplace_back(t-4.7f,t+4.7f);
         }
-        for(auto& site:aprons){
-            using mobility::frontage::Style;
-            if(site.style!=Style::Star&&site.style!=Style::Stay&&
-               site.style!=Style::Boulevard&&!mobility::frontage::northSide(site.style))continue;
-            V p=site.at(0,0);
-            float cosine=dot(u,site.u);
-            if(fabsf(cosine)<.96f||fabsf(cross(p-a,u))>1.45f)continue;
-            float mid=dot(p-a,site.u)/cosine;
-            float wing=(site.half+.39f)/fabsf(cosine);
-            if(mid+wing>0&&mid-wing<length)cuts.emplace_back(mid-wing,mid+wing);
-        }
-        std::sort(cuts.begin(),cuts.end());
-        for(auto [start,end]:cuts){
-            if(start>d)marking(a+u*d,a+u*start,width,yellow);
-            d=max(d,end);
-        }
-        if(d<length)marking(a+u*d,b,width,yellow);
+        mobility::frontage::edgeLine(*this,aprons,a,b,width,yellow,std::move(cuts));
     };
     auto avenue=[&](V a,V b,float half,float median,int count,bool driveway=false){
         V u=(b-a).unit(),v=u.left();

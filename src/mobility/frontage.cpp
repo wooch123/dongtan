@@ -46,7 +46,14 @@ constexpr Opening observed[]={
     {5,2,1597,.12f,3.8f,Style::Boulevard},
     {11,2,1597,.89f,3.8f,Style::Boulevard},
     {19,2,1597,.11f,3.8f,Style::Boulevard},
-    {26,2,1597,.14f,3.76f,Style::Boulevard}
+    {26,2,1597,.14f,3.76f,Style::Boulevard},
+    {63,9,1599,.69f,6.2f,Style::Stars},
+    {43,6,1593,.088f,6.6f,Style::ParagonIn},
+    {43,0,1593,.95f,4.2f,Style::ParagonOut},
+    {59,0,1593,.127f,6.6f,Style::Gold},
+    {51,2,1586,1.f,5.3f,Style::Magellan,2.95f},
+    {58,2,1593,1.f,6.0f,Style::WeaverSide,4.40f},
+    {58,1,1593,.22f,6.8f,Style::WeaverFront}
 };
 // Low modular black-and-yellow threshold, across the driveway only.
 // The public road and the pedestrian strip remain at grade.
@@ -93,10 +100,23 @@ vector<Drive> locate(const World& w){
             if(farSide<s.width*.5f||farSide>3.2f)continue;
             hi=farSide;
         }
+        if(s.style==Style::Magellan||s.style==Style::WeaverSide){
+            // These ramps sit in the open space between two mapped
+            // buildings. Check the facing corner as well as this wall.
+            bool south=s.style==Style::Magellan;
+            auto opposite=feature(w,'B',south?40:43);
+            size_t corner=south?0:5;
+            if(!opposite||opposite->pts.size()<=corner)continue;
+            hi=dot(opposite->pts[corner]-p,u);
+            if(hi>6.f)continue;
+        }
         if(min(-lo,hi)<s.width*.5f)continue;
-        Drive d{s.id,p,u,out,.5f*s.width,24,lo,hi,s.style,{}};
+        float limit=s.style==Style::Stars?40.f:24.f;
+        Drive d{s.id,p,u,out,.5f*s.width,limit,lo,hi,s.style,{}};
+        if(s.style==Style::Stars)lo=hotelExit-6.f;
         if(s.style==Style::Bandal){lo=-4.18f;hi=9.19f;}
         if(s.style==Style::Blue)lo=blueSide-4.6f;
+        if(s.style==Style::ParagonOut)hi=11.5f;
         // A curb may turn towards a ramp before running parallel to
         // the facade again. Preserve the bends across the full width.
         auto project=[&](V a){return V{dot(a-p,u),dot(a-p,out)};};
@@ -104,11 +124,11 @@ vector<Drive> locate(const World& w){
             V l=project(curb->pts[i-1]),r=project(curb->pts[i]);
             if(l.x>r.x)std::swap(l,r);
             if(r.x<lo-2||l.x>hi+2||r.x-l.x<.001f)continue;
-            if(max(l.z,r.z)<2.6f||min(l.z,r.z)>24)continue;
+            if(max(l.z,r.z)<2.6f||min(l.z,r.z)>limit)continue;
             d.segments.push_back({l,r});
         }
         d.depth=d.distance(0);
-        if(d.depth<24)sites.push_back(std::move(d));
+        if(d.depth<limit)sites.push_back(std::move(d));
     }
     return sites;
 }
@@ -166,17 +186,47 @@ void serviceCorner(World& w){
     }
 }
 
+// Clip the existing yellow edge marking, including when the projected
+// driveway overlaps two consecutive sections of the same road.
+void edgeLine(World& w,const vector<Drive>& sites,V a,V b,float width,uint32_t color,
+              vector<std::pair<float,float>> cuts){
+    auto length=(b-a).len();
+    if(length<.001f)return;
+    V u=(b-a).unit();
+    for(auto& site:sites){
+        if(site.style!=Style::Star&&site.style!=Style::Stay&&site.style!=Style::Stars&&
+           site.style!=Style::Boulevard&&!northSide(site.style))continue;
+        float cosine=dot(u,site.u);
+        if(fabsf(cosine)<.96f)continue;
+        auto opening=[&](float x,float half){
+            V p=site.at(x,0);
+            if(fabsf(cross(p-a,u))>1.45f)return;
+            float mid=dot(p-a,site.u)/cosine,wing=(half+.39f)/fabsf(cosine);
+            if(mid+wing>0&&mid-wing<length)cuts.emplace_back(mid-wing,mid+wing);
+        };
+        opening(0,site.half);
+        if(site.style==Style::Stars)opening(hotelExit,2.84f);
+    }
+    float d=0;
+    std::sort(cuts.begin(),cuts.end());
+    for(auto [start,end]:cuts){
+        if(start>d)w.marking(a+u*d,a+u*start,width,color);
+        d=max(d,end);
+    }
+    if(d<length)w.marking(a+u*d,b,width,color);
+}
 float Drive::distance(float x)const{
-    float result=24.f;
+    float result=style==Style::Stars?40.f:24.f;
     for(auto [a,b]:segments){
         if(x<a.x-.0001f||x>b.x+.0001f)continue;
         float z=a.z+(b.z-a.z)*((x-a.x)/(b.x-a.x));
         if(z>=2.6f)result=min(result,z);
     }
-    return result<24?result:depth;
+    return result<(style==Style::Stars?40.f:24.f)?result:depth;
 }
 bool Drive::covers(V p)const{
     float x=dot(p-door,u),inset=distance(x)-dot(p-door,out);
+    if(style==Style::Stars)return x>=hotelExit-5.6f&&x<=5.1f&&inset>0&&inset<16;
     return x>=lo&&x<=hi&&inset>=0&&inset<5.35f;
 }
 bool Drive::blocksBay(V p,float reach)const{
@@ -185,6 +235,8 @@ bool Drive::blocksBay(V p,float reach)const{
 }
 float Drive::lip(V p)const{
     float x=dot(p-door,u);
+    if(style==Style::Stars&&fabsf(x-hotelExit)<4.5f&&fabsf(distance(x)-dot(p-door,out))<.52f)
+        return .008f+.114f*clamp((fabsf(x-hotelExit)-3.35f)/1.08f,0.f,1.f);
     if(style==Style::Anycall&&x>=-5.68f&&x<=-2.66f){
         float z=dot(p-door,out);
         if(fabsf(z-4.4f)<.44f||fabsf(z-15.68f)<.44f)return .008f;
@@ -411,6 +463,10 @@ void pave(World& w,const vector<Drive>& sites){
     for(auto& d:sites){
         if(d.style==Style::Bandal){bandal(w,d);continue;}
         if(d.style==Style::Boulevard){boulevardMouth(w,d);continue;}
+        if(d.style==Style::Stars){
+            hotelCourt(w,d);
+            continue;
+        }
         if(northSide(d.style)){
             northApproach(w,d);
             continue;
