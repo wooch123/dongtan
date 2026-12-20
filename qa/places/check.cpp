@@ -1071,14 +1071,24 @@ void rampCheck(){
         check(c.side>0&&(at(0,c.depth)-end).len()<.01f&&fabsf(c.half*2-(ramp?4.13f:3.69f))<.001f&&
               fabsf(c.depth-(ramp?5.602f:8.518f))<.02f&&fabsf(rise-(ramp?.066f:-.051f))<.01f&&
               ns::lip(lane,at(0,0))<.01f,"ramp width, grade or end mismatch");
-        float off=ramp?.36f:.25f,grate=ramp?c.depth-2.36f:2.99f;
-        V left=at(-c.half+off,grate-.119f),right=at(c.half-off,grate-.119f);
-        int drains=0,stripes=0;
+        // June 2026: Parkview has a pale stone threshold, while the
+        // City Plus grate sits back towards the gate. Reject either
+        // old, duplicated black grate across the public footway.
+        float off=ramp?0.f:.25f,edge=ramp?3.098f:c.depth-1.409f;
+        float oldOff=ramp?.36f:.25f,oldEdge=(ramp?c.depth-2.36f:2.99f)-.119f;
+        V left=at(-c.half+off,edge),right=at(c.half-off,edge);
+        V oldL=at(-c.half+oldOff,oldEdge),oldR=at(c.half-oldOff,oldEdge);
+        int bands=0,obsolete=0,stripes=0,lids=0;
+        float lidX=ramp?c.half+.56f:-c.half-.49f;
         for(auto& [key,batch]:world.batches)for(size_t i=0;i+1<batch.vert.size();++i){
             auto& x=batch.vert[i];
             V l=x.p.flat(),r=batch.vert[i+1].p.flat();
             bool black=x.color==Paint(0x252629,Metal).code();
-            if(black&&(l-left).len()<.005f&&(r-right).len()<.005f)++drains;
+            if(black&&(l-oldL).len()<.005f&&(r-oldR).len()<.005f)++obsolete;
+            if((ramp?x.color==Paint(0xd6d2c9,Granite).code():black)&&
+               (l-left).len()<.005f&&(r-right).len()<.005f)++bands;
+            if(x.color==Paint(0x554c45,Cover).code()&&(l-at(lidX-.253f,.857f)).len()<.005f&&
+               (r-at(lidX+.253f,.857f)).len()<.005f)++lids;
             if(!ramp||(!black&&x.color!=Paint(0xe2ae3d,Metal).code())||fabsf((r-l).len()-.27f)>.003f)continue;
             for(float side:{-1.f,1.f})for(int j=1;j<=8;j++){
                 float t=c.depth-.16f-j*.252f,b=side*(c.half-.19f);
@@ -1095,8 +1105,10 @@ void rampCheck(){
             check(world.clear(q,1.03f),"ramp external approach");
         }
         std::cout<<"Ramp "<<c.id<<" paving "<<2*c.half<<" depth "<<c.depth<<" rise "<<rise
-                 <<" drain "<<drains<<" strips "<<stripes<<" axis spare "<<spare<<'\n';
-        check(drains==1&&stripes==(ramp?16:0)&&spare>0,"ramp grate, kerb strips or axis");
+                 <<" threshold "<<bands<<" old grate "<<obsolete<<" lid "<<lids
+                 <<" strips "<<stripes<<" axis spare "<<spare<<'\n';
+        check(bands==1&&!obsolete&&lids==1&&stripes==(ramp?16:0)&&spare>0,
+              "ramp threshold, grate, cover, kerb strips or axis");
     }
     check(seen==2,"ramp apron missing");
 #endif
