@@ -641,7 +641,8 @@ key	tenant	floor	unit	facing	entry	signFloor:tile	floorStatus	source	asOf	note	r
 85	현대공인중개사사무소	-	-	-	-	-	unknown	S	-	-	1	부동산	-	-
 85	휴대폰성지펭귄모바일 동탄점	1	-	-	-	-	listed	S	-	-	1	소매	-	-
 88-13	건강한유외과	-	-	-	-	-	unknown	S	-	-	1	보건의료	-	-
-88-13	고봉민김밥인화성북 광장점	-	-	-	-	-	unknown	S	-	-	1	음식	-	-
+88-13	고봉민김밥인화성북 광장점	1	112	W	-	-	checked	S+IK17+IM17	2026-06	서면 차양과 낮은 목재틀 / 1층 112호는 가맹점 안내	1	음식	-	-
+88-13	신한은행 동탄지점	2	205	SW	-	-	checked	IM17+IS17+IB17+IF17	2026-06	모따기와 서면 상부 / 영업점 주소와 층 별도 대조	1	금융	-	-
 88-13	광장약국	-	-	-	-	-	unknown	S	-	-	1	소매	-	-
 88-13	나예소클래스나무공방수원 동탄점	5	-	-	-	-	listed	S	-	-	1	교육	-	-
 88-13	대빵인형뽑기	1	-	-	-	-	listed	S	-	-	1	예술·스포츠	index	-
