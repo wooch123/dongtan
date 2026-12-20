@@ -2,6 +2,7 @@
 #include "jiseong.hpp"
 #include "storefront.hpp"
 #include "services.hpp"
+#include "suseong_fittings.hpp"
 
 namespace village::places {
 // South street front. Keep the full original edge for collision and
@@ -18,17 +19,6 @@ inline vector<V> parkShell(const Feature& f,const ApronRow& row){
     V u=(a[3]-a[2]).unit(),corner=a[2]+u*row.edge(row.garage(),(a[3]-a[2]).len());
     V rear=a[3]+(a[0]-a[3])*.25f;
     return {a[0],a[1],a[2],corner,rear-u*dot(rear-corner,u),rear};
-}
-inline void parkCooler(World& w,V base,V axis,float y){
-    V v=-axis.left();
-    const Paint shell(0xc7c4b6,Steel),fan(0x414344,Grate);
-    mounted(w,base+v*.211f,axis,1.04f,.405f,y,1.20f,shell);
-    for(float dy:{.31f,.89f}){
-        V p=base-axis*.108f+v*.434f;
-        w.pole({p,y+dy},{p+v*.029f,y+dy},.242f,fan,12);
-        w.face(p+v*.047f,axis,.044f,y+dy-.224f,.448f,shell);
-    }
-    w.face(base+axis*.364f+v*.426f,axis,.142f,y+.10f,.98f,fan);
 }
 // The slope is A's. Equipment sits on the building side of the coping.
 // The visible duct bends are traced only as far as the wall and slab.
@@ -174,6 +164,10 @@ inline void parkReturn(World& w,const Feature& f,const ApronRow& row,float botto
         float y=w.ground(a);
         w.box(q,axis,len,.38f,bottom,y+.864f-bottom,stone);
         w.box(q,axis,len,.417f,y+.864f,.079f,{0xbdb5a7,Granite});
+        if(s>0){
+            suseongDivider(w,a,axis,y+.943f);
+            w.select(p);
+        }
         w.face(q-u*(s*.206f),-axis*s,len,y+.46f,.087f,{0x995149,Panels});
         for(int j=0;j<12;j++){
             V foot=a+run*((j+.5f)/12.f)-u*(s*.218f);
@@ -226,9 +220,7 @@ inline void serviceFinish(World& w,V q,V u,float bay,float y,float top,int id,bo
         // Suseong's west return is visible across the low wall of the
         // narrow ramp. This bay had a display, no entrance.
         w.face(q+v*.031f,u,bay,y-1.f,top-y+1.f,{0x868182,Panels});
-        mounted(w,q+v*.102f,u,bay-.14f,.12f,y+1.04f,.17f,{0xb0a18b,Granite});
-        w.select(q,1);
-        for(float x:{.56f,1.78f})parkCooler(w,q+u*x,u,y+1.21f);
+        suseongPlant(w,q,u,bay,y);
         return;
     }
     const bool east=id==103;

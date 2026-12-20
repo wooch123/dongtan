@@ -1319,6 +1319,92 @@ void rampCheck(){
 
 // Independent of A's driveway registry. Verify the mesh and colliders
 // on the real frontage, including the door that must stay under the shade.
+// Build a second copy without the rest of the street. Bound all vertices
+// against the relevant wall, then sample the actual world batches.
+template<class Build,class Accept>
+void fittingEnvelope(const char* name,int limit,Build build,Accept accept){
+    auto mesh=std::make_unique<World>();
+    mesh->terrain=world.terrain;
+    mesh->localBuildings=true;
+    build(*mesh);
+    int errors=0,markers=0,triangles=0;
+    for(const auto& [key,b]:mesh->batches){
+        if(b.vert.empty())continue;
+        auto real=world.batches.find(key);
+        if(real==world.batches.end()){++errors;continue;}
+        if(b.detail<1||b.detail>2)++errors;
+        triangles+=int(b.idx.size()/3);
+        for(size_t j=0;j<b.idx.size();j+=3){
+            auto i=b.idx[j],k=b.idx[j+1],m=b.idx[j+2];
+            if(max(i,max(k,m))>=b.vert.size()){++errors;continue;}
+            P p=b.vert[i].p;
+            if(!(cross(b.vert[k].p-p,b.vert[m].p-p).len()>1.e-7f))++errors;
+        }
+        for(size_t j=0;j<b.vert.size();++j){
+            const auto& v=b.vert[j];
+            if(!(fabsf(v.n.len()-1)<.002f&&accept(v.p)))++errors;
+            if(j%53==0||j+1==b.vert.size()){
+                ++markers;
+                const auto& vs=real->second.vert;
+                if(!std::any_of(vs.begin(),vs.end(),[&](const Vertex& a){
+                    return a.color==v.color&&(a.p-v.p).len()<.002f;
+                }))++errors;
+            }
+        }
+    }
+    std::cout<<"Fittings "<<name<<" markers "<<markers<<" triangles "<<triangles<<" errors "<<errors<<'\n';
+    check(!errors&&markers>=2&&triangles>0&&triangles<=limit&&mesh->barriers.empty()&&mesh->lights.empty(),
+          "invalid or missing fittings in street mesh");
+}
+
+void suseongFittingsCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    const auto& f=world.find(92);
+    V a=f.pts[3],d=f.pts[4]-a,u=d.unit(),v=-u.left();
+    auto row=apronRow(world,f,u,d.len());
+    V side=a-f.pts[2],wall=side.unit(),q=a-side*.125f;
+    float cell=side.len()*.25f;
+    fittingEnvelope("92 plant",700,[&](World& m){
+        suseongPlant(m,q,wall,cell,world.ground(q)+.036f);
+    },[&](P vertex){
+        V r=vertex.flat()-q;
+        return fabsf(dot(r,wall))<cell*.5f&&dot(r,-wall.left())<.67f&&
+               vertex.y-world.ground(vertex.flat())>2.36f;
+    });
+    const auto& park=world.find(94);
+    auto corner=parkCorner(world,park);
+    auto shell=parkShell(park,corner);
+    V start=shell[2]+(shell[3]-shell[2]).unit()*(corner.centre+2.008f);
+    V run=shell[4]-shell[3],along=run.unit();
+    float coping=world.ground(start)+.943f;
+    fittingEnvelope("92 divider",410,[&](World& m){
+        suseongDivider(m,start,along,coping);
+    },[&](P vertex){
+        V r=vertex.flat()-start;
+        return fabsf(dot(r,along.left()))<.201f&&vertex.y>coping-.001f&&
+               dot(r,along)>0&&dot(r,along)<run.len();
+    });
+    V p=a+u*row.centre;
+    float head=world.ground(p)+3.22f;
+    fittingEnvelope("92 hoods",220,[&](World& m){
+        suseongHoods(m,p,u,head);
+    },[&](P vertex){
+        float x=fabsf(dot(vertex.flat()-p,u));
+        return vertex.y>=head+(x<1.4f?2.41f:2.23f)&&dot(vertex.flat()-p,v)<.74f;
+    });
+    float x=row.edge(1,d.len()),width=row.edge(2,d.len())-x;
+    V shop=a+u*(x+width*.5f);
+    float y=world.ground(shop)+.036f;
+    fittingEnvelope("92 shade",220,[&](World& m){
+        suseongRoller(m,shop,u,width,y);
+    },[&](P vertex){
+        V r=vertex.flat()-shop;
+        return dot(vertex.flat()-p,u)>row.half&&fabsf(dot(r,u))<width*.5f&&
+               (vertex.y>y+2.74f||(dot(r,v)<.25f&&dot(r,u)<-1.65f));
+    });
+}
+
 void suseongCheck(){
     using namespace places;
     int total=0;
@@ -2833,6 +2919,7 @@ int main(int argc,char** argv){
     portalCheck();
     jiseongCheck();
     suseongCheck();
+    suseongFittingsCheck();
     plazaPairCheck();
     northPairCheck();
     passageCheck();
