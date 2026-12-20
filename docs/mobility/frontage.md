@@ -208,7 +208,7 @@
 | [동탄지성로 20](https://map.naver.com/p?p=2GcXHd1UgA55n9g8581UAw,28,-7,80,Float) | 베스트아이들병원 간판 아래 P 표지와 차단기가 보이고 [9월 정면](https://map.kakao.com/?panoid=1215010992&pan=22&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)에는 흰 승용차가 나오는 장면이 있다. 이전에 적은 타이어 작업장 분류를 정정했다. 소방서 출동로와 분리해 보도블록 포장, 꺾이는 점자블록, 가장자리 빗물받이를 배치했다. |
 | [동탄지성로 18](https://map.naver.com/p?p=-H_s2ocSeCIZXS9FzSCMCQ,22,-7,80,Float) | [왼쪽의 주차장 입구 글자](https://map.kakao.com/?panoid=1215010985&pan=22&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)와 오른쪽 붉은 경계 표시를 기준으로 포장과 연석을 조절했다. |
 | [금정프라자와 삼현빌딩 사이](https://map.naver.com/p?p=79mjNnumZWNMTZ1O_9JWQQ,20,-7,80,Float) | [정관장 옆](https://map.kakao.com/?panoid=1215010971&pan=22&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)에서 검은 난간이 끊긴다. 낮은 연석과 건물 사이 보행 통로를 이어 놓았다. 차량 폭의 여유만 검사했다. 지하주차장인지 확인할 수 없었다. |
-| [삼현빌딩 동쪽 끝](https://map.naver.com/p?p=q7LMDk7jCnafWXlFOpTxHg,23,-7,80,Float) | 이디야 옆의 검은 개구와 노란 점선 앞으로 진입하는 곳은 양쪽 배수구 사이에 단차를 줄였다. 월드프라자 쪽과의 정확한 경계, 해당 개구부 소유 건물, 안쪽 동선은 미확인이다. |
+| [삼현빌딩 동쪽 끝](https://map.naver.com/p?p=q7LMDk7jCnafWXlFOpTxHg,23,-7,80,Float) | 이디야 서쪽으로 보도를 건너는 곳은 양쪽 배수구 사이의 단차를 줄였다. 8월 거리뷰에서 어두운 입구 오른쪽 기둥에 14번 주소판이 붙어 있다. [9월 카카오 정면](https://map.kakao.com/?panoid=1215010948&pan=22&zoom=0&map_type=TYPE_MAP&map_attribute=ROADVIEW)에도 같은 검은 외벽에 골프존파크 주차장 입구와 위드아동발달상담센터 표기가 보인다. [화성시 시설 안내](https://gowith.hscity.go.kr/facilities/facil.jsp?iname=%EB%8F%99%ED%83%84%EC%9C%84%EB%93%9C%EC%95%84%EB%8F%99%EB%B0%9C%EB%8B%AC%EC%83%81%EB%8B%B4%EC%84%BC%ED%84%B0&seq=127&snum=1)는 이 센터를 동탄지성로 14 삼현빌딩 403·404호에 둔다. 따라서 입구 정면은 삼현빌딩 쪽으로 분류한다. 지하 연결과 주차장 공동 사용 여부는 미확인이다. 현재 보도만 연결돼 있고 벽면까지 맞춘 50곳에 넣지 않았다. |
 
 이번 다섯 곳은 외부 접근부다. 케이엠타워와 금정프라자는 건물 외벽이 열릴 때 [중심과 폭](../../src/mobility/jiseong.hpp)을 다시 대조한다. 입구가 확인된 통합 진입부 29곳에 중복해 더하지 않았다.
 
