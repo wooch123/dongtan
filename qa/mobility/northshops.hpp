@@ -3,6 +3,25 @@
 #include <iostream>
 
 namespace village::mobility::northshops {
+// Sweeping a 4.90 x 2.06 m rectangle straight in or out produces one
+// longer rectangle. Test its full edges and corners against each barrier
+// capsule. The largest separating projection is a lower bound on space.
+inline float sweptGap(const World& w,V first,V last,V along){
+    V mid=(first+last)*.5f,across=along.left();
+    float half=2.45f+(last-first).len()*.5f,spare=100;
+    for(const auto& b:w.barriers){
+        auto separation=[&](V axis){
+            float a=dot(b.a-mid,axis),z=dot(b.b-mid,axis);
+            float span=half*fabsf(dot(axis,along))+1.03f*fabsf(dot(axis,across));
+            return max(min(a,z),-max(a,z))-span-b.r;
+        };
+        float gap=max(separation(along),separation(across));
+        if(gap>=spare)continue;
+        if((b.b-b.a).len()>.0001f)gap=max(gap,separation((b.b-b.a).unit().left()));
+        spare=min(spare,gap);
+    }
+    return spare;
+}
 inline bool inspect(const World& w){
     if(!w.localBuildings)return true;
     Lane lane(w);
@@ -74,7 +93,7 @@ inline bool inspect(const World& w){
             ++through;
         }
     }
-    int lips=0,points=0,arms=0,grades=0;
+    int lips=0,points=0,arms=0,grades=0,lanes=0;
     float longest=0,crossfall=0,roadGrade=0;
     auto slope=[&](V a,V b){return fabsf(w.ground(a)-w.ground(b))/(a-b).len();};
     float corridor=0.f;
@@ -91,6 +110,32 @@ inline bool inspect(const World& w){
     }
     std::cout<<"North corridor samples 4230 grade "<<corridor*100<<"%\n";
     for(auto& c:lane.cuts){
+        if(c.id==94||c.id==92){
+            for(int track=-1;track<=1;++track){
+                if((c.id==94)!=(track==0))continue;
+                float offset=track*1.64f;
+                auto at=[&](float d){return lane.kerb(c.s+offset,c.side,d);};
+                // B retains a closed wall at the edge of the survey.
+                // Stop the front bumper half a metre ahead of that line.
+                float gap=sweptGap(w,at(-2.45f),at(c.depth-.50f-2.45f),lane.base.u.left());
+                float side=(track?min(fabsf(offset),c.half-fabsf(offset)):c.half)-1.03f;
+                std::cout<<"North sweep "<<c.id<<" lane "<<track<<" barrier "<<gap<<" lane edge "<<side<<"\n";
+                if(!(gap>.15f&&side>.5f))fail("vehicle envelope",at(0));
+                ++lanes;
+            }
+        }
+        if(c.id==94){
+            float h=.008f,peak=0,jump=0;
+            for(int j=0;j<=230;++j){
+                V p=lane.kerb(c.s+c.half+.01f*j,c.side);
+                float next=lip(lane,p);
+                jump=max(jump,fabsf(next-h));
+                peak=max(peak,next);
+                h=next;
+            }
+            if(jump>.0013f||peak<.10f||h>.009f)fail("island taper",lane.kerb(c.s+c.half,c.side));
+            std::cout<<"North island peak "<<peak<<" max step per cm "<<jump<<"\n";
+        }
         for(float inset:{1.5f,2.12f,2.58f}){
             V prev=lane.kerb(c.s-4.5f,c.side,inset);
             for(int j=1;j<=150;++j){
@@ -141,7 +186,7 @@ inline bool inspect(const World& w){
         if(fabsf(side)>4.64f)continue;
         for(auto c:lane.cuts)if(c.contains(s,side>0?1.f:-1.f,2.97f))fail("car in entrance",b.center);
     }
-    if(arms!=3||lips!=369||points<1600||grades!=4050)fail("drive coverage",lane.center(66));
+    if(arms!=3||lips!=369||points<1600||grades!=4050||lanes!=3)fail("drive coverage",lane.center(66));
     std::cout<<"North approach samples "<<grades<<" grade "<<longest*100
              <<"% crossfall "<<crossfall*100<<"% road "<<roadGrade*100<<"%\n";
     std::cout<<"North driveways "<<lane.cuts.size()<<" points "<<points<<" kerb "<<lips
