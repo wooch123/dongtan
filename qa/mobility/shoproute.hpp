@@ -7,16 +7,22 @@ namespace village::mobility {
 // Surveyed approaches, derived at runtime from the private map. Check
 // the starting point rather than silently testing a different street.
 struct ShopStop {int id; V eye,target;};
-inline vector<ShopStop> shopRoute(const World& w){
+inline vector<ShopStop> shopRoute(const World& w,bool driveways=false){
     vector<ShopStop> result;
     if(!w.localBuildings)return result;
     northshops::Lane lane(w);
-    for(int id:{94,103,92,78,80}){
+    auto add=[&](int id){
         for(auto c:lane.cuts)if(c.id==id){
             auto at=[&](float x,float d){return lane.kerb(c.s+x,c.side,d);};
             result.push_back({id,at(-.74f,-1.7f),at(.12f,c.depth)});
         }
+    };
+    if(driveways){
+        // Keep the test order stable even when the cut registry changes.
+        for(int id:{116,108,93,85,103,94,92,80,78})add(id);
+        return result;
     }
+    for(int id:{94,103,92,78,80})add(id);
     for(int id:{142,151}){
         const auto& pts=w.find(id).pts;
         int k=id==142?4:2;
