@@ -207,6 +207,17 @@ struct Letter {
         case L'U':line(2,1,2,7.6f);line(2,7.6f,3.6f,9);line(3.6f,9,6.4f,9);
             line(6.4f,9,8,7.6f);line(8,7.6f,8,1);break;
         case L'M':line(1,9,1,1);line(1,1,5,6);line(5,6,9,1);line(9,1,9,9);break;
+        // Lowercase characters from the mixed-case parking lintel.
+        case L'a':ring(4.83f,6.19f,2.54f,2.83f);line(7.39f,3.29f,7.39f,9);break;
+        case L'r':line(3.47f,3.33f,3.47f,9);line(3.47f,5.37f,5.18f,3.55f);
+            line(5.18f,3.55f,7.1f,3.41f);break;
+        case L'k':line(2.38f,.77f,2.38f,9);line(2.51f,6.84f,7.45f,3.31f);
+            line(4.53f,5.4f,7.77f,9);break;
+        case L'i':line(4.83f,3.42f,4.83f,9);line(4.83f,.98f,4.83f,1.29f);break;
+        case L'n':line(2.51f,3.36f,2.51f,9);line(2.51f,4.95f,4.84f,3.41f);
+            line(4.84f,3.41f,6.57f,3.57f);line(6.57f,3.57f,7.53f,4.64f);line(7.53f,4.64f,7.53f,9);break;
+        case L'g':ring(4.83f,5.94f,2.55f,2.65f);line(7.38f,3.22f,7.38f,9.18f);
+            line(7.38f,9.18f,6.12f,10.6f);line(6.12f,10.6f,3.05f,10.32f);break;
         case L'P':line(2,9,2,1);line(2,1,7,1);line(7,1,8,2);line(8,2,8,4.5f);line(8,4.5f,7,5.5f);line(7,5.5f,2,5.5f);break;
         }
     }

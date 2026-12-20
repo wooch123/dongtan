@@ -35,7 +35,7 @@ inline bool soleSeparator(const World& w,const Drive& d,V q){
 }
 inline bool inspect(const World& w,bool vehicle){
     auto drives=locate(w);
-    bool ok=int(drives.size())==(w.localBuildings?41:0);
+    bool ok=int(drives.size())==(w.localBuildings?50:0);
     ok&=culture::inspect(w);
     ok&=boulevard::inspect(w);
     ok&=northshops::inspect(w);
@@ -145,6 +145,54 @@ inline bool inspect(const World& w,bool vehicle){
                     V q=d.at((.05f*i-5.5f)*dir,z);
                     walk(p,q);
                     p=q;
+                }
+            }
+        }
+        // Follow the new shop-side path, including the vehicle cuts.
+        // The separate exit at Paragon has a retaining wall and is
+        // tested along its pedestrian ramp below.
+        if(d.style==Style::ParagonIn||d.style==Style::Gold||d.style==Style::WeaverFront){
+            float a=max(d.lo+.43f,-16.52f),b=min(d.hi-.43f,d.style==Style::WeaverFront?23.57f:16.57f);
+            if(b-a<18.f)++failed;
+            int n=int(ceilf((b-a)/.05f));
+            for(float z:{1.35f,1.95f,2.51f})for(float sign:{-1.f,1.f}){
+                float from=sign>0?a:b,to=sign>0?b:a;
+                V p=d.door+d.u*from+d.out*z;
+                for(int j=1;j<=n;++j){
+                    V q=d.door+d.u*(from+(to-from)*j/n)+d.out*z;
+                    walk(p,q);
+                    p=q;
+                }
+            }
+            std::cout<<"Arcade "<<d.id<<" steps "<<6*n<<" errors "<<failed<<"\n";
+        }
+        if(d.style==Style::HotelRow||d.style==Style::Bend||d.style==Style::CultureAccess){
+            if(w.clear(d.door,.09f))++failed;
+            if(d.style==Style::HotelRow&&(d.depth<2.41f||d.depth>3.28f))++failed;
+            for(float t:{-.52f,0.f,.52f})
+                for(float z=1.13f;z<d.distance(t)+1.2f;z+=.068f)
+                    if(!w.clear(d.door+d.u*t+d.out*z,1.04f))++obstacles;
+            if(d.style==Style::CultureAccess){
+                if(d.depth<3.08f||d.depth>4.92f)++failed;
+                for(float side:{-1.f,1.f}){
+                    V p=d.at(-side*3.5f,2.19f);
+                    for(int j=1;j<=140;++j){
+                        V q=d.at(side*(j*.05f-3.5f),2.19f);
+                        walk(p,q);
+                        p=q;
+                    }
+                }
+            }
+            if(d.id==132){
+                // The walkable disk ends inside this private forecourt.
+                for(float dir:{-1.f,1.f})for(float z:{1.61f,2.15f,2.69f}){
+                    V p=d.door-d.u*dir*3.f+d.out*z;
+                    for(int j=1;j<=120;++j){
+                        V q=d.door+d.u*dir*(j*.05f-3.f)+d.out*z;
+                        if(q.len()<=radius&&p.len()<=radius)walk(p,q);
+                        else if(!w.clear(q,.29f))++failed;
+                        p=q;
+                    }
                 }
             }
         }
@@ -291,10 +339,14 @@ inline bool inspect(const World& w,bool vehicle){
                 }
             }else lowest=min(lowest,d.lip(d.at(side*(d.half+1.84f),0)));
             for(float inset:{1.94f,2.7f,3.44f}){
+                if(d.style==Style::HotelRow)inset*=.51f;
+                if(d.style==Style::CultureAccess)inset*=.68f;
                 V p=d.at(-side*(d.half+.78f),inset);
                 for(float t=.08f;t<2*(d.half+.78f);t+=.08f){
                     V q=d.at(side*(t-d.half-.78f),inset);
-                    walk(p,q);
+                    if(d.style==Style::Bend&&q.len()>radius){
+                        if(w.validSpawn(q)||!w.clear(q,.29f))++failed;
+                    }else walk(p,q);
                     p=q;
                 }
             }
