@@ -53,7 +53,9 @@ inline void einsteinEntry(World& w,V q,V u,float bay,float y,const Front& f,unsi
     const EinsteinGlass g(q,u,bay);
     const Paint frame(0x9d9e9b,Steel),stone(0xe1ded5,Panels),smoke(0x405556,Glass);
     w.select(q);
-    storefront(w,f,q+v*g.offset,u,y,-1,(room&~255u)|9u,0x656e70,false,0,false,false);
+    // The surveyed red cover is immediately outside the door.
+    // Suppress the generic projecting mat across this strip.
+    storefront(w,f,q+v*g.offset,u,y,-1,(room&~255u)|9u,0x656e70,false,0,false,true);
     V bend=(g.heel+g.knee)*.5f,dir=(g.knee-g.heel).unit();
     float length=(g.knee-g.heel).len();
     // Extend the sill down to the sloping pavement, without inserting
