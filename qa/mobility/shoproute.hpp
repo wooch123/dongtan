@@ -103,6 +103,26 @@ inline vector<ShopStop> fireWestRoute(const World& w){
         {889,p(13.4f,47),p(12.8f,31)}
     };
 }
+inline vector<ShopStop> bankWalkRoute(const World& w){
+    if(!w.localBuildings)return {};
+    const auto& bank=w.find(93).pts;
+    if(bank.size()<4||(bank[2]-bank[3]).len()<15.f)return {};
+    // Walk to both ends of the west wall. Keep the cameras relative to
+    // the facade so a displaced or broken kerb is visible in a rerun.
+    auto wall=district::line(bank[3],bank[2]);
+    auto p=[&](float d,float x){return wall.at(d,x);};
+    return {
+        {931,p(.91f,1.14f),p(13,1.14f)},
+        {932,p(3.6f,3.46f),p(3.21f,0)},
+        {933,p(5.65f,1.18f),p(-1.41f,2)},
+        {934,p(8.01f,1.58f),p(14.4f,1.51f)},
+        {935,p(10.5f,3.63f),p(8.13f,.45f)},
+        {936,p(11.46f,1.3f),p(5.42f,1.18f)},
+        {937,p(14.12f,1.24f),p(18.9f,1.55f)},
+        {938,p(16.32f,2.01f),p(9.31f,1.9f)},
+        {939,p(12.94f,4.55f),p(5.17f,.83f)}
+    };
+}
 inline vector<ShopStop> fireRearRoute(const World& w){
     if(!w.localBuildings)return {};
     // Use the wall as a common reference for both the previous surface
