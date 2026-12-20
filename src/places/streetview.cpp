@@ -1,5 +1,6 @@
 #include "../draw.hpp"
 #include "south.hpp"
+#include "plaza_walk.hpp"
 #include "elevations.hpp"
 #include "trim.hpp"
 
@@ -430,16 +431,24 @@ bool streetBay(World& w,const Feature& f,const Block& b,const Front& front,V q,V
     if(f.name!="106-6")return false;
     if(street){
         if(j==n-1&&listed(b,Fire)){draw(Fire,true);return true;}
-        if(j==n/2-1&&listed(b,Art)){
-            // A separate glass bay below the academy sign. No dedicated
-            // exterior door or navigation target is assigned to the school.
+        if(j==n/2+1&&n==7&&listed(b,Art)){
+            // Facing south, the numbered pier and the separate glazing
+            // under 4B are west (right) of the common opening. Preserve
+            // both existing shop leaves. The fascia does not assign a tenant.
+            const V pier=q-u*(bay*.5f-1.14f);
+            Front glassBay=front;
+            glassBay.left=-bay*.5f+2.34f;
             w.select(q);
-            storefront(w,front,q,u,y,-1,params,0x475055,false,0,false,false);
-            // The glass helper ends on close fittings. Keep the 4B fascia
-            // with the opening and the adjacent address at every distance.
+            storefront(w,glassBay,q,u,y,-1,params,0x394145,false,0,false,false);
             w.select(q);
-            w.box(q+v*.131f,u,bay-.23f,.203f,y+3.12f,1.58f,iron);
-            board(w,q+v*.354f,u,bay-.36f,y+3.337f,.98f,Art);
+            mounted(w,pier+v*.161f,u,2.28f,.286f,y-.13f,4.84f,{0x776e66,Granite});
+            for(float h:{.48f,1.02f,1.82f,2.97f,3.71f})
+                w.face(pier+v*.309f,u,2.26f,y+h,.014f,{0x413d38,Panels});
+            highvillBadge(w,pier+v*.339f,u,y+2.40f,false);
+            board(w,pier+v*.379f,u,1.26f,y+1.226f,.494f,Number18);
+            V shop=q+u*glassBay.centre;
+            mounted(w,q+u*1.14f+v*.131f,u,bay-2.28f,.203f,y+3.12f,1.58f,iron);
+            board(w,shop+v*.302f,u,3.96f,y+3.337f,.98f,Art);
             return true;
         }
         return false;
@@ -498,10 +507,7 @@ void streetLobby(World& w,const Feature& f,V q,V u,float y,const Front& front){
     V v=-u.left(),p=q+u*((front.left+front.right)*.5f);
     float span=front.right-front.left;
     w.select(q);
-    // Sign return in front of the lobby's existing stone surround.
-    if(f.name=="106-6"){
-        board(w,q+u*(front.left-.78f)+v*.312f,u,1.26f,y+2.534f,.494f,Number18);
-    }else if(f.name=="107-2"){
+    if(f.name=="107-2"){
         board(w,p+v*.456f,u,span*.937f,y+3.36f,.804f,Valley);
         V number=q+u*(front.left-.46f);
         w.box(number+v*.269f,u,.454f,.1f,y+2.52f,.451f,iron);

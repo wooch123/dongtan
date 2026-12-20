@@ -9,6 +9,10 @@
 #include <set>
 #include "../../src/mobility/streets.hpp"
 #include "../../src/mobility/walk.hpp"
+#if __has_include("../../src/mobility/whitearch.hpp")
+#include "../../src/mobility/whitearch.hpp"
+#include "../../src/mobility/frontage.hpp"
+#endif
 #if __has_include("../../src/mobility/jiseong.hpp")
 #include "../../src/mobility/jiseong.hpp"
 #include "../../src/mobility/northshops.hpp"
@@ -678,6 +682,105 @@ void southWalkCheck(){
     std::cout<<"South return "<<errors<<"/"<<samples<<" street "<<streetSamples
              <<" lot "<<samples-streetSamples<<" leaves "<<doors<<" cover "<<run<<'\n';
     check(samples>streetSamples&&errors==0,"market or no. 34 walk obstructed");
+}
+// Walk to the actual glass leaves and back, not just the directory
+// positions. Sweep the raised north sill in three columns as well.
+void plazaWalkCheck(){
+    if(!world.localBuildings)return;
+    int walked=0,errors=0,inside=0;
+    auto walk=[&](V a,V b,float recess=0.f){
+        int n=int(ceilf((b-a).len()/.04f));
+        V prev=a;
+        for(int i=1;i<=2*n;++i){
+            V p=a+(b-a)*(float(n-abs(n-i))/n);
+            // Spawning inside the footprint is forbidden, including
+            // Highvill's inset. Movement and radius still apply throughout.
+            bool inset=(p-a).len()<recess;
+            inside+=inset;
+            if(world.validSpawn(p)==inset||!world.clear(p,.30f)||
+               (world.step(prev,p-prev)-p).len()>.003f)++errors;
+            prev=p;++walked;
+        }
+    };
+    for(int id:{27,25,33}){
+        const auto& f=world.find(id);
+        int k=id==33?1:3;
+        if(f.pts.size()<=size_t(k)){check(false,"missing plaza wall");continue;}
+        V a=f.pts[k],d=f.pts[(k+1)%f.pts.size()]-a,u=d.unit(),v=-u.left();
+        int doors=0,start=walked,thresholds=0;
+        for(const auto& [key,b]:world.batches)for(size_t j=0;j+3<b.vert.size();++j){
+            const auto &l=b.vert[j],&r=b.vert[j+1];
+            if(l.color!=r.color)continue;
+            V p=(l.p.flat()+r.p.flat())*.5f,edge=r.p.flat()-l.p.flat();
+            float x=dot(p-a,u),z=dot(p-a,v);
+            if(x<0||x>d.len()||z< -1.45f||z>.85f||dot(edge,u)<1.f||dot(edge.unit(),u)<.9999f)continue;
+            if(id==33&&l.color==Paint(0x363c41,Panels).code()&&dot(edge,u)>5.f&&z>.25f&&
+               fabsf(b.vert[j+2].p.y-l.p.y-.021f)<.001f){
+                check(!b.detail&&fabsf(x-26.054f)<.02f,"north nosing position or LOD");
+                ++thresholds;
+            }
+            if((l.color>>24)!=Shop||l.uv.z||r.uv.z||l.uv.x<=.001f||r.uv.x>=.999f||l.uv.x>=r.uv.x)continue;
+            if(id==27){
+                bool game=fabsf(x-3.306f)<.02f,common=fabsf(x-15.429f)<.02f;
+                check((game||common||fabsf(x-10.96f)<.06f)&&
+                      fabsf(edge.len()-(game?1.91f:common?2.32f:1.47f))<.003f,"SM shop or lobby moved");
+            }
+            if(id==25)check(fabsf(x-4.486f)<.02f,"City21 street leaf moved");
+            ++doors;
+            check(clearView({p,v,edge.len(),1.56f,-1},l.p.y+1.5f),"plaza leaf screened");
+            float recess=id==33&&z< -1.f?-z-.56f:0.f;
+            for(float xOff:{-.36f,0.f,.36f})
+                walk(p+u*xOff+v*.56f,p+u*xOff+v*((id==33?3.65f:1.86f)-z),recess);
+        }
+        check(doors==(id==27?3:id==25?1:7),"wrong plaza doorway count");
+        check(thresholds==(id==33?3:0),"missing or extra Highvill step");
+        for(float t:{1.f,1.45f,1.9f}){
+            if(id==25&&t==1.f){
+                // Walk around the exit beacon at the western corner, then
+                // return to the 1 m line. No exception for its collision.
+                V turn=a+u*.72f+v*t;
+                walk(a+v*1.22f,turn);
+                walk(turn,a+d+v*t);
+            }else walk(a+v*t,a+d+v*t);
+        }
+        std::cout<<"White walk "<<id<<" doors "<<doors<<" steps "<<thresholds<<" samples "
+                 <<walked-start<<" cumulative errors "<<errors<<'\n';
+    }
+#if __has_include("../../src/mobility/whitearch.hpp")
+    const mobility::whitearch::Passage arch(world);
+    check(arch.half>1.28f&&arch.half<1.29f,"white passage width");
+    const V post=arch.at(1.446f,-.409f);
+    int beacons=0;
+    for(const auto& b:world.barriers)if((post-b.a).len()<.002f&&(post-b.b).len()<.002f&&
+                                        fabsf(b.r-.15f)<.001f)++beacons;
+    check(beacons==1&&!world.clear(post,.30f),"white arch beacon missing or duplicated");
+    int masks=0,drives=0;
+    auto sight=[&](V p,V in,float extent,float radius){
+        for(float x:{.05f,radius})for(float h:{.88f,1.54f})
+            if(!clearView({p,in,x/.27f,extent,-1},world.ground(p)+h))++masks;
+    };
+    sight(arch.at(0,-.42f),arch.north,12.35f,1.04f);
+    for(float t:{1.38f,1.68f,1.98f})walk(arch.at(-6.f,-t),arch.at(5.f,-t));
+    using namespace mobility::frontage;
+    for(const auto& d:locate(world)){
+        if(d.id==25&&d.style==Style::Bandal){
+            ++drives;
+            check(arch.offset(d.door)>8.f&&fabsf(d.half-2.10f)<.002f,"black and white arches confused");
+            sight(d.door+d.out*4.4f,-d.out,3.2f,1.04f);
+        }
+        if(d.id!=44||d.style!=Style::Blue)continue;
+        ++drives;
+        check(fabsf(d.half-3.2f)<.001f,"Blue Parking width");
+        sight(d.at(0,1),-d.out,d.depth-1.5f,1.04f);
+        sight(d.at(blueSide,1),-d.out,23.f,2.9f);
+        for(float dx:{-2.9f,0.f,2.9f})walk(d.at(blueSide+dx,1),d.at(blueSide+dx,25));
+        for(float t:{1.19f,2.23f,3.44f})walk(d.at(blueSide-4.81f,t),d.at(blueSide+4.81f,t));
+    }
+    std::cout<<"White arch width "<<2*arch.half<<" masks "<<masks<<"/16 samples "<<walked
+             <<" errors "<<errors<<'\n';
+    check(drives==2&&!masks,"Bandal or Highvill/Blue vehicle visibility");
+#endif
+    check(!errors&&inside==117,"plaza threshold, drive or corner walk");
 }
 // These two doors open onto the street. The side modules underneath
 // the hotel sign must never read as extra shopfronts inside the lane.
@@ -1774,15 +1877,19 @@ void highvillEntrance(const Feature& f,const vector<V>& glass){
     V a=f.pts[k],b=f.pts[(k+1)%f.pts.size()],u=(b-a).unit(),v=-u.left(),mid=(a+b)*.5f;
     float bay=(b-a).len()/7;
     V leaf{};
-    int common=0,adjacent=0;
+    int common=0,adjacent=0,opposite=0;
     // Find the built glass, independently of the bay placement code.
     for(V p:glass){
         float x=dot(p-mid,u),d=dot(p-mid,v);
         if(d< -2.f||d>.3f)continue;
         if(fabsf(x)<bay*.5f){leaf=p;++common;}
-        if(fabsf(x+bay)<bay*.5f&&fabsf(d-leafOffset)<.005f)++adjacent;
+        if(fabsf(x+bay)<bay*.5f&&fabsf(d-leafOffset)<.005f)++opposite;
+        if(fabsf(x-bay)<bay*.5f&&fabsf(d-leafOffset)<.005f){
+            ++adjacent;
+            check(fabsf(x-8.283f)<.02f,"Highvill separate glass moved");
+        }
     }
-    check(adjacent==1,"missing independent street-line glazing below 4B");
+    check(opposite==1&&adjacent==1,"missing independent glazing either side of Highvill");
     if(common!=1){check(false,"Highvill common leaf missing or duplicated");return;}
     check(fabsf(dot(mid-leaf,v)-highvillDepth+leafOffset)<.005f,"Highvill door depth");
     check(approach(leaf+v*.56f,v,1.84f,1.16f),"Highvill common approach width");
@@ -1828,10 +1935,13 @@ void highvillEntrance(const Feature& f,const vector<V>& glass){
             check(batch.detail==0,"Highvill main print detail cut");
             if(art==Fire&&north)++panels;
             if(art==Number18){
-                check(north&&dot(at-mid,u)<0&&dot(at-mid,u)>-bay*.5f&&
-                      l.p.y-world.ground(mid)>2.5f&&face.half>.55f,"18 plate overlaps directory or door");
+                check(north&&fabsf(dot(at-mid,u)-bay*.5f-1.14f)<.004f&&
+                      fabsf(l.p.y-world.ground(mid+u*bay)-1.262f)<.004f&&face.half>.55f,
+                      "18 plate must be below badge on right pier");
                 ++address;
             }
+            if(art==Art)check(fabsf(dot(at-mid,u)-8.283f)<.02f&&l.p.y-world.ground(mid)>3.2f,
+                              "4B above separate glass on right");
             prints.push_back(face);
         }
     }
@@ -1889,7 +1999,7 @@ void streetViews(){
             row({-1,0},{Brunch});
             row({1,0},{Hair,Ticket,Chicken,Port,Puff,Noodles});
             row({1,0},{Dance,Art});
-            row({0,1},{Art,Number18,Fire});
+            row({0,1},{Number18,Art,Fire});
             for(auto h:headers){
                 if(h.art!=Agency&&h.art!=Grill&&!(h.art==Fire&&h.v.z>.88f))continue;
                 bool found=false;
@@ -2173,9 +2283,42 @@ void surveyedBuildings(){
             }
             continue;
         }
+        if(label==places::HighvillBronze){
+            bool installed=false;
+#if __has_include("../../src/mobility/whitearch.hpp")
+            if(world.localBuildings)for(const auto& d:mobility::frontage::locate(world)){
+                if(d.id!=44||d.style!=mobility::frontage::Style::Blue)continue;
+                installed=true;
+                if(p.size()!=4)break;
+                V at=d.at(mobility::frontage::blueSide+3.358f,6.86f);
+                check(((p[0]+p[1]).flat()*.5f-at).len()<.02f&&
+                      dot((p[1]-p[0]).flat().unit(),d.out)>.9999f&&
+                      p[0].y-world.ground(at)>1.f,"side plaque off rail or facing Parking");
+            }
+#endif
+            check(p.size()==(installed?4:0),"extra or missing side badge");
+            continue;
+        }
         check(p.size()==(world.localBuildings?4:0),"missing/duplicate lane caption");
         if(p.size()!=4)continue;
         V v=-(p[1]-p[0]).flat().unit().left();
+        if(label==places::HighvillSilver){
+            const auto& f=world.find(33);
+            V bay=(f.pts[2]-f.pts[1])*(1.f/7),u=bay.unit();
+            V centre=f.pts[1]+bay*4+u*1.14f-u.left()*.357f;
+            check(((p[0]+p[1]).flat()*.5f-centre).len()<.003f&&dot(v,-u.left())>.9999f&&
+                  p[0].y-world.ground(centre)>2.1f,"Highvill name over no. 18");
+            continue;
+        }
+        if(label==places::GameLand||label==places::Daegu){
+            const auto& f=world.find(27);
+            V u=(f.pts[0]-f.pts[3]).unit(),delta=(p[0]+p[1]).flat()*.5f-f.pts[3];
+            bool game=label==places::GameLand;
+            check(dot(v,-u.left())>.9999f&&fabsf(dot(delta,v)-(game?.392f:.377f))<.003f&&
+                  fabsf(dot(delta,u)-(game?3.32f:9.48f))<.06f&&p[0].y-world.ground(f.pts[3])>3.2f,
+                  "SM storefront order or backing");
+            continue;
+        }
         if(label==places::StrikeBoard||label==places::GrillGuide){
             const auto& f=world.find(13);
             V u=(f.pts.front()-f.pts.back()).unit(),delta=p[0].flat()-f.pts.back();
@@ -2302,6 +2445,7 @@ int main(int argc,char** argv){
     rampCheck();
     hotelJCheck();
     southWalkCheck();
+    plazaWalkCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
     if(world.localBuildings)jiseongStreetCheck();
 #endif

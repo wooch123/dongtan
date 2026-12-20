@@ -106,6 +106,22 @@ void Canvas::signs(){
             rect(x+7,y+2,210,26,i==places::GreenFour?0xefd553:i==places::GreenThree?0xb3d8ec:0x21222b);
             text(title,x+112,y+1,21,i==places::GreenFour?0xad3426:i==places::GreenFive?0xffe66a:
                  i==places::GreenThree?0x1d304a:0xf5f1ef,true,800);
+        }else if(i==places::GameLand){
+            rect(x+7,y+2,210,26,0xbd8627);
+            text(L"짱 게 임 랜 드",x+113,y+2,21,0x272328,true,900);
+            text(L"짱 게 임 랜 드",x+112,y,21,0xffecb2,true,900);
+        }else if(i==places::Daegu){
+            rect(x+7,y+2,210,26,0xf8efe4);
+            text(L"대구",x+85,y+1,22,0x2d2429,true,900);
+            text(L"막창",x+138,y+1,22,0xb23525,true,900);
+        }else if(i==places::HighvillSilver||i==places::HighvillBronze){
+            bool silver=i==places::HighvillSilver;
+            rect(x+7,y+2,210,26,silver?0x655f59:0x938980);
+            for(int j=0;j<8;++j){
+                wchar_t letter[]={title[j],0};
+                text(letter,x+43+20*j,y+2,21,0x342f2f,true,900);
+                text(letter,x+42+20*j,y,21,silver?0xe0e5e9:0x935d13,true,900);
+            }
         }else if(i==places::StrikeBoard){
             rect(x+5,y+2,214,26,0xe0d8c6);
             text(L"골프존의",x+51,y+4,16,0x413930,true,800);

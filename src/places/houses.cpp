@@ -8,6 +8,7 @@
 #include "ramps.hpp"
 #include "hotel_j.hpp"
 #include "strike.hpp"
+#include "plaza_walk.hpp"
 #include "square.hpp"
 #include "landmarks.hpp"
 #include "streetwall.hpp"
@@ -899,6 +900,16 @@ static void glaze(World& w,const Feature& f){
             return;
         }
         if(!lobby&&label<0&&places::coveredReturn(w,f,front,q,u,bay,floor,index,count,params))return;
+        if(w.localBuildings&&b&&street&&f.id==27&&f.name=="104-9"&&v.z<-.96f&&
+           count==2&&bay>9.6f&&bay<9.9f&&label<0&&lobby==(index==1)){
+            places::smFront(w,*b,q,u,bay,floor,front,params,lobby);
+            return;
+        }
+        if(w.localBuildings&&f.id==25&&f.name=="104-8"&&f.pts.size()==9&&label<0&&!lobby&&
+           (q-(f.pts[3]+f.pts[4])*.5f).len()<.02f){
+            places::cityScreen(w,q,u,floor,front,params);
+            return;
+        }
         if(lobby&&places::strikeFront(w,f,u,count)){
             places::strikeWall(w,q,u,bay,floor);
             places::mounted(w,q+v*.136f,u,bay-.30f,.22f,floor+3.14f,1.43f,{0x777779,Granite});
@@ -979,6 +990,7 @@ static void glaze(World& w,const Feature& f){
 }
 void places::finishFronts(World& w){
     places::hotelHeader(w);
+    places::sideBadge(w);
     for(const auto& f:w.data){
         if(f.type!='B'||buildings::role(f)==buildings::Role::Apartment)continue;
         V c={};for(V a:f.pts)c=c+a;
