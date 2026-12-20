@@ -43,10 +43,14 @@ struct Walkway {Axis r;float half,width;int side=0;};
 // 1383. The zebra lines up with the wider passage just east of the node.
 inline const Axis plazaNode=line({-60.99f,-164.04f},{-29.90f,-157.74f});
 inline const Axis plazaWalk{plazaNode.at(2.58f),plazaNode.u};
+// B uses links to reserve the full crossing before placing tree grates.
+// The preview has the old symmetric road and needs its original landing.
+inline const Walkway previewStation{line({-99,372.4f},{-21,346}),4.97f,5.34f};
+inline constexpr float stationWidth=5.34f;
 inline const Walkway links[]={
     {plazaWalk,3.29f,3.84f,-1},
     {line({-126.6f,382.2f},{-108,375}),4.97f,5.96f},
-    {line({-99,372.4f},{-21,346}),4.97f,5.34f},
+    {{previewStation.r.at(5.77f,1.49f),previewStation.r.u},6.52f,stationWidth},
     {line({-111,364},{-108,375}),9.64f,5.4f},
     {line({-104.3f,384.6f},{-101,394}),9.64f,5.4f},
     {line({37.3f,323.5f},{46,320}),4.97f,4.6f},
@@ -70,9 +74,14 @@ inline const Walkway links[]={
     {line({107.35f,-239.9f},{101.15f,-219.9f}),5.39f,5.36f,1},
     {line({119.94f,-236},{113.74f,-216}),5.39f,5.36f,-1}
 };
+inline const Walkway& stationEast=links[2];
+inline const Walkway& stationNorth=links[4];
+inline const Walkway& landing(const Walkway& c,bool local){
+    return !local && &c==&stationEast?previewStation:c;
+}
 // Subtract the crossing areas before painting longitudinal lines. Each
 // continuous interval is emitted once, even across short map connectors.
-template<class Draw> void laneRuns(V a,V b,Draw draw){
+template<class Draw> void laneRuns(V a,V b,bool local,Draw draw){
     struct Gap {V p;float length;};
     constexpr Gap gaps[]={
         {{-107.62f,375.25f},11.1f},{{45.98f,320.18f},7.3f},{{126.41f,289.08f},15.9f},
@@ -85,9 +94,11 @@ template<class Draw> void laneRuns(V a,V b,Draw draw){
         if(t+half>0&&t-half<len)cuts.push_back({t-half,t+half});
     };
     for(auto& g:gaps)if(fabsf(cross(u,g.p-a))<8.f)cut(g.p,g.length);
-    for(auto& c:links)
+    for(auto& link:links){
+        auto& c=landing(link,local);
         if(fabsf(dot(u,c.r.u))>.92f&&fabsf(cross(u,c.r.p-a))<2.5f)
             cut(c.r.p,c.width*.5f+1.42f);
+    }
     std::sort(cuts.begin(),cuts.end(),[](V x,V y){return x.x<y.x;});
     float start=0;
     for(auto s:cuts){
@@ -96,9 +107,10 @@ template<class Draw> void laneRuns(V a,V b,Draw draw){
     }
     if(len-start>.26f)draw(a+u*start,b);
 }
-inline float lip(V p){
+inline float lip(V p,bool local=true){
     float height=.122f;
-    for(auto& c:links){
+    for(auto& link:links){
+        auto& c=landing(link,local);
         V delta=p-c.r.p;
         if(fabsf(delta.x)>14||fabsf(delta.z)>14||fabsf(cross(c.r.u,delta))>c.half+.76f)continue;
         float t=clamp((fabsf(dot(c.r.u,delta))-c.width*.5f-.53f)/1.16f,0.f,1.f);

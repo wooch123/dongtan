@@ -142,7 +142,7 @@ void stripeRoad(World& w,int id,bool divided,const vector<frontage::Drive>& site
             if(id==1312&&j+1==path.size())b=b-u*3.55f;
             if(id==1124&&j==1)a=a+u*22.76f;
         }
-        laneRuns(a,b,[&](V p,V q){
+        laneRuns(a,b,w.localBuildings,[&](V p,V q){
             for(float s:{-1.f,1.f}){
                 V v=u.left()*s;
                 w.marking(p+v*.125f,q+v*.125f,.127f,amber);

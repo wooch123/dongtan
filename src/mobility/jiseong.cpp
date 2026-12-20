@@ -5,9 +5,14 @@
 
 namespace village::mobility::jiseong {
 namespace {
-constexpr float start=14,end=150;
+constexpr float start=12,end=150;
 constexpr float wide=8.76f,narrow=6.33f;
-constexpr float breaks[]={start,27,78,97,140,end};
+constexpr float mouth=8.04f;
+constexpr float breaks[]={start,18,27,78,97,140,end};
+// Stations along the rounded return into the north arm, ending at
+// the straight portion of the dropped kerb. Also used by the road mask.
+constexpr V corner[]={{9.9f,10.24f},{10.03f,9.50f},{10.43f,8.80f},
+                      {11.1f,8.27f},{11.75f,8.07f},{start,mouth}};
 }
 Street::Street(const World& w){
     auto& main=w.find(1018).pts;
@@ -39,12 +44,15 @@ float Street::along(V p)const{
     return s+dot(p-at(s,d),part[i].u);
 }
 float Street::width(float s)const{
-    if(s<27)return 5+(wide-5)*clamp((s-start)/13,0.f,1.f);
+    if(s<27)return mouth+(wide-mouth)*clamp((s-18)/9,0.f,1.f);
     if(s<97)return wide+(narrow-wide)*clamp((s-78)/19,0.f,1.f);
     return narrow+(5-narrow)*clamp((s-140)/10,0.f,1.f);
 }
 float Street::lip(V p)const{
     float s=along(p);
+    float run=fabsf(s-crossingCenter)-crossingWidth*.5f;
+    if(run<1.45f&&min((p-edge(s)).len(),(p-at(s,-5)).len())<.38f)
+        return .008f+.114f*clamp((run-.47f)/.98f,0.f,1.f);
     if(s<start||s>end||(p-edge(s)).len()>.38f)return .122f;
     for(auto c:entries){
         float d=fabsf(s-c.center)-c.half;
@@ -106,11 +114,12 @@ void fit(World& w){
     auto f=std::find_if(w.data.begin(),w.data.end(),[](const auto& road){return road.id==1592&&road.type=='C';});
     if(f==w.data.end())return;
     auto& curb=f->pts;
-    // Keep the corner returns on both crossings, the bus stop opposite
-    // and the entire south side of the plaza street unmodified.
+    // Include the old short radius but keep the northbound tangent
+    // and the south side of the street in their mapped positions.
     auto curbPoint=[&](V p){
         float s=st.along(p);
-        return s>=start&&s<=end&&(p-st.at(s,5)).len()<.4f;
+        return (s>=start&&s<=end&&(p-st.at(s,5)).len()<.4f)||
+               (s>9.5f&&s<start&&(p-st.at(s,5.7f)).len()<1.4f);
     };
     auto first=std::find_if(curb.begin(),curb.end(),curbPoint);
     if(first==curb.end())return;
@@ -119,17 +128,18 @@ void fit(World& w){
     for(int i=1;i<=2;i++)stations.push_back(st.join[i]);
     std::sort(stations.begin(),stations.end());
     vector<V> edge;
+    for(V v:corner)if(v.x<start)edge.push_back(st.at(v.x,v.z));
     for(float s:stations)edge.push_back(st.edge(s));
     auto at=curb.erase(first,last);
     curb.insert(at,edge.begin(),edge.end());
 
     constexpr float scale=maskN/1280.f;
     auto px=[](float v){return clamp(int((v+640)*(maskN/1280.f)),0,maskN-1);};
-    V a=st.at(start),b=st.at(end);
+    V a=st.at(corner[0].x),b=st.at(end);
     for(int j=px(b.z);j<=px(a.z+29);j++)for(int i=px(a.x-2);i<=px(b.x+11);i++){
         V p={(i+.5f)/scale-640,(j+.5f)/scale-640};
         float s=st.along(p);
-        if(s<start||s>end)continue;
+        if(s<corner[0].x||s>end)continue;
         V v=st.at(s,1)-st.at(s);
         float z=dot(p-st.at(s),v)/dot(v,v);
         // Reserve the complete paved approach before the world seeds
@@ -141,6 +151,14 @@ void fit(World& w){
         if(z<4.4f||z>back)continue;
         auto& mask=w.mask[j*maskN+i];
         float d=st.width(s)-z;
+        if(s<start){
+            for(size_t k=1;k<std::size(corner);++k){
+                V l=corner[k-1],r=corner[k];
+                if(s>r.x)continue;
+                d=l.z+(s-l.x)*(r.z-l.z)/(r.x-l.x)-z;
+                break;
+            }
+        }
         mask.asphalt=uint8_t(255*clamp(.5f+scale*d,0.f,1.f));
         mask.path=d<.2f?255:0;
     }
@@ -155,7 +173,7 @@ constexpr float sealEnd=73.f;
 void outerLane(World& w,const Street& st){
     for(float s=start;s<sealEnd;s+=.5f){
         auto at=[&](float x,float t){
-            float z=5.84f*(.583f+.417f*clamp((x-start)/13.f,0.f,1.f));
+            float z=st.width(x)*2/3;
             V p=st.at(x,z+(st.width(x)-.32f-z)*t);
             return P{p,w.ground(p)+.009f};
         };
@@ -181,8 +199,11 @@ void carriageway(World& w,const Street& st){
     };
     // The outside through lane continues. The left-turn pocket ends at
     // the pedestrian crossing and tapers out towards the bus stop.
+    constexpr float clear=crossingCenter+crossingWidth*.5f+.38f;
+    constexpr float stop=clear+1.3f;
+    district::surface(w,st.at(stop,.26f),st.edge(stop,-.57f),.39f,ivory,.031f);
     for(float s:{-1.f,1.f}){
-        line(start,st.join[1],s*.14f,s*.14f,.112f,amber);
+        line(clear,st.join[1],s*.14f,s*.14f,.112f,amber);
         line(st.join[1],115,s*.14f,s*.14f,.112f,amber);
         line(115,119,s*.14f,.36f+s*.73f,.112f,amber);
         line(119,st.join[2],.36f+s*.73f,.36f+s*.73f,.112f,amber);
@@ -191,13 +212,13 @@ void carriageway(World& w,const Street& st){
     }
     for(float s=115;s<=117.5f;s+=1.17f)
         line(s,s+1.02f,-.096f,.26f+(s-115)*.18f,.118f,amber);
-    for(auto [a,b]:{std::pair{start,st.join[1]},std::pair{st.join[1],st.join[2]},std::pair{st.join[2],end}}){
+    for(auto [a,b]:{std::pair{clear,st.join[1]},std::pair{st.join[1],st.join[2]},std::pair{st.join[2],end}}){
         line(a,b,-2.45f,-2.45f,.13f,ivory,5.86f);
         if(b<=st.join[1])line(a,70.06f,-4.69f,-4.69f,.11f,amber);
         line(max(a,84.f),b,-4.69f,-4.69f,.11f,amber);
     }
     for(float z:{2.92f,5.84f}){
-        line(14,27,z*.583f,z,.126f,ivory,5.76f);
+        line(stop+.19f,27,z*st.width(stop+.19f)/wide,z,.126f,ivory);
         line(27,77,z,z,.126f,ivory,5.76f);
     }
     line(77,94,2.92f,.36f,.125f,ivory,5.76f);
@@ -208,6 +229,7 @@ void carriageway(World& w,const Street& st){
     line(st.join[2],end,3.61f,2.55f,.125f,ivory,5.76f);
     for(float s:{24.f,65.f})for(int i=0;i<2;i++)
         arrow(w,st.at(s,1.48f+2.89f*i),-st.part[0].u,i==0?-1:0,i!=0,.81f);
+    arrow(w,st.edge(54,-1.54f),-st.part[0].u,1,true,.72f);
     for(float z:{1.66f,4.57f})for(float sign:{-1.f,1.f})for(float t:{-1.f,1.f})
         line(106,106+t*1.69f,z+sign*.57f,z,.136f,ivory);
     // West of the World Plaza crossing the divider opens into a narrow
@@ -491,11 +513,37 @@ void pavement(World& w,const Street& st){
         }
         if(drive)continue;
         if(border&&(lobby||alley))continue; // pads set back from the returns above
-        slab(1.95f,2.25f,.026f,{0xe6b641,border?Tactile:Guide});
+        bool crossingTurn=s==14.5f;
+        slab(1.95f,2.25f,.026f,{0xe6b641,border||crossingTurn?Tactile:Guide});
         if(border){
             bool shop=(mid>57&&mid<80)||(mid>120&&mid<128);
             if(shop)slab(2.25f,2.96f,.026f,{0xe9b643,Tactile});
             slab(shop?1.27f:.74f,1.95f,.026f,{0xe9b643,Tactile});
+        }
+    }
+    // Keep the northern pad entirely on the landing. A standard pad
+    // centred on that arm would straddle the round kerb at its south end.
+    Forecourt turn{w,st,{0,0,0,0}};
+    for(int i=0;i<4;i++){
+        float d=1.2f+.6f*i;
+        turn.tile(10.31f,10.91f,d,d+.6f,.027f,{0xe7b24b,Tactile});
+    }
+    turn.tile(10.91f,start,1.95f,2.25f,.026f,{0xe6b641,Guide});
+    turn.tile(14.6f,14.9f,.88f,1.95f,.027f,{0xe6b641,Guide});
+    turn.inlet(16.64f);
+    // Double no-parking stripes stop short of the drain and return
+    // around the corner on the opposite side of the opening.
+    for(float d:{-.45f,-.64f}){
+        for(float s=18;s<27.5f;s+=.5f)
+            district::surface(w,st.edge(s,d),st.edge(s+.5f,d),.118f,amber,.031f);
+        V prev=st.at(corner[0].x+d,corner[0].z);
+        for(size_t j=1;j<std::size(corner);++j){
+            V v=corner[j];
+            V t=j+1<std::size(corner)?(corner[j+1]-corner[j-1]).unit():V{1,0};
+            v=v+t.left()*d;
+            V q=st.at(v.x,v.z);
+            district::surface(w,prev,q,.118f,amber,.031f);
+            prev=q;
         }
     }
     for(float s=sealEnd;s<end;s+=.5f){

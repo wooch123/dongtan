@@ -27,6 +27,7 @@ void curbs(World& w){
     whitearch::Passage white(w);
     northshops::Lane north(w);
     jiseong::Street avenue(w);
+    V south=avenue.at(jiseong::crossingCenter,-5);
     hanbit::Street northLot(w);
     hanbitlot::Site surface(w);
     hanbitarch::Entry vault(w);
@@ -57,6 +58,7 @@ void curbs(World& w){
             max(fabsf(vault.across(a)),fabsf(vault.across(b)))<8;
         bool service=w.localBuildings&&f.id==1592&&
             (a-avenue.edge(avenue.along(a))).len()<.35f&&(b-avenue.edge(avenue.along(b))).len()<.35f;
+        bool stationRamp=w.localBuildings&&f.id==1593&&(nearest(south,a,b)-south).len()<4.3f;
         bool towers=w.localBuildings&&f.id==1599&&
             min(tower.along(a),tower.along(b))<12&&max(tower.along(a),tower.along(b))>3&&
             max(fabsf(tower.north(a)),fabsf(tower.north(b)))<12;
@@ -69,7 +71,7 @@ void curbs(World& w){
         bool store=w.localBuildings&&f.id==1597&&marketLot.local(a)&&marketLot.local(b);
         bool canopy=white.half&&f.id==1596&&
             (nearest(white.origin,a,b)-white.origin).len()<6;
-        bool portals=canopy||store||northBlock||terrace||towers||service||arch||row||axis||plaza||passage||std::any_of(drives.begin(),drives.end(),[&](const auto& d){
+        bool portals=canopy||store||northBlock||terrace||towers||service||stationRamp||arch||row||axis||plaza||passage||std::any_of(drives.begin(),drives.end(),[&](const auto& d){
             if(d.style==frontage::Style::Blue){
                 V q=d.at(frontage::blueSide,0);
                 if((nearest(q,a,b)-q).len()<5.f)return true;
@@ -87,16 +89,16 @@ void curbs(World& w){
             if(row&&f.id==1583&&surface.opening(mid))continue;
             if(arch&&vault.along(mid)>hanbitarch::railEnd-.01f)continue;
             if(parkPavement(mid)||std::any_of(gates.begin(),gates.end(),[&](auto e){return e.contains(mid,1);}))continue;
-            bool close=portals||(central&&mid.len()<250)||district::lip(mid)<.122f||
-                       district::lip(p)<.122f||district::lip(q)<.122f;
-            float hp=close?curbHeight(p):.122f,hq=close?curbHeight(q):.122f;
+            bool close=portals||(central&&mid.len()<250)||district::lip(mid,w.localBuildings)<.122f||
+                       district::lip(p,w.localBuildings)<.122f||district::lip(q,w.localBuildings)<.122f;
+            float hp=close?curbHeight(p,w.localBuildings):.122f,hq=close?curbHeight(q,w.localBuildings):.122f;
             hp=min(hp,levels::apron(p));hq=min(hq,levels::apron(q));
             if(canopy){hp=min(hp,white.lip(p));hq=min(hq,white.lip(q));}
             if(store){hp=min(hp,marketLot.lip(p));hq=min(hq,marketLot.lip(q));}
             if(northBlock){hp=min(hp,mallA.lip(p));hq=min(hq,mallA.lip(q));}
             if(terrace){hp=min(hp,mallramp::lip(mall,p));hq=min(hq,mallramp::lip(mall,q));}
             if(towers){hp=min(hp,tower.lip(p));hq=min(hq,tower.lip(q));}
-            if(service){hp=min(hp,avenue.lip(p));hq=min(hq,avenue.lip(q));}
+            if(service||stationRamp){hp=min(hp,avenue.lip(p));hq=min(hq,avenue.lip(q));}
             if(plaza){hp=min(hp,northshops::lip(north,p));hq=min(hq,northshops::lip(north,q));}
             if(axis){hp=min(hp,northLot.lip(p,f.id));hq=min(hq,northLot.lip(q,f.id));}
             if(f.id==1582&&pl){hp=min(hp,pl->drop(p));hq=min(hq,pl->drop(q));}

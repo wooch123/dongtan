@@ -18,6 +18,7 @@ inline constexpr Approach entries[]={
 // straight approach for each vehicle, even when two share one shutter.
 inline constexpr float fireLanes[]={30.15f,33.65f,37.95f,41.45f,46.05f};
 inline constexpr float fireChannel=3.55f;
+inline constexpr float crossingCenter=14.85f,crossingWidth=district::stationWidth;
 struct Street {
     district::Axis part[4];
     float join[5]={};

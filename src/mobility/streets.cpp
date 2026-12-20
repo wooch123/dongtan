@@ -161,7 +161,7 @@ void World::roads(){
         for(size_t j=1;j<f.pts.size();j++){
             V a=f.pts[j-1],b=f.pts[j],u=(b-a).unit(),v=u.left();float len=(b-a).len();
             if(f.width>15){
-                mobility::district::laneRuns(a,b,[&](V p,V q){avenue(p,q,9.04f,.14f,3);});
+                mobility::district::laneRuns(a,b,localBuildings,[&](V p,V q){avenue(p,q,9.04f,.14f,3);});
                 continue;
             }
             // Split carriageways at the school junction end before each stop line.
@@ -174,7 +174,7 @@ void World::roads(){
                 if(b.z<25.85f)b=b+u*((25.85f-b.z)/u.z);
             }
             if(dot(b-a,u)<.25f)continue;
-            mobility::district::laneRuns(a,b,[&](V p,V q){
+            mobility::district::laneRuns(a,b,localBuildings,[&](V p,V q){
                 for(float s:{-1.f,1.f}){
                     marking(p+v*(s*1.73f),q+v*(s*1.73f),.128f,white,6.2f);
                     marking(p+v*(s*5.07f),q+v*(s*5.07f),.139f,yellow);
