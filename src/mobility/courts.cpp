@@ -44,7 +44,82 @@ struct Apron {
         w.select(at(l,a),1);
         w.quad(pt(l,a),pt(r,a),pt(r,b),pt(l,b),mat,r-l,b-a,l,a);
     }
+    // June 2026 street views. The three adjacent entrances have
+    // different laying patterns even where their kerbs are continuous.
+    void approach(){
+        const bool park=c.id==94,city=c.id==103;
+        const float length=c.depth-.042f;
+        const float seam=min(length,city?3.48f:park?3.18f:2.76f);
+        auto shade=[&](int row,int column){
+            unsigned key=(unsigned(row)*139057u+unsigned(column)*65267u)^unsigned(c.id);
+            key=(key^(key>>12))*2654435761u;
+            unsigned k=key>>24;
+            unsigned tone=city?0xb5b1a7u:park?0x655d5au:0x766e68u;
+            if(park&&k<13)tone=k<7?0x9b958bu:0x976f61u;
+            if(!city&&!park){
+                // Muted grey by the road, ochre and brown around the
+                // repair towards the parking entrance.
+                if(k<32||k<unsigned(row*6))tone=k%2?0x9b7667u:0xa68a6eu;
+                else if(k>206)tone=0x807973u;
+            }
+            return tone+((key>>16)&15u)*0x010101u;
+        };
+        // A narrow joint exposes the bedding course. Follow the terrain
+        // at all corners, including the two rounded curb returns.
+        float step=city?.158f:.112f;
+        int row=0;
+        for(float a=.16f;a<length-.001f;++row){
+            bool street=a<seam;
+            float end=street?seam:length;
+            float b=a+(street?step:park?.62f:.19f);
+            if(b>end-.012f)b=end;
+            float pitch=street?step*2:park?.87f:.19f;
+            float shift=street&&row%2?pitch*.5f:0;
+            float edge=c.half-.082f;
+            for(int col=0;;++col){
+                float l=-edge+col*pitch-shift,r=min(edge,l+pitch);
+                if(l>=edge)break;
+                l=max(l,-edge);
+                if(r-l<.009f)continue;
+                unsigned color=street?shade(row,col):park?0xafa99fu:city?0x938d84u:0x999999u;
+                tile(l+.0025f,r-.0025f,a+.0025f,b-.0025f,{color,Granite},.029f);
+            }
+            for(float side:{-1.f,1.f}){
+                float x=side*(c.half-.041f);
+                tile(x-.041f,x+.041f,a,b,{0x888580,Granite},.031f);
+            }
+            a=b;
+        }
+        int n=int(ceilf(c.half*2/.91f));
+        for(int j=0;j<n;++j){
+            float l=c.half*(2.f*j/n-1),r=c.half*(2.f*(j+1)/n-1);
+            tile(l+.003f,r-.003f,-.108f,.16f,{0x989690,Granite},.031f);
+            tile(l+.003f,r-.003f,-.12f,-.085f,{0x777571,Granite},.032f);
+        }
+        if(park)tile(-c.half,c.half,seam-.082f,seam+.082f,{0xd6d2c9,Granite},.036f);
+        if(city||park){
+            // Short arcs on the footway side, not new physical obstacles
+            // in the car turning envelope.
+            for(float side:{-1.f,1.f}){
+                auto pt=[&](int i,float radius){
+                    float theta=(pi*.5f)*i/12;
+                    V p=at(side*(c.half+.67f-radius*sinf(theta)),.84f-radius*cosf(theta));
+                    return P{p,w.ground(p)+.035f};
+                };
+                for(int i=0;i<12;++i){
+                    w.select(pt(i,.70f).flat(),1);
+                    w.quad(pt(i,.61f),pt(i+1,.61f),pt(i+1,.74f),pt(i,.74f),{0x928e85,Granite});
+                }
+            }
+            float x=city?-c.half-.49f:c.half+.56f;
+            V lid=at(x,1.11f);
+            float y=w.ground(lid);
+            w.select(lid,1);
+            w.pole({lid,y+.006f},{lid,y+.042f},.253f,{0x554c45,Cover},16);
+        }
+    }
     void paving(){
+        if(c.id==92||c.id==94||c.id==103){approach();return;}
         float d=c.depth-.042f;
         int n=max(2,int(ceilf(c.half*2/.454f)));
         for(int j=0;j<n;j++){
@@ -53,11 +128,6 @@ struct Apron {
                 float a=i*.43f,b=min(a+.43f,d);
                 bool edge=j==0||j==n-1;
                 Paint paving(c.id==80?0x986e65u:c.id==116?0xb4aa95u:0xa39c91u,BrickGrey);
-                if(c.id==92&&a<2.74f){
-                    constexpr uint32_t palette[]={0x927067,0xaba48e,0xb18e6e,0x897e79,0xb9a596};
-                    paving={palette[(i*3+j*13+i*j)%5],BrickGrey};
-                }
-                if(c.id==92&&a>2.74f)paving={0xa8a6a1,Granite};
                 tile(l,r,a,b,edge?Paint{0x8d8376,Granite}:paving,.029f);
             }
             tile(l,r,-.11f,.19f,{0x9c998f,Granite},.031f);
@@ -97,9 +167,8 @@ struct Apron {
                 float x=side*(c.half-.19f);
                 tile(x-.135f,x+.135f,d-.252f,d,j%2?yellow:black,.042f);
             }
-            grate(-c.half+.36f,c.half-.36f,c.depth-2.36f);
         }else{
-            grate(-c.half+.25f,c.half-.25f,min(c.depth-.75f,2.99f));
+            grate(-c.half+.25f,c.half-.25f,c.id==103?c.depth-1.29f:min(c.depth-.75f,2.99f));
             if(c.id==103){
                 // The arm is well behind the shop line. The mirror
                 // sits on the west reveal, facing the one-way lane.
@@ -125,8 +194,8 @@ struct Apron {
             }
         }
         // Rainwater catch basins at the edge of the travel lane.
-        if(c.id==116||c.id==78||c.id==108||c.id==92){
-            float d=-c.half-.61f;
+        if(c.id==116||c.id==78||c.id==108||c.id==92||c.id==103){
+            float d=c.id==103?c.half-.40f:-c.half-.61f;
             for(int i=0;i<7;i++)
                 tile(d+i*.071f,d+i*.071f+.037f,-.257f,-.058f,black,.035f);
         }
