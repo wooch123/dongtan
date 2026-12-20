@@ -35,6 +35,21 @@ struct Letter {
             line(x+width*.36f,y+h*.35f,x+width,y+h);
         };
         switch(c){
+        case L'민':case L'인':
+            if(c==L'민'){
+                for(float x:{.99f,5.24f})line(x,1,x,5.11f);
+                for(float y:{1.f,5.11f})line(.99f,y,5.24f,y);
+            }else ring(3.18f,3.02f,2.29f,2.06f);
+            line(8.39f,.47f,8.39f,6.52f);
+            line(2.07f,6.85f,2.07f,9.26f);line(2.07f,9.26f,8.72f,9.26f);break;
+        case L'원':
+            ring(3.47f,1.99f,2.28f,1.41f);
+            line(.33f,4.61f,6.63f,4.61f);line(3.58f,4.62f,3.58f,6.43f);
+            line(5.68f,6.01f,8.39f,6.01f);line(8.39f,.47f,8.39f,7.1f);
+            line(2.07f,7.24f,2.07f,9.26f);line(2.07f,9.26f,8.72f,9.26f);break;
+        case L'외':
+            ring(3.33f,3.04f,2.28f,2.12f);line(3.33f,5.16f,3.33f,7.86f);
+            line(.32f,8.11f,6.63f,7.68f);line(8.43f,.48f,8.43f,9.43f);break;
         case L'정':
             jieut(.8f,.9f,4.63f,4.29f);line(5.59f,2.81f,8.49f,2.81f);
             line(8.49f,.49f,8.49f,5.9f);ring(5,7.9f,3.02f,1.56f);break;
@@ -207,6 +222,12 @@ struct Letter {
         case L'U':line(2,1,2,7.6f);line(2,7.6f,3.6f,9);line(3.6f,9,6.4f,9);
             line(6.4f,9,8,7.6f);line(8,7.6f,8,1);break;
         case L'M':line(1,9,1,1);line(1,1,5,6);line(5,6,9,1);line(9,1,9,9);break;
+        case L'm':
+            for(float x:{1.f,5.f,9.f})line(x,4.7f,x,9);
+            for(float x:{1.f,5.f}){
+                line(x,4.7f,x+1.3f,3.47f);line(x+1.3f,3.47f,x+2.7f,3.47f);
+                line(x+2.7f,3.47f,x+4,4.7f);
+            }break;
         // Lowercase characters from the mixed-case parking lintel.
         case L'a':ring(4.83f,6.19f,2.54f,2.83f);line(7.39f,3.29f,7.39f,9);break;
         case L'r':line(3.47f,3.33f,3.47f,9);line(3.47f,5.37f,5.18f,3.55f);

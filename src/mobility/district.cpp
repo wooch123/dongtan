@@ -326,7 +326,7 @@ void stripeRoad(World& w,int id,bool divided,const vector<frontage::Drive>& site
                 // The west kerb is set back across both entrances.
                 // Resume the yellow edge after the far return on C1533.
                 if(id==1407){
-                    float gap=22.7f-dot(p-path.front(),u);
+                    float gap=3.58f-dot(p-path.front(),u);
                     if(gap<(q-p).len())frontage::edgeLine(w,sites,p+u*max(0.f,gap)+v*9.32f,
                                                          q+v*9.32f,.12f,amber);
                 }
