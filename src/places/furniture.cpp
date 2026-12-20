@@ -1,6 +1,7 @@
 #include "../world.hpp"
 #include "station_street.hpp"
 #include "rank_furniture.hpp"
+#include "red_verge.hpp"
 namespace village {
 namespace {
 constexpr Paint graphite(0x414746,Steel),zinc(0x959b98,Steel);
@@ -131,6 +132,9 @@ void treeBed(World& w,V p){
 void World::streetFurniture(){
 #if __has_include("../mobility/taxi_rank.hpp")
     places::iplaza::rankFurniture(*this);
+#endif
+#if __has_include("../mobility/west_apron.hpp")
+    places::redcorner::street(*this);
 #endif
 #if __has_include("../mobility/jiseong.hpp")
     places::station::roadside(*this);

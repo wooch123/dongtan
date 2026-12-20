@@ -13,6 +13,8 @@
 #include "../../src/places/plaza_corner.hpp"
 #include "../../src/places/plaza_west.hpp"
 #include "../../src/places/rank_furniture.hpp"
+#include "../../src/places/red_corner.hpp"
+#include "../../src/places/red_verge.hpp"
 #if __has_include("../../src/mobility/station_drive.hpp")
 #include "../../src/mobility/station_drive.hpp"
 #endif
@@ -1579,6 +1581,94 @@ void stationCornerCheck(){
     check(leaf&&post&&ends&&spare>.48f&&steps==7164&&!blocked,"station corner walk or pads");
 }
 #endif
+
+// The corner is a fixed street facade without a confirmed door schedule.
+// Check the walk up to its glass, not a new route through the footprint.
+void redCornerCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    const auto& f=world.find(124);
+    if(!redcorner::matches(world,f)){check(false,"red corner building mismatch");return;}
+    auto front=redcorner::side(world,f,false);
+    int errors=0,blocked=0,steps=0,tris=0,marks=0;
+    auto walk=[&](V p,V end,int n,float r){
+        V d=end-p;
+        for(int j=0;j<2*n;++j){
+            V q=end-d*(float(abs(n-1-j))/n);
+            if(!world.clear(q,r)||!world.validSpawn(q)||(world.step(p,q-p)-q).len()>.003f)++blocked;
+            p=q;++steps;
+        }
+    };
+    auto sample=[&](const World& g,auto visit){
+        for(auto& [key,b]:g.batches){
+            tris+=int(b.idx.size()/3);
+            auto it=world.batches.find(key);
+            if(it==world.batches.end()){++errors;continue;}
+            int k=0;
+            for(const auto& t:b.vert){
+                visit(t.p);
+                if(fabsf(t.n.len()-1.f)>.002f)++errors;
+                if(k++%47==0){
+                    const auto& mesh=it->second.vert;
+                    if(!std::any_of(mesh.begin(),mesh.end(),[&](const Vertex& a){
+                        return a.color==t.color&&(a.p-t.p).len()<.002f;
+                    }))++errors;
+                    ++marks;
+                }
+            }
+        }
+    };
+    for(float x:{-2.53f,-6.54f})
+        for(int i=-3;i<=3;++i)
+            walk(front.at(x+.117f*i,.56f),front.at(x+.117f*i,1.49f),24,.3f);
+    int panels=0,bends=0;
+    for(auto& [key,b]:world.batches){
+        if((b.center-front.base).len()>80)continue;
+        for(auto& t:b.vert){
+            V d=t.p.flat()-front.base;
+            if(d.len()>7)continue;
+            float x=dot(front.along,d),z=dot(-front.along.left(),d);
+            if(t.color==Paint(0xb92e31,Panels).code()&&x<-.01f&&z>.08f)++panels;
+            if(t.color==Paint(0xd1c9ae,Metal).code()&&x>0&&z< -3.73f)++bends;
+        }
+    }
+    std::cout<<"Red corner walk "<<steps<<" blocked "<<blocked<<" panels "<<panels<<" pipe "<<bends<<'\n';
+    check(!blocked&&steps==672&&panels>12&&bends>50,"office frontage or food window");
+#if __has_include("../../src/mobility/west_apron.hpp")
+    const mobility::northshops::Lane lane(world);
+    const mobility::northshops::TaxiRank rank(lane);
+    const redcorner::WestApron r(rank);
+    steps=blocked=0;
+    for(float x:{1.79f,1.98f,2.28f,4.78f,7.22f})
+        walk(r.at(-19.f,x),r.at(-1.f,x),360,.32f);
+    for(float x:{-2.53f,-6.54f})
+        for(float dx:{-.2f,0.f,.2f}){
+            V p=front.at(x+dx,.62f);
+            walk(p,r.at(r.along(p),4.62f),72,.30f);
+        }
+    auto g=std::make_unique<World>();
+    g->terrain=world.terrain;
+    redcorner::verge(*g,r);
+    float spare=100;
+    for(auto& b:g->barriers){
+        float lo=min(r.depth(b.a),r.depth(b.b))-b.r;
+        float hi=max(r.depth(b.a),r.depth(b.b))+b.r;
+        spare=min(spare,lo-5.18f);
+        if(lo<5.46f||hi>6.63f||world.clear((b.a+b.b)*.5f,.02f))++errors;
+    }
+    int trunks=0;
+    for(float t:redcorner::trunks)
+        for(auto& p:world.grove)if((p.pose.p.flat()-r.at(t,6.018f)).len()<.002f)++trunks;
+    sample(*g,[&](P p){
+        float t=r.along(p.flat()),x=r.depth(p.flat());
+        if(x<5.46f||x>6.63f||t< -19.f||t> -1.f)++errors;
+    });
+    std::cout<<"Red corner strip walk "<<steps<<" blocked "<<blocked<<" gap "<<spare
+             <<" trunks "<<trunks<<" tris "<<tris<<" marks "<<marks<<" errors "<<errors<<'\n';
+    check(!blocked&&!errors&&steps==4464&&spare>.28f&&trunks==2&&marks>20&&tris<2300,
+          "west apron box, planting or walk");
+#endif
+}
 
 // Sample the existing leaves, their actual scene geometry, and the same
 // taxi gaps in both directions. A builds the walk and queue separately.
@@ -3764,6 +3854,17 @@ void surveyedBuildings(){
         check(p.size()==(world.localBuildings?4:0),"missing/duplicate lane caption");
         if(p.size()!=4)continue;
         V v=-(p[1]-p[0]).flat().unit().left();
+        if(label>=places::RedName&&label<=places::RedFood){
+            const auto& f=world.find(124);
+            bool north=label==places::RedSide,food=label==places::RedFood;
+            V u=(north?f.pts[1]-f.pts[0]:f.pts[0]-f.pts[3]).unit();
+            V rel=(p[1].flat()+p[0].flat())*.5f-f.pts[0];
+            check(dot(v,-u.left())>.999f&&fabsf(dot(rel,u)-(food?-6.54f:north?1.5855f:-3.2f))<.003f&&
+                  fabsf(dot(rel,v)-(food?.232f:.274f))<.003f&&
+                  fabsf(p[0].y-world.ground(f.pts[0])-(food?2.578f:2.491f))<.003f,
+                  "red corner label orientation or gap");
+            continue;
+        }
         if(label>=places::IpMini&&label<=places::IpCash){
             const auto& f=world.find(116);
             bool mini=label==places::IpMini,atm=label==places::IpCash;
@@ -3975,6 +4076,7 @@ int main(int argc,char** argv){
     towerRiceCheck();
     towerNorthCheck();
     plazaRackCheck();
+    redCornerCheck();
     plazaWestCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
     stationFurnitureCheck();
