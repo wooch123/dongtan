@@ -324,16 +324,39 @@ struct Apron {
             w.quad(pt(j,0),pt(j+1,0),pt(j+1,.009f),pt(j,.009f),{0x6e6c68,Plain});
         }
     }
+    // Alternating paving under the shop canopies. Leave the through strip
+    // flush with the sloping sidewalk, including the small square repairs.
+    void plazaWalk(bool west){
+        float side=west?-1.f:1.f;
+        for(int row=0;row<10;++row)for(int j=0;j<16;++j){
+            float x=side*(c.half+.15f+j*.30f),z=.19f+row*.30f;
+            unsigned h=(j*19u+row*47u+row*j*33u)%79u;
+            unsigned tone=west?0x888788u:0x777a80u;
+            if(j%4==3&&row%4==2)tone=0xa9a59bu;
+            tile(x-.147f,x+.147f,z,z+.294f,{tone+(h%15u)*0x010101u,Granite},.024f);
+        }
+        if(!west)return;
+        // Rectangular red inset beside the tree, outside the tactile turn.
+        float x=-c.half-1.68f;
+        tile(x-.574f,x+.574f,.51f,1.378f,{0x4e4a49,Metal},.032f);
+        for(int j=0;j<3;++j)for(int i=0;i<4;++i){
+            float l=x-.549f+i*.275f,z=.538f+j*.272f;
+            tile(l,l+.269f,z,z+.266f,{(i+j)%3?0x996154u:0x915951u,Granite},.035f);
+        }
+    }
     // I Plaza and Leaders open onto the same street but have distinct
     // aprons. The grey island between them is continuous at the back.
     void plazaPair(){
         bool west=c.id==116;
         float length=c.depth-.05f;
-        float pitch=west?.87f:.308f,step=west?.88f:.148f;
+        float pitch=west?.87f:.279f,step=west?.88f:.142f;
+        plazaWalk(west);
         for(int row=0;;++row){
             float z=.17f+row*step;
             if(z>=length-.004f)break;
             float end=min(z+step,length);
+            // Dark bedding in the joints is also visible in full sun.
+            if(!west)tile(-c.half,c.half,z,end,{0x544f4d,Granite},.021f);
             for(int col=0;;++col){
                 float l=-c.half+(col-(!west&&row%2?.5f:0.f))*pitch;
                 if(l>=c.half)break;
@@ -342,10 +365,20 @@ struct Apron {
                 if(r-l<.009f)continue;
                 unsigned hash=(col*7523u+row*3769u)*2654435761u;
                 float wheel=fabsf(fabsf((l+r)*.5f)-.83f);
-                int tone=west?int(hash>>30):int(hash>>28)-(wheel<.25f?10:0);
-                float gap=west?.0006f:.003f;
-                tile(l+gap,r-gap,z+.002f,end-.002f,
-                     {(west?0xb4aba0u:0x958e86u)+tone*0x010101u,Granite},.029f);
+                unsigned tone=west?0xaca29fu+(hash>>30)*0x010101u:
+                    (wheel<.26f?0x817e7cu:0x8c8784u)+(hash>>28)*0x010101u;
+                if(west){
+                    tile(l+.001f,r-.001f,z+.002f,end-.002f,{tone,Granite},.029f);
+                }else{
+                    // Alternate the narrow sections of the joints on
+                    // successive rows. Keep the perimeter half blocks.
+                    float third=(r-l)/3;
+                    for(int i=0;i<3;++i){
+                        float a=l+third*i,b=l+third*(i+1);
+                        float inset=((i==1)!=bool(row%2))?.009f:.002f;
+                        tile(a+(i==0?.003f:0),b-(i==2?.003f:0),z+inset,end-inset,{tone,Granite},.029f);
+                    }
+                }
             }
         }
         for(int i=0;i<6;i++){
@@ -370,32 +403,26 @@ struct Apron {
         }
         float outside=west?-1.f:1.f;
         for(int i=0;i<2;++i)for(int j=0;j<5;++j){
-            float x=outside*(c.half+.27f+i*.30f),z=1.44f+j*.30f;
+            float x=outside*(c.half+.27f+i*.30f),z=1.27f+j*.30f;
             tile(x-.148f,x+.148f,z,z+.296f,{0xc8a95c,Tactile},.036f);
         }
         for(int i=0;i<12;++i){
             float x=outside*(c.half+1.02f+i*.60f);
-            tile(x-.299f,x+.299f,2.04f,2.34f,{0xbca05a,Guide},.035f);
+            tile(x-.299f,x+.299f,2.17f,2.47f,{0xbca05a,Guide},.035f);
         }
         if(!west)return;
         for(auto& next:lane.cuts)if(next.id==108){
             float left=c.half,right=next.s-c.s-next.half;
             if(right-left<1.8f)return;
-            for(int j=0;j<12;++j)for(int i=0;i<9;++i){
-                float l=left+(right-left)*i/9,r=left+(right-left)*(i+1)/9;
+            for(int j=0;j<12;++j)for(int i=0;i<11;++i){
+                float l=left+(right-left)*i/11,r=left+(right-left)*(i+1)/11;
                 float a=.138f+j*.319f;
                 unsigned shade=(i*71u+j*43u+i*j*19u)%31u;
-                tile(l+.003f,r-.003f,a,a+.314f,{0x706e6du+shade*0x010101u,Granite},.026f);
+                unsigned base=j<4?0x615f60u:0x746c66u;
+                if(j>=6&&(i<=1||i>=9))base=shade<11?0x927858u:0xb39357u;
+                tile(l+.003f,r-.003f,a,a+.314f,{base+shade*0x010101u,Granite},.026f);
             }
-            auto cover=[&](float x,float z,float size){
-                auto point=[&](float u,float v){
-                    V p=at(x+u*size,z+v*size);
-                    return P{p,w.ground(p)+.043f};
-                };
-                w.select(at(x,z),1);
-                w.quad(point(-1,-1),point(1,-1),point(1,1),point(-1,1),{0x604f43,Cover},2,2,-1,-1);
-            };
-            cover(left+.97f,1.37f,.238f);
+            cover(left+1.16f,1.37f,.238f);
             cover(right+.26f,2.77f,.117f);
         }
     }
@@ -517,9 +544,14 @@ struct Apron {
         }
         // Rainwater catch basins at the edge of the travel lane.
         if(c.id==116||c.id==78||c.id==108||c.id==103){
-            float d=c.id==103?c.half-.40f:-c.half-.61f;
+            float d=c.basinStart();
+            bool frame=c.id==108||c.id==116;
+            if(frame){
+                tile(d-.034f,d+.496f,-.365f,-.042f,{0x585453,Metal},.033f);
+                tile(d-.008f,d+.47f,-.334f,-.292f,{0x343538,Metal},.037f);
+            }
             for(int i=0;i<7;i++)
-                tile(d+i*.071f,d+i*.071f+.037f,-.257f,-.058f,black,.035f);
+                tile(d+i*.071f,d+i*.071f+.037f,-.257f,-.058f,black,frame?.039f:.035f);
         }
     }
 };

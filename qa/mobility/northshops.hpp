@@ -110,7 +110,41 @@ inline bool inspect(const World& w){
     }
     std::cout<<"North corridor samples 4230 grade "<<corridor*100<<"%\n";
     for(auto& c:lane.cuts){
-        if(c.id==94||c.id==92||c.id==80||c.id==78){
+        if(c.id==116||c.id==108){
+            auto at=[&](float x,float d){return lane.kerb(c.s+x,c.side,d);};
+            float inlet=-c.half+(c.id==108?.64f:-.61f);
+            int slots=0,obsolete=0;
+            float paintGap=100;
+            V centre=at(inlet+.231f,-.31f);
+            for(const auto& [key,b]:w.batches){
+                if(b.detail!=1)continue;
+                for(size_t j=1;j<b.vert.size();++j){
+                    const auto& v=b.vert[j-1];
+                    // Only the first edge of each painted quad. Consecutive
+                    // quads in the batch are separated by unpainted gaps.
+                    if(v.color==Paint(district::amber,RoadPaint).code()&&b.vert[j].color==v.color&&
+                       v.uv.x==0&&v.uv.z==0&&b.vert[j].uv.x>0){
+                        V p=v.p.flat(),q=b.vert[j].p.flat();
+                        paintGap=min(paintGap,(nearest(centre,p,q)-centre).len()-.265f);
+                    }
+                    if(v.color!=Paint(0x252629,Metal).code())continue;
+                    V p=v.p.flat(),q=b.vert[j].p.flat();
+                    if(fabsf((p-q).len()-.037f)>.002f||fabsf(lane.along(p)-c.s)>4)continue;
+                    auto slot=[&](float x){
+                        return (p-at(x,-.257f)).len()<.003f&&(q-at(x+.037f,-.257f)).len()<.003f;
+                    };
+                    for(int i=0;i<7;++i){
+                        if(slot(inlet+i*.071f)&&fabsf(v.p.y-w.ground(p)-.039f)<.002f)slots|=1<<i;
+                        if(c.id==108&&slot(-c.half-.61f+i*.071f))++obsolete;
+                    }
+                }
+            }
+            std::cout<<"North inlet "<<c.id<<" slot mask "<<slots<<" old "<<obsolete<<" paint gap "<<paintGap<<"\n";
+            if(!(paintGap>.06f&&paintGap<.37f))fail("inlet road marking",centre);
+            if(slots!=127||obsolete||fabsf(c.basinStart()-inlet)>.001f)
+                fail("inlet alignment",at(inlet,-.257f));
+        }
+        if(c.id==94||c.id==92||c.id==80||c.id==78||c.id==116||c.id==108){
             for(int track=-1;track<=1;++track){
                 // Only Suseong has two marked lanes.
                 if(c.id==92 ? track==0 : track!=0)continue;
@@ -187,7 +221,7 @@ inline bool inspect(const World& w){
         if(fabsf(side)>4.64f)continue;
         for(auto c:lane.cuts)if(c.contains(s,side>0?1.f:-1.f,2.97f))fail("car in entrance",b.center);
     }
-    if(arms!=3||lips!=369||points<1600||grades!=4050||lanes!=5)fail("drive coverage",lane.center(66));
+    if(arms!=3||lips!=369||points<1600||grades!=4050||lanes!=7)fail("drive coverage",lane.center(66));
     std::cout<<"North approach samples "<<grades<<" grade "<<longest*100
              <<"% crossfall "<<crossfall*100<<"% road "<<roadGrade*100<<"%\n";
     std::cout<<"North driveways "<<lane.cuts.size()<<" points "<<points<<" kerb "<<lips

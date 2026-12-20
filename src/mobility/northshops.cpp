@@ -268,6 +268,13 @@ void paint(World& w){
             bool opening=false;
             for(auto c:crossings)if(fabsf(s+.25f-c.station)<c.half+.57f)opening=true;
             if(!opening&&s>17&&s<151){
+                // The two inlets fall in the gaps of the same dashed
+                // yellow line. Do not run a dash under either frame.
+                if(side>0&&s>=32&&s<50){
+                    if(int(s*2)%4==0)
+                        w.marking(lane.kerb(s+.75f,side,-.31f),lane.kerb(s+1.75f,side,-.31f),.111f,district::amber);
+                    continue;
+                }
                 bool breaks=drive||(side>0?(s>43&&s<64)||(s>117&&s<131):s>107&&s<140);
                 if(!breaks||int(s*2)%4<2)
                     w.marking(lane.kerb(s,side,-.31f),lane.kerb(s+.5f,side,-.31f),.111f,district::amber);
