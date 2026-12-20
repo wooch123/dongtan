@@ -1,6 +1,7 @@
 #pragma once
 #include "portals.hpp"
 #include "trim.hpp"
+#include "jiseong_fittings.hpp"
 
 namespace village::places {
 // These apron ends are not routes in frontage::locate. Keep the
@@ -141,5 +142,6 @@ inline void jiseongReveal(World& w,ApronRow row,V a,V u,float span,float bottom,
     V plate=front+u*(half+(clinic?.245f:sam?.25f:.26f))+v*.096f;
     mounted(w,plate,u,.383f,.04f,y+1.82f,.355f,{0xbac0c6,Steel});
     jisCrop(w,plate+v*.042f,u,y+1.84f,.353f,.315f,sam?No14:clinic?No20:No18,96,32);
+    jisHardware(w,p,u,row.id,half,head);
 }
 }

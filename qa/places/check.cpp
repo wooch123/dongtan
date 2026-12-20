@@ -1436,6 +1436,65 @@ void northFittingsCheck(){
     check(!blocked&&samples==540,"Lohas unit and lobby path");
 }
 
+void jiseongFittingsCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    for(int id:{72,77,79}){
+        auto& f=world.find(id);
+        int sides=0;
+        for(size_t j=0;j<f.pts.size();++j){
+            V a=f.pts[j],d=f.pts[(j+1)%f.pts.size()]-a;
+            if(d.len()<1)continue;
+            V u=d.unit(),v=-u.left();
+            auto row=jiseong(world,f,u,d.len());
+            if(row.id!=id)continue;
+            ++sides;
+            V p=a+u*row.centre;
+            float y=world.ground(p),head=id==79?2.94f:id==77?3.02f:3.06f;
+            float minHead=100;
+            fittingEnvelope(id==72?"72 control":id==77?"77 fittings":"79 ceiling",
+                            id==72?76:id==77?540:348,[&](World& m){
+                jisHardware(m,p,u,id,row.half,y+head);
+            },[&](P pt){
+                V delta=pt.flat()-p;
+                float x=dot(delta,u),z=dot(delta,v),h=pt.y-y;
+                if(z< -3.34f||z>.77f||h<-.01f||h>4.56f)return false;
+                if(fabsf(x)<row.half-.001f){
+                    minHead=min(h,minHead);
+                    if(h<2.86f)return false;
+                }
+                // Address digits and the blue blade must be legible from
+                // either direction at 60 degrees to the street normal.
+                if(x>0&&h>=1.80f&&h<=2.19f&&fabsf(x-row.half-.25f)<.22f)return false;
+                if(id==77&&h>=.22f&&h<=3.06f&&
+                   fabsf(x+row.half+.48f)<.26f+1.733f*max(0.f,z-.464f))return false;
+                return x<row.half+.481f&&x> -row.half-1.26f;
+            });
+            if(id==79){
+                std::cout<<"Fittings 79 overhead clearance "<<minHead<<'\n';
+                check(minHead>2.86f&&minHead<2.88f,"hospital ceiling clearance");
+            }
+            if(id!=72)continue;
+            float l=row.edge(1,d.len()),r=row.edge(2,d.len()),bay=r-l;
+            V q=a+u*((l+r)*.5f);
+            float floor=world.ground(q)+.036f;
+            // The current layout places the restaurant leaf east of the
+            // round pier. The mirrored variant must fail these markers.
+            float left=.15f*bay-.955f,right=.15f*bay+.955f;
+            fittingEnvelope("72 shop",790,[&](World& m){
+                samhyunShop({m,q,u,floor},bay,left,right);
+            },[&](P pt){
+                V delta=pt.flat()-q;
+                float x=dot(delta,u),z=dot(delta,v),h=pt.y-floor;
+                if(fabsf(x)>bay*.5f-.123f||z>.77f||z<.137f||h>4.73f)return false;
+                if(h<2.61f&&x>left-.05f&&x<right+.05f)return false;
+                return h<3.25f||h>4.335f;
+            });
+        }
+        check(sides==1,"Jiseong fittings on missing or duplicate wall");
+    }
+}
+
 void hotelFittingsCheck(){
     using namespace places;
     if(!world.localBuildings)return;
@@ -3146,6 +3205,7 @@ int main(int argc,char** argv){
     world.build();
     portalCheck();
     jiseongCheck();
+    jiseongFittingsCheck();
     suseongCheck();
     suseongFittingsCheck();
     passageFittingsCheck();
