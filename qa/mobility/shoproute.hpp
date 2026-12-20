@@ -2,6 +2,7 @@
 #include "../../src/mobility/mallnorth.hpp"
 #include "../../src/mobility/mallramp.hpp"
 #include "../../src/mobility/northshops.hpp"
+#include "../../src/mobility/tower_walk.hpp"
 #include "../../src/mobility/west_apron.hpp"
 #include "../../src/mobility/hanbit.hpp"
 #include "../../src/mobility/hanbitlot.hpp"
@@ -156,6 +157,29 @@ inline vector<ShopStop> taxiRankRoute(const World& w){
         {968,p(26,-4.4f),p(13,-2.f)},
         {969,p(29,2.5f),p(12,2.5f)}
     };
+}
+inline vector<ShopStop> towerWalkRoute(const World& w){
+    if(!w.localBuildings)return {};
+    northshops::Lane lane(w);
+    for(auto& cut:lane.cuts)if(cut.id==93){
+        northshops::TowerWalk walk(w,lane,cut);
+        auto p=[&](float s,float d){return walk.at(s,d);};
+        auto g=[&](float s){return walk.guide(s);};
+        // Both ends of the repaired guide, the glazed entries, the
+        // meter and the warning strip before the garage mouth.
+        return {
+            {991,g(northshops::towerJoin),g(32)},
+            {992,g(23.7f),p(22,walk.depth(22))},
+            {993,p(26,1.7f),g(18)},
+            {994,p(27.3f,5),p(27.3f,walk.depth(27.3f))},
+            {995,g(30),g(21)},
+            {996,g(32.8f),p(38,4)},
+            {997,g(walk.end()),g(22)},
+            {998,p(37,2.08f),p(38,6)},
+            {999,p(cut.s-cut.half-.72f,2.08f),g(29)}
+        };
+    }
+    return {};
 }
 inline vector<ShopStop> northReturnRoute(const World& w){
     if(!w.localBuildings)return {};

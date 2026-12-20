@@ -141,7 +141,8 @@ int main(int argc,char** argv){
         {"--civic-gate","civic gate",mobility::civicGateRoute},
         {"--west-apron","west apron",mobility::westApronRoute},
         {"--taxi-rank","taxi rank",mobility::taxiRankRoute},
-        {"--north-return","north return",mobility::northReturnRoute}
+        {"--north-return","north return",mobility::northReturnRoute},
+        {"--tower-walk","tower walk",mobility::towerWalkRoute}
     };
     const Route* shopfronts=nullptr;
     for(auto& route:routes)if(flag(route.option)){
