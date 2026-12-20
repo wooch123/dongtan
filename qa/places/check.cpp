@@ -224,6 +224,21 @@ void eastFootway(V p,V u,float half){
     check(!blocked&&margin>0,"east footway blocked");
 }
 
+// At the Stars entrance, three flexible marker posts stand between
+// the lanes. A second overlapping object still fails the approach test.
+bool onlySeparator(places::Reveal form,V p,V v,V q){
+    if(form!=places::Reveal::Stars)return false;
+    int count=0;
+    for(const auto& b:world.barriers){
+        if((q-nearest(q,b.a,b.b)).len()>=.09f+b.r)continue;
+        if(fabsf(b.r-.044f)>.0001f||(b.a-b.b).len()>.0002f)return false;
+        bool match=false;
+        for(float z:{4.73f,6.28f,7.83f})
+            if((b.a-(p+v*z)).len()<.001f)match=true;
+        if(!match||++count>1)return false;
+    }
+    return count==1;
+}
 void portalCheck(){
     payIslandCheck();
     using namespace places;
@@ -254,10 +269,15 @@ void portalCheck(){
             for(float x=.16f-m.width*.5f;x<m.width*.5f-.1f;x+=.12f)
                 for(float d=1.1f;d<m.approach;d+=.12f){
                     V q=p+u*x+v*d;
-                    if(!world.clear(q,.09f)&&!onlyPayIsland(world.barriers,m.form,p,v,q))++blocked;
+                    if(!world.clear(q,.09f)&&!onlyPayIsland(world.barriers,m.form,p,v,q)&&
+                       !onlySeparator(m.form,p,v,q))++blocked;
                 }
             std::cout<<f.name<<" approach obstructions "<<blocked<<'\n';
             check(!blocked,"blocked storefront approach");
+            if(m.form==Reveal::Magellan||m.form==Reveal::WeaverSide){
+                check(m.bay<0&&m.fraction>1.f&&world.clear(p,1.05f),"northern passage obstructed");
+                continue;
+            }
             if(m.form==Reveal::Triumph||m.form==Reveal::STown) eastFootway(p,u,m.width*.5f);
             if(m.form==Reveal::Triumph){
                 float eye=world.ground(p)+1.64f;
@@ -298,7 +318,7 @@ void portalCheck(){
         }
     }
     std::cout<<"Parking approaches "<<mouths<<" recessed bays "<<reveals<<"\n";
-    check(mouths==(world.localBuildings?34:0)&&reveals==(world.localBuildings?31:0),
+    check(mouths==(world.localBuildings?41:0)&&reveals==(world.localBuildings?36:0),
           "wrong number of linked approaches / portals");
 }
 

@@ -6,7 +6,8 @@ namespace village::places {
 // Keep these features off stand-in buildings, even those of the same size.
 enum class Reveal { None, Asia, Jeil, Valley, Centre, Ginseng, WorldPlaza, Dream, Bella, Icon, Jo, Blue,
                     Tarae, Prime, Gwangjang, Wonyoung, Paragon, Star, Stay, Mirae, Hansol, EnterPrime, HOne,
-                    Spes, STown, HyperExit, HyperEntry, GWell, CentralCity, Triumph, Bandal, Geoseong, DNC, Cheonnyeon, Skyview };
+                    Spes, STown, HyperExit, HyperEntry, GWell, CentralCity, Triumph, Bandal, Geoseong, DNC, Cheonnyeon, Skyview,
+                    Stars, ParagonIn, ParagonOut, Gold, Magellan, WeaverSide, WeaverFront };
 // Text observed above or inside the parking reveals. These are neither
 // registry names nor tenant locations. Append without renumbering.
 enum PortalText { CentreTitle=legacyLabels, RedPanel, Basement, DreamTitle,
@@ -51,6 +52,26 @@ inline Mouth mouth(const World& w,const Feature& f,V u,float span){
         if(f.id==26&&f.name=="103-1"&&span>18.5f&&span<18.9f)
             return {Reveal::Skyview,.14f,3.76f,5.80f,0,2,3.44f,0xb14f2d};
     }
+    // The side approaches at Magellan and Weaver continue past the
+    // outer corner. They are open gaps, not cuts through the shop wall.
+    if(f.id==51&&f.name=="92-2"&&u.z<-.93f&&span>29.5f&&span<30.1f)
+        return {Reveal::Magellan,1.f+2.95f/span,5.3f,13.f};
+    if(f.id==58&&f.name=="93-1"){
+        if(u.z<-.93f&&span>60&&span<61)
+            return {Reveal::WeaverSide,1.f+4.4f/span,6.f,11.f};
+        if(u.x<-.93f&&span>66&&span<67)
+            return {Reveal::WeaverFront,.22f,6.8f,18.25f,1,7,3.37f,0x86756b};
+    }
+    if(f.id==43&&f.name=="93-3"){
+        if(u.z<-.94f&&span>64&&span<65)
+            return {Reveal::ParagonIn,.088f,6.6f,11.f,0,6,3.4f,0x826856};
+        if(u.z>.94f&&span>77&&span<78)
+            return {Reveal::ParagonOut,.95f,4.2f,16.f,10,11,3.28f,0x63574e};
+    }
+    if(f.id==59&&f.name=="93-2"&&u.z>.94f&&span>29&&span<30)
+        return {Reveal::Gold,.127f,6.6f,12.f,0,4,3.17f,0x686259};
+    if(f.id==63&&f.name=="94"&&u.z>.94f&&span>18.12f&&span<18.3f)
+        return {Reveal::Stars,.69f,6.2f,25.f,1,2,3.57f,0x544d49};
     // The hotel drive is recessed behind the two short return walls.
     if(f.id==25&&f.name=="104-8"&&u.x>.98f&&span>5.1f&&span<5.5f)
         return {Reveal::Bandal,.50f,4.20f,8.3f,0,1,3.14f,0x405949};

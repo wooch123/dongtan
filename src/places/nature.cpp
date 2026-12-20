@@ -136,6 +136,8 @@ struct PlantingClearance {
 void World::landscaping(V a,V b,float spacing,float height,bool hedge){
     const PlantingClearance clearance(*this);
     const mobility::mallramp::Mouth mall(*this);
+    const places::DriveStrip paragon(*this,43,places::Reveal::ParagonOut),
+                             weaver(*this,58,places::Reveal::WeaverFront);
     const places::DriveStrip geoseong(*this,5,places::Reveal::Geoseong),
                              dnc(*this,11,places::Reveal::DNC),cheon(*this,19,places::Reveal::Cheonnyeon),
                              sky(*this,26,places::Reveal::Skyview);
@@ -190,6 +192,12 @@ void World::landscaping(V a,V b,float spacing,float height,bool hedge){
                 if(!nearStop(q)&&!clearance.reserved(q)&&!geoseong.covers(q,1.1f)&&
                    !dnc.covers(q,1.1f)&&!cheon.covers(q,1.1f)&&pixel(q).path&&
                    !pixel(q).asphalt&&clear(q,1.11f))p=q;
+                else{rng.discard(2);continue;}
+            }
+            if(paragon.covers(p,1.1f)||weaver.covers(p,1.1f)){
+                V q=paragon.covers(p,1.1f)?p+paragon.u*5.17f:p+weaver.u*6.16f;
+                if(!nearStop(q)&&!clearance.reserved(q)&&!paragon.covers(q,1.1f)&&
+                   !weaver.covers(q,1.1f)&&pixel(q).path&&!pixel(q).asphalt&&clear(q,1.16f))p=q;
                 else{rng.discard(2);continue;}
             }
             if(bandal.covers(p,1.04f)){
@@ -294,6 +302,10 @@ void World::landscape(){
     landscaping({-194,24},{-303,25},.84f,2.5f,true);
     landscaping({-197,-5},{-324,-4},.79f,1.51f,true);
     const PlantingClearance clearance(*this);
+    // The planting pass also samples unmapped paving in the private
+    // forecourts. Retain its random draws when relocating a tree.
+    const places::DriveStrip east(*this,43,places::Reveal::ParagonOut),
+                             north(*this,58,places::Reveal::WeaverFront);
     for(int j=0;j<7900;j++){
         V p{rand(-584,629),rand(-581,590)};
         auto m=pixel(p);
@@ -301,6 +313,20 @@ void World::landscape(){
         bool forest=p.x>98+max(-p.z,0.f)*.28f;
         if(!forest&&(rand()<.55f||p.len()<120))continue;
         float h=forest?rand(8,18.5f):rand(5,11.8f);
+        if(east.covers(p,.92f)||north.covers(p,.92f)){
+            auto& strip=east.covers(p,.92f)?east:north;
+            bool placed=false;
+            for(float shift:{6.4f,-7.4f,9.6f,-10.4f,12.8f,-14.f}){
+                V q=p+strip.u*shift;
+                auto surface=pixel(q);
+                if(surface.asphalt||surface.path||surface.shade||!clear(q,1.61f)||
+                   clearance.reserved(q)||east.covers(q,1.12f)||north.covers(q,1.12f))continue;
+                p=q;
+                placed=true;
+                break;
+            }
+            if(!placed)continue;
+        }
         tree(p,h,rand()<(forest?.41f:.17f),p.len()>163||j>850);
         if(p.len()<490&&j%3==0){select(p,2);bush(*this,p,rand(.84f,1.79f),18);}
     }
