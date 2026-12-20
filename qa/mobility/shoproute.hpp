@@ -2,6 +2,7 @@
 #include "../../src/mobility/mallnorth.hpp"
 #include "../../src/mobility/mallramp.hpp"
 #include "../../src/mobility/northshops.hpp"
+#include "../../src/mobility/west_apron.hpp"
 #include "../../src/mobility/hanbit.hpp"
 #include "../../src/mobility/hanbitlot.hpp"
 #include "../../src/mobility/platinum.hpp"
@@ -101,6 +102,61 @@ inline vector<ShopStop> fireWestRoute(const World& w){
         {887,p(12.8f,36),p(13,47)},
         {888,p(13.1f,42),p(13,26)},
         {889,p(13.4f,47),p(12.8f,31)}
+    };
+}
+inline vector<ShopStop> westApronRoute(const World& w){
+    if(!w.localBuildings)return {};
+    northshops::Lane lane(w);
+    northshops::TaxiRank rank(lane);
+    northshops::WestApron west(rank);
+    auto p=[&](float t,float x){return west.at(t,x);};
+    return {
+        {971,p(-13,1.98f),p(2,2)},
+        {972,p(-4,-3),p(2,4)},
+        {973,p(1,2),p(15,2)},
+        {974,p(5,-4),p(6,18)},
+        {975,p(6,2),p(6,19)},
+        {976,p(13,2),p(-7,2)},
+        {977,p(4,9),p(5,20)},
+        {978,p(7,17),p(6,2)},
+        {979,p(6,20),p(6,10)}
+    };
+}
+inline vector<ShopStop> taxiRankRoute(const World& w){
+    if(!w.localBuildings)return {};
+    northshops::Lane lane(w);
+    northshops::TaxiRank rank(lane);
+    auto p=[&](float t,float d){return rank.at(t,d);};
+    return {
+        {961,p(-5,-4.4f),p(7,-1.5f)},
+        {962,p(0,2.5f),p(18,2.5f)},
+        {963,p(6,-4.5f),p(11,1.5f)},
+        {964,p(11,2.5f),p(9,-1.4f)},
+        {965,p(13,-7.2f),p(22,-2.2f)},
+        {966,p(16,2.5f),p(26,2.5f)},
+        {967,p(22,2.6f),p(16,-1.4f)},
+        {968,p(26,-4.4f),p(13,-2.f)},
+        {969,p(29,2.5f),p(12,2.5f)}
+    };
+}
+inline vector<ShopStop> northReturnRoute(const World& w){
+    if(!w.localBuildings)return {};
+    northshops::Lane lane(w);
+    auto p=[&](float s,float z){return lane.kerb(s,1,z);};
+    auto arc=[&](float degrees){return lane.turn(degrees*rad,2.1f);};
+    auto zebra=lane.base.at(15.65f,0);
+    // From the avenue, turn past the tactile junction and approach
+    // the meter in both directions. Cross from the opposite bank.
+    return {
+        {951,arc(89),arc(33)},
+        {952,arc(64),arc(12)},
+        {953,arc(45),zebra},
+        {954,arc(22),p(20.4f,1.1f)},
+        {955,p(18.7f,2.05f),arc(65)},
+        {956,p(21.4f,2.05f),p(17.3f,.8f)},
+        {957,lane.kerb(15.65f,-1,2.2f),arc(22)},
+        {958,zebra,p(19.16f,.65f)},
+        {959,p(15.65f,1.65f),arc(85)}
     };
 }
 inline vector<ShopStop> bankTurnRoute(const World& w){
