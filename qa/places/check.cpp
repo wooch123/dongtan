@@ -325,7 +325,8 @@ void plazaPairCheck(){
             check(row.id==c.id&&(at(0,c.depth)-centre).len()<.01f&&row.half<c.half,
                   "plaza misses apron");
             int grates=0,returns[2]{};
-            V l=at(-c.half+.25f,2.99f-.119f),r=at(c.half-.25f,2.99f-.119f);
+            float drain=c.id==78?c.depth-.46f:2.99f;
+            V l=at(-c.half+.25f,drain-.119f),r=at(c.half-.25f,drain-.119f);
             // The wall normal is not the driveway direction. Measure
             // both generated jamb returns against the actual drain axis.
             V axis=(centre-at(0,0)).unit();
@@ -343,7 +344,7 @@ void plazaPairCheck(){
                     if(fabsf(dot((y-x).unit(),axis))>.99999f)++returns[side>0];
                 }
             }
-            float drainError=fabsf(dot(axis.left(),at(0,2.99f)-centre));
+            float drainError=fabsf(dot(axis.left(),at(0,drain)-centre));
             std::cout<<c.id<<" returns "<<returns[0]<<"/"<<returns[1]<<" drain error "<<drainError<<'\n';
             check(returns[0]==1&&returns[1]==1&&drainError<.005f,"plaza return skew");
             check(grates==1&&ns::lip(lane,at(0,0))<.01f,"plaza drain or lowered kerb");
@@ -448,6 +449,8 @@ void passageCheck(){
                 if(l.uv.x<=.001f||r.uv.x>=.999f||x+row.centre<0||x+row.centre>d.len())continue;
                 ++leaves;
                 float dist=high?x:-x;
+                float sill=!high&&fabsf(dist-3.814f)<.03f?.171f:.036f;
+                check(fabsf(l.p.y-world.ground(mid)-sill)<.004f,"passage door sill above local grade");
                 if(fabsf(dist-(high?4.354f:3.814f))<.03f&&fabsf(w.len()-1.12f)<.01f)found|=1;
                 if(fabsf(dist-(high?7.687f:6.497f))<.03f&&fabsf(w.len()-(high?2.32f:1.40f))<.01f)found|=2;
                 if(fabsf(dist-(high?14.337f:10.651f))<.03f&&fabsf(w.len()-1.91f)<.01f)found|=4;

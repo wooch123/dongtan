@@ -737,6 +737,12 @@ static void glaze(World& w,const Feature& f){
         const bool prime=south&&label>=0&&!market;
         V v=-u.left();
         float floor=w.ground(q)+.036f;
+        // These six leaves are offset within steeply sloping bays.
+        // Seat the sill at the actual door, including the two shallow
+        // granite steps in front of the timber storefront on 2-gil.
+        if((apron==78||apron==80)&&front.width>0)
+            floor=w.ground(q+u*front.centre+v*places::leafOffset)+
+                  (apron==78&&index==2?.171f:.036f);
         float span=front.right-front.left;
         V centre=q+u*((front.left+front.right)*.5f);
         constexpr uint32_t trims[]={0x60777c,0x765b46,0x555e5f,0x54504b,0x364445};
