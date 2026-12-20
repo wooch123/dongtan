@@ -6,6 +6,9 @@
 namespace village::places::station {
 using mobility::jiseong::Street;
 
+bool hasLanding(const Street& road);
+void cornerDetails(World& w,const Street& road);
+
 // Keep the whole installation on the verge when the junction flare changes.
 // Wall::out points towards the traffic side of the north pavement.
 inline Wall verge(World& w,const Street& road,float s,float back){
