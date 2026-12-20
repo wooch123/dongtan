@@ -7,6 +7,7 @@
 #include "../../src/places/north_pair.hpp"
 #include "../../src/places/hotel_fittings.hpp"
 #include "../../src/places/station.hpp"
+#include "../../src/places/station_street.hpp"
 #include "../../src/places/streetwall.hpp"
 #include "../../src/places/south.hpp"
 #include "../../src/places/trim.hpp"
@@ -1408,6 +1409,49 @@ void northFittingsCheck(){
     std::cout<<"Fittings 85 lobby blocked "<<blocked<<'/'<<samples<<'\n';
     check(!blocked&&samples==540,"Lohas unit and lobby path");
 }
+
+#if __has_include("../../src/mobility/jiseong.hpp")
+void stationFurnitureCheck(){
+    if(!world.localBuildings)return;
+    using namespace places;
+    const station::Street road(world);
+    float margin=100,lane=100;
+    fittingEnvelope("86 verge",4400,[&](World& m){station::fittings(m,road);},[&](P p){
+        float s=road.along(p.flat());
+        V n=road.at(s,1)-road.at(s);
+        float d=dot(n,p.flat()-road.edge(s))/dot(n,n);
+        if(s>=48.9f&&s<=50.4f){
+            lane=min(lane,s-48.53f);
+            return d>4.f&&d<18.6f;
+        }
+        margin=min(margin,1.48f-d-.29f);
+        return s>=21.65f&&s<=27.43f&&d>.035f&&d<1.19f;
+    });
+    int blocked=0,steps=0;
+    auto walk=[&](auto point,int count){
+        V p=point(0);
+        for(int i=1;i<=2*count;++i){
+            V q=point(count-abs(count-i));
+            blocked+=!world.clear(q,.29f)||!world.validSpawn(q)||(world.step(p,q-p)-q).len()>.003f;
+            ++steps;p=q;
+        }
+    };
+    for(int k=0;k<=14;++k)walk([&](int i){return road.edge(20+.05f*i,1.48f+.09f*k);},180);
+    for(float s:{25.1f,26.1f,27.1f})walk([&](int i){return road.edge(s,2.1f+.066f*i);},100);
+    walk([&](int i){return road.edge(51.33f,2.1f+.05f*i);},320);
+    int supports=0;
+    for(V q:{road.edge(23.26f,.72f),road.edge(24.57f,.542f),road.edge(25.54f,.532f),
+             road.edge(26.62f,.62f),road.edge(49.59f,10.f)}){
+        int found=0;
+        for(auto& b:world.barriers)found+=(nearest(q,b.a,b.b)-q).len()<b.r;
+        supports+=found==1;
+    }
+    std::cout<<"Station verge "<<steps<<" blocked "<<blocked<<" supports "<<supports
+             <<" spare "<<margin<<" apron "<<lane<<" curb "<<road.width(23.26f)<<'\n';
+    check(steps==6640&&!blocked&&supports==5&&margin>.04f&&lane>.36f,
+          "fire station verge or east divider clearance");
+}
+#endif
 
 void stationCheck(){
     using namespace places;
@@ -2949,9 +2993,13 @@ void surveyedBuildings(){
         bool stacked=label==places::DreamTitle||label==places::VehicleEntry;
         int crop=(x-cell.x-35)%32;
         int eel=x-cell.x-51;
+        int fromCentre=abs(x-cell.x-112);
         bool validX=stacked?(x>=cell.x+35&&x<=cell.x+189&&(crop==0||crop==26)):
                    label==places::EelTown&&eel>=0&&eel<=122?(eel%32==0||eel%32==26):
-                   label==places::BestParking?(x==cell.x+101||x==cell.x+123):
+                    label==places::Hydrant?fromCentre==36:
+                    label==places::DispatchLimit?fromCentre==17:
+                    label==places::Enforcement?fromCentre==37:
+                    label==places::BestParking?(x==cell.x+101||x==cell.x+123):
                    label==places::GreenBar?(x==cell.x+72||x==cell.x+152):
                    ((label>=places::No14&&label<=places::No20)||(label>=places::CielP&&label<=places::GreenThree))?
                    (x==cell.x+96||x==cell.x+128):
@@ -3093,6 +3141,30 @@ void surveyedBuildings(){
             }
 #endif
             check(p.size()==(installed?4:0),"extra or missing side badge");
+            continue;
+        }
+        if(label>=places::Hydrant&&label<=places::Enforcement){
+#if __has_include("../../src/mobility/jiseong.hpp")
+            check(p.size()==(world.localBuildings?4:0),"station roadside caption count");
+            if(p.size()==4&&world.localBuildings){
+                const places::station::Street road(world);
+                bool water=label==places::Hydrant,limit=label==places::DispatchLimit;
+                float t=water?23.26f:limit?25.54f:26.62f;
+                V foot=road.edge(t,water?.72f:limit?.532f:.62f);
+                V u=(road.edge(t+.1f)-road.edge(t-.1f)).unit();
+                V n=(u*(water?.52f:limit?1.81f:1.78f)-u.left()).unit();
+                V mid=foot+n*(water?.099f:limit?.172f:.273f);
+                if(water)mid=mid+u*.042f-u.left()*.418f;
+                P centre(mid,world.ground(foot)+(water?2.f:limit?3.71f:2.65f));
+                check(((p[2]+p[0])*.5f-centre).len()<.003f&&
+                      dot((p[1]-p[0]).flat().unit(),n.left())>.9999f&&
+                      fabsf((p[1]-p[0]).len()-(water?.282f:limit?.365f:.427f))<.001f&&
+                      fabsf(p[2].y-p[0].y-(water?.094f:limit?.27f:.151f))<.001f,
+                      "station roadside caption placement");
+            }
+#else
+            check(p.empty(),"unexpected caption without Jiseong verge");
+#endif
             continue;
         }
         check(p.size()==(world.localBuildings?4:0),"missing/duplicate lane caption");
@@ -3249,6 +3321,9 @@ int main(int argc,char** argv){
     jiseongCheck();
     jiseongFittingsCheck();
     stationCheck();
+#if __has_include("../../src/mobility/jiseong.hpp")
+    stationFurnitureCheck();
+#endif
     suseongCheck();
     suseongFittingsCheck();
     passageFittingsCheck();

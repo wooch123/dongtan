@@ -1,4 +1,5 @@
 #include "../world.hpp"
+#include "station_street.hpp"
 namespace village {
 namespace {
 constexpr Paint graphite(0x414746,Steel),zinc(0x959b98,Steel);
@@ -127,6 +128,9 @@ void treeBed(World& w,V p){
 }
 
 void World::streetFurniture(){
+#if __has_include("../mobility/jiseong.hpp")
+    places::station::roadside(*this);
+#endif
     bench(*this,{-35,-4.75f},{1,0});
     bench(*this,{-31,20.31f},{-1,0});
     for(auto& f:data)if(f.type=='S')shelter(*this,f.pts[0]);
