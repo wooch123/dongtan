@@ -176,6 +176,79 @@ inline bool inspectPlazaIsland(const World& w,const Lane& lane,const Cut& west){
     return !errors;
 }
 
+inline bool inspectCityApron(const World& w,const Lane& lane,const Cut& c){
+    auto at=[&](float s,float d){return lane.kerb(s,1,d);};
+    const float east=c.s+c.half,first=cityMeter(c);
+    const float frame=c.s+c.basinStart();
+    const float stop=c.depth-.23f;
+    // Sweep the full 4.90 m body only to the lowered arm, leaving
+    // half a metre ahead of the bumper. The existing arm test stays.
+    float room=sweptGap(w,at(c.s,-2.45f),at(c.s,stop-2.95f),lane.base.u.left());
+    int steps=0,errors=0,meters=0,parked=0,slots=0,ties=0,dashes=0;
+    float grade=0,spare=10,dashGap=10,bayGap=10;
+    for(float inset:{1.5f,2.06f,2.58f})for(int sign:{1,-1}){
+        V prev;
+        for(int i=0;i<=500;i++){
+            float t=(sign>0?i:500-i)/500.f;
+            float s=c.s-3+(first+4*bayHalf+1-c.s+3)*t;
+            V p=at(s,inset);
+            if(!w.validSpawn(p)||w.pixel(p).path<128||w.pixel(p).asphalt>127)++errors;
+            if(i){
+                if((w.step(prev,p-prev)-p).len()>.003f)++errors;
+                grade=max(grade,fabsf(w.ground(p)-w.ground(prev))/(p-prev).len());
+                ++steps;
+            }
+            if(sign>0&&i%5==0)for(auto& b:w.barriers)
+                spare=min(spare,(nearest(p,b.a,b.b)-p).len()-b.r-.29f);
+            prev=p;
+        }
+    }
+    for(float s:{first,first+4*bayHalf})if(!w.clear(at(s,.65f),.1f))++meters;
+    std::vector<std::pair<float,float>> guide;
+    for(auto& [key,b]:w.batches){
+        if(b.parked)for(int i=0;i<2;i++)
+            if((b.center-at(first+(1+2*i)*bayHalf,-1.134f)).len()<.5f)parked|=1<<i;
+        if(b.detail!=1||(b.center-at(c.s,0)).len()>67)continue;
+        for(size_t i=0;i+3<b.vert.size();i++){
+            const auto& a=b.vert[i];
+            V p=a.p.flat(),q=b.vert[i+1].p.flat();
+            float s=lane.along(p);
+            if(s<c.s-3||s>cityGuideJoint+.01f)continue;
+            if(a.color==Paint(0x595754,Metal).code()){
+                for(int j=0;j<7;j++){
+                    float x=frame+j*.071f;
+                    if((p-at(x,-.397f)).len()<.003f&&(q-at(x+.037f,-.397f)).len()<.003f)
+                        slots|=1<<j;
+                }
+            }
+            if(a.color==Paint(0x686460,Metal).code()&&fabsf(s-frame+.012f)<.002f&&
+               fabsf(lane.along(q)-frame-.478f)<.002f)++ties;
+            if(a.color==Paint(district::amber,RoadPaint).code()&&a.uv.x==0&&a.uv.z==0&&
+               b.vert[i+1].uv.x>0&&s<first&&(at(s,-.56f)-p).len()<.32f){
+                for(auto v:{p,q,b.vert[i+2].p.flat(),b.vert[i+3].p.flat()}){
+                    float offset=lane.across(at(lane.along(v),0))-lane.across(v);
+                    dashGap=min(dashGap,offset-.452f);
+                    bayGap=min(bayGap,first-.0555f-lane.along(v));
+                }
+                ++dashes;
+            }
+            if((a.color>>24)==Guide&&a.uv.z==b.vert[i+1].uv.z&&a.uv.x<b.vert[i+1].uv.x&&
+               a.uv.z<b.vert[i+3].uv.z&&s>east&&(p-at(s,1.91f)).len()<.003f)
+                guide.emplace_back(s,lane.along(q));
+        }
+    }
+    std::sort(guide.begin(),guide.end());
+    float end=east+plazaLead,gap=0;
+    for(auto [s,t]:guide){gap=max(gap,fabsf(s-end));end=t;}
+    if(end<cityGuideJoint+.49f||gap>.003f||room<.15f||meters!=2||parked!=3||slots!=127||
+       ties!=3||dashes!=3||dashGap<.035f||bayGap<.08f||grade>.055f||spare<.04f)++errors;
+    std::cout<<"City apron steps "<<steps<<" grade "<<grade<<" spare "<<spare<<" sweep "<<room
+             <<" meters "<<meters<<" bay mask "<<parked<<" slots "<<slots<<" ties "<<ties
+             <<" dashes "<<dashes<<" gap "<<dashGap<<" bay gap "<<bayGap<<" guide "<<guide.size()<<" joint "<<gap
+             <<" end "<<end<<" errors "<<errors<<"\n";
+    return !errors;
+}
+
 inline bool inspectLeaders(const World& w,const Lane& lane,const Cut& c){
     auto city=std::find_if(lane.cuts.begin(),lane.cuts.end(),[](const Cut& q){return q.id==103;});
     if(city==lane.cuts.end())return false;
@@ -655,6 +728,7 @@ inline bool inspect(const World& w){
         if(c.id==116&&!inspectPlazaGuide(w,lane,c))++failed;
         if(c.id==116&&!inspectPlazaIsland(w,lane,c))++failed;
         if(c.id==108&&!inspectLeaders(w,lane,c))++failed;
+        if(c.id==103&&!inspectCityApron(w,lane,c))++failed;
         if(c.id==116||c.id==108){
             auto at=[&](float x,float d){return lane.kerb(c.s+x,c.side,d);};
             float inlet=-c.half+(c.id==108?.64f:-.61f);

@@ -69,17 +69,87 @@ struct Apron {
             tile(x-.041f,x+.041f,.16f+(end-.16f)*j/4,.16f+(end-.16f)*(j+1)/4,{0x888580,Granite},.031f);
         }
     }
+    // Pale blocks laid lengthwise into City Plus. Two darker wheel
+    // runs stop at the joint with the small blocks inside the ramp.
+    void cityPaving(float end){
+        float edge=c.half-.082f;
+        int rows=max(1,int(roundf((end-.16f)/.34f)));
+        constexpr int cols=16;
+        for(int j=0;j<rows;j++){
+            float a=.16f+(end-.16f)*j/rows,b=.16f+(end-.16f)*(j+1)/rows;
+            tile(-edge,edge,a,b,{0x767477,Granite},.021f);
+            for(int i=0;i<cols;i++){
+                float l=edge*(2.f*i/cols-1),r=edge*(2.f*(i+1)/cols-1);
+                unsigned k=(i*65267u+j*139057u+103u)*2654435761u;
+                k^=k>>12;
+                float tread=fabsf(fabsf(.5f*(l+r))-.84f);
+                unsigned tone=tread<.21f?0xa19e99u:0xb1adaau;
+                if(k%31==4)tone=0x918e8cu;
+                if(j==0||i==0||i==cols-1)tone-=0x090909u;
+                tile(l+.0035f,r-.0035f,a+.0035f,b-.0035f,{tone+(k%20)*0x010101u,Granite},.029f);
+            }
+            for(float side:{-1.f,1.f}){
+                float x=side*(c.half-.041f);
+                tile(x-.041f,x+.041f,a,b,{0x898b89,Granite},.031f);
+            }
+        }
+        tile(-edge,edge,end-.021f,end+.021f,{0x686765,Granite},.032f);
+        // Broken, narrow scuffs on the two wheel paths, darkest as a
+        // tyre turns in from the street. Leave the joints exposed.
+        for(int i=0;i<9;i++){
+            float d=.16f+(end-.16f)*(1+(i*7)%rows)/rows;
+            float x=(i%2?.84f:-.84f)+.11f*sinf(3.7f*i);
+            float drift=.054f*cosf(1.7f*i);
+            auto point=[&](float a,float z){
+                V p=at(x+a,z);
+                return P{p,w.ground(p)+.032f};
+            };
+            w.select(at(x,d),1);
+            w.quad(point(0,d-.19f),point(.021f,d-.19f),point(drift+.009f,d-.04f),point(drift,d-.04f),
+                   {i%3?0x908d88u:0x807f7du,Granite});
+        }
+    }
+    // The shop-side return and the warning field at the eastern end
+    // of the apron do not extend across the vehicle path.
+    void cityWalk(){
+        float left=c.half,right=lane.along(w.find(103).pts[3])-c.s;
+        if(right-left<1.f)return;
+        int cols=int(roundf((right-left)/.30f));
+        for(int i=0;i<cols;i++){
+            float x=left+(right-left)*i/cols,r=left+(right-left)*(i+1)/cols;
+            for(int j=0;j<18;j++){
+                float z=.19f+j*.3f;
+                unsigned k=(i*71u+j*829u+i*j*17u)*2654435761u;
+                k^=k>>15;
+                unsigned tone=j<3?0x737780u:0x858891u;
+                if(i%5==2&&j%4==2)tone=0xb1aea5u;
+                if(k%17==4)tone=0x686e75u;
+                if(j>12)tone-=0x0f0f0fu;
+                tile(x+.003f,r-.003f,z,z+.294f,{tone+(k%14)*0x010101u,Granite},.024f);
+            }
+        }
+        for(int j=0;j<5;j++)for(int i=0;i<2;i++){
+            float x=left+.27f+i*.3f,z=1.31f+j*.3f;
+            tile(x-.148f,x+.148f,z,z+.296f,{0xc8a95c,Tactile},.036f);
+        }
+        float start=left+plazaLead,stop=cityGuideJoint-c.s;
+        int count=max(1,int(roundf((stop-start)/.6f)));
+        for(int i=0;i<count;i++){
+            float l=start+(stop-start)*i/count,r=start+(stop-start)*(i+1)/count;
+            tile(l+.001f,r-.001f,1.91f,2.21f,{0xc4a362,Guide},.035f);
+        }
+    }
     // June 2026 street views. The three adjacent entrances have
     // different laying patterns even where their kerbs are continuous.
     void approach(){
         const bool park=c.id==94,city=c.id==103;
         const float length=c.depth-.042f;
-        const float seam=min(length,city?3.48f:park?3.18f:2.76f);
+        const float seam=min(length,city?5.38f:park?3.18f:2.76f);
         auto shade=[&](int row,int column){
             unsigned key=(unsigned(row)*139057u+unsigned(column)*65267u)^unsigned(c.id);
             key=(key^(key>>12))*2654435761u;
             unsigned k=key>>24;
-            unsigned tone=city?0xb5b1a7u:0x655f61u;
+            unsigned tone=0x655f61u;
             if(park){
                 bool patch=(column<=4&&row>=17&&row<=21)||(column>=12&&column<=14&&row>=9&&row<=11);
                 if(patch||k<5)tone=k<130?0x9b958bu:0x976f61u;
@@ -88,10 +158,11 @@ struct Apron {
         };
         // A narrow joint exposes the bedding course. Follow the terrain
         // at all corners, including the two rounded curb returns.
-        float step=city?.158f:.112f;
+        float step=.112f;
         int row=0;
         if(c.id==92)weave(seam);
-        for(float a=c.id==92?seam:.16f;a<length-.001f;++row){
+        if(city){cityPaving(seam);cityWalk();}
+        for(float a=c.id==92||city?seam:.16f;a<length-.001f;++row){
             bool street=a<seam;
             float end=street?seam:length;
             float b=a+(street?step:park?.62f:.19f);
@@ -128,12 +199,24 @@ struct Apron {
     void roundReturn(float side,float radius){
         auto pt=[&](int i,float r){
             float theta=(pi*.5f)*i/12;
-            V p=at(side*(c.half+radius-r*sinf(theta)),radius+.17f-r*cosf(theta));
-            return P{p,w.ground(p)+.035f};
+            float x=side*(c.half+radius-r*sinf(theta)),d=radius+.17f-r*cosf(theta);
+            V p=at(x,d);
+            return P{p,w.ground(p)+(c.id==103?islandHeight(x,d)+.009f:.035f)};
         };
         for(int i=0;i<12;++i){
             w.select(pt(i,radius).flat(),1);
             w.quad(pt(i,radius-.06f),pt(i+1,radius-.06f),pt(i+1,radius+.07f),pt(i,radius+.07f),{0x928e85,Granite});
+            if(c.id==103){
+                auto fill=[&](int j,bool arc){
+                    float theta=(pi*.5f)*j/12;
+                    float x=side*(c.half+(arc?radius-radius*sinf(theta):0.f));
+                    float d=radius+.17f-radius*cosf(theta);
+                    V p=at(x,d);
+                    return P{p,w.ground(p)+islandHeight(x,d)+.004f};
+                };
+                w.quad(fill(i,side<0),fill(i,side>0),fill(i+1,side>0),fill(i+1,side<0),
+                       {0xaca8a4,Granite});
+            }
         }
     }
     void cover(float x,float d,float radius){
@@ -701,6 +784,38 @@ struct Apron {
         }
         tile(from,to,1.91f,2.21f,{0xc6a255,Guide},.038f);
     }
+    void cityGutter(){
+        float inlet=c.basinStart();
+        // The concrete channel stops against the two sides of the
+        // cast frame. Leave a dark gap around the removable iron grid.
+        auto bed=[&](float a,float b){
+            int n=max(1,int(roundf((b-a)/.86f)));
+            for(int i=0;i<n;i++){
+                float l=a+(b-a)*i/n,r=a+(b-a)*(i+1)/n;
+                tile(l,r,-.452f,-.099f,{0x706e6d,Granite},.016f);
+                tile(l+.004f,r-.004f,-.432f,-.116f,{i%3?0xaaa9a7u:0xb5b4afu,Granite},.019f);
+                tile(l,r,-.166f,-.139f,{0x868482,Granite},.022f);
+            }
+        };
+        bed(-c.half-.99f,inlet-.047f);
+        bed(inlet+.512f,c.half+.90f);
+        tile(inlet-.047f,inlet+.512f,-.452f,-.067f,{0x514e4c,Metal},.034f);
+        tile(inlet-.008f,inlet+.47f,-.398f,-.108f,{0x27292a,Metal},.036f);
+        for(int i=0;i<7;i++)
+            tile(inlet+i*.071f,inlet+i*.071f+.037f,-.397f,-.081f,{0x595754,Metal},.039f);
+        for(float z:{-.356f,-.248f,-.14f})
+            tile(inlet-.012f,inlet+.478f,z,z+.015f,{0x686460,Metal},.042f);
+        for(float x:{inlet-.025f,inlet+.491f})for(float z:{-.408f,-.106f}){
+            V p=at(x,z);
+            float y=w.ground(p);
+            w.select(p,1);
+            w.pole({p,y+.033f},{p,y+.04f},.012f,{0x958575,Steel},6);
+        }
+        for(float x:{-2.29f,-.45f,2.05f}){
+            float end=min(x+.79f,cityMeter(c)-c.s-.155f);
+            w.marking(at(x,-.565f),at(end,-.565f),.112f,district::amber);
+        }
+    }
     void gutter(){
         // Split the water grate at the white centre channel in front
         // of Suseong. Keep the gap between its entrance and the ramp.
@@ -762,6 +877,7 @@ struct Apron {
             float drain=c.id==103?c.depth-1.29f:c.id==78?c.depth-.46f:min(c.depth-.75f,2.99f);
             grate(-c.half+.25f,c.half-.25f,drain);
             if(c.id==103){
+                cityGutter();
                 // The arm is well behind the shop line. The mirror
                 // sits on the west reveal, facing the one-way lane.
                 float d=c.depth-.23f;
@@ -786,7 +902,7 @@ struct Apron {
             }
         }
         // Rainwater catch basins at the edge of the travel lane.
-        if(c.id==116||c.id==78||c.id==108||c.id==103){
+        if(c.id==116||c.id==78||c.id==108){
             float d=c.basinStart();
             bool frame=c.id==108||c.id==116;
             if(frame){

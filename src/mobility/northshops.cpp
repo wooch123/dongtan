@@ -401,6 +401,8 @@ void paint(World& w){
     if(!w.localBuildings)return;
     Lane lane(w);
     float towerStart=0,towerEnd=0;
+    const Cut* city=nullptr;
+    for(auto& c:lane.cuts)if(c.id==103)city=&c;
     for(auto& c:lane.cuts)if(c.id==93){
         towerStart=lane.along(w.find(93).pts[1]);
         towerEnd=c.s-towerApron;
@@ -436,8 +438,8 @@ void paint(World& w){
             bool drive=std::any_of(lane.cuts.begin(),lane.cuts.end(),[&](const Cut& c){
                 return c.contains(s+.25f,side,.44f);
             });
-            if(!drive&&s>70&&s<114&&fabsf(s-crossings[1].station)>.25f)
-                strip(1.91f,2.21f,{0xe5b13c,Guide},.023f);
+            if(!drive&&s>=cityGuideJoint&&s<114&&fabsf(s-crossings[1].station)>.25f)
+                strip(1.91f,2.21f,{0xe5b13c,Guide},side>0&&s<86?.035f:.023f);
             bool opening=false;
             for(auto c:crossings)if(fabsf(s+.25f-c.station)<c.half+.57f)opening=true;
             if(!opening&&s>17&&s<151&&!(side>0&&s<19.5f)){
@@ -453,6 +455,9 @@ void paint(World& w){
                     continue;
                 }
                 if(side>0&&s+.5f>leadersBay-bayHalf-.06f&&s<leadersBay+bayHalf+.06f)continue;
+                // The City apron owns the dashed line up to its first
+                // metered bay. Keep yellow off the gutter and parking paint.
+                if(side>0&&city&&s+.5f>city->s-city->half-1.f&&s<cityMeter(*city)+4*bayHalf+.07f)continue;
                 bool breaks=drive||(side>0?(s>43&&s<64)||(s>117&&s<131):s>107&&s<140);
                 if(!breaks||int(s*2)%4<2)
                     w.marking(lane.kerb(s,side,-.31f),lane.kerb(s+.5f,side,-.31f),.111f,district::amber);
@@ -468,7 +473,8 @@ void paint(World& w){
         jiseong::BankTurn{rear,lane}.paint(w);
         for(auto& c:lane.cuts)if(c.id==93)TowerWalk(w,lane,c).paint(w);
     }
-    for(float s:{19.16f,25.67f,31.87f,72.825f,85.245f,107.45f,140.62f})meter(w,lane,s,1);
+    for(float s:{19.16f,25.67f,31.87f,107.45f,140.62f})meter(w,lane,s,1);
+    if(city)for(float s:{cityMeter(*city),cityMeter(*city)+4*bayHalf})meter(w,lane,s,1);
     for(float s:{26.335f,38.755f,71.425f,83.845f,106.715f,142.825f})meter(w,lane,s,-1);
     leadersParking(w,lane);
     for(float s:{40.f,110.f}){
@@ -487,11 +493,11 @@ void bays(World& w){
     if(!w.localBuildings)return;
     Lane lane(w);
     auto drives=frontage::locate(w);
-    auto group=[&](float side,float start,int count,int seed){
+    auto group=[&](float side,float start,int count,int seed,bool cityPair=false){
         bool join=false;
         for(int i=0;i<count;i++){
             int n=i+seed;
-            float s=start+i*6.21f;
+            float s=start+i*2*bayHalf;
             V p=lane.kerb(s,side,-1.134f);
             V u=(lane.kerb(s+2.9f,side)-lane.kerb(s-2.9f,side)).unit();
             bool free=w.clear(p,1.24f);
@@ -509,9 +515,10 @@ void bays(World& w){
             for(int j=0;j<4;j++)w.marking(lane.kerb(a+j*1.5525f,side,-2.08f),
                 lane.kerb(a+(j+1)*1.5525f,side,-2.08f),.116f,district::ivory);
             join=true;
-            if(n%6==4)continue;
+            if(!cityPair&&n%6==4)continue;
             constexpr int types[]={3,1,0,5,0,4,1,2,3,0,4,1,5};
-            int model=types[n%std::size(types)];
+            // Baked dark finish nearest the ramp, then a white SUV.
+            int model=cityPair?(i?5:4):types[n%std::size(types)];
             auto car=cars[model];
             V at=p+u*(.063f*((n*5)%7-3));
             w.vehicle(at,u,model,car.length,car.width,car.height,n%4?0xffffff:0x54606f);
@@ -520,7 +527,7 @@ void bays(World& w){
     group(1,22.56f,2,1);
     group(-1,23.23f,3,5);
     group(1,leadersBay,1,3);
-    group(1,69.72f,3,9);
+    for(auto& c:lane.cuts)if(c.id==103)group(1,cityMeter(c)+bayHalf,2,9,true);
     group(-1,68.32f,3,14);
     group(1,104.35f,2,18);
     group(-1,103.61f,1,20);
