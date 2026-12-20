@@ -181,6 +181,29 @@ inline vector<ShopStop> towerWalkRoute(const World& w){
     }
     return {};
 }
+inline vector<ShopStop> plazaGuideRoute(const World& w){
+    if(!w.localBuildings)return {};
+    northshops::Lane lane(w);
+    for(auto& cut:lane.cuts)if(cut.id==116){
+        float s=northshops::plazaJoin(cut);
+        auto g=[&](float a){return lane.kerb(s+a,1,northshops::plazaInset);};
+        auto p=[&](float a,float d){return lane.kerb(s+a,1,d);};
+        // Approach the joint from both ends, look along the sill,
+        // turn past the meter and stop before the driveway.
+        return {
+            {1001,g(-8),g(5)},
+            {1002,g(-6),p(-1,5)},
+            {1003,p(-4,2.74f),g(6)},
+            {1004,g(-1.5f),g(6)},
+            {1005,g(0),g(-7)},
+            {1006,g(2),p(0,4.87f)},
+            {1007,p(4,2.72f),g(-5)},
+            {1008,g(5),p(7,1)},
+            {1009,g(7),g(-4)}
+        };
+    }
+    return {};
+}
 inline vector<ShopStop> northReturnRoute(const World& w){
     if(!w.localBuildings)return {};
     northshops::Lane lane(w);
