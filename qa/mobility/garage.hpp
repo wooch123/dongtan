@@ -82,7 +82,7 @@ inline int garageTrial(World& w,int hz,int seconds){
     Phase last[Garage::capacity]{};
     V before[Garage::capacity]{};
     int arrivals=0,backs=0,quotes=0,stops=0;
-    int active=0,moving=0,overlap=0,entries=0,exits=0,reverse=0,stays=0;
+    int active=0,moving=0,overlap=0,allMoving=0,entries=0,exits=0,reverse=0,stays=0;
     float road=999,parallel=999,wall=999,h=0,step=0;
     int price=0,lastQuote=0,ticks=0;
     w.lastTime=-1;
@@ -160,7 +160,9 @@ inline int garageTrial(World& w,int hz,int seconds){
         }
         expect(g.bookings-g.visit==reserved&&g.issued-g.visit==tickets&&g.settled-g.visit==paid,"slot accounting");
         active=max(active,num); moving=max(moving,rolling);
+        // A car may wait within a phase. Count actual motion separately.
         overlap+=enter&&depart&&backing;
+        allMoving+=rolling==Garage::capacity;
         entries=max(entries,enter);exits=max(exits,depart);
         reverse=max(reverse,backing);stays=max(stays,park);
     }
@@ -174,7 +176,8 @@ inline int garageTrial(World& w,int hz,int seconds){
              <<" traffic holds "<<stops<<" gap "<<road<<" m, headroom "<<wall<<" m, tyre "<<h*1000
              <<" mm, peak "<<step<<" m/s, errors "<<errors<<"\n"
              <<"Parallel active/moving "<<active<<"/"<<moving<<" in/reverse/stay/out "<<entries<<"/"<<reverse
-             <<"/"<<stays<<"/"<<exits<<" simultaneous "<<float(overlap)/hz<<" s, minimum "<<parallel<<" m\n";
+             <<"/"<<stays<<"/"<<exits<<" phase overlap "<<float(overlap)/hz
+             <<" s, all moving (>0.05 m/s) "<<float(allMoving)/hz<<" s, minimum "<<parallel<<" m\n";
     int yields=0;
     // Hold the first car on each leg and require that same booking to
     // finish. Other drivers may overtake at the stalls and pay first.
