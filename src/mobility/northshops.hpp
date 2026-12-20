@@ -13,6 +13,12 @@ struct Cut {
     bool contains(float x,float sign,float margin=0)const{
         return sign==side&&fabsf(x-s)<half+margin;
     }
+    // First open slot of the roadside inlet, relative to the drive axis.
+    float basinStart()const{
+        if(id==108)return -half+.64f;
+        if(id==103)return half-.40f;
+        return -half-.61f;
+    }
 };
 struct Lane {
     district::Axis base;
