@@ -17,6 +17,7 @@
 #include "station.hpp"
 #include "tower_edge.hpp"
 #include "tower_north.hpp"
+#include "plaza_corner.hpp"
 #include "trim.hpp"
 #include "places.hpp"
 #include "../buildings.hpp"
@@ -764,6 +765,24 @@ static void glaze(World& w,const Feature& f){
             interiors[(variant^(variant>>5))%std::size(interiors)];
         unsigned params=room|(min(255u,unsigned(span*16))<<8)|((variant%255u)<<16);
         w.select(q);
+        if(!lobby&&label<0&&places::iplaza::matches(w,f)){
+            const bool west=count==4&&index==3&&dot(u,(f.pts[2]-f.pts[1]).unit())>.999f;
+            const bool corner=count==1&&dot(u,(f.pts[3]-f.pts[2]).unit())>.999f;
+            if(west||corner||(apron==116&&!index)){
+                const places::services::Wall wall{w,q,u,floor};
+                places::storefront(w,front,q,u,floor,-1,(params&~255u)|(west?1u:3u),
+                                   0x674339,false,0,false,false);
+                if(corner){
+                    places::iplaza::cornerShop(wall,bay);
+                    places::iplaza::rackBlock(wall);
+                }else if(west){
+                    places::iplaza::snackDisplay(wall);
+                    w.block(wall.at(-1.59f,.49f),wall.at(-.42f,.49f),.286f);
+                }else places::iplaza::southPane(wall,bay);
+                places::iplaza::bankBand(wall,bay,corner?places::IpBank:-1);
+                return;
+            }
+        }
         if(!lobby&&label<0&&places::tower::tower93(w,f)){
             if(count==2&&!index&&v.x<-.89f){
                 places::storefront(w,front,q,u,floor,-1,(params&~255u)|1u,0x73584d,false,0,false,false);

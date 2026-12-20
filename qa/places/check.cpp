@@ -10,6 +10,7 @@
 #include "../../src/places/station_street.hpp"
 #include "../../src/places/tower_edge.hpp"
 #include "../../src/places/tower_north.hpp"
+#include "../../src/places/plaza_corner.hpp"
 #if __has_include("../../src/mobility/station_drive.hpp")
 #include "../../src/mobility/station_drive.hpp"
 #endif
@@ -1576,6 +1577,93 @@ void stationCornerCheck(){
     check(leaf&&post&&ends&&spare>.48f&&steps==7164&&!blocked,"station corner walk or pads");
 }
 #endif
+
+void plazaRackCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    const auto& f=world.find(116);
+    check(iplaza::matches(world,f),"I Plaza link");
+    if(!iplaza::matches(world,f))return;
+    int walk=0,leaves=0,blocked=0,marks=0,errors=0,tris=0;
+    float spare=100,arc=100;
+    auto step=[&](V& p,V q){
+        blocked+=!world.clear(q,.29f)||!world.validSpawn(q)||(world.step(p,q-p)-q).len()>.003f;
+        p=q;++walk;
+    };
+    for(int i:{1,2}){
+        V d=f.pts[i+1]-f.pts[i],u=d.unit(),v=-u.left(),mid=f.pts[i]+d*(i==2?.5f:.875f);
+        float bay=d.len()/(i==2?1:4);
+        auto door=layout(bay,-1,false,i==2?0:1);
+        for(auto& [key,b]:world.batches){
+            if((b.center-mid).len()>80)continue;
+            for(auto& t:b.vert){
+                V p=t.p.flat()-mid;
+                if(t.color>>24!=Shop||fabsf(dot(p,v)-leafOffset)>.002f||fabsf(dot(p,u))>bay*.5f)continue;
+                ++leaves;
+                if(fabsf(fabsf(dot(p,u)-door.centre)-.955f)>.002f)++errors;
+            }
+        }
+        for(int j=-3;j<=3;++j){
+            V p=mid+u*(door.centre+j*.175f)+v*.56f;
+            for(int k=1;k<=110;++k)
+                step(p,mid+u*(door.centre+j*.175f)+v*(.56f+.037f*(55-abs(k-55))));
+        }
+        auto g=std::make_unique<World>();
+        g->terrain=world.terrain;
+        const services::Wall s{*g,mid,u,world.ground(mid)+.036f};
+        if(i==2){
+            iplaza::cornerShop(s,bay);
+            for(float x:iplaza::rackX)
+                check(!world.clear(s.at(x,.559f),.04f),"missing clothes rail contact");
+        }else{
+            iplaza::snackDisplay(s);
+            check(!world.clear(s.at(-1.f,.49f),.04f),"missing timber rail contact");
+        }
+        iplaza::bankBand(s,bay,i==2?IpBank:-1);
+        for(auto& [key,b]:g->batches){
+            auto it=world.batches.find(key);
+            if(it==world.batches.end()){++errors;continue;}
+            tris+=int(b.idx.size()/3);
+            int k=0;
+            for(auto& t:b.vert){
+                V p=t.p.flat();
+                float x=dot(p-mid,u);
+                if(t.p.y-world.ground(p)<2.26f)
+                    spare=min(spare,max(door.jamb(-1)-x,x-door.jamb(1)));
+                if(!(fabsf(t.n.len()-1)<.002f))++errors;
+                if(k++%41==0){
+                    auto& actual=it->second.vert;
+                    if(!std::any_of(actual.begin(),actual.end(),[&](const Vertex& a){
+                        return a.color==t.color&&(a.p-t.p).len()<.002f;
+                    }))++errors;
+                    ++marks;
+                }
+            }
+        }
+    }
+    check(walk==1540&&leaves==8&&!blocked&&spare>.053f,"I Plaza doors or garments");
+#if __has_include("../../src/mobility/northshops.hpp")
+    auto checkCurve=[&](const auto& lane){
+        if constexpr(requires{lane.turn(0.f,0.f);}){
+            for(float h:{1.63f,2.1f,2.54f}){
+                V p=lane.turn(0,h);
+                for(int i=1;i<=480;++i){
+                    V q=lane.turn((240-abs(i-240))*(pi/480),h);
+                    step(p,q);
+                    for(auto& b:world.barriers)
+                        if(b.r==.278f||b.r==.286f)
+                            arc=min(arc,(nearest(q,b.a,b.b)-q).len()-b.r-.29f);
+                }
+            }
+            check(walk==2980&&arc>.15f&&arc<10&&!blocked,"I Plaza round walk");
+        }
+    };
+    checkCurve(mobility::northshops::Lane(world));
+#endif
+    std::cout<<"Plaza rack leaves "<<leaves<<" steps "<<walk<<" blocked "<<blocked<<" margin "<<spare
+             <<" turn "<<arc<<" triangles "<<tris<<" markers "<<marks<<" errors "<<errors<<'\n';
+    check(!errors&&marks>40&&tris<2300,"I Plaza display geometry");
+}
 
 void towerNorthCheck(){
     using namespace places;
@@ -3568,6 +3656,18 @@ void surveyedBuildings(){
         check(p.size()==(world.localBuildings?4:0),"missing/duplicate lane caption");
         if(p.size()!=4)continue;
         V v=-(p[1]-p[0]).flat().unit().left();
+        if(label>=places::IpClothing&&label<=places::IpBank){
+            const auto& f=world.find(116);
+            bool bank=label==places::IpBank,snack=label==places::IpSnack;
+            int k=snack?1:2;
+            V d=f.pts[k+1]-f.pts[k],u=d.unit(),mid=f.pts[k]+d*(snack?.875f:.5f);
+            V rel=(p[1].flat()+p[0].flat())*.5f-mid;
+            check(dot(v,-u.left())>.999f&&fabsf(dot(rel,u)-(snack?.246f:0.f))<.003f&&
+                  fabsf(dot(rel,v)-(snack?.331f:bank?.332f:.354f))<.003f&&
+                  fabsf(p[0].y-world.ground(mid)-.036f-(snack?3.457f:bank?7.29f:3.637f))<.003f,
+                  "I Plaza caption floor or wall");
+            continue;
+        }
         if(label==places::TowerPink||label==places::TowerPhone){
             const auto& f=world.find(93);
             V d=f.pts[1]-f.pts[0],u=d.unit();
@@ -3754,6 +3854,7 @@ int main(int argc,char** argv){
     towerBankCheck();
     towerRiceCheck();
     towerNorthCheck();
+    plazaRackCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
     stationFurnitureCheck();
     stationCornerCheck();

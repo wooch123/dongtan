@@ -114,6 +114,10 @@ void Canvas::signs(){
             rect(x+7,y+2,210,26,0xf8efe4);
             text(L"대구",x+85,y+1,22,0x2d2429,true,900);
             text(L"막창",x+138,y+1,22,0xb23525,true,900);
+        }else if(i==places::IpClothing||i==places::IpBank||i==places::IpSnack){
+            bool snack=i==places::IpSnack;
+            rect(x+7,y+2,210,26,snack?0x3e2c27:i==places::IpBank?0x1e4595:0x517bb1);
+            text(title,x+112,y,22,snack?0xf2c26b:0xf3f3f5,true,850);
         }else if(i==places::TowerPink){
             rect(x+7,y+2,210,26,0xcfafa5);
             text(L"baskin",x+58,y+1,19,0x3c3137,true,800);
