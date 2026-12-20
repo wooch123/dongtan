@@ -1,6 +1,7 @@
 #pragma once
 #include "../../src/mobility/jiseong.hpp"
 #include "../../src/mobility/station_drive.hpp"
+#include "../../src/mobility/station_corner.hpp"
 #include <iostream>
 
 namespace village::mobility::jiseong {
@@ -108,6 +109,49 @@ inline bool inspect(const World& w){
              <<" round "<<bankLids<<" grille "<<hatches<<"\n";
     if(bankSteps!=2058||bankRise>.09f||tilt>.026f||free<.35f||bankLids!=2||hatches!=32)
         fail("bank walk detail",rear.bank(8,1.374f));
+    // Approach the branch from both directions, turn into the zebra
+    // and test the two outside tracks as well as the guide itself.
+    northshops::Lane shopsLane(w);
+    BankTurn corner{rear,shopsLane};
+    int turnSteps=0,posts=0,rings=0,warning=0;
+    float turnGrade=0,turnGap=99;
+    auto sweep=[&](V start,V end,float spread,bool landing){
+        int n=int(ceilf((end-start).len()/.05f));
+        for(float side:{-spread,0.f,spread})for(int dir:{-1,1}){
+            V a=start+(end-start).unit().left()*side,b=a+end-start;
+            if(dir<0)std::swap(a,b);
+            V prev=a;
+            for(int j=1;j<=n;++j){
+                V p=a+(b-a)*(float(j)/n);
+                if(!w.validSpawn(p)||(w.step(prev,p-prev)-p).len()>.003f||
+                   w.pixel(p).asphalt>127||w.pixel(p).path<128)fail("bank turn",p);
+                float grade=fabsf(w.ground(prev)-w.ground(p))/(prev-p).len();
+                turnGrade=max(turnGrade,grade);
+                if(landing&&j%2==0)for(const auto& block:w.barriers)
+                    turnGap=min(turnGap,(nearest(p,block.a,block.b)-p).len()-block.r-.29f);
+                prev=p;
+                ++turnSteps;
+            }
+        }
+    };
+    for(int i=0;i<5;++i)sweep(corner.walk(i),corner.walk(i+1),.46f,false);
+    sweep(corner.walk(3),shopsLane.kerb(BankTurn::mid,-1,.43f),.74f,true);
+    for(auto& block:w.barriers){
+        if((block.a-block.b).len()>.01f||fabsf(block.r-.08f)>.002f)continue;
+        float s=shopsLane.along(block.a);
+        if(fabsf(s-BankTurn::mid)<3&&(block.a-shopsLane.kerb(s,-1,1)).len()<.17f)++posts;
+    }
+    for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-corner.walk(3)).len()<66)
+        for(auto& v:b.vert){
+            V p=v.p.flat();
+            if((p-corner.walk(3)).len()>7)continue;
+            if(v.color==Paint(0x584d49,Cover).code()&&v.uv.x==-1&&v.uv.z==-1)++rings;
+            if(v.color==Paint(0xdfad3c,Tactile).code())++warning;
+        }
+    std::cout<<"Bank turn "<<turnSteps<<" grade "<<turnGrade<<" free "<<turnGap
+             <<" posts "<<posts<<" covers "<<rings<<" warning "<<warning<<"\n";
+    if(turnSteps<2100||turnGrade>.09f||turnGap<.12f||posts!=4||rings!=4||warning!=4)
+        fail("bank turn detail",corner.walk(3));
     // Check actual clearances against the map centreline rather than
     // reconstructing the mitres used to paint the two unequal sides.
     int through=0,divider=0,lids=0,limits[2]={},oldLines=0,shoes=0;

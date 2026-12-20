@@ -1,0 +1,282 @@
+#pragma once
+#include "taxi_rank.hpp"
+#include "mallramp.hpp"
+
+namespace village::mobility::northshops {
+// Across Banseok-ro from the rank. t follows the kerb north, x points
+// inland. The two forecourts share a crossing but not a driveway.
+struct WestApron {
+    district::Axis edge;
+    static constexpr float south=3.f,north=9.93f,split=5.36f,guide=1.98f;
+    explicit WestApron(const TaxiRank& rank):edge{rank.at(0,-19.4f),rank.line.u}{}
+    V at(float t,float x)const{return edge.at(t,x);}
+    float along(V p)const{return dot(p-edge.p,edge.u);}
+    float depth(V p)const{return dot(p-edge.p,edge.u.left());}
+    V corner(float angle,float inset)const{
+        float r=4-inset;
+        return at(-1+r*sinf(angle),4-r*cosf(angle));
+    }
+    float lip(V p)const{
+        float t=along(p),x=depth(p);
+        if(t< -1||t>3.16f||x<-.12f||x>6.3f)return .122f;
+        float a=atan2f(t+1,4-x);
+        return .009f+.113f*clamp(max((.69f-a)/.46f,(x-5.05f)/1.15f),0.f,1.f);
+    }
+    void fit(World& w,vector<V>& curb)const{
+        auto first=std::find_if(curb.begin(),curb.end(),[&](V p){return (p-at(3.29f,.10f)).len()<.16f;});
+        auto last=std::find_if(first,curb.end(),[&](V p){return (p-at(17.80f,6.75f)).len()<.16f;});
+        if(first==curb.end()||last==curb.end()||last-first!=16)return;
+        vector<V> points;
+        for(int i=0;i<=16;++i)points.push_back(corner(i*pi/32,0));
+        for(V v:{V{south,22.82f},V{3.18f,23.49f},V{3.65f,23.97f},V{4.33f,24.16f},
+                 V{8.6f,24.16f},V{9.28f,23.97f},V{9.75f,23.49f},V{north,22.82f},
+                 V{north,6.52f},V{10.09f,5.94f},V{10.51f,5.52f},V{11.09f,split},
+                 V{16.52f,split},V{17.15f,5.53f},V{17.62f,6.02f}})points.push_back(at(v.x,v.z));
+        auto pos=curb.erase(first,last);
+        curb.insert(pos,points.begin(),points.end());
+
+        // Drain the shared crossing toward the street. Behind it, keep
+        // a shallow landing instead of climbing the hill at the map edge.
+        float base=w.ground(at(5,0));
+        auto ease=[](float a){a=clamp(a,0.f,1.f);return a*a*(3-2*a);};
+        gradeLand(w,at(4,13),57,[&](V p,float& h){
+            float t=along(p),x=depth(p);
+            float blend=ease((t+35)/17)*ease((45-t)/21)*ease((x+8)/7)*ease((49-x)/24);
+            if(blend<=0)return;
+            float rise=.017f*max(0.f,t-6)+.004f*max(0.f,2-t);
+            float target=base+rise+.014f*fabsf(x)-.025f*max(0.f,x-7.1f);
+            h+=blend*(target-h);
+        });
+
+        // Keep the walk mask continuous past the corner and open the
+        // second mouth all the way to the shrub bed. Keep the side road
+        // and the end of the lot beyond the building unchanged.
+        constexpr float scale=maskN/1280.f;
+        V mid=at(1,12);
+        int cx=int((mid.x+640)*scale),cz=int((mid.z+640)*scale),n=int(32*scale);
+        if(cx<n||cz<n||cx+n>=maskN||cz+n>=maskN)return;
+        for(int j=cz-n;j<=cz+n;++j)for(int i=cx-n;i<=cx+n;++i){
+            V p{(i+.5f)/scale-640,(j+.5f)/scale-640};
+            float t=along(p),x=depth(p);
+            if(t< -22.9f||t>22.28f||x<-.38f||x>25)continue;
+            if((t< -1.1f&&x>8.7f)||(t>16.52f&&x>split)||(t>14.34f&&x>7.34f))continue;
+            float bend=t<=-1?-x:x>=4?t-south:hypotf(t+1,x-4)-4;
+            float dist=min(bend,min(24.16f-x,max(split-x,north-t)));
+            if(x>22.82f)dist=min(dist,1.34f-hypotf(max(0.f,max(4.34f-t,t-8.59f)),x-22.82f));
+            if(x<6.52f&&t>north&&t<11.09f)
+                dist=hypotf(t-11.09f,x-6.52f)-1.16f;
+            auto& m=w.mask[j*maskN+i];
+            m.asphalt=uint8_t(255*clamp(.5f+scale*dist,0.f,1.f));
+            bool bed=t>north&&x>split;
+            m.path=!bed&&(dist<.18f||(t>=south&&t<4.64f&&x>split))?255:0;
+        }
+    }
+    // The street view shows the covered mouth only. Stop at the back
+    // of the short visible recess, close to the playable map limit.
+    // Line up the reveal with the end of the shop wall. A half-metre
+    // recess here wedged walkers between the two rounded colliders.
+    static constexpr float front=18.77f,back=24.04f,headroom=2.62f;
+    void portal(World& w)const{
+        V u=edge.u;
+        float floor=w.ground(at(6.46f,front));
+        float soffit=floor+headroom;
+        auto slab=[&](float a,float b,float x,float z,float h,float top,Paint paint){
+            w.box(at((a+b)*.5f,(x+z)*.5f),u,b-a,z-x,floor+h,top-h,paint);
+        };
+        w.select(at(6,front));
+        Paint concrete{0xbdb1a2,Granite},inside{0x484546,Granite},iron{0x434544,Steel};
+        slab(-.21f,14.63f,front,back,headroom,4.68f,concrete);
+        slab(-.21f,14.63f,front-.12f,back,4.68f,4.83f,{0x847e76,Stone});
+        slab(-.21f,south,front,back,-.36f,headroom,inside);
+        slab(north,14.63f,front,back,-.36f,headroom,inside);
+        slab(south,north,back,back+.28f,-.36f,headroom,{0x1b1d20,Granite});
+        w.solid(at((south-.21f)*.5f,(front+back)*.5f),u,south+.21f,back-front);
+        w.solid(at((north+14.63f)*.5f,(front+back)*.5f),u,14.63f-north,back-front);
+        w.block(at(south,back+.14f),at(north,back+.14f),.14f);
+        w.select(at(6,front),1);
+        // Mortar joints, stained base and reinforced lower corners.
+        for(float side:{-1.f,1.f}){
+            float a=side<0?-.21f:north,b=side<0?south:14.63f;
+            slab(a,b,front-.047f,front,-.12f,headroom,concrete);
+            slab(a,b,front-.063f,front-.047f,-.12f,.23f,{0x766f67,Granite});
+            float t=side<0?south-.057f:north+.057f;
+            slab(t-.071f,t+.071f,front-.077f,front+.065f,.02f,1.12f,iron);
+            for(int i=0;i<4;++i){
+                float y=.16f+i*.26f;
+                slab(t-.073f,t+.073f,front-.081f,front+.067f,y,y+.111f,{0xe1ac38,Metal});
+            }
+            for(int i=0;i<3;++i){
+                float x=front+.56f+i*1.48f;
+                slab(t-.091f,t+.091f,x,x+.132f,-.06f,headroom,iron);
+            }
+        }
+        for(int i=0;i<12;++i){
+            float t=.18f+i*1.23f;
+            bool pillar=t<south||t>north;
+            slab(t,t+.016f,front-(pillar?.053f:.007f),front,pillar?.22f:headroom,4.68f,
+                 {0x877e73,Granite});
+        }
+        for(int k=0;k<6;++k){
+            float y=.76f+.71f*k;
+            if(y>headroom)slab(-.21f,14.63f,front-.01f,front,y,y+.016f,{0x8d857b,Granite});
+            else for(float a:{-.21f,north})
+                slab(a,a<0?south:14.63f,front-.056f,front,y,y+.016f,{0x8d857b,Granite});
+        }
+        slab(3.83f,9.1f,front-.195f,front,2.68f,3.42f,{0x4d5050,Metal});
+        slab(3.83f,9.1f,front-.212f,front,2.66f,2.70f,{0x919390,Steel});
+        mallramp::lettering(w,at(6.465f,front-.244f),u,soffit+.69f,.49f,L"PARKING",{0xf5f5e9,Plain});
+        V marker=at(2.62f,5.84f);
+        float y=w.ground(marker);
+        w.select(marker,1);
+        w.block(marker,marker,.117f);
+        w.box(marker,u,.16f,.154f,y-.02f,1.91f,{0x373430,Steel});
+        w.box(marker,u,.21f,.201f,y-.02f,.119f,{0x837a70,Granite});
+        int row=0;
+        for(wchar_t c:std::wstring_view(L"PARKING")){
+            mallramp::lettering(w,marker-u.left()*.091f,u,y+1.85f-.19f*row,
+                                .133f,std::wstring_view(&c,1),{0xe4dfd1,Plain});
+            ++row;
+        }
+        // Black and yellow clearance strip. The height on the banner
+        // across the island is not the posted clearance of this opening.
+        slab(3.51f,9.42f,front+.31f,front+.46f,2.37f,2.51f,iron);
+        for(int i=0;i<11;++i){
+            float t=3.55f+i*.537f;
+            slab(t,t+.262f,front+.3f,front+.47f,2.368f,2.512f,{0xd9ac3e,Metal});
+        }
+        for(float t:{3.65f,9.26f})
+            w.pole({at(t,front+.39f),floor+2.5f},{at(t,front+.39f),soffit},.016f,iron);
+        slab(3.02f,9.91f,front,back,2.599f,headroom,{0x2d2f32,Granite});
+        for(float t:{4.43f,8.12f})
+            slab(t,t+.79f,front+1.35f,front+1.49f,2.565f,2.60f,{0xe6e4c8,Bulb});
+        // Recessed floor follows the exact surface that the player walks.
+        for(int j=0;j<12;++j){
+            float x=front-.32f+j*.47f;
+            auto pt=[&](float t,float d){V p=at(t,d);return P{p,w.ground(p)+.037f};};
+            unsigned tone=unsigned(max(32,112-j*11))*0x010101;
+            w.quad(pt(south,x),pt(south,x+.47f),pt(north,x+.47f),pt(north,x),
+                   {tone,Granite},.47f,north-south,x,0);
+        }
+    }
+    void paint(World& w)const{
+        portal(w);
+        auto vertex=[&](V p,float h){return P{p,w.ground(p)+h};};
+        auto rect=[&](float a,float b,float x,float y,float h,Paint color){
+            w.select(at(a,x),1);
+            w.quad(vertex(at(a,x),h),vertex(at(a,y),h),vertex(at(b,y),h),vertex(at(b,x),h),
+                   color,y-x,b-a,x,a);
+        };
+        // Granite edging and two courses of tactile warning studs run
+        // around the dropped corner, not across the red cycle lane.
+        for(int i=0;i<24;++i){
+            float a=pi*i/48,b=pi*(i+1)/48;
+            w.select(corner(a,.6f),1);
+            for(int k=0;k<3;++k){
+                if(i<7&&k)continue;
+                float x=k?.23f+.3f*(k-1):.1f,y=k?x+.3f:.23f;
+                float h=k?.034f:.014f;
+                w.quad(vertex(corner(a,x),h),vertex(corner(a,y),h),
+                       vertex(corner(b,y),h),vertex(corner(b,x),h),
+                       k?Paint{0xe2b446,Tactile}:Paint{0xa99f90,Granite},
+                       y-x,(4-x)*(b-a),0,(4-x)*a);
+            }
+        }
+        for(int j=0;j<83;++j){
+            float t=-21.9f+j*.3f,end=t+.3f;
+            auto stop=[&](float x){
+                if(x>=4)return south-.1f;
+                return -1+sqrtf(max(0.f,3.90f*3.90f-(4-x)*(4-x)));
+            };
+            auto course=[&](float x,float y,float h,Paint color){
+                float a=min(end,stop(x)),b=min(end,stop(y));
+                if(a<=t)return;
+                w.select(at(t,x),1);
+                w.quad(vertex(at(t,x),h),vertex(at(t,y),h),vertex(at(b,y),h),
+                       vertex(at(a,x),h),color,y-x,.30f,x,t);
+            };
+            for(int k=0;k<10;++k){
+                float x=.12f+k*.30f;
+                unsigned rgb=(j+3*k)%13==2?0xb5afa2u:(j+k*5)%11==1?0xd0c4b3u:0xc2b8a9u;
+                course(x,x+.30f,.016f,{rgb,BrickGrey});
+            }
+            course(3.12f,3.30f,.018f,{0x918e86,Granite});
+            course(3.30f,5.04f,.017f,{j%11?0xac544cu:0xb36257u,Granite});
+            course(5.04f,5.18f,.018f,{0xa59881,Granite});
+            if(t<1.48f)course(guide-.15f,guide+.15f,.033f,{0xe4b23c,Guide});
+        }
+        // Faded white bicycle stencil on the red strip by the tree bed.
+        V bike=at(-3.85f,4.15f);
+        auto stroke=[&](V a,V b){
+            V z=(b-a).unit().left()*.023f;
+            w.quad(vertex(a+z,.034f),vertex(b+z,.034f),vertex(b-z,.034f),vertex(a-z,.034f),
+                   {0xe5d4c3,RoadPaint});
+        };
+        w.select(bike,1);
+        for(float sign:{-1.f,1.f}){
+            V wheel=bike+edge.u.left()*(.365f*sign)-edge.u*.165f;
+            for(int k=0;k<16;++k)
+                stroke(wheel+dir(k*pi/8)*.23f,wheel+dir((k+1)*pi/8)*.23f);
+        }
+        auto icon=[&](float x,float y){return bike+edge.u.left()*x+edge.u*y;};
+        V rear=icon(-.365f,-.165f),pedal=icon(0,-.165f),seat=icon(-.14f,.188f),fork=icon(.268f,.188f);
+        stroke(rear,pedal);stroke(pedal,seat);stroke(seat,rear);stroke(fork,seat);stroke(fork,pedal);
+        stroke(icon(.365f,-.165f),icon(.23f,.33f));stroke(icon(.23f,.33f),icon(.35f,.33f));
+        stroke(icon(-.22f,.202f),icon(-.07f,.202f));
+        // Slight changes in block colour and the transverse drain distinguish
+        // the garage apron from the asphalt in front of the two mouths.
+        for(int i=0;i<31;++i){
+            float x=5.46f+i*.55f;
+            for(int k=0;k<12;++k){
+                float t=3.12f+k*.556f;
+                unsigned tone=(i+3*k)%7==1?0xc4b39bu:(i*5+k)%9<2?0xa68571u:0xb79a82u;
+                rect(t,t+.556f,x,x+.55f,.014f,{tone,BrickGrey});
+            }
+        }
+        for(int j=0;j<17;++j){
+            float x=5.65f+j*.8f;
+            rect(3.27f,4.57f,x,x+.37f,.033f,{j%6?district::ivory:0xd5cfbeu,RoadPaint});
+        }
+        for(int j=0;j<23;++j){
+            float t=2.45f+j*.828f;
+            // Keep the gaps visible on the worn approach to the cover.
+            for(int i=0;i<5;++i){
+                float x=.56f+.638f*i;
+                unsigned rgb=(j+3*i)%11?0xeee9dbu:0xd9d4c5u;
+                rect(t,t+.39f,x,x+.638f,.022f,{rgb,RoadPaint});
+            }
+        }
+        V lid=at(7.64f,3.12f);
+        w.select(lid,1);
+        for(int k=0;k<2;++k){
+            V u=edge.u*(k?.274f:.307f),v=u.left();
+            float h=k?.032f:.029f;
+            w.quad(vertex(lid-u-v,h),vertex(lid-u+v,h),vertex(lid+u+v,h),vertex(lid+u-v,h),
+                   {k?0x66564au:0x3c3935u,Cover},2,2,-1,-1);
+        }
+        for(int j=0;j<8;++j){
+            float t=3.12f+j*.837f;
+            rect(t,t+.824f,5.21f,5.43f,.019f,{0x494843,Steel});
+            for(int i=0;i<12;++i){
+                float a=t+.024f+i*.067f;
+                rect(a,a+.027f,5.224f,5.415f,.023f,{0x77736a,Steel});
+            }
+        }
+        auto post=[&](float t,float x,bool flex){
+            V p=at(t,x);
+            float y=w.ground(p);
+            w.select(p,1);
+            w.pole({p,y},{p,y+.055f},flex?.139f:.088f,{0x464240,Steel},10);
+            w.pole({p,y+.054f},{p,y+.794f},.066f,{flex?0xd45629u:0x343333u,Steel},10);
+            for(float h:{.55f,.674f})
+                w.pole({p,y+h},{p,y+h+.047f},.068f,{flex?0xdbdad1u:0xe5b242u,Metal},10);
+            w.block(p,p,flex?.111f:.083f);
+        };
+        post(-4.18f,.76f,false);
+        post(-2.28f,.74f,false);
+        post(-.39f,.78f,false);
+        post(.83f,1.20f,false);
+        post(1.47f,3.03f,false);
+        for(float t:{11.07f,12.82f,14.57f,16.32f})post(t,4.48f,true);
+    }
+};
+}

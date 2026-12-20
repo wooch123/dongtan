@@ -55,7 +55,7 @@ void plate(World& w,V p,V front,float y,unsigned id,bool commercial){
     ink(.009f,0,.015f,.008f);
 }
 
-void trim(World& w,V p,V u,int model,float length,float y,unsigned id){
+void trim(World& w,V p,V u,int model,float length,float y,unsigned id,bool commercial){
     V v=u.left();
     if(model<6){
         // Bumpers in the normalized bodies are asymmetric about the pivot.
@@ -63,8 +63,8 @@ void trim(World& w,V p,V u,int model,float length,float y,unsigned id){
         constexpr float tail[]={2.342f,2.344f,2.328f,2.341f,2.33f,2.35f};
         constexpr float high[]={.474f,.473f,.555f,.439f,.456f,.545f};
         constexpr float low[]={.531f,.479f,.513f,.486f,.555f,.534f};
-        plate(w,p+u*(nose[model]*length/4.69f),u,y+high[model],id);
-        plate(w,p-u*(tail[model]*length/4.69f),-u,y+low[model],id);
+        plate(w,p+u*(nose[model]*length/4.69f),u,y+high[model],id,commercial);
+        plate(w,p-u*(tail[model]*length/4.69f),-u,y+low[model],id,commercial);
         return;
     }
     if(model==6){

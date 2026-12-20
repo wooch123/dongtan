@@ -5,6 +5,8 @@
 #include "northshops.hpp"
 #include "street_grade.hpp"
 #include "parking_meter.hpp"
+#include "station_corner.hpp"
+#include "west_apron.hpp"
 
 namespace village::mobility::northshops {
 namespace {
@@ -79,7 +81,18 @@ void fit(World& w){
             if(min(lane.along(p),lane.along(q))>start||max(lane.along(p),lane.along(q))<end||
                fabsf(lane.across(p)-side*3.3f)>.35f||fabsf(lane.across(q)-side*3.3f)>.35f)continue;
             vector<V> pts;
-            for(auto k:shape)pts.push_back(lane.kerb(k.s,side));
+            if(side>0){
+                // Replace the small polygonal corner before inserting
+                // the fitted straight. Keep the northbound tangent.
+                if(lane.along(p)>lane.along(q))break;
+                auto prev=i;
+                while(prev>0&&lane.across(f.pts[prev-1])<3.30f+Lane::radiusWest&&
+                      lane.along(f.pts[prev-1])>9.f)--prev;
+                f.pts.erase(f.pts.begin()+prev,f.pts.begin()+i);
+                i=prev;
+                for(int j=24;j>0;--j)pts.push_back(lane.turn(j*1.57079633f/24));
+            }
+            for(auto k:shape)if(side<0||k.s>=Lane::tangent)pts.push_back(lane.kerb(k.s,side));
             if(lane.along(p)>lane.along(q))std::reverse(pts.begin(),pts.end());
             f.pts.insert(f.pts.begin()+i,pts.begin(),pts.end());
             break;
@@ -90,23 +103,27 @@ void fit(World& w){
     constexpr float scale=maskN/1280.f;
     auto px=[](float v){return clamp(int((v+640)*(maskN/1280.f)),0,maskN-1);};
     V a=lane.base.at(start),b=lane.base.at(end);
-    for(int j=px(b.z-8);j<=px(a.z+8);j++)for(int i=px(a.x-8);i<=px(b.x+8);i++){
+    for(int j=px(b.z-8);j<=px(a.z+17);j++)for(int i=px(a.x-8);i<=px(b.x+8);i++){
         V p={(i+.5f)/scale-640,(j+.5f)/scale-640};
         float s=lane.along(p);
-        if(s<start-.65f||s>end+1.91f)continue;
+        float z=lane.across(p)-3.30f;
+        bool bend=s>=Lane::tangent-Lane::radiusWest-.3f&&s<Lane::tangent&&z>-.4f&&z<Lane::radiusWest;
+        if(!bend&&(s<start-.65f||s>end+1.91f))continue;
         auto k=lane.section(s);
         float distance=k.half-fabsf(lane.across(p)-k.centre);
+        if(bend)distance=(p-lane.turn(0,Lane::radiusWest)).len()-Lane::radiusWest;
         if(distance< -3.95f)continue;
         auto& mask=w.mask[j*maskN+i];
         mask.asphalt=uint8_t(255*clamp(.5f+scale*distance,0.f,1.f));
         if(distance<.3f)mask.path=255;
+        else if(bend)mask.path=0;
     }
 }
 float lip(const Lane& lane,V p){
     float s=lane.along(p);
     auto k=lane.section(s);
-    if(fabsf(fabsf(lane.across(p)-k.centre)-k.half)>.48f)return .122f;
     float side=lane.across(p)>k.centre?1.f:-1.f;
+    if((p-lane.kerb(s,side)).len()>.48f)return .122f;
     // The two tapers overlap on the narrow island at Parkview. Taking
     // the first match produced a step where that taper ran out.
     float h=.122f;
@@ -175,6 +192,94 @@ void plaza(World& w,const Lane& lane){
         }
     }
 }
+// The fan of paving on the north side stops at the chamfer of the
+// clothing shop. Follow the actual wall instead of filling the block.
+void northLanding(World& w,const Lane& lane){
+    const auto& wall=w.find(116).pts;
+    if(wall.size()<5)return;
+    auto point=[&](V p,float h){return P{p,w.ground(p)+h};};
+    constexpr int sectors=48;
+    constexpr float angle=1.57079633f/sectors;
+    float limit[sectors+1];
+    for(int i=0;i<=sectors;++i){
+        V a=lane.turn(i*angle),u=lane.turn(i*angle,1)-a;
+        float end=6;
+        for(size_t j=1;j<wall.size();++j){
+            V v=wall[j]-wall[j-1],p=wall[j-1]-a;
+            float den=cross(u,v);
+            if(fabsf(den)<.0001f)continue;
+            float t=cross(p,v)/den,f=cross(p,u)/den;
+            if(t>0&&f>=0&&f<=1)end=min(end,t+.025f);
+        }
+        limit[i]=end;
+    }
+    for(int i=0;i<sectors;++i){
+        w.select(lane.turn(i*angle),1);
+        auto strip=[&](float in,float out,float h,Paint mat){
+            auto p=[&](int j,float x){return point(lane.turn(j*angle,x),h);};
+            if(in>=max(limit[i],limit[i+1]))return;
+            float a=min(limit[i],in),b=min(limit[i+1],in);
+            float c=min(limit[i+1],out),d=min(limit[i],out);
+            if(a==d)w.tri(p(i,a),p(i+1,b),p(i+1,c),mat);
+            else if(b==c)w.tri(p(i,a),p(i+1,b),p(i,d),mat);
+            else w.quad(p(i,a),p(i+1,b),p(i+1,c),p(i,d),mat,.28f,out-in,.28f*i,in);
+        };
+        strip(-.41f,-.098f,.011f,{i%7?0xa29f98u:0x93928au,Granite});
+        strip(.10f,.245f,.015f,{0x8d918f,Granite});
+        // Stay well off the white bars and end the double yellow
+        // before the lowered part of the crossing.
+        if(i<2||(i>=23&&i<39))strip(-.56f,-.435f,.023f,{district::amber,RoadPaint});
+        if(i>=23&&i<39)strip(-.75f,-.666f,.023f,{i%6?0xc39737u:0xb19755u,RoadPaint});
+        for(int j=0;j<20;++j){
+            int k=(i+4*j)%12;
+            unsigned color=k==2?0xe3e0d6u:k==8?0x828183u:
+                           (5*i+3*j)%11==2?0xaba7a7u:0xbcb8b5u;
+            strip(.245f+j*.30f,.245f+(j+1)*.30f,.015f,{color,BrickGrey});
+        }
+    }
+    // Continue along the avenue and connect to the wide warning
+    // pad, leaving room on the shop side for the outdoor display.
+    auto tile=[&](V a,V b,float width,float h,Paint mat){
+        V v=(b-a).unit().left()*(width*.5f);
+        float length=(b-a).len();
+        int n=int(ceilf(length/.30f));
+        for(int j=0;j<n;++j){
+            V p=a+(b-a)*(float(j)/n),q=a+(b-a)*(float(j+1)/n);
+            w.select(p,1);
+            w.quad(point(p-v,h),point(q-v,h),point(q+v,h),point(p+v,h),
+                   mat,length/n,width,length*j/n,0);
+        }
+    };
+    TaxiRank rank(lane);
+    rank.walk(w,lane);
+    WestApron(rank).paint(w);
+    V p[]={lane.base.at(12,11.8f),lane.base.at(12,10.10f),
+           lane.kerb(crossings[0].station,1,2.83f),lane.kerb(16.72f,1,2.35f),
+           lane.kerb(18,1,2.35f),lane.kerb(25.66f,1,2.35f)};
+    for(int j=1;j<6;++j)tile(p[j-1],p[j],.30f,.033f,{0xe4b43c,Guide});
+    for(int j:{1,2,3}){
+        V d=lane.base.u*.30f;
+        tile(p[j]-d,p[j]+d,.60f,.038f,{0xdeb348,Tactile});
+    }
+    // The small iron cover lies between the warning row and the
+    // eastern post. There is a second, smaller plug in the gutter.
+    auto lid=[&](float s,float offset,float r){
+        V a=lane.kerb(s,1,offset);
+        w.select(a,1);
+        auto disc=[&](float size,float h,unsigned rgb){
+            V u=lane.base.u*size,v=u.left();
+            w.quad(point(a-u-v,h),point(a+u-v,h),point(a+u+v,h),
+                   point(a-u+v,h),{rgb,Cover},2,2,-1,-1);
+        };
+        disc(r,.024f,0x454341);
+        disc(r-.018f,.027f,0x655249);
+    };
+    lid(16.46f,1.32f,.252f);
+    lid(16.68f,-.251f,.113f);
+    // A short bar follows the flare at the north end of the zebra.
+    w.marking(lane.base.at(13.73f,3.48f),lane.base.at(15.44f,3.48f),.314f,district::ivory);
+    w.marking(lane.kerb(18,1,-.49f),lane.kerb(19.455f,1,-.31f),.12f,district::amber);
+}
 // Warning pads sit on the footway, beyond the bevel of the lowered kerb.
 void crosswalk(World& w,const Lane& lane,Crossing c){
     float mid=c.station;
@@ -202,19 +307,42 @@ void crosswalk(World& w,const Lane& lane,Crossing c){
             w.select(lane.kerb(mid+s,side),1);
             w.quad(point(-.5f,-.5f),point(.5f,-.5f),point(.5f,.5f),point(-.5f,.5f),mat,length,width);
         };
-        int count=plaza?10:6;
+        bool north=side>0&&mid==crossings[0].station;
+        // Half-size panels follow the curved curb and put a joint
+        // on the centreline where the directional strip meets them.
+        int count=plaza?10:north?18:6;
+        float step=north?.30f:.60f;
         for(int i=0;i<count;i++)
-            tile((i+.5f-count*.5f)*.60f,.73f,.60f,.60f,{0xe8b33b,Tactile});
+            tile((i+.5f-count*.5f)*step,.73f,step,.60f,{0xe8b33b,Tactile});
         int rows=plaza?15:3;
         for(int i=0;i<rows;i++)tile(0,1.33f+i*.60f,.30f,.60f,{0xe3ae35,Guide});
-        for(float sign:{-1.f,1.f}){
-            V v=lane.kerb(mid+sign*(c.half+.19f),side,.82f);
-            if(!w.clear(v,.42f))continue;
+        auto bollard=[&](float s,float inset){
+            V v=lane.kerb(mid+s,side,inset);
+            if(!w.clear(v,.42f))return;
             float h=w.ground(v);
             w.select(v,1);
-            w.pole({v,h},{v,h+.78f},.079f,{0x25282b,Steel},9);
-            for(float y:{.53f,.66f})w.pole({v,h+y},{v,h+y+.038f},.081f,{0xe1aa33,Metal},9);
+            if(north){
+                // Narrow stems on inset feet, with the reflector
+                // facing traffic on the outside of the bend.
+                V normal=(lane.kerb(mid+s,side)-lane.turn(0,Lane::radiusWest)).unit();
+                w.pole({v,h},{v,h+.044f},.08f,{0x484641,Steel},10);
+                w.pole({v,h+.044f},{v,h+.78f},.052f,{0x292a2b,Steel},10);
+                w.pole({v,h+.759f},{v,h+.786f},.055f,{0x434345,Steel},10);
+                w.box(v+normal*.052f,normal.left(),.029f,.007f,h+.54f,.119f,{0xe7b24c,Metal});
+            }else{
+                w.pole({v,h},{v,h+.78f},.079f,{0x25282b,Steel},9);
+                for(float y:{.53f,.66f})w.pole({v,h+y},{v,h+y+.038f},.081f,{0xe1aa33,Metal},9);
+            }
             w.block(v,v,.08f);
+        };
+        for(float sign:{-1.f,1.f}){
+            if(north){
+                bollard(sign*1.31f,1.05f);
+                bollard(sign*2.8f,.87f);
+            }else if(side<0&&mid==crossings[0].station&&jiseong::RearDrive::available(w)){
+                bollard(sign*1.28f,1.07f);
+                bollard(sign*2.76f,.86f);
+            }else bollard(sign*(c.half+.19f),.82f);
         }
     }
 }
@@ -224,6 +352,7 @@ void paint(World& w){
     Lane lane(w);
     for(float side:{-1.f,1.f}){
         for(float s=13;s<156;s+=.5f){
+            if(side>0&&s<Lane::tangent)continue;
             auto strip=[&](float left,float right,Paint mat,float h){
                 auto vertex=[&](float x,float inset){
                     V p=lane.kerb(x,side,inset);
@@ -249,7 +378,7 @@ void paint(World& w){
                 strip(1.91f,2.21f,{0xe5b13c,Guide},.023f);
             bool opening=false;
             for(auto c:crossings)if(fabsf(s+.25f-c.station)<c.half+.57f)opening=true;
-            if(!opening&&s>17&&s<151){
+            if(!opening&&s>17&&s<151&&!(side>0&&s<19.5f)){
                 // The two inlets fall in the gaps of the same dashed
                 // yellow line. Do not run a dash under either frame.
                 if(side>0&&s>=32&&s<50){
@@ -264,9 +393,14 @@ void paint(World& w){
         }
     }
     plaza(w,lane);
+    northLanding(w,lane);
     thresholds(w,lane);
     for(auto c:crossings)crosswalk(w,lane,c);
-    for(float s:{25.67f,31.87f,72.825f,85.245f,107.45f,140.62f})meter(w,lane,s,1);
+    if(jiseong::RearDrive::available(w)){
+        jiseong::RearDrive rear(w);
+        jiseong::BankTurn{rear,lane}.paint(w);
+    }
+    for(float s:{19.16f,25.67f,31.87f,72.825f,85.245f,107.45f,140.62f})meter(w,lane,s,1);
     for(float s:{26.335f,38.755f,71.425f,83.845f,106.715f,142.825f})meter(w,lane,s,-1);
     for(float s:{40.f,110.f}){
         auto r=lane.frame(s);
@@ -322,5 +456,6 @@ void bays(World& w){
     group(-1,103.61f,1,20);
     group(1,137.51f,2,23);
     group(-1,139.72f,1,25);
+    TaxiRank(lane).queue(w);
 }
 }

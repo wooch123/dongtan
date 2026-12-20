@@ -1,6 +1,8 @@
 #include "district.hpp"
 #include "streets.hpp"
 #include "frontage.hpp"
+#include "station_drive.hpp"
+#include "taxi_rank.hpp"
 
 namespace village::mobility::district {
 // Break the paving at terrain grid intervals, including curved cycle tracks.
@@ -178,19 +180,29 @@ void banseok(World& w,const vector<frontage::Drive>& sites){
         for(float z=30.72f;z<gate;z+=6.46f)stroke(z,min(z+2.94f,gate),d,.135f,ivory);
     }
     for(float z=14.87f;z<gate;z+=6.46f)stroke(z,min(z+2.94f,gate),5.67f,.135f,ivory);
-    // The next block has a parked row on the east side. Ease back into
-    // its existing centreline without putting a dashed lane on the gate.
+    // The parked row on the east side starts beyond the mouth of
+    // Jungsimsangga 2-gil. Leave both the zebra and the turn unpainted.
+    float parking=4.1f;
+    bool bank=jiseong::RearDrive::available(w);
+    if(bank){
+        jiseong::RearDrive rear(w);
+        V origin=c.at(0,-9.32f);
+        parking=(41.3f-rear.offset(origin))/dot(c.u,rear.axis.u.left());
+        frontage::edgeLine(w,sites,at(gate+4.1f,9.32f),rear.bank(21.36f,-.47f),.12f,amber);
+    }
     for(float s:{-1.f,1.f}){
         w.marking(at(gate,median+s*.37f),at(gate+15,s*.125f),.125f,amber);
         w.marking(at(gate+15,s*.125f),pts[3]-c.u.left()*(s*.125f),.125f,amber);
-        float start=s>0?4.1f:0;
+        float start=s>0?parking:0;
+        if(start>=(pts[3]-pts[2]).len())continue;
         frontage::edgeLine(w,sites,at(gate+start,s*9.32f),pts[3]-c.u.left()*(s*9.32f),.12f,amber);
     }
     for(auto [x,y]:{std::pair{-5.66f,-6.28f},std::pair{-2.14f,-3.18f},std::pair{5.67f,3.18f}}){
         w.marking(at(gate,x),at(gate+15,y),.135f,ivory,6.3f);
         w.marking(at(gate+15,y),pts[3]-c.u.left()*y,.135f,ivory,6.3f);
     }
-    w.marking(at(gate+4.1f,7.42f),pts[3]-c.u.left()*6.28f,.135f,ivory);
+    if(parking<(pts[3]-pts[2]).len())
+        w.marking(at(gate+parking,bank?6.28f:7.42f),pts[3]-c.u.left()*6.28f,.135f,ivory);
     for(float x:{3.9f,7.42f})fifty(w,{at(23.49f,x),b.u});
     arrow(w,at(41.8f,7.42f),b.u,1,true,.98f);
     arrow(w,at(20.5f,-.38f),-b.u,-1,false,.94f);
@@ -243,8 +255,49 @@ void banseok(World& w,const vector<frontage::Drive>& sites){
         prev=p;
     }
 }
+// On this side of the junction the curb lane becomes a taxi queue.
+// Continue two lanes along the full row, across the short map links.
+void rankApproach(World& w){
+    northshops::Lane lane(w);
+    northshops::TaxiRank rank(lane);
+    auto at=[&](float t,float d){return rank.at(t,d);};
+    constexpr float first=-10.91f,last=36.7f;
+    for(float d:{-6.f,-2.99f})
+        w.marking(at(first,d),at(last,d),.119f,ivory,5.45f);
+    for(float t:{-6.4f,14.63f})for(float d:{-7.53f,-4.45f})
+        diamond(w,{at(t,d),rank.line.u});
+    // The low double rail has yellow inset strips on the traffic side.
+    Paint black{0x34383a,Steel},amberBand{0xe4ac39,CarPaint};
+    constexpr float center=-9.69f;
+    surface(w,at(first,center),at(last,center),.72f,0x615e4b,.015f);
+    for(float side:{-1.f,1.f})
+        surface(w,at(first,center+.35f*side),at(last,center+.35f*side),.13f,0xa09b8e,.024f);
+    for(float side:{-1.f,1.f})
+        w.marking(at(first,center+.52f*side),at(last,center+.52f*side),.116f,amber);
+    V previous{};
+    for(int i=0;i<=20;++i){
+        float t=first+i*((last-first)/20);
+        V p=at(t,center);
+        float y=w.ground(p);
+        w.select(p,1);
+        w.pole({p,y},{p,y+.83f},.057f,black,8);
+        for(float h:{.22f,.65f,.812f})
+            w.pole({p,y+h},{p,y+h+.042f},.059f,amberBand,8);
+        if(i){
+            float low=w.ground(previous);
+            for(float h:{.21f,.61f}){
+                w.pole({previous,low+h},{p,y+h},.033f,black,6);
+                V d=-rank.line.u.left()*.031f;
+                w.pole({previous+d,low+h},{p+d,y+h},.012f,amberBand,5);
+            }
+            w.block(previous,p,.069f);
+        }
+        previous=p;
+    }
+}
 void stripeRoad(World& w,int id,bool divided,const vector<frontage::Drive>& sites){
     if(id==1418&&w.localBuildings){banseok(w,sites);return;}
+    if(id==1408&&w.localBuildings)rankApproach(w);
     auto& feature=w.find(id);
     auto& path=feature.pts;
     for(size_t j=1;j<path.size();++j){
@@ -265,6 +318,20 @@ void stripeRoad(World& w,int id,bool divided,const vector<frontage::Drive>& site
             if(id==1124&&j==1)a=a+u*22.76f;
         }
         laneRuns(a,b,w.localBuildings,[&](V p,V q){
+            if(w.localBuildings&&(id==1408||(id==1407&&j==1))){
+                // Paint the opposite carriageway only. The outbound
+                // markings and central barrier use the common tangent.
+                V v=u.left();
+                for(float d:{3.18f,6.28f})w.marking(p+v*d,q+v*d,.135f,ivory,6.3f);
+                // The west kerb is set back across both entrances.
+                // Resume the yellow edge after the far return on C1533.
+                if(id==1407){
+                    float gap=22.7f-dot(p-path.front(),u);
+                    if(gap<(q-p).len())frontage::edgeLine(w,sites,p+u*max(0.f,gap)+v*9.32f,
+                                                         q+v*9.32f,.12f,amber);
+                }
+                return;
+            }
             for(float s:{-1.f,1.f}){
                 V v=u.left()*s;
                 w.marking(p+v*.125f,q+v*.125f,.127f,amber);
