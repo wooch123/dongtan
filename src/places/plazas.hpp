@@ -100,6 +100,10 @@ inline void plazaReveal(World& w,ApronRow row,V a,V u,float span,float bottom,fl
         for(int i=1;i<5;i++)
             w.face(band+v*.013f+u*((hi-lo)*(.2f*i-.5f)),u,.011f,head,cap-head,{0x999191,Plain});
         northLintel(w,p,u,y,head,row.id==93,row.half);
+        if(row.id==85){
+            lohasReturn(w,a+u*span,u);
+            lohasPlant(w,a+u*row.edge(2,span),u);
+        }
     }
     else{
         plazaDirectory(w,p,u,head,rose);

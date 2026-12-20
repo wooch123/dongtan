@@ -4,6 +4,7 @@
 #include "../../src/places/suseong.hpp"
 #include "../../src/places/passages.hpp"
 #include "../../src/places/plaza_fittings.hpp"
+#include "../../src/places/north_pair.hpp"
 #include "../../src/places/streetwall.hpp"
 #include "../../src/places/south.hpp"
 #include "../../src/places/trim.hpp"
@@ -1330,6 +1331,80 @@ void fittingEnvelope(const char* name,int limit,Build build,Accept accept){
     std::cout<<"Fittings "<<name<<" markers "<<markers<<" triangles "<<triangles<<" errors "<<errors<<'\n';
     check(!errors&&markers>=2&&triangles>0&&triangles<=limit&&mesh->barriers.empty()&&mesh->lights.empty(),
           "invalid or missing fittings in street mesh");
+}
+
+void northFittingsCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    int samples=0,blocked=0;
+    for(int id:{85,93}){
+        const auto& f=world.find(id);
+        V a=f.pts[0],edge=f.pts[1]-a,u=edge.unit(),v=-u.left();
+        float span=edge.len();
+        const auto row=apronRow(world,f,u,span);
+        check(row.id==id,"north fittings frontage");
+        if(id==93){
+            float start=row.edge(1,span),bay=row.edge(2,span)-start;
+            V origin=a+u*start;
+            auto leaf=EinsteinGlass::layout(bay);
+            V sill=origin+u*(bay*.5f+leaf.centre)+v*(EinsteinGlass::offset+leafOffset);
+            float y=world.ground(sill)+.045f;
+            fittingEnvelope("93 frame",360,[&](World& m){
+                towerFittings(m,origin,u,y);
+            },[&](P pt){
+                V d=pt.flat()-origin;
+                float x=dot(d,u),z=dot(d,v),h=pt.y-y;
+                // Protect the full clear part of the folded door and
+                // separate the cabinet below the blue address tablet.
+                return x>.52f&&x<4.4f&&z<.82f&&
+                    (h>2.45f||fabsf(x-2.64f)>.534f)&&
+                    (x<3.65f||h<1.35f);
+            });
+            continue;
+        }
+        V end=a+u*row.edge(2,span),west=a+edge;
+        fittingEnvelope("85 return",350,[&](World& m){
+            lohasReturn(m,west,u);
+        },[&](P pt){
+            V d=pt.flat()-west;
+            return dot(d,u)>-.75f&&dot(d,u)<-.12f&&dot(d,v)<.51f;
+        });
+        fittingEnvelope("85 unit",308,[&](World& m){
+            lohasPlant(m,end,u);
+        },[&](P pt){
+            V d=pt.flat()-end;
+            float x=dot(d,u),z=dot(d,v);
+            return x<-.21f&&x> -3.33f&&z<(x< -1.44f?.26f:.512f);
+        });
+
+        float l=row.edge(3,span),r=row.edge(4,span);
+        V q=a+u*((l+r)*.5f),mid=q+u*.08f;
+        float y=world.ground(q)+.036f;
+        fittingEnvelope("85 shade",710,[&](World& m){
+            lohasTrim(m,mid,u,y,(r-l)*.5f-.19f);
+        },[&](P pt){
+            V d=pt.flat()-mid;
+            float x=dot(d,u),z=dot(d,v),h=pt.y-y;
+            if(fabsf(x)>3.09f||z>1.32f)return false;
+            if(h>2.52f)return h<3.23f||h>4.278f||fabsf(x)>2.35f;
+            float fromGarage=dot(pt.flat()-a,u)-row.centre;
+            return z<.33f&&(fromGarage< -5.68f||fromGarage> -3.42f);
+        });
+
+        // Three parallel traces in front of the right-hand window of
+        // the timber shop and across the entrance beside it.
+        for(float offset:{.92f,1.27f,1.62f}){
+            V p=end+v*offset-u*1.82f,prev=p;
+            for(int i=1;i<=180;++i){
+                V next=p+u*((90-abs(90-i))*.08f);
+                ++samples;
+                if(!world.validSpawn(next)||(world.step(prev,next-prev)-next).len()>.003f)++blocked;
+                prev=next;
+            }
+        }
+    }
+    std::cout<<"Fittings 85 lobby blocked "<<blocked<<'/'<<samples<<'\n';
+    check(!blocked&&samples==540,"Lohas unit and lobby path");
 }
 
 void suseongFittingsCheck(){
@@ -2982,6 +3057,7 @@ int main(int argc,char** argv){
     plazaHardwareCheck();
     plazaPairCheck();
     northPairCheck();
+    northFittingsCheck();
     passageCheck();
     rampCheck();
     equipmentCheck();
