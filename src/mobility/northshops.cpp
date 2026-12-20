@@ -198,16 +198,39 @@ void leadersParking(World& w,const Lane& lane){
     for(float s:{50.04f,51.26f,59.55f,60.81f,62.04f}){
         bool bent=s==51.26f;
         V p=lane.kerb(s,1,-1.45f);
-        V tip=p+lane.frame(s).u*(bent?.58f:s>61?.081f:-.024f);
+        V u=lane.frame(s).u;
+        V tip=p+u*(bent?.58f:s>61?.081f:-.024f);
         float h=w.ground(p),top=w.ground(tip)+(bent?.054f:.756f);
         w.select(p,1);
         Paint orange{bent?0xb74b35u:0xdb4a26u,Metal};
-        w.pole({p,h+.014f},{p,h+.053f},.13f,orange,10);
-        auto point=[&](float t){return P{p+(tip-p)*t,h+.061f+(top-h-.061f)*t};};
+        // Close the moulded rubber foot and tie it into the stem.
+        w.pole({p,h+.002f},{p,h+.027f},.13f,orange,10);
+        w.pole({p,h+.027f},{p,h+.063f},.13f,orange,10,.35f);
+        for(int i=0;i<3;i++){
+            V q=p+dir(i*2*pi/3)*.102f;
+            w.box(q,u,.019f,.019f,h+.032f,.014f,{0x734b39,Steel});
+        }
+        auto point=[&](float t){return P{p+(tip-p)*t,h+.06f+(top-h-.06f)*t};};
         w.pole(point(0),point(1),.046f,orange,8);
         for(float t:{.65f,.85f})w.pole(point(t),point(t+.08f),.049f,{0xc8c8b6,Metal},8);
         if(!bent)w.block(p,tip,.075f);
     }
+    // The continuous yellow stripe stops before the dashed ramp edge.
+    for(int i=0;i<4;i++){
+        float s=leadersBay+bayHalf+.16f+i*.88f;
+        w.marking(lane.kerb(s,1,-.31f),lane.kerb(s+.88f,1,-.31f),.111f,district::amber);
+    }
+}
+// Black delivery scooter at the low kerb, parallel with the parked
+// cars and inside the three flexible posts. Leave the apron clear.
+void deliveryScooter(World& w,const Lane& lane){
+    V u=lane.frame(deliveryStop).u;
+    V p=lane.kerb(deliveryStop,1,deliveryInset);
+    for(float t:{-.77f,0.f,.77f}){
+        V q=p+u*t;
+        if(!w.clear(q,.432f)||w.pixel(q).asphalt<128)return;
+    }
+    parkCourier(w,p,u);
 }
 // The public passage between the shops continues behind the two
 // landings. Follow the actual path, not an endless perpendicular.
@@ -454,7 +477,7 @@ void paint(World& w){
                     }
                     continue;
                 }
-                if(side>0&&s+.5f>leadersBay-bayHalf-.06f&&s<leadersBay+bayHalf+.06f)continue;
+                if(side>0&&s+.5f>leadersBay-bayHalf-.06f&&s<deliveryStop+1.9f)continue;
                 // The City apron owns the dashed line up to its first
                 // metered bay. Keep yellow off the gutter and parking paint.
                 if(side>0&&city&&s+.5f>city->s-city->half-1.f&&s<cityMeter(*city)+4*bayHalf+.07f)continue;
@@ -536,5 +559,6 @@ void bays(World& w){
     TaxiRank rank(lane);
     rank.queue(w);
     CivicGate(rank).parking(w);
+    deliveryScooter(w,lane);
 }
 }
