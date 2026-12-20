@@ -1,5 +1,6 @@
 #include "../world.hpp"
 #include "station_street.hpp"
+#include "station_west.hpp"
 #include "portals.hpp"
 #include "../mobility/streets.hpp"
 namespace village {
@@ -140,6 +141,7 @@ static void corner(World& w){
     const Street road(w);
     if(!hasLanding(road))return;
     cornerDetails(w,road);
+    westWalk(w,road);
     for(float s:{11.54f,18.22f}){
         V p=road.edge(s,.724f);
         w.block(p,p,.098f);

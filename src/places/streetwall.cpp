@@ -185,16 +185,69 @@ void station(const Wall& a,float second){
     a.sheet(0,w,a.lo,a.hi,{0xafa8a0,Panels},.018f);
     a.sheet(-w*.31f,w*.38f,second,a.hi,{0x414952,Cladding});
     a.sheet( w*.31f,w*.38f,second,a.hi,{0x414952,Cladding});
+    // The building datum averages all nine corners, including the low rear.
+    // One straight sill per elevation must clear the high end of the path.
     int n=max(2,int(w/3.25f));
+    float sill=a.lo+1.13f;
     for(int i=0;i<n;++i){
         float x=w*((i+.5f)/n-.5f);
-        for(float floor:{a.lo,second}){
-            float s=floor+1.13f;
-            a.sheet(x,1.47f,s,s+1.36f,nickel,.061f);
-            a.sheet(x,1.32f,s+.066f,s+1.29f,{0x315059,CarPaint},.085f);
+        for(float edge:{x-.735f,x-.66f,x,x+.66f,x+.735f})
+            sill=max(sill,a.w.ground(a.p+a.u*edge+a.v*.08f)+1.015f);
+    }
+    // The previous road grade can rise through the nominal slab at
+    // this corner. Preserve the upper row and its clear strip above the glass.
+    const float upper=min(a.hi-1.51f,max(second+1.13f,sill+1.56f));
+    const float rise=min(1.36f,upper-sill-.16f);
+    for(int i=0;i<n;++i){
+        float x=w*((i+.5f)/n-.5f);
+        for(float s:{sill,upper}){
+            float head=s+(s==sill?rise:1.36f);
+            a.sheet(x,1.47f,s,head,nickel,.061f);
+            a.sheet(x,1.32f,s+.066f,head-.07f,{0x315059,CarPaint},.085f);
             a.trim(x,1.34f,s+.43f,s+.489f,nickel,.121f);
         }
     }
+    auto* saved=a.w.active;
+    if(n>=6){
+        // Lower guard on the last window towards the pale return.
+        float x=w*(.5f-.5f/n);
+        a.w.select(a.p+a.u*x,1);
+        float band=w*2/n;
+        float middle=w*.5f-band*.5f;
+        a.sheet(middle,band,a.lo,second,{0x666970,Panels},.036f);
+        for(float h=second-.55f;h>a.lo;h-=.55f)
+            a.sheet(middle,band,h,h+.014f,{0x48494b,Metal},.048f);
+        mounted(a.w,a.p+a.u*x+a.v*.185f,a.u,1.375f,.04f,sill+.454f,.037f,frame);
+        a.trim(x,1.375f,sill+.027f,sill+.059f,frame,.203f);
+        a.w.select(a.p+a.u*x,2);
+        for(float side:{-1.f,1.f})
+            mounted(a.w,a.p+a.u*(x+.655f*side)+a.v*.132f,a.u,.044f,.093f,sill+.451f,.035f,frame);
+        for(int i=-5;i<=5;++i)
+            mounted(a.w,a.p+a.u*(x+.128f*i)+a.v*.187f,a.u,.022f,.025f,sill+.059f,.395f,frame);
+    }else if(n==2){
+        // Small metal grille and a broken band of discolouration between
+        // the two sills. The shading follows the earth, not the floor slab.
+        const float x=-w*.048f;
+        float y=a.w.ground(a.p+a.u*x+a.v*.05f)+.369f;
+        a.w.select(a.p,1);
+        a.trim(x,.411f,y,y+.298f,{0x888784,Steel},.068f);
+        a.sheet(x,.341f,y+.033f,y+.265f,{0x555759,Metal},.079f);
+        a.w.select(a.p,2);
+        for(int i=0;i<7;++i)
+            a.sheet(x,.324f,y+.048f+.032f*i,y+.065f+.032f*i,nickel,.092f);
+        auto edge=[&](int j,float h){
+            float t=w*(j/24.f-.5f);
+            V p=a.p+a.u*t+a.v*.034f;
+            return P(p,a.w.ground(p)+h);
+        };
+        auto crest=[](int j){return .115f+.098f*sinf(.178f*j)+.036f*cosf(1.36f*j);};
+        for(int j=0;j<24;++j){
+            float l=crest(j),r=crest(j+1);
+            a.w.quad(edge(j,-.035f),edge(j+1,-.035f),edge(j+1,r),edge(j,l),
+                     {j%5<3?0xa59b86u:0xa89e8bu,Panels});
+        }
+    }
+    a.w.active=saved;
 }
 
 void canopy(const Wall&,float,float,float,Paint);
