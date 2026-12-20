@@ -112,10 +112,14 @@ struct Apron {
                 }
             }
             float x=city?-c.half-.49f:c.half+.56f;
-            V lid=at(x,1.11f);
-            float y=w.ground(lid);
-            w.select(lid,1);
-            w.pole({lid,y+.006f},{lid,y+.042f},.253f,{0x554c45,Cover},16);
+            // Cover clips a unit disc from a signed UV square. Sample the
+            // slope at all four corners instead of leaving an open rim.
+            auto lid=[&](float s,float t){
+                V p=at(x+s*.253f,1.11f+t*.253f);
+                return P{p,w.ground(p)+.024f};
+            };
+            w.select(at(x,1.11f),1);
+            w.quad(lid(-1,-1),lid(1,-1),lid(1,1),lid(-1,1),{0x554c45,Cover},2,2,-1,-1);
         }
     }
     void paving(){
