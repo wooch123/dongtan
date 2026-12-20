@@ -227,6 +227,29 @@ inline vector<ShopStop> plazaPairRoute(const World& w){
         {1019,p(east->s+east->half,2.32f),p(west->s,1.85f)}
     };
 }
+inline vector<ShopStop> leadersBayRoute(const World& w){
+    if(!w.localBuildings)return {};
+    northshops::Lane lane(w);
+    auto drive=[&](int id){
+        return std::find_if(lane.cuts.begin(),lane.cuts.end(),[&](const auto& c){return c.id==id;});
+    };
+    auto west=drive(108),east=drive(103);
+    if(west==lane.cuts.end()||east==lane.cuts.end())return {};
+    const float start=west->s+west->half,end=east->s-east->half;
+    const float a=northshops::leadersBay-northshops::bayHalf,b=northshops::leadersBay+northshops::bayHalf;
+    auto p=[&](float s,float d){return lane.kerb(s,1,d);};
+    return {
+        {1021,p(start-.9f,1.86f),p(a,2.32f)},
+        {1022,p(start+1,2.32f),p(a,.65f)},
+        {1023,p(a,1.84f),p(b,1.84f)},
+        {1024,p(a+1,2.32f),p(start+2,-1.45f)},
+        {1025,p(b-2,2.72f),p(b,.65f)},
+        {1026,p(b,1.84f),p(end,2.32f)},
+        {1027,p(end-2.2f,2.32f),p(end-1.4f,-1.45f)},
+        {1028,p(end-.6f,2.87f),p(end-.49f,1.11f)},
+        {1029,p(end+1,2.32f),p(a,2.32f)}
+    };
+}
 inline vector<ShopStop> northReturnRoute(const World& w){
     if(!w.localBuildings)return {};
     northshops::Lane lane(w);

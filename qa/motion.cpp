@@ -144,6 +144,7 @@ int main(int argc,char** argv){
         {"--north-return","north return",mobility::northReturnRoute},
         {"--plaza-guide","plaza guide",mobility::plazaGuideRoute},
         {"--plaza-pair","plaza pair",mobility::plazaPairRoute},
+        {"--leaders-bay","leaders bay",mobility::leadersBayRoute},
         {"--tower-walk","tower walk",mobility::towerWalkRoute}
     };
     const Route* shopfronts=nullptr;
