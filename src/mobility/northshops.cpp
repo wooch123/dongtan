@@ -166,6 +166,46 @@ void meter(World& w,const Lane& lane,float s,float side){
     V u=lane.frame(s).u;
     parkingMeter(w,lane.kerb(s,side,.65f),u,u.left()*(-side));
 }
+// The two blue meters have a second, taller steel rail on the shop
+// side. Leave the yellow/black hoops and payment face open to the road.
+void leadersParking(World& w,const Lane& lane){
+    for(float s:{leadersBay-bayHalf,leadersBay+bayHalf}){
+        V u=lane.frame(s).u,v=u.left(),p=lane.kerb(s,1,.65f);
+        if(!w.clear(p,.61f)||w.pixel(p).asphalt>127)continue;
+        meter(w,lane,s,1);
+        const float h=w.ground(p);
+        w.select(p,1);
+        Paint rail{0x999ea3,Steel};
+        auto panel=[&](V a,V b){
+            for(float y:{.19f,1.12f})w.pole({a,h+y},{b,h+y},.023f,rail,7);
+            for(int i=0;i<5;i++){
+                V q=a+(b-a)*(i*.2f);
+                w.pole({q,i?h+.19f:w.ground(q)},{q,h+1.12f},i?.011f:.024f,rail,6);
+            }
+            w.block(a,b,.035f);
+        };
+        V a=p-u*.46f,b=p+u*.46f;
+        panel(a-v*.29f,a+v*.36f);
+        panel(a+v*.36f,b+v*.36f);
+        panel(b+v*.36f,b-v*.29f);
+        w.pole({b-v*.29f,h},{b-v*.29f,h+1.12f},.024f,rail,6);
+    }
+    // Rubber delineators on the shoulder. One west post has folded
+    // flat, so only standing posts obstruct the pedestrian capsule.
+    for(float s:{50.04f,51.26f,59.55f,60.81f,62.04f}){
+        bool bent=s==51.26f;
+        V p=lane.kerb(s,1,-1.45f);
+        V tip=p+lane.frame(s).u*(bent?.58f:s>61?.081f:-.024f);
+        float h=w.ground(p),top=w.ground(tip)+(bent?.054f:.756f);
+        w.select(p,1);
+        Paint orange{bent?0xb74b35u:0xdb4a26u,Metal};
+        w.pole({p,h+.014f},{p,h+.053f},.13f,orange,10);
+        auto point=[&](float t){return P{p+(tip-p)*t,h+.061f+(top-h-.061f)*t};};
+        w.pole(point(0),point(1),.046f,orange,8);
+        for(float t:{.65f,.85f})w.pole(point(t),point(t+.08f),.049f,{0xc8c8b6,Metal},8);
+        if(!bent)w.block(p,tip,.075f);
+    }
+}
 // The public passage between the shops continues behind the two
 // landings. Follow the actual path, not an endless perpendicular.
 void plaza(World& w,const Lane& lane){
@@ -409,6 +449,7 @@ void paint(World& w){
                     }
                     continue;
                 }
+                if(side>0&&s+.5f>leadersBay-bayHalf-.06f&&s<leadersBay+bayHalf+.06f)continue;
                 bool breaks=drive||(side>0?(s>43&&s<64)||(s>117&&s<131):s>107&&s<140);
                 if(!breaks||int(s*2)%4<2)
                     w.marking(lane.kerb(s,side,-.31f),lane.kerb(s+.5f,side,-.31f),.111f,district::amber);
@@ -426,6 +467,7 @@ void paint(World& w){
     }
     for(float s:{19.16f,25.67f,31.87f,72.825f,85.245f,107.45f,140.62f})meter(w,lane,s,1);
     for(float s:{26.335f,38.755f,71.425f,83.845f,106.715f,142.825f})meter(w,lane,s,-1);
+    leadersParking(w,lane);
     for(float s:{40.f,110.f}){
         auto r=lane.frame(s);
         for(float x:{-1.f,1.f})for(float y:{-1.f,1.f})
@@ -458,7 +500,7 @@ void bays(World& w){
             }
             if(!free){join=false;continue;}
             auto end=[&](float d){w.marking(lane.kerb(d,side,-2.08f),lane.kerb(d,side,-.16f),.111f,district::ivory);};
-            float a=s-3.105f,b=s+3.105f;
+            float a=s-bayHalf,b=s+bayHalf;
             if(!join)end(a);
             end(b);
             for(int j=0;j<4;j++)w.marking(lane.kerb(a+j*1.5525f,side,-2.08f),
@@ -474,6 +516,7 @@ void bays(World& w){
     };
     group(1,22.56f,2,1);
     group(-1,23.23f,3,5);
+    group(1,leadersBay,1,3);
     group(1,69.72f,3,9);
     group(-1,68.32f,3,14);
     group(1,104.35f,2,18);

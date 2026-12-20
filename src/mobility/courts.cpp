@@ -444,15 +444,46 @@ struct Apron {
     // Alternating paving under the shop canopies. Leave the through strip
     // flush with the sloping sidewalk, including the small square repairs.
     void plazaWalk(bool west){
-        float side=west?-1.f:1.f;
+        if(!west){
+            for(auto& next:lane.cuts)if(next.id==103){
+                const float left=c.half,right=next.s-c.s-next.half;
+                if(right-left<=2*plazaLead)return;
+                const int cols=int(roundf((right-left)/.30f));
+                const float dx=(right-left)/cols;
+                for(int i=0;i<cols;i++){
+                    const float l=left+dx*i;
+                    for(int row=0;row<17;row++){
+                        float z=.19f+row*.30f;
+                        unsigned k=(i*3347u+row*713u+i*row*29u)*2654435761u;
+                        k^=k>>12;
+                        unsigned tone=row<3?0x727780u:row>11?0x71757bu:0x868995u;
+                        if(i%5==2&&row%4==2)tone=0xb6b4a9u;
+                        if(k%19==3||((i==9||i==10)&&row>=3&&row<=6))tone=0x606875u;
+                        tile(l+.003f,l+dx-.003f,z,z+.294f,{tone+(k%15)*0x010101u,Granite},.024f);
+                    }
+                }
+                // Finish against the warning pad before the 103 ramp.
+                // Cut the last run to fit the two independently located aprons.
+                for(int i=0;i<2;i++)for(int j=0;j<5;j++){
+                    // Offset the first row past the round service cover.
+                    float x=right-.27f-i*.30f,z=1.42f+j*.30f;
+                    tile(x-.148f,x+.148f,z,z+.296f,{0xc8a95c,Tactile},.036f);
+                }
+                float a=left+plazaLead,b=right-plazaLead;
+                int n=max(1,int(roundf((b-a)/plazaPitch)));
+                for(int i=0;i<n;i++)
+                    tile(a+(b-a)*i/n+.001f,a+(b-a)*(i+1)/n-.001f,
+                         plazaInset-.15f,plazaInset+.15f,{0xbca05a,Guide},.035f);
+            }
+            return;
+        }
         for(int row=0;row<10;++row)for(int j=0;j<16;++j){
-            float x=side*(c.half+.15f+j*.30f),z=.19f+row*.30f;
+            float x=-(c.half+.15f+j*.30f),z=.19f+row*.30f;
             unsigned h=(j*19u+row*47u+row*j*33u)%79u;
-            unsigned tone=west?0x888788u:0x777a80u;
+            unsigned tone=0x888788u;
             if(j%4==3&&row%4==2)tone=0xa9a59bu;
             tile(x-.147f,x+.147f,z,z+.294f,{tone+(h%15u)*0x010101u,Granite},.024f);
         }
-        if(!west)return;
         plazaFront();
         // Rectangular red inset beside the tree, outside the tactile turn.
         float x=-c.half-1.68f;
@@ -624,12 +655,12 @@ struct Apron {
             float x=outside*(c.half+.27f+i*.30f),z=1.27f+j*.30f;
             tile(x-.148f,x+.148f,z,z+.296f,{0xc8a95c,Tactile},.036f);
         }
+        if(!west)return;
         for(int i=0;i<plazaUnits;++i){
             float x=outside*(c.half+plazaLead+(i+.5f)*plazaPitch);
             float half=plazaPitch*.5f-.001f;
             tile(x-half,x+half,plazaInset-.15f,plazaInset+.15f,{0xbca05a,Guide},.035f);
         }
-        if(!west)return;
         for(auto& next:lane.cuts)if(next.id==108)plazaIsland(next);
     }
     void paving(){

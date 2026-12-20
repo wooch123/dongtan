@@ -176,6 +176,62 @@ inline bool inspectPlazaIsland(const World& w,const Lane& lane,const Cut& west){
     return !errors;
 }
 
+inline bool inspectLeaders(const World& w,const Lane& lane,const Cut& c){
+    auto city=std::find_if(lane.cuts.begin(),lane.cuts.end(),[](const Cut& q){return q.id==103;});
+    if(city==lane.cuts.end())return false;
+    float left=c.s+c.half,right=city->s-city->half;
+    auto at=[&](float s,float d){return lane.kerb(s,1,d);};
+    int errors=0,walk=0,vehicles=0,posts=0,meters=0;
+    float spare=10,peak=0,cover=10;
+    for(float d:{1.5f,plazaInset,2.94f})for(int sign:{1,-1}){
+        V prev;
+        for(int i=0;i<=400;i++){
+            float s=left+(right-left)*(sign==1?i:400-i)/400.f;
+            V p=at(s,d);
+            if(!w.validSpawn(p)||w.pixel(p).path<128||w.pixel(p).asphalt>127)++errors;
+            if(i){
+                if((w.step(prev,p-prev)-p).len()>.003f)++errors;
+                peak=max(peak,fabsf(w.ground(p)-w.ground(prev))/(p-prev).len());
+                ++walk;
+            }
+            if(sign==1&&i%4==0)for(auto& b:w.barriers)
+                spare=min(spare,(nearest(p,b.a,b.b)-p).len()-b.r-.29f);
+            prev=p;
+        }
+    }
+    for(float s:{leadersBay-bayHalf,leadersBay+bayHalf}){
+        if(!w.clear(at(s,.65f),.10f)&&!w.clear(at(s,1.01f),.09f))++meters;
+    }
+    for(float s:{50.04f,59.55f,60.81f,62.04f})if(!w.clear(at(s,-1.45f),.09f))++posts;
+    // Project the ends of every actual guide tile onto the street axis.
+    // Sort the intervals since neighbouring tiles may be in different batches.
+    std::vector<std::pair<float,float>> runs;
+    V lid=at(right-.49f,1.11f);
+    for(const auto& [key,b]:w.batches){
+        if(b.parked&&(b.center-at(leadersBay,-1.134f)).len()<1.f)++vehicles;
+        if(b.detail!=1||(b.center-lid).len()>67)continue;
+        for(size_t i=0;i+3<b.vert.size();i++){
+            const auto& a=b.vert[i];
+            if(a.color==Paint(0xc8a95c,Tactile).code())
+                cover=min(cover,(a.p.flat()-lid).len()-.253f);
+            if(a.color!=Paint(0xbca05a,Guide).code()||a.uv.z!=b.vert[i+1].uv.z||
+               a.uv.x>=b.vert[i+1].uv.x||a.uv.z>=b.vert[i+3].uv.z)continue;
+            float s=lane.along(a.p.flat()),t=lane.along(b.vert[i+1].p.flat());
+            if(s>left&&t<right&&(at(s,plazaInset-.15f)-a.p.flat()).len()<.003f)
+                runs.emplace_back(s,t);
+        }
+    }
+    std::sort(runs.begin(),runs.end());
+    float end=left+plazaLead,gap=0;
+    for(auto [s,t]:runs){gap=max(gap,fabsf(s-end));end=t;}
+    gap=max(gap,fabsf(end-(right-plazaLead)));
+    if(gap>.003f||cover<.04f||cover>.15f||peak>.055f||spare<.04f||vehicles!=1||meters!=2||posts!=4)++errors;
+    std::cout<<"Leaders walk "<<walk<<" grade "<<peak<<" spare "<<spare<<" guide "<<runs.size()
+             <<" joint "<<gap<<" lid "<<cover<<" meters "<<meters<<" posts "<<posts
+             <<" parked "<<vehicles<<" errors "<<errors<<"\n";
+    return !errors;
+}
+
 inline bool inspectPlazaGuide(const World& w,const Lane& lane,const Cut& c){
     int steps=0,errors=0,edges=0;
     float peak=0,spare=99;
@@ -577,6 +633,7 @@ inline bool inspect(const World& w){
     for(auto& c:lane.cuts){
         if(c.id==116&&!inspectPlazaGuide(w,lane,c))++failed;
         if(c.id==116&&!inspectPlazaIsland(w,lane,c))++failed;
+        if(c.id==108&&!inspectLeaders(w,lane,c))++failed;
         if(c.id==116||c.id==108){
             auto at=[&](float x,float d){return lane.kerb(c.s+x,c.side,d);};
             float inlet=-c.half+(c.id==108?.64f:-.61f);
