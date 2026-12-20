@@ -557,6 +557,7 @@ static void planFronts(const World& w,const Feature& f,bool doorsOnly,Visit visi
         // easternmost structural bay. The dark common entry is next to it.
         const bool jo=opening.form==places::Reveal::Jo;
         const int directory=k!=entrance||bay<5.6f?-1:jo?n-1:opening.form==places::Reveal::Tarae?0:
+                            opening.form==places::Reveal::Story?0:
                             opening.form==places::Reveal::Spes?0:opening.form==places::Reveal::HyperExit?3:
                             f.name=="107-2"&&n==5?1:n/2;
         vector<int> slots;

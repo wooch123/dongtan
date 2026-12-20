@@ -318,7 +318,7 @@ void portalCheck(){
         }
     }
     std::cout<<"Parking approaches "<<mouths<<" recessed bays "<<reveals<<"\n";
-    check(mouths==(world.localBuildings?41:0)&&reveals==(world.localBuildings?36:0),
+    check(mouths==(world.localBuildings?50:0)&&reveals==(world.localBuildings?45:0),
           "wrong number of linked approaches / portals");
 }
 

@@ -7,7 +7,8 @@ namespace village::places {
 enum class Reveal { None, Asia, Jeil, Valley, Centre, Ginseng, WorldPlaza, Dream, Bella, Icon, Jo, Blue,
                     Tarae, Prime, Gwangjang, Wonyoung, Paragon, Star, Stay, Mirae, Hansol, EnterPrime, HOne,
                     Spes, STown, HyperExit, HyperEntry, GWell, CentralCity, Triumph, Bandal, Geoseong, DNC, Cheonnyeon, Skyview,
-                    Stars, ParagonIn, ParagonOut, Gold, Magellan, WeaverSide, WeaverFront };
+                    Stars, ParagonIn, ParagonOut, Gold, Magellan, WeaverSide, WeaverFront,
+                    Samsung, Story, Turntable, Business, Serim, Seongjin, Yonsei, Dongjin, Geosan };
 // Text observed above or inside the parking reveals. These are neither
 // registry names nor tenant locations. Append without renumbering.
 enum PortalText { CentreTitle=legacyLabels, RedPanel, Basement, DreamTitle,
@@ -72,6 +73,34 @@ inline Mouth mouth(const World& w,const Feature& f,V u,float span){
         return {Reveal::Gold,.127f,6.6f,12.f,0,4,3.17f,0x686259};
     if(f.id==63&&f.name=="94"&&u.z>.94f&&span>18.12f&&span<18.3f)
         return {Reveal::Stars,.69f,6.2f,25.f,1,2,3.57f,0x544d49};
+    // The east-facing openings are on the north side of two narrow
+    // gaps. The Lotteria-side opening faces a different street.
+    if(u.z>.94f&&u.x<-.19f){
+        if(f.id==35&&f.name=="107-4"&&span>16.f&&span<16.3f)
+            return {Reveal::Yonsei,.165f,3.78f,3.48f,0,2,3.11f,0x694337};
+        if(f.id==42&&f.name=="107-5"&&span>23.7f&&span<24.1f)
+            return {Reveal::Dongjin,.108f,3.8f,3.32f,0,4,3.24f,0xae8169};
+    }
+    if(f.id==48&&f.name=="107-6"&&u.x>.94f&&u.z>.20f&&span>15.5f&&span<15.9f)
+        return {Reveal::Geosan,.165f,3.72f,4.73f,0,2,2.83f,0x936854};
+    // The access street turns west in front of 88-6. Test the two
+    // different wall bearings, including the short return at 90-6.
+    if(u.z<-.85f&&u.x<-.38f){
+        if(f.id==82&&f.name=="90-8"&&span>17.9f&&span<18.2f)
+            return {Reveal::Samsung,.14f,4.18f,2.71f,0,3,3.18f,0x675852};
+        if(f.id==88&&f.name=="90-7"&&span>15.1f&&span<15.5f)
+            return {Reveal::Story,.84f,4.14f,3.10f,1,2,3.16f,0x684b46};
+        if(f.id==99&&f.name=="90-6"&&span>16.9f&&span<17.3f)
+            return {Reveal::Turntable,.71f,7.94f,2.57f,0,1,3.51f,0x504c47};
+        if(f.id==119&&f.name=="90-3"&&span>27.f&&span<27.4f)
+            return {Reveal::Business,.15f,6.3f,2.86f,0,3,3.32f,0x252428};
+    }
+    if(u.x<-.84f&&u.z>.45f){
+        if(f.id==125&&f.name=="88-6"&&span>24.6f&&span<24.9f)
+            return {Reveal::Serim,.87f,4.2f,5.24f,2,3,3.11f,0xa19d97};
+        if(f.id==132&&f.name=="88-5"&&span>15.9f&&span<16.2f)
+            return {Reveal::Seongjin,.164f,3.98f,14.82f,0,2,3.04f,0x51715d};
+    }
     // The hotel drive is recessed behind the two short return walls.
     if(f.id==25&&f.name=="104-8"&&u.x>.98f&&span>5.1f&&span<5.5f)
         return {Reveal::Bandal,.50f,4.20f,8.3f,0,1,3.14f,0x405949};
