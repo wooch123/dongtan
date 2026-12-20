@@ -125,15 +125,18 @@ float lip(const Lane& lane,V p){
     auto k=lane.section(s);
     if(fabsf(fabsf(lane.across(p)-k.centre)-k.half)>.48f)return .122f;
     float side=lane.across(p)>k.centre?1.f:-1.f;
+    // The two tapers overlap on the narrow island at Parkview. Taking
+    // the first match produced a step where that taper ran out.
+    float h=.122f;
     for(auto c:lane.cuts)if(c.contains(s,side,1.19f)){
         float d=fabsf(s-c.s)-c.half;
-        return .008f+.114f*clamp((d-.24f)/.95f,0.f,1.f);
+        h=min(h,.008f+.114f*clamp((d-.24f)/.95f,0.f,1.f));
     }
     for(auto c:crossings){
         float gap=fabsf(s-c.station)-c.half;
-        if(gap<1.58f)return .008f+.114f*clamp((gap-.45f)/1.13f,0.f,1.f);
+        if(gap<1.58f)h=min(h,.008f+.114f*clamp((gap-.45f)/1.13f,0.f,1.f));
     }
-    return .122f;
+    return h;
 }
 namespace {
 // Locate the first facade on a ray from the kerb. In gaps, keep

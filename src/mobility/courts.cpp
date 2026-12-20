@@ -44,6 +44,31 @@ struct Apron {
         w.select(at(l,a),1);
         w.quad(pt(l,a),pt(r,a),pt(r,b),pt(l,b),mat,r-l,b-a,l,a);
     }
+    // At Suseong, pairs of pavers rotate together. The faded tracks
+    // cross several pairs and lead up to the two separate drains.
+    void weave(float end){
+        const float edge=c.half-.082f;
+        constexpr int cols=29,rows=12;
+        for(int j=0;j<rows;++j)for(int i=0;i<cols;++i){
+            float x=-edge+2*edge*i/cols,z=.16f+(end-.16f)*j/rows;
+            bool horizontal=(i+j)%2;
+            const float dx=2*edge/cols/(horizontal?1:2),dz=(end-.16f)/rows/(horizontal?2:1);
+            for(int k=0;k<2;++k){
+                float l=x+(horizontal?0:k*dx),a=z+(horizontal?k*dz:0);
+                unsigned key=(i*41u+j*137u+k*11u+i*j*19u)%101u;
+                float track=fabsf(fabsf(l+dx*.5f)-1.58f);
+                bool worn=fabsf(track-.79f)<.19f+.001f*key;
+                unsigned tone=worn?0x83868au:0x706b6cu;
+                if(j>=6&&key<(worn?14u:54u))tone=key%3?0x9c796au:0xad906eu;
+                tile(l+.002f,l+dx-.002f,a+.002f,a+dz-.002f,
+                     {tone+(key%16u)*0x010101u,Granite},.029f);
+            }
+        }
+        for(float side:{-1.f,1.f})for(int j=0;j<4;++j){
+            float x=side*(c.half-.041f);
+            tile(x-.041f,x+.041f,.16f+(end-.16f)*j/4,.16f+(end-.16f)*(j+1)/4,{0x888580,Granite},.031f);
+        }
+    }
     // June 2026 street views. The three adjacent entrances have
     // different laying patterns even where their kerbs are continuous.
     void approach(){
@@ -54,13 +79,10 @@ struct Apron {
             unsigned key=(unsigned(row)*139057u+unsigned(column)*65267u)^unsigned(c.id);
             key=(key^(key>>12))*2654435761u;
             unsigned k=key>>24;
-            unsigned tone=city?0xb5b1a7u:park?0x655d5au:0x766e68u;
-            if(park&&k<13)tone=k<7?0x9b958bu:0x976f61u;
-            if(!city&&!park){
-                // Muted grey by the road, ochre and brown around the
-                // repair towards the parking entrance.
-                if(k<32||k<unsigned(row*6))tone=k%2?0x9b7667u:0xa68a6eu;
-                else if(k>206)tone=0x807973u;
+            unsigned tone=city?0xb5b1a7u:0x655f61u;
+            if(park){
+                bool patch=(column<=4&&row>=17&&row<=21)||(column>=12&&column<=14&&row>=9&&row<=11);
+                if(patch||k<5)tone=k<130?0x9b958bu:0x976f61u;
             }
             return tone+((key>>16)&15u)*0x010101u;
         };
@@ -68,7 +90,8 @@ struct Apron {
         // at all corners, including the two rounded curb returns.
         float step=city?.158f:.112f;
         int row=0;
-        for(float a=.16f;a<length-.001f;++row){
+        if(c.id==92)weave(seam);
+        for(float a=c.id==92?seam:.16f;a<length-.001f;++row){
             bool street=a<seam;
             float end=street?seam:length;
             float b=a+(street?step:park?.62f:.19f);
@@ -82,6 +105,7 @@ struct Apron {
                 l=max(l,-edge);
                 if(r-l<.009f)continue;
                 unsigned color=street?shade(row,col):park?0xafa99fu:city?0x938d84u:0x999999u;
+                if(c.id==92)color=0x85878au+((row*37u+col*53u)%23u)*0x010101u;
                 tile(l+.0025f,r-.0025f,a+.0025f,b-.0025f,{color,Granite},.029f);
             }
             for(float side:{-1.f,1.f}){
@@ -97,7 +121,7 @@ struct Apron {
             tile(l+.003f,r-.003f,-.12f,-.085f,{0x777571,Granite},.032f);
         }
         if(park)tile(-c.half,c.half,seam-.082f,seam+.082f,{0xd6d2c9,Granite},.036f);
-        if(city||park){
+        {
             // Short arcs on the footway side, not new physical obstacles
             // in the car turning envelope.
             for(float side:{-1.f,1.f}){
@@ -111,16 +135,17 @@ struct Apron {
                     w.quad(pt(i,.61f),pt(i+1,.61f),pt(i+1,.74f),pt(i,.74f),{0x928e85,Granite});
                 }
             }
-            float x=city?-c.half-.49f:c.half+.56f;
-            // Cover clips a unit disc from a signed UV square. Sample the
-            // slope at all four corners instead of leaving an open rim.
-            auto lid=[&](float s,float t){
-                V p=at(x+s*.253f,1.11f+t*.253f);
-                return P{p,w.ground(p)+.024f};
-            };
-            w.select(at(x,1.11f),1);
-            w.quad(lid(-1,-1),lid(1,-1),lid(1,1),lid(-1,1),{0x554c45,Cover},2,2,-1,-1);
         }
+        if(city||park)cover(city?-c.half-.49f:c.half+.56f,1.11f,.253f);
+    }
+    void cover(float x,float d,float radius){
+        // Cover clips a unit disc from a signed UV square.
+        auto lid=[&](float s,float t){
+            V p=at(x+s*radius,d+t*radius);
+            return P{p,w.ground(p)+.038f};
+        };
+        w.select(at(x,d),1);
+        w.quad(lid(-1,-1),lid(1,-1),lid(1,1),lid(-1,1),{0x554c45,Cover},2,2,-1,-1);
     }
     void passage(){
         // The two neighbouring drives have different depths and brick
@@ -363,13 +388,23 @@ struct Apron {
         for(float x=start;x<end-.05f;x+=.094f)
             tile(x,x+.035f,d-.124f,d+.124f,steel,.044f);
     }
-    void post(float x,float t){
-        V p=at(x,t);
+    void post(float x,float t,float lean=0){
+        V p=at(x,t),top=at(x+lean,t);
         float h=w.ground(p);
         w.select(p,1);
-        w.pole({p,h},{p,h+.783f},.073f,black,9);
-        w.pole({p,h+.652f},{p,h+.702f},.074f,yellow,9);
-        w.block(p,p,.073f);
+        auto point=[&](float y){return P{p+(top-p)*(y/.805f),h+y};};
+        w.pole(point(0),point(.805f),.073f,black,9);
+        w.pole(point(.018f),point(.058f),.105f,steel,9);
+        for(float y:{.65f,.73f})w.pole(point(y),point(y+.031f),.075f,yellow,9);
+        w.pole(point(.799f),point(.812f),.074f,steel,9);
+        w.block(p,top,.076f);
+    }
+    void warning(float x,float from,float to){
+        for(int i=0;i<6;i++){
+            float d=1.16f+i*.30f;
+            tile(x-.148f,x+.148f,d,d+.296f,{0xc5a159,Tactile},.041f);
+        }
+        tile(from,to,1.91f,2.21f,{0xc6a255,Guide},.038f);
     }
     void gutter(){
         // Split the water grate at the white centre channel in front
@@ -382,12 +417,41 @@ struct Apron {
             tile(-.125f,.125f,3.25f,c.depth-.21f,cream,.038f);
             for(int i=0;i<12;i++){
                 float d=c.depth-.25f-i*.296f;
-                tile(-c.half+.098f,-c.half+.36f,d-.296f,d,i%2?black:yellow,.041f);
+                for(float side:{-1.f,1.f}){
+                    float x=side*(c.half-.229f);
+                    tile(x-.131f,x+.131f,d-.296f,d,i%2?black:yellow,.041f);
+                }
             }
-            post(-c.half-.27f,.68f);
+            post(-c.half-.27f,.68f,-.096f);
             post(c.half+.28f,.68f);
+            post(c.half+.37f,3.26f);
+            warning(c.half+.22f,c.half+.37f,c.half+2.41f);
+            cover(c.half+.79f,1.38f,.252f);
+            cover(c.half-.41f,-.79f,.147f);
+            cover(c.half-.53f,-1.19f,.144f);
+            // The inlet is on the road under the out lane, clear of
+            // the bollard on the island and separate from the trench.
+            float x=-c.half+.82f;
+            tile(x-.281f,x+.281f,-.438f,-.106f,steel,.037f);
+            for(int i=-4;i<=4;++i)
+                tile(x+i*.058f-.018f,x+i*.058f+.018f,-.414f,-.134f,black,.041f);
         }else if(c.id==94){
             // This is the separate ramp beside the larger garage.
+            post(-c.half-.49f,.66f);
+            warning(-c.half-.28f,-c.half-1.92f,-c.half-.43f);
+            for(const auto& next:lane.cuts)if(next.id==92){
+                float end=next.s-c.s-next.half;
+                warning(end-.32f,c.half+.47f,end-.47f);
+                // Stone base around the end of the equipment divider.
+                // Stop behind the three through paths on the footway.
+                float l=c.half+.09f,r=end-.12f;
+                for(int i=0;i<8;++i){
+                    float a=l+(r-l)*i/8,b=l+(r-l)*(i+1)/8;
+                    float front=3.34f+.044f*fabsf(i-3.5f);
+                    tile(a+.003f,b-.003f,front,4.88f,{0x8f8c86,Granite},.035f);
+                    tile(a+.003f,b-.003f,front,front+.155f,{0xb2afa5,Granite},.046f);
+                }
+            }
             for(float side:{-1.f,1.f})for(int j=0;j<8;j++){
                 float d=c.depth-.16f-j*.252f;
                 float x=side*(c.half-.19f);
@@ -421,7 +485,7 @@ struct Apron {
             }
         }
         // Rainwater catch basins at the edge of the travel lane.
-        if(c.id==116||c.id==78||c.id==108||c.id==92||c.id==103){
+        if(c.id==116||c.id==78||c.id==108||c.id==103){
             float d=c.id==103?c.half-.40f:-c.half-.61f;
             for(int i=0;i<7;i++)
                 tile(d+i*.071f,d+i*.071f+.037f,-.257f,-.058f,black,.035f);
