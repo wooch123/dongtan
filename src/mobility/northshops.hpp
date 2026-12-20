@@ -28,8 +28,20 @@ struct Lane {
     float across(V p)const{return dot(p-base.p,base.u.left());}
     Section section(float s)const;
     V center(float s)const{return base.at(s,section(s).centre);}
+    // North pavement flares away from the straight running lane at
+    // the western zebra. The return is tangent to both streets.
+    static constexpr float tangent=18.f,radiusWest=8.5f;
+    static float flare(float s){
+        float a=clamp(tangent-s,0.f,radiusWest);
+        return radiusWest-sqrtf(max(0.f,radiusWest*radiusWest-a*a));
+    }
+    V turn(float angle,float inset=0)const{
+        float r=radiusWest-inset;
+        return base.at(tangent-r*sinf(angle),3.30f+radiusWest-r*cosf(angle));
+    }
     V kerb(float s,float side,float inset=0)const{
         auto k=section(s);
+        if(side>0&&s<tangent)inset+=flare(s);
         return base.at(s,k.centre+side*(k.half+inset));
     }
     district::Axis frame(float s)const{return district::line(center(s),center(s+.35f));}

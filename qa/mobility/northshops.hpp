@@ -63,6 +63,56 @@ inline bool inspect(const World& w){
             }
         }
     }
+    // Check the entire return, including the part west of the fitted
+    // lane. A stale rectangular road mask used to leave pavement here.
+    int arcSteps=0,posts=0,meters=0,lids=0,guide=0;
+    float arcGrade=0,margin=99,fit=0;
+    const auto& edge=w.find(1585);
+    for(int j=0;j<=240;++j){
+        float angle=1.57079633f*j/240;
+        V q=lane.turn(angle);
+        fit=max(fit,w.lineDistance(q,edge));
+        if(w.pixel(lane.turn(angle,-.38f)).asphalt<128||
+           w.pixel(lane.turn(angle,.38f)).asphalt>127)fail("curved mask",q);
+    }
+    for(float inset:{1.63f,2.1f,2.54f})for(int dir:{-1,1}){
+        auto p=[&](int j){return lane.turn((dir>0?j:240-j)*1.57079633f/240,inset);};
+        for(int j=1;j<=240;++j){
+            V a=p(j-1),b=p(j);
+            if(w.pixel(b).asphalt>127||w.pixel(b).path<128||!w.validSpawn(b)||
+               (w.step(a,b-a)-b).len()>.003f)fail("round walk",b);
+            arcGrade=max(arcGrade,fabsf(w.ground(a)-w.ground(b))/(b-a).len());
+            ++arcSteps;
+        }
+    }
+    V pay=lane.kerb(19.16f,1,.65f);
+    for(auto& block:w.barriers){
+        if(((block.a+block.b)*.5f-pay).len()<.004f&&fabsf(block.r-.16f)<.001f)++meters;
+        float s=lane.along(block.a);
+        if(fabsf(s-crossings[0].station)>3||fabsf(block.r-.08f)>.001f||
+           (block.a-lane.kerb(s,1,1.f)).len()>.16f)continue;
+        ++posts;
+        for(float offset:{-.74f,.74f}){
+            float z=crossings[0].station+offset;
+            V foot=nearest(block.a,lane.kerb(z,1,2.43f),lane.kerb(z,-1,2.43f));
+            margin=min(margin,(foot-block.a).len()-block.r-.29f);
+        }
+    }
+    for(auto& [id,b]:w.batches)if(b.detail==1&&(b.center-pay).len()<70)
+        for(const auto& v:b.vert){
+            V p=v.p.flat();
+            if((p-pay).len()>14)continue;
+            if(v.color==Paint(0x655249,Cover).code()&&v.uv.x==-1&&v.uv.z==-1)++lids;
+            if(v.color==Paint(0xe4b43c,Guide).code()){
+                if(!w.clear(p,.29f)||w.pixel(p).asphalt>127||w.pixel(p).path<128)
+                    fail("north guide",p);
+                ++guide;
+            }
+        }
+    std::cout<<"North return "<<arcSteps<<" grade "<<arcGrade<<" fit "<<fit<<" posts "<<posts
+             <<" margin "<<margin<<" meters "<<meters<<" covers "<<lids<<" guide "<<guide<<"\n";
+    if(arcSteps!=1440||arcGrade>.09f||fit>.008f||posts!=4||margin<.16f||meters!=1||
+       lids!=2||guide<240)fail("north turn detail",pay);
     auto& plaza=w.find(1191).pts;
     for(float side:{-1.f,1.f}){
         V v=(plaza[side>0?1:3]-plaza[2]).unit();
