@@ -344,7 +344,7 @@ void plazaPairCheck(){
                     if((x-l).len()<.005f&&(y-r).len()<.005f)++grates;
                     if((x-oldL).len()<.005f&&(y-oldR).len()<.005f)++oldGrates;
                     if(c.id==108||c.id==116)for(int k=0;k<7;k++){
-                        float s=-c.half-.61f+k*.071f;
+                        float s=-c.half+(c.id==108?.64f:-.61f)+k*.071f;
                         if((x-at(s,-.257f)).len()<.005f&&(y-at(s+.037f,-.257f)).len()<.005f)++basin;
                     }
                 }
