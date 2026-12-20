@@ -122,7 +122,81 @@ struct Apron {
             w.quad(lid(-1,-1),lid(1,-1),lid(1,1),lid(-1,1),{0x554c45,Cover},2,2,-1,-1);
         }
     }
+    void passage(){
+        // The two neighbouring drives have different depths and brick
+        // patterns. Keep the raised separator between them open to view.
+        bool low=c.id==78;
+        float edge=c.half-.084f;
+        float landing=c.depth-(low?1.29f:4.55f);
+        for(int j=0;;++j){
+            float a=.18f+j*.128f;
+            if(a>=landing-.006f)break;
+            float b=min(landing,a+.128f);
+            for(int i=0;;++i){
+                float l=-edge+(i-.5f*(j%2))*.242f,r=min(edge,l+.242f);
+                if(l>=edge)break;
+                l=max(l,-edge);
+                unsigned k=(i*1171u+j*2843u)*2654435761u;
+                k=(k^(k>>13))*2246822519u;
+                unsigned shade=low?0x7a6e69u:0x8a6360u;
+                if(low&&(k>>24)<94)shade=k%2?0xa68a69u:0x976757u;
+                if((k>>24)>227)shade=low?0x665a54u:0x78575au;
+                tile(l+.003f,r-.003f,a+.003f,b-.003f,{shade+((k>>16)&15)*0x010101u,Granite},.029f);
+            }
+        }
+        Paint mix{low?0xa39c91u:0x986e65u,BrickGrey};
+        for(float a=landing;a<c.depth-.044f;a+=.294f)
+            for(float x=-edge;x<edge-.003f;x+=.342f)
+                tile(x,min(edge,x+.342f),a,min(c.depth-.04f,a+.294f),mix,.029f);
+        for(float sign:{-1.f,1.f}){
+            float x=sign*(c.half-.042f);
+            for(float d=.18f;d<c.depth-.044f;d+=.48f)
+                tile(x-.042f,x+.042f,d,min(d+.48f,c.depth-.04f),{0x928f89,Granite},.032f);
+        }
+        for(int j=0;j<6;++j){
+            float x=c.half*(j/3.f-1.f);
+            tile(x+.004f,x+c.half/3-.004f,-.115f,.18f,{0x97948d,Granite},.032f);
+        }
+        float side=low?1.f:-1.f;
+        auto guide=[&](float x,float end,float a,float b,Paint p){tile(min(x,end),max(x,end),a,b,p,.038f);};
+        float offset=c.half+.42f;
+        guide(side*offset,side*(offset+5.68f),1.94f,2.24f,{0xcaaa64,Guide});
+        for(int j=0;j<6;++j)
+            guide(side*(offset-.297f),side*offset,1.19f+j*.3f,1.486f+j*.3f,{0xc5a159,Tactile});
+        if(low){
+            // The yellow bands fade as they cross the patched pavers.
+            for(int j=0;j<3;++j)for(int i=0;i<13;++i){
+                float x=(i-6)*.266f,d=1.985f+j*.097f;
+                tile(x-.128f,x+.128f,d,d+.044f,{i%4?0xba985fu:0x9d826au,Granite},.036f);
+            }
+            auto lid=[&](float x,float d){
+                V p=at(c.half+1.96f+.262f*x,1.03f+.262f*d);
+                return P{p,w.ground(p)+.038f};
+            };
+            w.select(lid(0,0).flat(),1);
+            w.quad(lid(-1,-1),lid(1,-1),lid(1,1),lid(-1,1),{0x665953,Cover},2,2,-1,-1);
+            // Two shallow stone steps under the timber storefront.
+            // Align the treads with the actual facade, not the road.
+            const auto& wall=w.find(78).pts;
+            V u=(wall[2]-wall[1]).unit(),v=-u.left(),p=at(0,c.depth)-u*3.814f;
+            float h=w.ground(p+v*.038f);
+            for(int i=0;i<2;++i)for(int j=-2;j<2;++j){
+                V q=p+u*((j+.5f)*.728f)+v*(.72f-.34f*i);
+                float top=h+.087f+i*.084f;
+                w.select(q,1);
+                w.box(q,u,.723f,.356f,top-.327f,.327f,{0x8c8174,Granite});
+                w.box(q+v*.165f,u,.723f,.031f,top-.031f,.032f,{0x645950,Granite});
+            }
+        }else{
+            for(int j=0;j<12;++j){
+                float d=c.depth-.22f-j*.286f;
+                tile(edge-.233f,edge,d-.286f,d,j%2?black:yellow,.045f);
+            }
+            for(int j=0;j<6;++j)tile(-1.24f+.066f*j,-1.209f+.066f*j,-.368f,-.119f,black,.037f);
+        }
+    }
     void paving(){
+        if(c.id==78||c.id==80){passage();return;}
         if(c.id==92||c.id==94||c.id==103){approach();return;}
         float d=c.depth-.042f;
         int n=max(2,int(ceilf(c.half*2/.454f)));
@@ -131,7 +205,7 @@ struct Apron {
             for(int i=0;i*.43f<d;i++){
                 float a=i*.43f,b=min(a+.43f,d);
                 bool edge=j==0||j==n-1;
-                Paint paving(c.id==80?0x986e65u:c.id==116?0xb4aa95u:0xa39c91u,BrickGrey);
+                Paint paving(c.id==116?0xb4aa95u:0xa39c91u,BrickGrey);
                 tile(l,r,a,b,edge?Paint{0x8d8376,Granite}:paving,.029f);
             }
             tile(l,r,-.11f,.19f,{0x9c998f,Granite},.031f);
@@ -172,7 +246,8 @@ struct Apron {
                 tile(x-.135f,x+.135f,d-.252f,d,j%2?yellow:black,.042f);
             }
         }else{
-            grate(-c.half+.25f,c.half-.25f,c.id==103?c.depth-1.29f:min(c.depth-.75f,2.99f));
+            float drain=c.id==103?c.depth-1.29f:c.id==78?c.depth-.46f:min(c.depth-.75f,2.99f);
+            grate(-c.half+.25f,c.half-.25f,drain);
             if(c.id==103){
                 // The arm is well behind the shop line. The mirror
                 // sits on the west reveal, facing the one-way lane.
