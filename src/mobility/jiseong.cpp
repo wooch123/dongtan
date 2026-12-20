@@ -2,6 +2,7 @@
 #include "street_grade.hpp"
 #include "streets.hpp"
 #include "parking_sign.hpp"
+#include "station_drive.hpp"
 
 namespace village::mobility::jiseong {
 namespace {
@@ -139,14 +140,16 @@ void gradeStreet(World& w){
     WestWalk west(w,st);
     if(!west.valid())return;
     float origin=w.ground(west.at(12,1.5f)),tie=w.ground(west.at(86,3.8f));
-    // Integrate the two linear changes in grade. The two tangents
-    // intersect at stations 36 and 85, with a level exit to the north.
+    // Start descending earlier to leave a flatter turning area at the
+    // rear drive. The 8 m between the two grade breaks includes both
+    // transitions. Keep the same height at the level northern exit.
     auto ramp=[](float x,float length){
         float t=clamp(x,0.f,length);
         return .5f*t*t/length+max(0.f,x-length);
     };
-    float fall=(tie-origin+.041f*24)/49;
-    gradeLand(w,west.at(50,0),70,[&](V p,float& h){
+    constexpr float turn=-.042f;
+    float fall=(tie-origin+.041f*17-turn*8)/48;
+    gradeLand(w,west.at(56,0),110,[&](V p,float& h){
         float s=st.along(p);
         V n=st.at(s,1)-st.at(s);
         float z=dot(p-st.at(s),n)/dot(n,n);
@@ -154,10 +157,16 @@ void gradeStreet(World& w){
         // Narrow the blend before the west zebra of JungSimsangga 2-gil.
         float north=fade((z-53)/27);
         float east=fade((15-10*north-d)/(10-7*north));
-        float weight=fade((z-9)/10)*fade((106-z)/15)*fade((d+22)/17)*east;
+        // Carry the profile past both kerbs. Blending in the oncoming
+        // lanes left a steep transverse ridge beside the divider.
+        float road=fade((-d-.3f)/4.5f);
+        float south=fade((z-9+14*road)/(10+8*road));
+        float weight=south*fade((148-z)/52)*fade((d+68)/43)*east;
         if(weight<=0)return;
-        float y=origin-.041f*(z-12)+(fall+.041f)*ramp(z-23,26)-fall*ramp(z-78,14);
+        float y=origin-.041f*(z-12)+(fall+.041f)*ramp(z-21,16)-fall*ramp(z-78,14);
+        y+=(turn-fall)*(ramp(z-49,4)-ramp(z-57,4));
         y+=.018f*(fabsf(d)-1.5f)*(1-north);
+        y+=.013f*max(0.f,-d-5);
         h+=weight*(y-h);
     });
 }
@@ -185,6 +194,7 @@ void fit(World& w){
     for(float s:stations)edge.push_back(st.edge(s));
     auto at=curb.erase(first,last);
     curb.insert(at,edge.begin(),edge.end());
+    if(RearDrive::available(w))RearDrive(w).fit(w,st,curb);
 
     constexpr float scale=maskN/1280.f;
     auto px=[](float v){return clamp(int((v+640)*(maskN/1280.f)),0,maskN-1);};
@@ -652,6 +662,10 @@ void WestWalk::pave(World& w)const{
 void pavement(World& w,const Street& st){
     WestWalk west(w,st);
     west.pave(w);
+    if(RearDrive::available(w)&&west.valid()){
+        float tie=west.last.z-.5f;
+        RearDrive(w).paint(w,west.at(tie,1.95f),west.at(tie,2.25f));
+    }
     for(float s=start;s<end;s+=.5f){
         const float mid=s+.25f;
         const Approach* drive=nullptr;

@@ -28,8 +28,9 @@ void crossing(World& w,const Walkway& link){
                 w.quad(pt(x,-.3f),pt(x+.6f,-.3f),pt(x+.6f,.3f),pt(x,.3f),{0xe7b24b,Tactile},.6f,.6f);
             }
         }
-        // The fire station approach has its own asymmetric stop line.
-        if(&link!=&stationEast&&(!link.side||link.side==s)){
+        // Both station approaches have asymmetric stop bars on the local map.
+        bool station=&link==&stationEast||(&link==&stationNorth&&w.localBuildings);
+        if(!station&&(!link.side||link.side==s)){
             float stop=s*(width+1.18f);
             float edge=s*(link.half-.35f);
             w.marking(r.at(stop,link.side?-edge:s*.27f),r.at(stop,edge),.326f,ivory);

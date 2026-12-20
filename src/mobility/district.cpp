@@ -122,7 +122,129 @@ void busway(World& w){
         }
     }
 }
+// R1418 widens on the approach to the fire station. The median sits
+// east of the mapped centreline, leaving two northbound lanes and three
+// southbound ones. Positive offsets point to the station side.
+void banseok(World& w,const vector<frontage::Drive>& sites){
+    const auto& pts=w.find(1418).pts;
+    if(pts.size()!=4)return;
+    float bend=(pts[1]-pts[0]).len(),gate=bend+(pts[2]-pts[1]).len();
+    Axis a=line(pts[0],pts[1]),b=line(pts[1],pts[2]),c=line(pts[2],pts[3]);
+    auto normal=[](V u,V v){return -(u+v).left()*(1/(1+dot(u,v)));};
+    V joint=normal(a.u,b.u),end=normal(b.u,c.u);
+    auto at=[&](float z,float d){
+        if(z<bend)return a.at(z)+(-a.u.left()+(joint+a.u.left())*(z/bend))*d;
+        if(z<gate)return b.at(z-bend)+(joint+(end-joint)*((z-bend)/(gate-bend)))*d;
+        float t=z-gate;
+        return c.at(t)+(end-(end+c.u.left())*min(1.f,t/15))*d;
+    };
+    auto strip=[&](float from,float to,float l,float r,Paint paint,float lift){
+        int across=int(ceilf((r-l)/.48f));
+        for(float z=from;z<to;z+=.48f){
+            float next=min(to,z+.48f);
+            auto pt=[&](float t,float x){
+                V p=at(t,x);
+                return P{p,w.ground(p)+lift};
+            };
+            w.select(at(z,l),1);
+            for(int i=0;i<across;++i){
+                float x=l+(r-l)*i/across,y=l+(r-l)*(i+1)/across;
+                w.quad(pt(z,x),pt(z,y),pt(next,y),pt(next,x),paint,y-x,next-z,x,z);
+            }
+        }
+    };
+    // Dark patch along the far kerb. White stripes and arrows sit above
+    // the repair and a pale seam remains along its inside edge.
+    strip(6.52f,27.71f,-9.32f,-5.74f,{0x434349,Granite},.009f);
+    strip(6.52f,27.71f,-5.74f,-5.70f,{0x696769,Granite},.011f);
+    constexpr float bar=13.84f,median=1.76f;
+    surface(w,at(bar,-9.27f),at(bar,median-.37f),.39f,ivory,.031f);
+    auto stroke=[&](float z,float last,float d,float width,unsigned color){
+        if(z<bend&&last>bend){
+            w.marking(at(z,d),at(bend,d),width,color);
+            z=bend;
+        }
+        w.marking(at(z,d),at(last,d),width,color);
+    };
+    for(float s:{-1.f,1.f}){
+        stroke(12.85f,gate,median+s*.37f,.125f,amber);
+        float d=s*9.32f;
+        float last=s>0?48.52f:gate;
+        frontage::edgeLine(w,sites,at(13.78f,d),at(bend,d),.124f,amber);
+        frontage::edgeLine(w,sites,at(bend,d),at(last,d),.124f,amber);
+    }
+    for(float d:{-5.66f,-2.14f}){
+        stroke(bar+.20f,27.6f,d,.135f,ivory);
+        for(float z=30.72f;z<gate;z+=6.46f)stroke(z,min(z+2.94f,gate),d,.135f,ivory);
+    }
+    for(float z=14.87f;z<gate;z+=6.46f)stroke(z,min(z+2.94f,gate),5.67f,.135f,ivory);
+    // The next block has a parked row on the east side. Ease back into
+    // its existing centreline without putting a dashed lane on the gate.
+    for(float s:{-1.f,1.f}){
+        w.marking(at(gate,median+s*.37f),at(gate+15,s*.125f),.125f,amber);
+        w.marking(at(gate+15,s*.125f),pts[3]-c.u.left()*(s*.125f),.125f,amber);
+        float start=s>0?4.1f:0;
+        frontage::edgeLine(w,sites,at(gate+start,s*9.32f),pts[3]-c.u.left()*(s*9.32f),.12f,amber);
+    }
+    for(auto [x,y]:{std::pair{-5.66f,-6.28f},std::pair{-2.14f,-3.18f},std::pair{5.67f,3.18f}}){
+        w.marking(at(gate,x),at(gate+15,y),.135f,ivory,6.3f);
+        w.marking(at(gate+15,y),pts[3]-c.u.left()*y,.135f,ivory,6.3f);
+    }
+    w.marking(at(gate+4.1f,7.42f),pts[3]-c.u.left()*6.28f,.135f,ivory);
+    for(float x:{3.9f,7.42f})fifty(w,{at(23.49f,x),b.u});
+    arrow(w,at(41.8f,7.42f),b.u,1,true,.98f);
+    arrow(w,at(20.5f,-.38f),-b.u,-1,false,.94f);
+    arrow(w,at(20.5f,-3.9f),-b.u,0,true,.94f);
+    arrow(w,at(20.5f,-7.43f),-b.u,1,true,.94f);
+    for(float x:{-.38f,-3.9f,-7.43f})diamond(w,{at(33.82f,x),-b.u});
+    auto lid=[&](float z,float x,float r){
+        V p=at(z,x);
+        w.select(p,1);
+        for(float h:{.026f,.029f}){
+            auto pt=[&](float u,float v){
+                V q=p+b.u*(u*r)+b.u.left()*(v*r);
+                return P{q,w.ground(q)+h};
+            };
+            w.quad(pt(-1,-1),pt(1,-1),pt(1,1),pt(-1,1),
+                   {h<.028f?0x423d3au:0x745d50u,Cover},2,2,-1,-1);
+            r-=.033f;
+        }
+    };
+    lid(28.1f,4.31f,.31f);
+    lid(46.9f,8.42f,.284f);
+    lid(17.17f,-8.01f,.29f);
+    // Narrow three-rail divider on bolted shoes, with paired reflective
+    // bands on each post. End before the crossing and follow the bend.
+    constexpr float first=14.76f;
+    strip(first-.1f,gate,median-.3f,median+.3f,{0x827f74,Granite},.01f);
+    Paint metal{0x303432,Steel},yellow{0xe4b33b,CarPaint};
+    V prev{};
+    for(int i=0;i<=18;++i){
+        float z=first+(gate-first)*i/18;
+        V p=at(z,median);
+        float y=w.ground(p);
+        w.select(p,1);
+        w.pole({p,y},{p,y+.875f},.056f,metal,8);
+        for(float h:{.27f,.65f})w.pole({p,y+h},{p,y+h+.059f},.059f,yellow,8);
+        if(i){
+            float low=w.ground(prev);
+            for(float h:{.157f,.46f,.782f}){
+                w.pole({prev,low+h},{p,y+h},.023f,metal,5);
+                w.pole({prev,low+h+.017f},{p,y+h+.017f},.013f,yellow,5);
+            }
+            w.block(prev,p,.074f);
+        }
+        w.select(p,2);
+        w.box(p,b.u,.204f,.173f,y+.004f,.026f,{0x625d57,Steel});
+        for(float dx:{-.065f,.065f})for(float dz:{-.073f,.073f}){
+            V q=p+b.u*dz+b.u.left()*dx;
+            w.pole({q,y+.03f},{q,y+.046f},.014f,{0x999182,Steel},5);
+        }
+        prev=p;
+    }
+}
 void stripeRoad(World& w,int id,bool divided,const vector<frontage::Drive>& sites){
+    if(id==1418&&w.localBuildings){banseok(w,sites);return;}
     auto& feature=w.find(id);
     auto& path=feature.pts;
     for(size_t j=1;j<path.size();++j){

@@ -1,5 +1,6 @@
 #pragma once
 #include "../../src/mobility/jiseong.hpp"
+#include "../../src/mobility/station_drive.hpp"
 #include <iostream>
 
 namespace village::mobility::jiseong {
@@ -13,6 +14,147 @@ inline bool inspect(const World& w){
         ++errors;
     };
     auto& line=w.find(1592);
+    if(!RearDrive::available(w))return false;
+    RearDrive rear(w);
+    int gateSteps=0,approaches=0,gatePads[2]={},slots=0;
+    if((line.pts.back()-line.pts.front()).len()>.01f)fail("open curb",line.pts.front());
+    float curbSpace=99;
+    float gateGrade=0,camber=0;
+    for(float x:{-4.47f,-3.86f,-3.34f})for(int dir:{-1,1}){
+        V p=rear.at(x,dir>0?-1.2f:5.2f);
+        for(int i=1;i<=128;++i){
+            V q=rear.at(x,(dir>0?-1.2f:5.2f)+dir*i*.05f);
+            if((w.step(p,q-p)-q).len()>.003f||!w.validSpawn(q))fail("rear walk",q);
+            p=q;
+            ++gateSteps;
+        }
+    }
+    for(int i=0;i<=250;++i){
+        float t=-7.86f+i*.05f;
+        V q=rear.at(t,rear.centre);
+        for(float d:{-.82f,0.f,.82f}){
+            V p=rear.at(t,rear.centre+d);
+            if(w.pixel(p).asphalt<128||!w.validSpawn(p)||!w.clear(p,.36f))fail("rear surface",p);
+            gateGrade=max(gateGrade,fabsf(w.ground(p+rear.axis.u*.05f)-w.ground(p))/.05f);
+        }
+        camber=max(camber,fabsf(w.ground(rear.at(t,rear.centre+.82f))-w.ground(rear.at(t,rear.centre-.82f)))/1.64f);
+        if(!w.clear(q,1.25f))fail("rear approach",q);
+        curbSpace=min(curbSpace,w.lineDistance(q,line)-.10f);
+        ++approaches;
+    }
+    for(int i=0;i<=30;++i){
+        V p=rear.at(rear.hinge-.24f,.56f+i*.098f);
+        if(w.clear(p,.02f))fail("missing rear boom",p);
+    }
+    for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-rear.axis.p).len()<72)
+        for(const auto& v:b.vert){
+            V p=v.p.flat();
+            if(v.color==Paint(0xe2b542,Tactile).code()&&rear.pad(p)){
+                if(w.pixel(p).asphalt>127||!w.clear(p,.20f))fail("rear warning",p);
+                ++gatePads[rear.offset(p)>rear.centre];
+            }
+            if(v.color==Paint(0x292829,Metal).code()&&(p-rear.at(-5.75f,-2)).len()<1){
+                if(w.pixel(p).asphalt<128||rear.offset(p)>-1.6f)fail("rear drain",p);
+                ++slots;
+            }
+        }
+    std::cout<<"Station rear walk "<<gateSteps<<" drive "<<approaches<<" grade "<<gateGrade
+             <<" cross "<<camber<<" curb "<<curbSpace<<" warning "<<gatePads[0]<<"/"<<gatePads[1]
+             <<" slots "<<slots<<"\n";
+    if(gateSteps!=768||approaches!=251||gateGrade>.09f||camber>.055f||curbSpace<1.55f||
+       gatePads[0]!=40||gatePads[1]!=40||slots!=40)
+        fail("rear gate",rear.axis.p);
+    // Check the shop walk against the real kerb, including the start
+    // of the bevel at the north end of the tower.
+    int bankSteps=0,hatches=0,bankLids=0;
+    float bankRise=0,tilt=0,free=99;
+    for(float x:{.64f,1.374f,1.94f})for(int dir:{-1,1}){
+        float from=dir>0?4.56f:21.72f;
+        V prev=rear.bank(from,x);
+        for(int j=1;j<=343;++j){
+            float d=from+dir*.05f*j;
+            V p=rear.bank(d,x);
+            if(!w.validSpawn(p)||(w.step(prev,p-prev)-p).len()>.003f||
+               w.pixel(p).asphalt>127||w.pixel(p).path<128)fail("bank walk",p);
+            // The return is closer than the long side near the turn.
+            // Measure to the actual bank-side tangent of the closed ring.
+            V foot=nearest(p,line.pts[line.pts.size()-2],line.pts.back());
+            if(d>5.45f&&fabsf((p-foot).len()-x)>.02f)fail("bank width",p);
+            bankRise=max(bankRise,fabsf(w.ground(prev)-w.ground(p))/(prev-p).len());
+            tilt=max(tilt,fabsf(w.ground(rear.bank(d,1.94f))-w.ground(rear.bank(d,.64f)))/1.30f);
+            if(x==1.374f&&dir>0&&j%5==0)for(auto& b:w.barriers)
+                free=min(free,(nearest(p,b.a,b.b)-p).len()-b.r-.29f);
+            prev=p;
+            ++bankSteps;
+        }
+    }
+    int guideEnds[53]={};
+    for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-rear.bank(12,1)).len()<68)
+        for(const auto& v:b.vert){
+            V p=v.p.flat();
+            float d=rear.offset(p),x=rear.along(p)-RearDrive::bankEdge(d);
+            if(d<4.55f||d>21.73f||x<.1f||x>2.3f)continue;
+            if(v.color==Paint(0xe6b641,Guide).code()){
+                int i=int(roundf((d-4.56f)/.33f));
+                if(i<0||i>52||fabsf(d-4.56f-i*.33f)>.003f||
+                   fabsf(fabsf(x-1.374f)-.15f)>.003f||!w.clear(p,.29f))fail("bank guide",p);
+                else ++guideEnds[i];
+            }
+            if(v.color==Paint(0x715950,Cover).code()&&v.uv.x==-1&&v.uv.z==-1)++bankLids;
+            if(v.color==Paint(0x726960,Steel).code())++hatches;
+        }
+    for(int j=0;j<=52;++j)if(guideEnds[j]!=(j==0||j==52?2:4))fail("bank guide gap",rear.bank(4.56f+j*.33f,1.374f));
+    std::cout<<"Bank walk "<<bankSteps<<" grade "<<bankRise<<" cross "<<tilt<<" free "<<free
+             <<" round "<<bankLids<<" grille "<<hatches<<"\n";
+    if(bankSteps!=2058||bankRise>.09f||tilt>.026f||free<.35f||bankLids!=2||hatches!=32)
+        fail("bank walk detail",rear.bank(8,1.374f));
+    // Check actual clearances against the map centreline rather than
+    // reconstructing the mitres used to paint the two unequal sides.
+    int through=0,divider=0,lids=0,limits[2]={},oldLines=0,shoes=0;
+    float spare=99,peakNorth=0,bank=0;
+    for(int i=0;i<=640;++i){
+        float z=14.94f+.059f*i;
+        auto axis=district::road(w,1418,z);
+        V mid=axis.at(0,-1.76f);
+        if(w.clear(mid,.12f))fail("north median gap",mid);
+        ++divider;
+        for(float d:{-7.43f,-3.9f,-.38f,3.9f,7.42f}){
+            V q=axis.at(0,-d);
+            if(!w.clear(q,1.31f)||w.pixel(q).asphalt<128)fail("north lane",q);
+            float delta=fabsf(w.ground(q+axis.u*.05f)-w.ground(q));
+            peakNorth=max(peakNorth,delta/.05f);
+            V half=axis.u.left()*.83f;
+            bank=max(bank,fabsf(w.ground(q+half)-w.ground(q-half))/1.66f);
+            if(i%10==0)for(auto& b:w.barriers){
+                V foot=nearest(q,b.a,b.b);
+                spare=min(spare,(q-foot).len()-b.r-1.31f);
+            }
+            ++through;
+        }
+    }
+    const auto& north=district::stationNorth;
+    for(int i=-20;i<=20;++i)for(int j=-5;j<=5;++j){
+        V q=north.r.at(north.width*.096f*j,north.half*.05f*i);
+        if(!w.clear(q,.45f))fail("north crossing",q);
+    }
+    auto axis=district::road(w,1418,23.49f);
+    for(auto& [key,b]:w.batches)if((b.center-axis.p).len()<76)for(auto& v:b.vert){
+        V p=v.p.flat();
+        float z=dot(p-axis.p,axis.u)+23.49f,x=-dot(p-axis.p,axis.u.left());
+        if(z<12.6f||z>54||fabsf(x)>10)continue;
+        if(v.color==Paint(0x745d50,Cover).code()&&v.uv.x==-1&&v.uv.z==-1)++lids;
+        if(v.color==Paint(0x625d57,Steel).code()&&fabsf(x-1.76f)<.35f)++shoes;
+        if(v.color!=Paint(district::ivory,RoadPaint).code())continue;
+        for(int k=0;k<2;++k){
+            if(fabsf(z-23.49f)<1.48f&&fabsf(x-(k?7.42f:3.9f))<.97f)++limits[k];
+        }
+        if(z>16&&z<39&&fabsf(x-3.18f)<.13f&&fabsf(z-23.49f)>1.6f)++oldLines;
+    }
+    std::cout<<"Banseok lanes "<<through<<" spare "<<spare<<" grade "<<peakNorth
+             <<" cross "<<bank<<" median "<<divider<<" shoes "<<shoes<<" covers "<<lids<<" 50s "<<limits[0]
+             <<"/"<<limits[1]<<" old "<<oldLines<<"\n";
+    if(through!=3205||spare<=0||peakNorth>.09f||bank>.04f||divider!=641||lids!=3||shoes!=19*24||
+       limits[0]<92||limits[1]<92||oldLines)fail("north markings",axis.p);
     // Run actual steps all the way across the asymmetric road, including
     // both landings, rather than ending inside the old two-lane footprint.
     int crossingSteps=0;
