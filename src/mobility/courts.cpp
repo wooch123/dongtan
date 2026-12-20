@@ -195,7 +195,89 @@ struct Apron {
             for(int j=0;j<6;++j)tile(-1.24f+.066f*j,-1.209f+.066f*j,-.368f,-.119f,black,.037f);
         }
     }
+    // North-facing pair next to the western crossing. The warning
+    // blocks stop before each cut, outside the width used by a car.
+    void northPair(){
+        bool glass=c.id==93;
+        float side=glass?-1.f:1.f;
+        float margin=c.half+.12f;
+        float end=glass?9.28f:13.84f;
+        auto pad=[&](float l,float r,float a,float b,Paint m,float h){
+            tile(glass?-r:l,glass?-l:r,a,b,m,h);
+        };
+        // Staggered pavement with scattered darker replacement blocks.
+        for(int j=0;j<26;++j){
+            float d=.176f+j*.146f;
+            for(int i=0;;++i){
+                float l=margin+.283f*(i-(j%2)*.5f);
+                if(l>=end)break;
+                float r=min(end,l+.283f);
+                l=max(margin,l);
+                if(r-l<.009f)continue;
+                unsigned k=(i*8609u+j*7907u)*2654435761u;
+                k=(k^(k>>12))*2246822519u;
+                unsigned tone=(k>>24)<25?0x797777u:(k>>24)>234?0xb1ada6u:0x989797u;
+                pad(l+.003f,r-.003f,d,d+.141f,{tone+((k>>17)&15u)*0x010101u,Granite},.022f);
+            }
+        }
+        for(float d=.15f;d<c.depth-.04f;){
+            float b=min(c.depth-.04f,d+(glass?.63f:.17f));
+            float pitch=glass?.77f:.322f;
+            for(float x=-c.half;x<c.half-.008f;x+=pitch){
+                float r=min(c.half,x+pitch);
+                float gap=glass?.0004f:.003f;
+                if(b-d>gap*2)tile(x+gap,r-gap,d+gap,b-gap,{glass?0x999790u:0x9d968au,Granite},.029f);
+            }
+            d=b;
+        }
+        // The rounded return is level with the driveway throat.
+        for(int j=0;j<10;++j){
+            auto pt=[&](int i,float rad){
+                float t=i*pi/20;
+                V p=at(side*(c.half+.90f-rad*sinf(t)),1.04f-rad*cosf(t));
+                return P{p,w.ground(p)+.034f};
+            };
+            w.select(pt(j,.9f).flat(),1);
+            w.quad(pt(j,.8f),pt(j+1,.8f),pt(j+1,.915f),pt(j,.915f),{0x868480,Granite});
+        }
+        tile(-c.half,c.half,-.08f,.15f,{0x85817b,Granite},.031f);
+        pad(c.half,c.half+.11f,1.04f,c.depth-.14f,{0x8c8a85,Granite},.033f);
+        pad(margin+.62f,end,1.93f,2.23f,{0xbda054,Guide},.036f);
+        for(int i=0;i<2;++i)for(int j=0;j<5;++j)
+            pad(margin+.30f*i,margin+.30f*i+.296f,1.33f+j*.3f,1.626f+j*.3f,{0xc8a959,Tactile},.036f);
+        if(!glass)return;
+        // Two different lids. The red one sits in front of the glass
+        // return, the darker one has a square frame in the grey walk.
+        const auto& wall=w.find(93).pts;
+        V u=(wall[1]-wall[0]).unit();
+        V door=at(0,c.depth)+u*5.05f-u.left()*.655f;
+        auto lid=[&](V p,float size,Paint color,Paint edging){
+            auto pt=[&](float x,float z,float scale,float h){
+                V q=p+(u*x+u.left()*z)*(scale*size);
+                return P{q,w.ground(q)+h};
+            };
+            w.select(p,1);
+            auto square=[&](float r,float h,Paint m){
+                w.quad(pt(-1,-1,r,h),pt(-1,1,r,h),pt(1,1,r,h),pt(1,-1,r,h),m,2,2,-1,-1);
+            };
+            square(1.22f,.035f,edging);
+            square(1,.041f,color);
+        };
+        lid(door-u.left()*.58f,.297f,{0xb5453f,Cover},{0xafaaa2,Granite});
+        lid(at(-c.half-5.9f,1.38f),.321f,{0x765b52,Cover},{0x806861,Steel});
+        // Hairline repairs run across the poured apron, clear of the grate.
+        for(int i=0;i<3;++i)for(int j=0;j<9;++j){
+            auto pt=[&](int k,float t){
+                float x=-1.64f+i*1.47f+.069f*k+.089f*sinf(i+2.6f*k);
+                V p=at(x+t,.45f+.219f*k+.043f*sinf(5.f*i+k));
+                return P{p,w.ground(p)+.034f};
+            };
+            w.select(pt(j,0).flat(),2);
+            w.quad(pt(j,0),pt(j+1,0),pt(j+1,.009f),pt(j,.009f),{0x6e6c68,Plain});
+        }
+    }
     void paving(){
+        if(c.id==93||c.id==85){northPair();return;}
         if(c.id==78||c.id==80){passage();return;}
         if(c.id==92||c.id==94||c.id==103){approach();return;}
         float d=c.depth-.042f;
