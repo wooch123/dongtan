@@ -54,6 +54,7 @@ inline constexpr int plazaUnits=12;
 inline constexpr float plazaLead=.72f,plazaPitch=.60f,plazaInset=2.32f;
 // Single metered space between the Leaders and City garage returns.
 inline constexpr float leadersBay=55.40f,bayHalf=3.105f;
+inline constexpr float deliveryStop=leadersBay+bayHalf+1.86f,deliveryInset=-.566f;
 // Start the two City Plus spaces beyond the eastern kerb return.
 inline float cityMeter(const Cut& c){return c.s+c.half+.98f;}
 inline constexpr float cityGuideJoint=70.5f;

@@ -55,6 +55,92 @@ void plate(World& w,V p,V front,float y,unsigned id,bool commercial){
     ink(.009f,0,.015f,.008f);
 }
 
+// Use the low step-through frame. Only this parked copy is refinished;
+// keep the source mesh, standard scooters and the animated fleet intact.
+void courierTrim(World& w,size_t start,V p,V u,float h){
+    V v=u.left();
+    auto& verts=w.active->vert;
+    for(size_t i=start;i<verts.size();i++){
+        auto& a=verts[i];
+        if((a.color>>24)!=48+8)continue;
+        V d=a.p.flat()-p;
+        float z=dot(d,u),x=fabsf(dot(d,v)),y=a.p.y-h;
+        float axle=z>0?.746f:-.634f;
+        float r=hypotf(z-axle,y-.232f);
+        Paint finish{0x1b2030,CarPaint};
+        if(r<.242f&&x<.101f)finish=r<.145f?Paint{0x535560,Steel}:rubber;
+        else if((y>.748f&&z<.037f)||(z>.19f&&x>.26f&&y>1))finish={0x25242b,Plain};
+        else if(y>1.2f||y<.23f)finish={0x39393d,Steel};
+        else if(y<.43f&&z>-.27f&&z<.32f)finish={0x33363e,Plain};
+        a.color=finish.code();
+    }
+    auto at=[&](float z,float x,float y){return P{p+u*z+v*x,h+y};};
+    // Rubber footboard, inset treads and a raised passenger step.
+    for(float side:{-1.f,1.f}){
+        V foot=p+v*(side*.205f);
+        w.box(foot+u*.012f,u,.572f,.105f,h+.32f,.042f,rubber);
+        for(int i=0;i<3;i++)
+            w.box(foot+u*.032f+v*(side*(i-1)*.031f),u,.421f,.012f,h+.361f,.006f,{0x56575d});
+        w.pole(at(-.395f,.218f*side,.452f),at(-.252f,.233f*side,.35f),.029f,rubber);
+        w.pole(at(.42f,.143f*side,1.01f),at(.491f,.164f*side,1.19f),.012f,alloy);
+        w.pole(at(-.83f,.145f*side,.815f),at(-.83f,.145f*side,.90f),.017f,rubber);
+    }
+    V pipe=p-v*.228f;
+    w.pole({pipe-u*.37f,h+.253f},{pipe-u*.847f,h+.348f},.066f,rubber,10);
+    w.pole({pipe-u*.453f-v*.028f,h+.267f},{pipe-u*.812f-v*.028f,h+.343f},.06f,alloy,10,.76f);
+    w.pole({pipe-u*.85f,h+.349f},{pipe-u*.88f,h+.355f},.034f,{0x171820,Metal},8);
+
+    // Raked, curved windscreen with a narrow rim and a small lower cowl.
+    constexpr Paint smoke(0x384756,CarPaint),rim(0x9da6a9,Steel),shell(0x141925,CarPaint);
+    auto screen=[&](int i,int row){
+        float t=i*.25f;
+        if(row==0)return at(.656f-.124f*t*t,.216f*t,.923f);
+        if(row==1)return at(.607f-.089f*t*t,.245f*t,1.136f-.04f*t*t);
+        return at(.388f-.063f*t*t,.215f*t,1.419f-.084f*t*t);
+    };
+    auto neck=[&](int i){return at(.51f-.095f*i*i/16,.046f*i,.784f);};
+    for(int i=-4;i<4;i++){
+        for(int k=0;k<2;k++)
+            w.quad(screen(i,k),screen(i,k+1),screen(i+1,k+1),screen(i+1,k),k?smoke:shell);
+        w.pole(screen(i,2),screen(i+1,2),.005f,rim,5);
+        w.pole(screen(i,1),screen(i+1,1),.009f,rubber,5);
+        w.quad(neck(i),screen(i,0),screen(i+1,0),neck(i+1),shell);
+    }
+    for(int i:{-4,4})w.pole(screen(i,1),screen(i,2),.006f,rim,5);
+    for(float sign:{-1.f,1.f}){
+        int i=sign>0?4:-4;
+        P grip=at(.308f,sign*.174f,1.039f);
+        w.quad(screen(i,0),screen(i,1),grip,neck(i),shell);
+        w.tri(screen(i,1),grip,at(.422f,0,1.068f),rubber);
+        w.quad(at(.656f,sign*.019f,.953f),at(.643f,sign*.023f,1.008f),
+               at(.564f,sign*.195f,1.06f),at(.578f,sign*.18f,1.025f),{0xf6eddd,Steel});
+        w.pole(at(.65f,sign*.05f,.929f),at(.619f,sign*.13f,.96f),.011f,{0xcb712e,CarPaint});
+    }
+    // The street-side panel has a recessed dark insert and a pale
+    // edge on the lid. Keep all case fittings on the axle plane.
+    V box=p-u*.73f;
+    constexpr Paint grey(0x43454b,Steel),dark(0x222328,Plain),edge(0x858589,Steel);
+    w.box(box,u,.63f,.62f,h+.886f,.408f,grey);
+    w.box(box,u,.642f,.634f,h+1.292f,.045f,edge);
+    w.box(box,u,.615f,.609f,h+1.337f,.012f,grey);
+    for(float sign:{-1.f,1.f}){
+        V side=box+v*(sign*.312f);
+        w.box(side,u,.565f,.014f,h+.913f,.352f,dark);
+        w.box(side,u,.471f,.017f,h+1.256f,.012f,{0x414245,Metal});
+        for(float t:{-.208f,.208f}){
+            V corner=side+u*t;
+            w.box(corner,u,.058f,.018f,h+1.279f,.026f,grey);
+            w.box(corner,u,.032f,.02f,h+.895f,.027f,{0x2d2c2b,Steel});
+        }
+    }
+    w.box(box-u*.318f,u,.015f,.109f,h+1.17f,.122f,dark);
+    w.box(box-u*.33f,u,.014f,.079f,h+1.181f,.066f,edge);
+    for(int i=0;i<4;i++)
+        w.box(box+u*(.11f-i*.073f)-v*.319f,u,.028f+.012f*i,.004f,h+1.30f,.006f,{0xb4afaa,Metal});
+    // The squared top case overhangs the rounded tyre collision shape.
+    w.solid(box,u,.66f,.64f);
+}
+
 void trim(World& w,V p,V u,int model,float length,float y,unsigned id,bool commercial){
     V v=u.left();
     if(model<6){

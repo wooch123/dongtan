@@ -176,6 +176,71 @@ inline bool inspectPlazaIsland(const World& w,const Lane& lane,const Cut& west){
     return !errors;
 }
 
+inline bool inspectDeliveryStop(const World& w,const Lane& lane,const Cut& c){
+    const V p=lane.kerb(deliveryStop,1,deliveryInset),u=lane.frame(deliveryStop).u;
+    int bodies=0,capsules=0,panels=0,screen=0,treads=0,walk=0,invalid=0;
+    float curb=10,drive=10,posts=10;
+    for(auto& [key,b]:w.batches){
+        if(!b.parked||(b.center-p).len()>=.1f||b.vert.empty())continue;
+        ++bodies;
+        for(const auto& a:b.vert){
+            V q=a.p.flat();
+            if((q-p).len()>1.36f)++invalid;
+            bool panel=a.color==Paint(0x222328,Plain).code()&&a.p.y-w.ground(q)>.85f;
+            if(panel)++panels;
+            if(a.color==Paint(0x384756,CarPaint).code()&&a.p.y-w.ground(q)>1.06f)++screen;
+            if(a.color==Paint(0x56575d).code()&&a.p.y-w.ground(q)<.39f)++treads;
+            float s=lane.along(q);
+            curb=min(curb,lane.across(lane.kerb(s,1))-lane.across(q));
+            drive=min(drive,c.s-c.half-s);
+            for(float t:{59.55f,60.81f,62.04f})
+                posts=min(posts,(q-lane.kerb(t,1,-1.45f)).len()-.13f);
+        }
+    }
+    for(const auto& b:w.barriers)if(((b.a+b.b)*.5f-p).len()<.01f&&
+        fabsf(b.r-.2916f)<.001f&&dot(b.b-b.a,u)>1.53f)++capsules;
+    // Walk past the cargo box in both directions, then try to enter
+    // the occupied footprint from the sidewalk and the shoulder.
+    auto path=[&](float x){
+        float aroundMeter=clamp((-x-.4f)/.83f,0.f,1.f);
+        return lane.kerb(deliveryStop+x,1,.55f+.98f*aroundMeter);
+    };
+    for(int sign:{-1,1}){
+        V a=path(-sign*2.1f);
+        for(int j=1;j<=140;j++){
+            V q=path(sign*(.03f*j-2.1f));
+            if(!w.validSpawn(q)||(w.step(a,q-a)-q).len()>.003f)++invalid;
+            a=q;
+            ++walk;
+        }
+        for(int j=-1;j<=1;j++){
+            // On the road side approach through the gap between the
+            // first two orange posts, not from inside either post.
+            V middle=(lane.kerb(59.55f,1,-1.45f)+lane.kerb(60.81f,1,-1.45f))*.5f;
+            float x=sign<0?dot(middle-p,u)+.21f*j:.72f*j;
+            V dir=u.left()*float(sign);
+            V q=p+u*x+dir*.73f;
+            if(!w.validSpawn(q))++invalid;
+            for(int i=0;i<30;i++){
+                q=w.step(q,dir*(-.025f));
+                if(!w.validSpawn(q))++invalid;
+            }
+            float gap=dot(q-p,dir);
+            // Contact with either the rounded tyre hull or the near
+            // edge of the 66 by 64 cm box expanded by pedestrian radius.
+            float dx=max(0.f,fabsf(x+.73f)-.33f);
+            float expected=max(.2916f+.29f,.32f+sqrtf(max(0.f,.29f*.29f-dx*dx)));
+            if(fabsf(gap-expected)>.002f)++invalid;
+        }
+    }
+    if(bodies!=1||capsules!=1||panels<48||screen<24||treads<120||
+       curb<.06f||drive<1.8f||posts<.12f||w.validSpawn(p))++invalid;
+    std::cout<<"Delivery stop bodies "<<bodies<<" hulls "<<capsules<<" panels "<<panels<<" curb "<<curb
+             <<" drive "<<drive<<" posts "<<posts<<" screen "<<screen<<" treads "<<treads
+             <<" walk "<<walk<<" errors "<<invalid<<"\n";
+    return !invalid;
+}
+
 inline bool inspectCityApron(const World& w,const Lane& lane,const Cut& c){
     auto at=[&](float s,float d){return lane.kerb(s,1,d);};
     const float east=c.s+c.half,first=cityMeter(c);
@@ -729,6 +794,7 @@ inline bool inspect(const World& w){
         if(c.id==116&&!inspectPlazaIsland(w,lane,c))++failed;
         if(c.id==108&&!inspectLeaders(w,lane,c))++failed;
         if(c.id==103&&!inspectCityApron(w,lane,c))++failed;
+        if(c.id==103&&!inspectDeliveryStop(w,lane,c))++failed;
         if(c.id==116||c.id==108){
             auto at=[&](float x,float d){return lane.kerb(c.s+x,c.side,d);};
             float inlet=-c.half+(c.id==108?.64f:-.61f);
