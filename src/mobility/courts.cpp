@@ -472,6 +472,67 @@ struct Apron {
             }
         }
     }
+    void dinerWalk(V u){
+        // Extend the kerb-side squares into the deep setback. The last row
+        // meets the angled shop wall. Keep the red drive's stone border.
+        const auto& wall=w.find(80).pts;
+        const V v=-u.left(),origin=at(0,c.depth);
+        const float centre=(wall[5]-wall[4]).len()*.15f;
+        const V base=wall[4]+u*((centre+2.13f+.56f+8.95f)*.5f-1.815f)+v*.550f;
+        const float top=w.ground(base)+.032f;
+        auto level=[&](V p){
+            V d=p-base;
+            float radius=max(fabsf(dot(d,u)),fabsf(dot(d,v)));
+            float level=top-.004f;
+            return level+(w.ground(p)+.024f-level)*clamp((radius-.22f)*6.f,0.f,1.f);
+        };
+        auto seam=[&](float x,float d){
+            V p=at(-c.half-x,d);
+            return P{p,level(p)};
+        };
+        w.select(base,1);
+        for(int i=0;i<13;i++){
+            float l=.30f*i+.003f,r=l+.294f;
+            auto depth=[&](float x){
+                return c.depth-dot(at(-c.half-x,c.depth)-origin,v)/dot(lane.base.u.left(),v);
+            };
+            for(int j=0;;j++){
+                float d=2.89f+.30f*j;
+                if(d+.01f>=min(depth(l),depth(r)))break;
+                unsigned n=(i*47u+j*87u+i*j*31u)%103u;
+                unsigned color=n<6?0x827673u:n>96?0x736f6eu:0x93908au;
+                w.quad(seam(l,d),seam(r,d),seam(r,min(d+.294f,depth(r))),seam(l,min(d+.294f,depth(l))),
+                       {color+((n%18)*0x010101u),Granite},.294f,.294f,l,d);
+            }
+        }
+        // Flat repair at the casting. It straddles the 84 mm edge trim,
+        // so break that trim locally instead of drawing over it.
+        auto pt=[&](float x,float t){
+            V p=base+u*x+v*t;
+            return P{p,top};
+        };
+        w.quad(pt(-.119f,-.299f),pt(.184f,-.299f),pt(.184f,.179f),pt(-.119f,.179f),{0x867b68,Granite});
+        for(int i=0;i<12;i++){
+            auto mark=[&](int j,float r){
+                float a=j*pi/6;
+                return P{base+u*(r*cosf(a))+v*(r*sinf(a)),top+.002f};
+            };
+            float r=.109f+.003f*(i%4);
+            w.quad(mark(i,.093f),mark(i,r),mark(i+1,r),mark(i+1,.093f),{i%3?0x715042u:0x845e48u,Plain});
+        }
+        // A row of dots beside the driveway meets the longitudinal ribs.
+        // The two oxidised covers sit between the rail and the ribs.
+        float back=c.depth-.69f;
+        for(int j=0;j<6;j++){
+            float d=back-.30f*(j+1);
+            tile(-c.half-.39f,-c.half-.094f,d,d+.296f,{j%3?0xd3ac55u:0xc49b50u,Tactile},.039f);
+        }
+        for(int i=0;i<12;i++){
+            float x=-c.half-.394f-i*.30f;
+            tile(x-.296f,x,back-.90f,back-.604f,{i%5?0xd4ac59u:0xc69c51u,Guide},.039f);
+        }
+        for(float x:{.76f,1.42f})cover(-c.half-x,back-.285f,.153f);
+    }
     void passage(){
         // The two neighbouring drives have different depths and brick
         // patterns. Keep the raised separator between them open to view.
@@ -520,8 +581,11 @@ struct Apron {
         }
         for(float sign:{-1.f,1.f}){
             float x=sign*(c.half-.042f);
-            for(float d=.18f;d<c.depth-.044f;d+=.48f)
-                tile(x-.042f,x+.042f,d,min(d+.48f,c.depth-.04f),{0x928f89,Granite},.032f);
+            bool repair=!low&&sign<0;
+            float end=repair?c.depth-.78f:c.depth-.04f;
+            for(float d=.18f;d<end-.004f;d+=.48f)
+                tile(x-.042f,x+.042f,d,min(d+.48f,end),{0x928f89,Granite},.032f);
+            if(repair)tile(x-.042f,x+.042f,c.depth-.22f,c.depth-.04f,{0x928f89,Granite},.032f);
         }
         for(int j=0;j<6;++j){
             float x=c.half*(j/3.f-1.f);
@@ -576,7 +640,7 @@ struct Apron {
                 w.box(q+v*.165f,u,.723f,.031f,top-.031f,.032f,{0x645950,Granite});
             }
         }else{
-            for(float x:{.76f,1.42f})cover(-c.half-x,2.52f,.153f);
+            dinerWalk(u);
             for(int j=0;j<12;++j){
                 float d=c.depth-.22f-j*.286f;
                 tile(edge-.233f,edge,d-.286f,d,j%2?black:yellow,.045f);
