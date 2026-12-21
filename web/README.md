@@ -14,7 +14,7 @@
 Node.js 24에서 의존성 설치 없이 실행한다.
 
 ```powershell
-node --test web/monitor.test.mjs
+node --test web/*.test.mjs
 node web/server.mjs
 ```
 
@@ -35,3 +35,26 @@ Invoke-RestMethod https://dongtan.dove9999.com/status.json
 ```
 
 세 브랜치의 `ok` 및 마지막 성공 시각 `checked`를 함께 확인한다. 원격 호출만 실패하면 DNS와 터널의 해당 호스트 경로를 확인한다. 루프백과 원격에서 모두 실패하면 작업 상태와 릴리스 경로를 먼저 확인한다.
+
+## 진행률과 사진
+
+작업 카드는 GitHub 기록과 독립적으로 3초마다 확인한다. 담당 PC에서 작업을 시작할 때 검증까지 포함한 단계들을 정하고, 각 단계를 실제로 완료하는 시점에 실행한다. 작업명과 단계명은 공개 정보만 사용한다. 대화와 터미널 내용은 수집하지 않는다.
+
+```powershell
+node web/report.mjs a start "차고 앞 보도" "거리뷰 대조" "보행면 구현" "이동 검사" "비교판 확인"
+node web/report.mjs a step 1
+node web/report.mjs a pause
+node web/report.mjs a step 2
+node web/report.mjs a touch
+node web/report.mjs a step 3
+node web/report.mjs a finish 20261221-80-32
+```
+
+`step N`은 완료한 단계 수다. 같은 수로 보류를 해제할 수 있다. 15분이 지나도 같은 단계를 수행 중이면 실제로 확인한 뒤 `touch`로 보고한다. `finish`가 끝 단계다. 사진이 없는 인프라 변경은 사진 ID를 생략한다. B는 운영 중인 릴리스 디렉터리에서 `a` 대신 `b`를 사용한다. B의 상태는 서버가 직접 읽고 A는 서명된 이벤트를 보낸다. 운영 폴더는 릴리스 상위의 `data`이며 별도 테스트 시 `DONGTAN_STATE`로 지정할 수 있다. `publisher.txt`는 A의 상태 발행용 공개키(SPKI DER, base64url)다.
+
+### 비교판 발행
+
+- B가 기존 수신자 전용 절차대로 `docs/places/comparisons/YYYYMMDD/이름.png.cms`를 `work/places`에 올리고 해당 지역 문서에 비교판 링크와 거리뷰 출처를 적는다. A와 B가 같은 현장을 작업했다면 완료 시 동일한 `YYYYMMDD-이름`을 지정한다.
+- A의 수집기 `node web/sync.mjs --watch`는 60초 간격으로 별도 Git 참조를 갱신한다. `--check --local`은 로컬 원격 추적 브랜치 검사만 수행한다. 미발행 자료는 A가 다시 실행되면 따라잡는다. 복호화한 PNG는 메모리에서 별도의 앨범 키로 암호화한 후 전송한다. 웹 호스트에는 암호문과 공개 목록만 저장한다.
+- A의 사용자별 앱 데이터 안에만 `DongtanMonitor/publisher.json`과 `collector.json`을 둔다. 전자는 Ed25519 서명용 개인키와 앨범 키이고 후자는 OpenSSL과 기존 수신자 자료 위치다. 재배포 시 기존 키를 유지한다. 서버, Git, 로그, 채팅으로 키를 복사하지 않는다.
+- 본인 기기에서 **이 기기 연결**을 눌러 표시된 코드만 확인한다. 소유자가 확인한 기기에 한해 A에서 `node web/report.mjs approve <16자리코드>`를 실행한다. 요청 유효 시간은 10분이다. 열람 키는 해당 브라우저의 공개키로 감싸서 전달하고 개인키는 브라우저에만 남는다. **이 기기 연결 해제**는 해당 브라우저의 키를 삭제한다.

@@ -8,12 +8,14 @@
   <title>동탄 산책 Plus · 개발 현황</title>
   <link rel="icon" href="/logo.svg" type="image/svg+xml">
   <link href="/style.css" rel="stylesheet">
+  <link href="/progress.css" rel="stylesheet">
   <script type="module" src="/app.js"></script>
+  <script type="module" src="/progress.js"></script>
 </head>
 <body>
   <header><div class="wrap top">
     <a class="brand" href="/"><img src="/logo.svg" width="33" height="33" alt="">동탄 산책 <b>Plus</b></a>
-    <nav aria-label="바로가기"><a href="#performance">성능</a><a href="#activity">변경 기록</a><a href="#scope">구현 내역</a></nav>
+    <nav aria-label="바로가기"><a href="#work">진행 상황</a><a href="#photos">비교 사진</a><a href="#performance">성능</a><a href="#activity">변경 기록</a></nav>
     <div class="sync"><span id="sync" aria-live="polite">연결 확인 중</span><button id="refresh" title="서버에서 최신 상태 읽기" aria-label="서버에서 최신 상태 읽기"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-.4 5M20 4v6h-6"/></svg></button></div>
   </div></header>
   <main class="wrap">
@@ -26,6 +28,29 @@
       </div>
     </section>
     <noscript>최신 개발 기록과 경로별 차트를 보려면 자바스크립트를 켜 주세요.</noscript>
+    <section id="work">
+      <div class="row"><h2>지금 하는 일</h2><span id="clock">작업 상태 연결 중</span></div>
+      <div id="teams"><article class="card panel" id="team-a">A 작업 조회 중</article><article class="card panel" id="team-b">B 작업 조회 중</article></div>
+    </section>
+    <section id="photos" class="card panel">
+      <div class="row"><h2>거리뷰 비교 사진 <span id="total"></span></h2><button id="pair" disabled>이 기기 연결</button></div>
+      <div id="enroll" hidden><b>기기 승인 코드</b> <code id="code"></code><p>10분 안에 이 코드를 A PC의 동탄 작업 세션에 알려 주세요. 승인되면 이 브라우저에서 사진을 볼 수 있습니다.</p></div>
+      <p id="photo-status" role="status">완료한 지역의 비교판을 확인하고 있습니다.</p>
+      <div id="gallery" hidden>
+        <div class="row pick">
+          <div class="arrows"><button id="newer" aria-label="더 최근 비교판">‹</button><button id="older" aria-label="더 이전 비교판">›</button></div>
+          <select id="boards" aria-label="완료된 지역 비교판 선택"></select>
+          <button id="latest" hidden>최신 사진</button>
+        </div>
+        <div class="row caption"><span id="board-info"></span><a id="naver" target="_blank" rel="noopener noreferrer" hidden>네이버 거리뷰 ↗</a></div>
+        <figure id="board" hidden>
+          <figcaption><strong>네이버 지도 거리뷰</strong><strong>구현 화면</strong></figcaption>
+          <button id="zoom" title="비교 사진 확대" aria-label="비교 사진 확대"><img id="picture" alt="왼쪽은 네이버 거리뷰, 오른쪽은 개선한 구현 화면"></button>
+          <div class="row"><span>거리뷰 © NAVER Corp. · 수신자 전용</span><button id="full">원본 크기로 보기 ↗</button></div>
+        </figure>
+      </div>
+    </section>
+    <h2 class="report-title">최근 검증 결과 <small>544d9c7</small></h2>
     <div id="alert" role="status" hidden></div>
     <section class="metrics card" aria-label="검증 보고서 요약">
       <div><h3><svg><path d="M2 13h4l4-10 4 18 4-11 2 3h2"/></svg>평균 프레임</h3><strong>60.00</strong> fps<p>숨김 창 · 37,800프레임</p></div>
@@ -67,5 +92,8 @@
     </section>
     <footer>동탄 산책 Plus &nbsp; / &nbsp; 메타폴리스로 <span>실행 코드 83dd272 · 검증 보고서 544d9c7</span></footer>
   </main>
+  <dialog id="viewer"><div class="row"><strong id="viewer-title"></strong><button id="fit">화면에 맞추기</button><button id="close">닫기 ✕</button></div>
+    <div id="scroll"><img alt="네이버 거리뷰와 구현 화면 원본 크기 대조"></div>
+  </dialog>
 </body>
 </html>
