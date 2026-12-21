@@ -1011,12 +1011,26 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
     for(auto& lamp:w.lights)if((lamp.p.flat()-c.at(24.11f,-2.50f)).len()<.12f&&
             fabsf(lamp.p.y-w.ground(post)-8.28f)<.02f&&lamp.energy>0)++lamps;
     int disc=0,plates=0,legend=0;
+    int inletFrame=0,inletBars=0;
+    float cycleGap=99,spurGap=99;
     float lowSign=99;
     float peak=0,margin=10,bikeGap=10;
     for(auto& [id,b]:w.batches)if(b.detail==1&&(b.center-c.at(22,5)).len()<88){
         for(auto& v:b.vert){
             V p=v.p.flat();
             float t=c.along(p),x=c.depth(p);
+            if(t>40.f&&t<40.6f&&x>4.55f&&x<5.21f){
+                if(v.color==Paint(0x716961,Steel).code()){
+                    if(fabsf(v.p.y-w.ground(p)-.027f)>.001f)fail("shelter grate height",p);
+                    ++inletBars;
+                }
+                if(v.color==Paint(0x544e49,Granite).code()){
+                    cycleGap=min(cycleGap,x-c.cycleEdge);
+                    spurGap=min(spurGap,t-39.84f);
+                    if(x>=c.step||fabsf(v.p.y-w.ground(p)-.018f)>.001f)fail("shelter frame",p);
+                    ++inletFrame;
+                }
+            }
             if(t>25.29f&&t<37.91f&&x>.08f&&x<1.35f){
                 float h=v.p.y-w.ground(p);
                 if(v.color==Paint(0x938cac,Metal).code()){
@@ -1156,6 +1170,9 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
        guideSpace<.80f||guideSpace>.82f)fail("street verge",c.at(26.5f,.24f));
     std::cout<<"Civic verge lamps "<<lamps<<" caps "<<caps<<" soil "<<soil
              <<" hem "<<hem<<" height "<<hemLow<<" to "<<hemHigh<<" guide gap "<<guideSpace<<"\n";
+    if(inletBars!=36||inletFrame!=4||cycleGap<.085f||spurGap<.215f)
+        fail("shelter drain",c.at(40.30f,4.89f));
+    std::cout<<"Civic shelter grate "<<inletBars/4<<" bars, cycle gap "<<cycleGap<<" guide gap "<<spurGap<<"\n";
     if(courier!=1||straps!=96||course!=36||dots!=48||spare<.19f||
        fabsf(tyre[0])>.012f||fabsf(tyre[1])>.012f)fail("civic bike contact",c.at(39.29f,6.35f));
     std::cout<<"Civic stair "<<firstLow<<" to "<<firstHigh<<" bench "<<benchHigh-benchLow
