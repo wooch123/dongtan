@@ -31,6 +31,7 @@ struct Prop {
         // The collision capsule includes the corners of the packing.
         // When flat it rests on its thin face, not that larger radius.
         float edge=a.type==LooseItems::Folded?.077f:a.radius;
+        if(a.type==LooseItems::AFrame)edge=a.legSpread();
         origin=P(a.p,w.ground(a.p)+a.lift+a.hop)+up*(a.halfHeight*c+edge*s)-y*a.halfHeight;
     }
     P at(P p)const{return origin+x*p.x+y*p.y+z*p.z;}
@@ -362,11 +363,49 @@ struct Prop {
             }
         }
     }
+    void foldingSign(bool nearView){
+        float spread=a.legSpread();
+        for(float side:{1.f,-1.f}){
+            auto point=[&](float x,float h,float layer){
+                return P{.856f*x,h,side*(spread+(.018f-spread)*h/.692f+layer)};
+            };
+            auto panel=[&](float l,float r,float bottom,float top,uint32_t color,float layer=0.f){
+                quad(point(l,bottom,layer),point(r,bottom,layer),
+                     point(r,top,layer),point(l,top,layer),color);
+            };
+            // Open handle, hinge bar, inner face and two feet on each leaf.
+            panel(-.172f,.172f,.056f,.602f,a.color);
+            panel(-.171f,.171f,.056f,.602f,0xbd811e,-.017f);
+            panel(-.15f,.15f,.651f,.692f,0xe6b435);
+            for(float sign:{-1.f,1.f}){
+                float x=sign*.172f;
+                panel(.067f*sign,.15f*sign,.602f,.651f,a.color);
+                panel(.122f*sign,x,0,.056f,0xb68626);
+                quad(point(x,0,0),point(x,0,-.017f),point(x,.602f,-.017f),point(x,.602f,0),0xba831e);
+            }
+            panel(-.14f,.14f,.24f,.48f,0xf0e8d8,.002f);
+            if(!nearView)continue;
+            // Indistinct printing in the reference. No invented message.
+            for(int i=0;i<5;i++){
+                float y=.436f-.038f*i;
+                panel(-.112f,i%2?.076f:.105f,y,y+.009f,i==2?0xac4436u:0x696461u,.004f);
+            }
+            for(int i=0;i<4;i++){
+                float x=-.121f+.065f*i;
+                panel(x,x+.038f,.52f,.563f,0x533923,.002f);
+            }
+            panel(-.113f,.113f,.104f,.183f,0x8a4632,.003f);
+        }
+        box({0,.671f,0},.258f,.019f,.041f,0xc59126);
+    }
     void build(bool nearView){
         auto col=a.color;
         int sides=nearView?12:7;
         constexpr uint32_t metal=0xbfc2b9,ivory=0xe2dbbf;
         switch(a.type){
+        case LooseItems::AFrame:
+            foldingSign(nearView);
+            break;
         case LooseItems::Folded:{
             // Several scuffed double-wall sheets folded into a narrow fan.
             // Stagger the top cuts, the score lines and the tape remnants.

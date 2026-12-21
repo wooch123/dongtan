@@ -4,6 +4,7 @@
 #include "../../src/mobility/leaders_bins.hpp"
 #include "../../src/mobility/plaza_bins.hpp"
 #include "../../src/mobility/tower_bin.hpp"
+#include "../../src/mobility/jiseong.hpp"
 #include <type_traits>
 #include <iostream>
 
@@ -1209,6 +1210,48 @@ inline bool inspectTowerBin(const World& w,const LooseItems& scene,const northsh
     return !errors;
 }
 
+inline bool inspectSigns(const World& w,const LooseItems& scene){
+    using Props=LooseItems;
+    jiseong::Street road(w);
+    int count=0,tests=0,fell=0,slid=0,errors=0;
+    float laneGap=10;
+    for(const auto& sign:scene.items)if(sign.type==Props::AFrame){
+        count++;
+        float station=road.along(sign.p);
+        float gap=station<78?road.width(station)-7.19f:1.45f;
+        laneGap=min(laneGap,(sign.p-road.edge(station,-gap)).len()-sign.radius-.96f);
+        if(fabsf(station-75.5f)<2.95f||!w.validSpawn(sign.p)||sign.lift>.054f)++errors;
+        for(int hz:{30,60,120})for(float speed:{1.72f,5.4f})for(int k=0;k<12;k++){
+            V d=sign.axis*cosf(pi*k/6)+sign.axis.left()*sinf(pi*k/6);
+            V p=sign.p-d*.61f;
+            if(!w.validSpawn(p))continue;
+            Props sim;
+            sim.floors=scene.floors;
+            sim.items.push_back(sign);
+            for(auto& b:scene.items)if(&b!=&sign&&(b.p-sign.p).len()<4)sim.items.push_back(b);
+            sim.advance(w,0,p);
+            for(int frame=1;frame<=hz*3;frame++){
+                float t=frame/float(hz);
+                float dx=clamp(1.18f-speed*(t-1.f/hz),0.f,speed/hz);
+                p=w.step(p,d*dx);
+                sim.advance(w,t,p);
+                auto& a=sim.items.front();
+                V span=a.axis*a.reach();
+                for(int i=-4;i<=4;i++)if(!w.clear(a.p+span*(i*.25f),a.radius))++errors;
+                if(!w.validSpawn(p)||fabsf(a.lift-sim.support(w,a.p,a,a.axis))>.002f)++errors;
+            }
+            auto& a=sim.items.front();
+            if(a.lean>1.56f){
+                ++fell;
+                if(speed<2||a.legSpread()>.04f)++errors;
+            }else if(speed<2&&(a.p-sign.p).len()>.08f)++slid;
+            tests++;
+        }
+    }
+    std::cout<<"A-frame boards "<<count<<" trials "<<tests<<" slid "<<slid
+             <<" fallen "<<fell<<" lane gap "<<laneGap<<" errors "<<errors<<"\n";
+    return count==2&&tests>=72&&slid>=18&&fell>=6&&laneGap>0&&errors==0;
+}
 inline bool inspectSackContact(const World& w,const LooseItems& scene){
     int count=0,samples=0,errors=0;
     float tallest=0,shortest=10,low=10,high=-10,reach=0;
@@ -1264,6 +1307,7 @@ inline bool inspectLoose(World& w){
     if(original.items.empty()||(w.localBuildings&&(types!=(1u<<Props::TypeCount)-1||areas<3)))return false;
     if(!w.localBuildings)return errors==0;
     if(!inspectSackContact(w,original))++errors;
+    if(!inspectSigns(w,original))++errors;
     if(!inspectLanding(w,original))++errors;
     northshops::Lane lane(w);
     if(!inspectCityMirror(w,original,lane))++errors;

@@ -5,7 +5,7 @@ namespace village::mobility {
 // Lightweight street clutter has no static blocker. The player transfers
 // momentum after World::step has resolved walls, cars and fixed furniture.
 struct LooseItems {
-    enum Type { Sack, Box, Bottle, Cup, Can, Leaflet, Cardboard, Broom, Carton, Wrapping, Crates, WheelBin, Cover, Folded, Drum, TypeCount };
+    enum Type { Sack, Box, Bottle, Cup, Can, Leaflet, Cardboard, Broom, Carton, Wrapping, Crates, WheelBin, Cover, Folded, Drum, AFrame, TypeCount };
     struct Item {
         Type type;
         V p,axis;
@@ -20,9 +20,10 @@ struct LooseItems {
         bool rolls()const{return type==Bottle||type==Cup||type==Can||type==Drum;}
         float reach()const{
             if(type==Broom)return .364f;
-            if(type==Folded||type==Drum)return halfHeight*sinf(lean);
+            if(type==Folded||type==Drum||type==AFrame)return halfHeight*sinf(lean);
             return max(0.f,halfHeight-radius*.55f)*sinf(lean);
         }
+        float legSpread()const{return .038f+.099f*cosf(lean);}
     };
     struct Surface {P a,b,c;};
     using Floors=std::map<int,vector<Surface>>;

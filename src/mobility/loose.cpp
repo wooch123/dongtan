@@ -3,6 +3,7 @@
 #include "leaders_bins.hpp"
 #include "plaza_bins.hpp"
 #include "tower_bin.hpp"
+#include "jiseong.hpp"
 #include "crowd.hpp"
 
 namespace village::mobility {
@@ -19,7 +20,7 @@ constexpr Profile shape[]={
     {.243f,.107f,4.55f,.66f}, {.127f,.053f,3.25f,.96f},
     {.241f,.119f,6.5f,.31f}, {.395f,.50f,3.45f,.285f},
     {.309f,.047f,3.28f,.79f}, {.234f,.582f,4.35f,.47f},
-    {.210f,.300f,4.85f,.40f}
+    {.210f,.300f,4.85f,.40f}, {.214f,.346f,4.75f,.54f}
 };
 static_assert(std::size(shape)==LooseItems::TypeCount);
 
@@ -207,7 +208,8 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
                     a.axis=n;
                     a.fallRate=min(3.1f,impact*1.42f);
                 }
-                if(a.type==LooseItems::Folded&&!a.lean&&!a.fallRate&&impact>.54f){
+                if((a.type==LooseItems::Folded||a.type==LooseItems::AFrame)&&
+                   !a.lean&&!a.fallRate&&impact>(a.type==LooseItems::AFrame?1.21f:.54f)){
                     float normal=dot(n,a.axis);
                     if(fabsf(normal)>.45f){
                         if(normal<0){a.axis=-a.axis;a.roll+=pi;}
@@ -245,7 +247,7 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
             a.lidRate=a.lidRate<-.82f?-.24f*a.lidRate:0;
         }
     }
-    if((a.type==LooseItems::Folded||a.type==LooseItems::Drum)&&a.fallRate!=0){
+    if((a.type==LooseItems::Folded||a.type==LooseItems::Drum||a.type==LooseItems::AFrame)&&a.fallRate!=0){
         tipFromBase(w,scene,a,dt);
     }else if(a.type==LooseItems::Cover&&a.fallRate!=0){
         a.fallRate-=23.f*dt;
@@ -275,7 +277,7 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
         if(clear(w,a,a.p,u,a.reach())&&
            (a.type!=LooseItems::Crates||fitsRow(scene,a,a.p,u))&&
            ((a.type!=LooseItems::Broom&&a.type!=LooseItems::WheelBin&&
-             a.type!=LooseItems::Folded&&a.type!=LooseItems::Drum)||
+             a.type!=LooseItems::Folded&&a.type!=LooseItems::Drum&&a.type!=LooseItems::AFrame)||
             seat(w,scene,a,a.p,u)))a.axis=u.unit();
         else a.yawRate*=-.21f;
         a.yawRate*=expf(-4.9f*dt);
@@ -362,6 +364,15 @@ float LooseItems::support(const World& w,V p)const{
 
 float LooseItems::support(const World& w,V p,const Item& a,V axis)const{
     float lift=support(w,p);
+    if(a.type==AFrame){
+        // The hinged feet close towards one another when knocked over.
+        float end=a.reach(),span=a.legSpread()*cosf(a.lean);
+        for(float side:{-1.f,1.f}){
+            V across=p+axis.left()*(.129f*side);
+            for(float offset:{end,-end+span,-end-span})
+                lift=max(lift,support(w,across+axis*offset));
+        }
+    }
     if(a.type==Folded){
         for(float sign:{-1.f,1.f}){
             V end=p+axis*(sign*a.reach());
@@ -553,6 +564,15 @@ void LooseItems::place(const World& w){
             along-=len;
         }
     }
+    if(w.localBuildings){
+        // Two movable yellow boards beside the dropped kerb. Add them
+        // after scattering so the rest of the district stays identical.
+        jiseong::Street st(w);
+        for(float t:{72.22f,79.29f}){
+            V u=(st.edge(t+.2f)-st.edge(t-.2f)).unit();
+            add(AFrame,st.edge(t,-.251f),(-u-u.left()*.08f).unit(),0xe4ac2b);
+        }
+    }
     floors=paving(w,items);
     for(auto& a:items)a.lift=support(w,a.p,a,a.axis);
     std::erase_if(items,[&](const Item& a){
@@ -601,7 +621,8 @@ void LooseItems::advance(const World& w,float now,V player){
             for(auto& a:items)if(a.active){
                 for(auto& b:items){
                     if(&a==&b||(b.active && &b<&a))continue;
-                    if(fabsf(a.p.x-b.p.x)<1.f||a.type==Folded||b.type==Folded)
+                    if(fabsf(a.p.x-b.p.x)<1.f||a.type==Folded||b.type==Folded||
+                       a.type==AFrame||b.type==AFrame)
                         changed|=contact(w,*this,a,b,pass==0);
                 }
             }
