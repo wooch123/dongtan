@@ -4,6 +4,74 @@
 
 namespace village::places {
 
+// Match the four-corner datum used by the residential base. The
+// garage floor below the ceiling is graded independently.
+inline float platinumHead(const World& w,const Feature& f){
+    float y=0;
+    for(V p:f.pts)y+=w.ground(p);
+    return y*.25f+5.91f;
+}
+
+inline void platinumSoffit(World& w,const mobility::platinum::Site& s,float h,float floor){
+    namespace pt=mobility::platinum;
+    const V origin=s.gate(),u=s.axis.u,v=u.left();
+    auto point=[&](float x,float d,float y){return P{origin+u*x+v*d,y};};
+    w.select(origin,1);
+
+    // Two banks of shallow square panels. Break the rows at the six
+    // existing light strips, keeping the bevels above the lamp faces.
+    constexpr float rows[]={-.48f,-1.39f,-1.95f,-2.51f,-3.07f,-3.90f,-4.41f,-4.92f,-5.43f};
+    constexpr unsigned shades[]={0xa69f93,0x8e897f,0x706e69};
+    for(float d:rows)for(float side:{-1.f,1.f})for(int i=0;i<4;++i){
+        float x=side*(1.89f+(i-1.5f)*.586f);
+        auto corner=[&](int j,float r,float y){
+            return point(x+(j==1||j==2?r:-r),d+(j<2?r:-r),y);
+        };
+        auto inset=[&](int j){return corner(j,.201f,h-.183f);};
+        for(int j=0;j<4;++j){
+            int k=(j+1)%4;
+            w.quad(corner(j,.235f,h-.15f),corner(k,.235f,h-.15f),inset(k),inset(j),
+                   {j==0?0xb6afa1u:0x4a4947u,Plain});
+        }
+        w.quad(inset(0),inset(1),inset(2),inset(3),
+               {shades[d< -3.6f?2:d< -1.2f?1:0],Plain});
+    }
+
+    // A narrow stone course below the name. Its lower return closes
+    // against the leading edge of the original ceiling slab.
+    constexpr float edge=pt::half-.078f,span=edge*2,course=span/7;
+    w.face(origin+v*.308f,-u,span,h-.332f,.272f,{0x393534,Plain});
+    w.quad(point(-edge,.308f,h-.332f),point(edge,.308f,h-.332f),
+           point(edge,.035f,h-.332f),point(-edge,.035f,h-.332f),{0x575655,Granite});
+    w.face(origin+v*.035f,u,span,h-.332f,.182f,{0x494640,Granite});
+    for(int j=0;j<7;++j){
+        V p=origin+u*((j-3)*course)+v*.318f;
+        w.face(p,-u,course-.018f,h-.287f,.216f,{j%2?0xaaa59eu:0xb4aea8u,Granite});
+    }
+    w.face(origin+v*.318f,-u,span,h-.311f,.014f,{0x958263,Metal});
+
+    // Begin beyond the B42 notice. The narrow teal strip is a finish
+    // on the right wall, with no luminous surface or implied doorway.
+    const float rise=(h-floor-.30f)/8;
+    for(float side:{-1.f,1.f}){
+        services::Wall wall{w,s.gate(0,side*(pt::half-.077f)),-v*side,floor};
+        constexpr float ends[]={1.62f,2.55f,3.48f,3.82f,4.65f,5.48f,6.31f};
+        constexpr unsigned tint[]={0x797470,0x696664,0x595756,0x434348,0x33343a,0x222329};
+        for(int i=0;i<6;++i){
+            float x=side*(ends[i]+ends[i+1])*.5f;
+            if(i==2&&side<0){
+                wall.plate(x,.012f,.15f,.34f,8*rise,{0x1e252b,Plain});
+                wall.plate(x,.022f,.32f,.196f,8*rise-.39f,{0x336568,Metal});
+                wall.plate(x+.062f,.029f,.35f,.031f,8*rise-.45f,{0x6a9c98,Steel});
+                continue;
+            }
+            for(int j=0;j<8;++j)
+                wall.plate(x,.012f,.15f+j*rise,ends[i+1]-ends[i]-.012f,rise-.015f,
+                           {tint[i],Granite});
+        }
+    }
+}
+
 // Looking into the north portal, positive side is on the viewer's left.
 // Use the masonry axes at depth zero, not the splayed approach lane.
 inline void platinumTrim(World& w){
@@ -13,6 +81,7 @@ inline void platinumTrim(World& w){
     const pt::Site s(f);
     const V u=s.axis.u,v=u.left();
     const float base=w.ground(s.gate());
+    platinumSoffit(w,s,platinumHead(w,f),base);
     constexpr Paint seam{0x20242b,Plain},rim{0x686d74,Steel};
     constexpr Paint slabs[]={{0x434953,Granite},{0x404550,Granite},
                              {0x464b54,Granite},{0x3e444f,Granite}};
