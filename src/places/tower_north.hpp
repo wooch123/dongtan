@@ -9,6 +9,64 @@
 namespace village::places::tower {
 using services::Wall;
 
+// Only the bevel between the two surveyed rows. Keep the shop's own
+// moving glass, pulls and sill clear of the wraps on the fixed panes.
+inline void phoneChamfer(const Wall& s,const Front& f,const Feature& building){
+    auto& w=s.w;
+    const float edge=(building.pts[2]-building.pts[1]).len()*.5f;
+    constexpr Paint coal(0x292831,Steel),rim(0xaaa69b,Metal),cloth(0x555666,Sunshade);
+    w.select(s.base);
+    s.panel(0,.16f,3.12f,2*edge,.26f,1.46f,{0x272934,Panels});
+    s.panel(0,.305f,3.759f,2*edge-.13f,.072f,.212f,{0x383d4b,Steel});
+    s.panel(-edge+.419f,.158f,.118f,.822f,.217f,3.002f,coal);
+    // The paving falls away toward the north. Follow the slope below
+    // the fixed light, ending short of the moving leaf and threshold.
+    float left=-edge+.01f,right=f.jamb(-1)-.106f;
+    float bottom=min(w.ground(s.at(left,.286f)),w.ground(s.at(right,.286f)))-s.level-.075f;
+    bottom=min(bottom,-.23f);
+    s.panel(left+.429f,.202f,bottom,.858f,.17f,.118f-bottom,{0x403636,Wood});
+    float inner=left+.858f;
+    s.panel((inner+right)*.5f,.18f,bottom,right-inner,.142f,.015f-bottom,coal);
+    s.panel(edge-.084f,.172f,-.28f,.15f,.179f,3.40f,coal);
+    // Shadow glass above the recessed door and narrow metal returns.
+    s.plate(f.centre,.223f,2.684f,f.width,.424f,{0x2a3537,Panels});
+    for(float side:{-1.f,1.f}){
+        float x=f.jamb(side)+side*.109f;
+        s.panel(x,.228f,.036f,.040f,.04f,3.076f,rim);
+    }
+    // A folded corner joins the existing west shade at its own sill
+    // elevation. End at the seam instead of overlapping the west fabric.
+    V west=building.pts[3]-building.pts[2],u=west.unit();
+    V mid=building.pts[2]+west*.25f;
+    Wall end{w,mid-u*3.67f,u,w.ground(mid)+.036f};
+    auto fold=[&](const Wall& a,float x,const Wall& b,float y){
+        P l=a.pt(x,1.129f,2.76f),r=b.pt(y,1.129f,2.76f);
+        w.quad(a.pt(x,.29f,3.157f),l,r,b.pt(y,.29f,3.157f),cloth);
+        w.quad(l,a.pt(x,1.129f,2.661f),b.pt(y,1.129f,2.661f),r,cloth);
+        w.pole(l,r,.021f,rim,6);
+    };
+    fold(s,-edge+.052f,s,edge);
+    fold(s,edge,end,0);
+    w.select(s.base,1);
+    // The upper colour return is visible from the west. Its lettering
+    // and the extent of the upper tenant are not assigned here.
+    s.panel(edge-.638f,.151f,4.602f,1.276f,.232f,.156f,{0x87aa79,Panels});
+    s.panel(edge-.638f,.144f,4.758f,1.276f,.228f,.314f,{0x609593,Panels});
+    s.plate(-edge+.411f,.274f,1.035f,.69f,.301f,{0x883655,Panels});
+    s.plate(-edge+.608f,.274f,1.383f,.288f,.264f,{0xbab3af,Panels});
+    float paper=(-edge+.876f+f.jamb(-1)-.158f)*.5f;
+    s.plate(paper,.193f,.875f,.548f,.818f,{0xd2d0cb,Panels});
+    s.plate(paper,.202f,1.471f,.473f,.046f,{0x776e7d,Panels});
+    s.plate(paper,.202f,.914f,.488f,.258f,{0x8c96a3,Panels});
+    w.select(s.base,2);
+    for(float x:{-edge+.138f,edge-.079f})
+        w.pole(s.pt(x,.28f,2.658f),s.pt(x,1.077f,2.78f),.016f,coal,6);
+    s.plate(-edge+.034f,.273f,.123f,.018f,2.986f,{0x52505a,Steel});
+    s.plate(-edge+.44f,.293f,.084f,.849f,.015f,{0x645348,Wood});
+    for(int j=0;j<3;++j)
+        s.plate(paper-.022f*j,.202f,1.374f-.061f*j,.425f-.044f*j,.015f,{0x65646a,Steel});
+}
+
 // North face, from east to west. Keep both original leaves and sill
 // positions, including the inset at the phone shop's left-hand door.
 inline void northShop(const Wall& s,const Front& f,bool pink){

@@ -807,6 +807,11 @@ static void glaze(World& w,const Feature& f){
             }
         }
         if(!lobby&&label<0&&places::tower::tower93(w,f)){
+            if(count==1&&(q-(f.pts[1]+f.pts[2])*.5f).len()<.01f){
+                places::storefront(w,front,q,u,floor,-1,(params&~255u)|9u|daylight,0x32313a,false,0,false,false);
+                places::tower::phoneChamfer({w,q,u,floor},front,f);
+                return;
+            }
             if(count==2&&!index&&v.x<-.89f){
                 places::storefront(w,front,q,u,floor,-1,(params&~255u)|1u|daylight,0x73584d,false,0,false,false);
                 places::tower::riceCorner({w,q,u,floor});
