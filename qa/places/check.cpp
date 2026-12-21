@@ -3374,6 +3374,66 @@ void stationWindowCheck(){
     check(panes==80&&bars>=44&&vent==4&&low>.91f,"station west window or soil clearance");
 }
 
+// A vehicle can obscure the line of sight to a missing wall. Inspect the
+// installed mesh vertices themselves, independently of the five sight lines.
+void stationHallCheck(V west,V u,float span){
+    using namespace places::station;
+    int backing[3]{},reflection=0,obsolete=0;
+    constexpr float depth=11.35f;
+#if __has_include("../../src/mobility/station_cabs.hpp")
+    const auto& cabs=mobility::stationCabs::parked;
+    static_assert(std::size(cabs)==3);
+    int paint[5]{},stripe[3]{},outside=0;
+    float front=depth,back=depth;
+#endif
+    for(const auto& [key,b]:world.batches)for(const auto& t:b.vert){
+        V r=t.p.flat()-west;
+        float x=dot(r,u),z=dot(r,u.left());
+        if(x<0||x>span||z<0||z>depth+.01f)continue;
+        if(t.color==Paint(0x14171a,Plain).code()){
+            if(fabsf(z-3.42f)<.002f)++obsolete;
+            if(fabsf(z-depth)>.002f)continue;
+            for(int i=0;i<3;++i){
+                const auto& opening=bays[i];
+                if(fabsf(x-opening.left*span)<.002f||fabsf(x-opening.right*span)<.002f)
+                    ++backing[i];
+            }
+        }
+        if(t.color==Paint(0x505b60,Plain).code()&&fabsf(z-depth+.063f)<.002f&&
+           x>bays[2].left*span&&x<bays[2].right*span)++reflection;
+#if __has_include("../../src/mobility/station_cabs.hpp")
+        if((t.color>>24)==CarPaint){
+            int lane=x<span*.195f?0:x<span*.385f?1:x<span*.575f?2:x<span*.77f?3:4;
+            ++paint[lane];
+            if(lane>0&&lane<4){
+                auto truck=cabs[lane-1];
+                if(t.color!=Paint(truck.body,CarPaint).code()||
+                   fabsf(x-span*truck.station)>truck.width*.5f+.01f)++outside;
+                front=min(front,z);back=min(back,depth-z);
+            }
+        }
+        for(int i=0;i<3;++i){
+            const auto& cab=cabs[i];
+            if(t.color==Paint(0xe6bc49).code()&&fabsf(z-cab.nose-.066f)<.002f&&
+               fabsf(x-cab.station*span)<cab.width*.5f)++stripe[i];
+        }
+#endif
+    }
+    check(backing[0]==4&&backing[1]==4&&backing[2]==4&&!obsolete&&reflection==4,
+          "station backing, old shutter or right reflection");
+    std::cout<<"Station rear "<<backing[0]<<"/"<<backing[1]<<"/"<<backing[2]
+             <<" old "<<obsolete<<" reflection "<<reflection<<'\n';
+#if __has_include("../../src/mobility/station_cabs.hpp")
+    check(!paint[0]&&!paint[4]&&!outside&&front>3.14f&&back>.7f,"dispatch lane or body bound");
+    for(int i=0;i<3;++i)
+        check(paint[i+1]>0&&stripe[i]==4,"missing cab or duplicate installation");
+    std::cout<<"Station shell vertices";
+    for(int n:paint)std::cout<<" "<<n;
+    std::cout<<" bands "<<stripe[0]<<"/"<<stripe[1]<<"/"<<stripe[2]
+             <<" front "<<front<<" rear spare "<<back<<" outside "<<outside<<'\n';
+#endif
+}
+
 void stationCheck(){
     using namespace places;
     if(!world.localBuildings)return;
@@ -3385,6 +3445,7 @@ void stationCheck(){
     for(size_t k=0;k<f.pts.size();++k)found+=station::matches(world,f,k);
     check(found==2,"station wall duplicated on a side street");
     V a=f.pts[7],d=f.pts[8]-a,u=d.unit(),v=-u.left();
+    stationHallCheck(a,u,d.len());
     int vehicles=0,walk=0,errors=0,masked=0,frames=0;
     float spare=100.f;
     // These are the five independent guide axes, not the centres of
@@ -3417,7 +3478,7 @@ void stationCheck(){
             masked+=!clearView({p-v*3.14f,v,4.60f,4.33f,-1},y+h);
             masked+=!clearView({p-v*3.14f,v,.10f,4.33f,-1},y+h);
         }
-        check(!world.clear(p,.09f)&&!clearView({p-v*3.68f,v,1.f,1.f,-1},y+1.61f),
+        check(!world.clear(p,.09f)&&!clearView({p-v*11.61f,v,1.f,1.f,-1},y+1.61f),
               "station interior or collision boundary opened");
     }
     for(float t:{.3905f,.767f}){
