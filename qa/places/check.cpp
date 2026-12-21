@@ -2019,6 +2019,61 @@ void rankCrossingCheck(){
     }
 }
 
+void crossingFurnitureCheck(){
+#if __has_include("../../src/mobility/taxi_rank.hpp")
+    if(!world.localBuildings)return;
+    const mobility::northshops::Lane lane(world);
+    const mobility::northshops::TaxiRank r(lane);
+    struct Base {float t,x,half,depth,top; Paint paint;};
+    const Base bases[]={
+        {34.56f,1.42f,.391f,.246f,.835f,{0x2d2b2c,Steel}},
+        {35.55f,1.42f,.215f,.230f,.076f,{0x972639,Metal}},
+        {36.86f,1.42f,.5075f,.263f,.158f,{0x777672,Granite}},
+        {44.38f,2.78f,.174f,.174f,.130f,{0x312e30,Steel}}
+    };
+    float verge=100,guide=100,cycle=100,outside=100,headroom=100;
+    int corners[4]{},panels=0,errors=0;
+    for(const auto& [key,b]:world.batches){
+        if(b.detail<0||(b.center-r.at(39,-21)).len()>54)continue;
+        for(const auto& v:b.vert){
+            V p=v.p.flat();
+            float t=r.along(p),x=-r.inset(p)-19.4f;
+            if(t<33||t>46||x<-.5f||x>4)continue;
+            if(v.color==Paint(0x633f40,Sunshade).code()||v.color==Paint(0x6e4847,Sunshade).code()){
+                ++panels;
+                headroom=min(headroom,v.p.y-world.ground(p));
+                outside=min(outside,p.len()-radius);
+                if(x<.07f||x>3.18f||t<41.8f||t>44.8f)++errors;
+            }
+            for(int i=0;i<4;++i){
+                auto f=bases[i];
+                if(v.color!=f.paint.code()||fabsf(t-f.t)>.6f)continue;
+                float h=v.p.y-world.ground(r.at(f.t,-19.4f-f.x));
+                if(h>f.top+.002f)continue;
+                if(fabsf(fabsf(t-f.t)-f.half)>.002f||fabsf(fabsf(x-f.x)-f.depth)>.002f)++errors;
+                if(h<0){
+                    if(v.p.y>=world.ground(p)+.016f)++errors;
+                    corners[i]|=1<<((t>f.t?2:0)+(x>f.x?1:0));
+                }
+                if(i<3){
+                    verge=min(verge,x-1.02f);
+                    if(t>=37.87f)++errors;
+                }
+                guide=min(guide,fabsf(x-1.98f)-.15f);
+                cycle=min(cycle,3.26f-x);
+                outside=min(outside,p.len()-radius);
+            }
+        }
+    }
+    for(int mask:corners)if(mask!=15)++errors;
+    std::cout<<"West corner panels "<<panels<<" verge "<<verge<<" guide "<<guide
+             <<" cycle "<<cycle<<" outside "<<outside<<" headroom "<<headroom
+             <<" errors "<<errors<<'\n';
+    check(!errors&&panels==48&&verge>.12f&&guide>.13f&&cycle>.29f&&
+          outside>1.f&&headroom>2.20f,"civic corner seating shade or utility bases");
+#endif
+}
+
 void rankSignalCheck(){
 #if __has_include("../../src/mobility/taxi_rank.hpp")
     if(!world.localBuildings)return;
@@ -6217,6 +6272,7 @@ int main(int argc,char** argv){
     plazaWestCheck();
     rankCrossingCheck();
     rankSignalCheck();
+    crossingFurnitureCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
     stationFurnitureCheck();
     stationCornerCheck();
