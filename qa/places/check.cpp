@@ -1700,6 +1700,57 @@ void civicShelterCheck(){
           range>10.f&&g->barriers.empty()&&g->lights.empty()&&g->grove.empty(),"civic waiting area");
 }
 
+void civicStairCheck(){
+    namespace hall=places::townhall;
+    if(!world.localBuildings)return;
+    const auto& f=world.find(148);
+    if(!hall::matches(world,f))return;
+    auto g=std::make_unique<World>();
+    g->terrain=world.terrain;
+    auto s=hall::frame(*g,f,hall::entrance);
+    hall::stairDetails(s);
+    int feet[4]{},leaves[2]{};
+    float baseError=0,stepGap=100,beyond=100,top=0;
+#if __has_include("../../src/mobility/civic_gate.hpp")
+    const mobility::northshops::Lane lane(world);
+    const mobility::northshops::TaxiRank rank(lane);
+    const hall::CivicGate c(rank);
+    const V bike=c.at(39.29f,6.35f),axis=(-c.edge.u+c.edge.u.left()*.17f).unit();
+    float parking=100,tiles=100,vehicle=100;
+#endif
+    for(const auto& [key,b]:g->batches)for(const auto& t:b.vert){
+        V p=t.p.flat(),d=p-s.base;
+        float x=dot(d,s.along),z=dot(d,-s.along.left()),h=t.p.y-world.ground(p);
+        if(h<.04f){
+            ++feet[x>0?1:z>2.55f?0:z>2.f?3:2];
+            baseError=max(baseError,fabsf(h+.006f));
+        }
+        if((t.color>>24)==Twig)++leaves[x>0];
+        // The stair is scenery. Test the actual tread and cheek
+        // envelopes here, not a simulated walk beyond the map radius.
+        stepGap=min(stepGap,max(fabsf(x+.212f)-2.076f,z-2.868f));
+        stepGap=min(stepGap,max(fabsf(x+2.363f)-.089f,z-1.934f));
+        beyond=min(beyond,p.len()-radius);
+        top=max(top,h);
+#if __has_include("../../src/mobility/civic_gate.hpp")
+        const float a=c.along(p),r=c.depth(p);
+        parking=min(parking,a-(c.accessibleStart+3.762f));
+        // Warning strip across the stair and the horizontal return to the cycle strip.
+        tiles=min(tiles,min(max(34.44f-a,a-37.44f),r-5.46f));
+        vehicle=min(vehicle,max(fabsf(dot(p-bike,axis))-1.f,fabsf(dot(p-bike,axis.left()))-.405f));
+#endif
+    }
+    std::cout<<"Civic stair feet "<<feet[0]<<"/"<<feet[1]<<"/"<<feet[2]<<"/"<<feet[3]
+             <<" error "<<baseError<<" step "<<stepGap<<" outside "<<beyond<<" top "<<top<<'\n';
+    check(feet[0]==20&&feet[1]==20&&feet[2]==14&&feet[3]==14&&leaves[0]&&leaves[1]&&
+          baseError<.0001f&&stepGap>.025f&&beyond>8&&top<.72f&&g->barriers.empty()&&
+          g->lights.empty(),"civic stair contact or clearance");
+#if __has_include("../../src/mobility/civic_gate.hpp")
+    std::cout<<"Civic stairs parking "<<parking<<" tactile "<<tiles<<" bike "<<vehicle<<'\n';
+    check(parking>.16f&&tiles>.025f&&vehicle>.025f,"civic apron's parking, tiles or bike");
+#endif
+}
+
 void civicCheck(){
     namespace hall=places::townhall;
     if(!world.localBuildings)return;
@@ -5112,6 +5163,7 @@ int main(int argc,char** argv){
     leadersRowCheck();
     plazaRackCheck();
     civicCheck();
+    civicStairCheck();
     civicShelterCheck();
     redCornerCheck();
     plazaWestCheck();
