@@ -3,6 +3,7 @@
 #include "trim.hpp"
 #include "portals.hpp"
 #include "north_fittings.hpp"
+#include "tower_grille.hpp"
 
 namespace village::places {
 // From the street looking south: Lohas, its parking sign, the gap,
@@ -75,17 +76,11 @@ inline void einsteinEntry(World& w,V q,V u,float bay,float y,const Front& f,unsi
     mounted(w,hinge+v*.29f,u,.91f,.79f,y-.24f,4.83f,stone);
     w.face(hinge+v*.703f,u,.42f,y+1.39f,.278f,{0x244473,Steel});
     mounted(w,a+u*2.35f+v*.292f,u,4.25f,.84f,y+3.18f,1.414f,stone);
-    // Dark return with the small building identification sign. No
-    // second pedestrian door is assigned to the shuttered side bay.
-    const float side=bay-4.49f;
-    V back=a+u*(4.47f+.5f*side);
-    mounted(w,back+v*.153f,u,side,.262f,y-.24f,4.84f,{0x21232a,Panels});
-    mounted(w,back+v*.318f,u,side-.23f,.052f,y+.03f,2.82f,{0x17191e,Grate});
-    for(float h=y+.42f;h<y+2.85f;h+=.45f)
-        w.face(back+v*.364f,u,side-.26f,h,.029f,{0x48474b,Steel});
-    V title=a+u*5.53f+v*.38f;
-    mounted(w,title,u,2.04f,.14f,y+3.22f,1.14f,{0x262738,Steel});
-    plaque(w,title+v*.094f,u,1.97f,y+3.46f,.60f,EinsteinTitle);
+    tower::grille({w,a,u,y},bay);
+#if __has_include("../mobility/northshops.hpp")
+    tower::grilleStreet(w);
+#endif
+    w.select(q);
     towerFittings(w,a,u,y);
 }
 

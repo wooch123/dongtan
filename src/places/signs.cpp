@@ -233,9 +233,35 @@ void Canvas::signs(){
         }else if(i==places::GreenBar){
             rect(x+7,y+2,210,26,0xeae6db);
             text(title,x+112,y+1,20,0x802526,true,800);
+        }else if(i==places::TowerNumber){
+            rect(x+3,y+1,218,28,0x244473);
+            int state=SaveDC(dc);
+            XFORM scale{5.f,0,0,1,float(x+112),float(y)};
+            if(state&&SetGraphicsMode(dc,GM_ADVANCED)&&SetWorldTransform(dc,&scale))
+                text(title,0,0,22,0xf4f3e9,true,800);
+            else text(title,x+112,y,22,0xf4f3e9,true,800);
+            if(state)RestoreDC(dc,state);
+        }else if(i==places::TowerGrille){
+            // Two groups of four inset boards with a round central boss.
+            rect(x+7,y+2,210,26,0x22212a);
+            for(int j=0;j<8&&j<n-1;++j){
+                int pos=x+23+22*j+(j>=4?24:0);
+                wchar_t glyph[]={title[j],0};
+                rect(pos-10,y+4,19,22,0xcfc6bc);
+                text(glyph,pos,y+1,17,0x841e28,true,800);
+            }
+            for(int j=-10;j<=10;++j){
+                int r=int(sqrtf(float(109-j*j)));
+                rect(x+112-r,y+15+j,2*r+1,1,0x9d9794);
+            }
         }else if(i==places::EinsteinTitle){
             rect(x+7,y+2,210,26,0x262738);
-            text(title,x+112,y+1,21,0xf3f0ec,true,800);
+            int state=SaveDC(dc);
+            XFORM scale{1.26f,0,0,1,float(x+112),float(y)};
+            if(state&&SetGraphicsMode(dc,GM_ADVANCED)&&SetWorldTransform(dc,&scale))
+                text(title,0,1,19,0xf3f0ec,true,800);
+            else text(title,x+112,y+1,19,0xf3f0ec,true,800);
+            if(state)RestoreDC(dc,state);
         }else if(i==places::LohasGarage){
             rect(x+7,y+2,210,26,0xc9b8a6);
             text(title,x+113,y+2,21,0x534435,true,800);
