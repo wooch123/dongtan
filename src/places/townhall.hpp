@@ -237,6 +237,12 @@ inline void entry(const Wall& s,float span,float top){
     // Small building number and anonymous notices, without their contents.
     s.panel(2.266f,.123f,1.707f,.422f,.105f,.396f,{0x344866,Panels});
     plaque(w,s.at(2.266f,.195f),s.along,.391f,s.level+1.758f,.261f,CivicNumber);
+    // Winter and summer views both show this pale wall fitting above
+    // the number. The freestanding receptacles are not part of it.
+    s.panel(2.266f,.14f,2.215f,.379f,.165f,.293f,{0xd7d5d1,Panels});
+    s.panel(2.266f,.146f,2.508f,.405f,.197f,.029f,silver);
+    s.plate(2.269f,.232f,2.401f,.276f,.019f,seam);
+    s.panel(2.469f,.19f,2.316f,.045f,.029f,.042f,zinc);
     s.plate(x-1.84f,.542f,2.349f,.298f,.347f,{0xb17034,Panels});
     s.plate(x-1.84f,.542f,1.914f,.287f,.211f,{0x4c7589,Panels});
     for(float j:{.159f,.507f,1.236f})s.plate(x+j,.195f,2.24f,.212f,j<.2f?.33f:.202f,wall);
@@ -247,30 +253,116 @@ inline void entry(const Wall& s,float span,float top){
     station::sprayFan(w,p+P{0,.398f,0},.369f,.305f,23,51,false);
 }
 
+// Road view from the south hides the short bench behind the side panel.
+// Both backed seats run along the planter side, facing the centre aisle.
+inline void shelterSeat(Wall s,float x,float d,float length,bool backed){
+    auto& w=s.w;
+    float foot[2][2];
+    s.level=w.ground(s.at(x,d));
+    for(int i=0;i<2;++i)for(int j=0;j<2;++j){
+        foot[i][j]=w.ground(s.at(x+(i?1:-1)*.171f,d+(j?1:-1)*(length*.5f-.083f)));
+        s.level=max(s.level,foot[i][j]-.075f);
+    }
+    constexpr Paint railMetal(0x736860,Steel), boards(0x62453a,Wood);
+    w.select(s.base);
+    w.box(s.at(x,d),s.along,.433f,length,s.level+.397f,.064f,backed?boards:Paint(0xa0846e,Wood));
+    w.select(s.base,1);
+    for(float off:{-.08f,.08f})
+        w.box(s.at(x+off,d),s.along,.013f,length-.014f,s.level+.46f,.004f,{0x453633,Wood});
+    if(backed){
+        for(int i=0;i<2;++i)
+            w.box(s.at(x+.192f+i*.014f,d),s.along,.046f,length,s.level+.532f+.148f*i,.14f,boards);
+    }
+    for(int j=0;j<2;++j){
+        float z=d+(j?1:-1)*(length*.5f-.083f);
+        for(int i=0;i<2;++i){
+            float a=x+(i?1:-1)*.171f;
+            float end=backed?(i?.846f:.642f):.409f;
+            w.pole({s.at(a,z),foot[i][j]-.018f},s.pt(a,z,end),.027f,railMetal,4);
+        }
+        if(backed)w.pole(s.pt(x-.192f,z,.633f),s.pt(x+.18f,z,.633f),.027f,railMetal,5);
+    }
+}
+
+inline void shelterBed(Wall s){
+    auto& w=s.w;
+    // Small raised bed beside the shelter, separate from the street
+    // planting and from the island between the garage openings.
+    constexpr float x=1.56f,d=1.95f;
+    s.level=w.ground(s.at(x,d));
+    for(float z:{.51f,d,3.4f})for(float a:{.95f,2.21f})
+        s.level=max(s.level,w.ground(s.at(a,z))-.1f);
+    w.select(s.base);
+    w.box(s.at(x,d),s.along,1.43f,3.11f,s.level-.71f,1.04f,{0xd5d4cc,Granite});
+    w.box(s.at(x,d),s.along,1.215f,2.92f,s.level+.326f,.021f,{0x515437,Plain});
+    w.select(s.base,1);
+    for(int i=0;i<5;++i){
+        float a=x-.48f+.189f*i;
+        s.plate(a,d+1.564f,.018f,.139f,.044f+.019f*(i%3),{0xb7ad9f,Granite});
+    }
+    // Compact, clipped crown. No extra tree instance or road barrier.
+    V centre=s.at(x+.102f,d+.61f);
+    w.pole({centre,s.level+.335f},{centre,s.level+1.02f},.077f,{0x544131,Bark},6);
+    w.oval({centre,s.level+1.848f},.772f,1.052f,.75f,{0x395428,Plain},10,7);
+    for(int i=0;i<28;++i){
+        float a=i*2.4f,b=.074f*(i-13);
+        P leaf=P{centre,s.level+1.848f+1.04f*sinf(b)}+P{dir(a)*(.751f*cosf(b)),0};
+        P r{dir(a).left()*.184f,0},h{0,.255f,0};
+        w.quad(leaf-r-h,leaf+r-h,leaf+r+h,leaf-r+h,{i%3?0x628c41u:0x73904bu,Twig},1,1);
+    }
+    for(int i=0;i<5;++i)
+        station::sprayFan(w,s.pt(x,d-1.14f+.559f*i,.345f),.241f,.518f,6,i+24,false);
+}
+
 inline void waiting(Wall s){
     auto& w=s.w;
-    constexpr float x=-.613f,d=2.773f;
-    s.level=w.ground(s.at(x,d));
-    archedRoof(s,x,d-.747f,2.734f,1.475f,1.93f,.477f,{0x266063,Metal});
+    constexpr float left=-1.978f,right=.752f,rear=.344f,front=3.507f;
+    constexpr float turn=right-.603f,shoulder=1.835f;
+    constexpr Paint aged(0xa49a8e,Steel),green(0x327772,CarPaint),light(0x458985,CarPaint);
+    s.level=w.ground(s.at(-.613f,2.773f));
+    // Retain the front line. The roof curls down at the north end
+    // only. Curved ribs run from the high screen to the low eave.
+    auto arc=[&](int k,float z){
+        if(!k)return s.pt(left,z,2.438f);
+        float a=pi*(k-1)/10.f;
+        return s.pt(turn+.603f*sinf(a),z,shoulder+.603f*cosf(a));
+    };
     w.select(s.base);
-    for(float sign:{-1.f,1.f}){
-        float a=x+sign*1.365f;
-        for(float h:{d-.734f,d+.734f}){
-            V p=s.at(a,h);
-            w.pole({p,w.ground(p)-.037f},s.pt(a,h,1.93f),.034f,zinc,6);
+    for(int k=0;k<6;++k){
+        P a=arc(k,rear),b=arc(k,front),c=arc(k+1,front),e=arc(k+1,rear);
+        w.quad(a,b,c,e,light);
+        w.quad(e,c,b,a,green);
+        for(int i=0;i<=4;++i){
+            float z=rear+(front-rear)*i*.25f;
+            w.pole(arc(k,z),arc(k+1,z),i==0||i==4?.031f:.021f,i==4?aged:zinc,4);
         }
-        s.panel(a,d,.786f,.035f,1.394f,1.116f,{0x325e5d,CarPaint});
-        s.panel(a,d,1.334f,.064f,1.452f,.041f,zinc);
-        float foot=w.ground(s.at(x+sign*.82f,d))-s.level-.191f;
-        s.panel(x+sign*.82f,d,foot,.082f,.472f,.464f-foot,ink);
     }
-    for(int j=0;j<4;++j)
-        s.panel(x,d-.191f+j*.14f,.455f,2.31f,.129f,.052f,{0x694736,Bark});
-    s.panel(x,d-.227f,.539f,2.31f,.068f,.264f,{0x584238,Bark});
-    for(float b:{-.7f,.7f})s.panel(x+b,d-.273f,.494f,.048f,.046f,.318f,ink);
-    w.select(s.base,1);
-    s.panel(x-1.687f,d,-.531f,.449f,.666f,2.238f,{0x37647b,Panels});
-    s.panel(x-1.687f,d+.332f,.741f,.268f,.068f,.282f,{0x223138,Grate});
+    w.pole(arc(0,rear),arc(0,(rear+front)*.5f),.029f,zinc,4);
+    w.pole(s.pt(left,rear,1.873f),arc(0,rear),.029f,zinc,4);
+    w.pole(s.pt(left,.036f,1.873f),s.pt(left,rear,1.873f),.028f,zinc,4);
+    for(float x:{left,right}){
+        float low=x==left?1.03f:.934f,high=x==left?2.438f:shoulder;
+        float start=x==left?(rear+front)*.5f:rear;
+        const float mid=(start+front)*.5f;
+        V along=s.along.left();
+        const float gap=front-start;
+        w.box(s.at(x,mid),along,gap,.023f,s.level+low,high-low,x==left?light:green);
+        for(float z:{start,mid,front}){
+            bool leg=z!=mid;
+            V p=s.at(x,z);
+            float h=w.ground(p);
+            w.pole({p,leg?h-.023f:s.level+low},s.pt(x,z,high),leg?.031f:.022f,aged,4);
+            if(leg){
+                w.box(p,s.along,.129f,.115f,h-.013f,.052f,{0x605c55,Metal});
+                w.pole({p,h+.039f},{p,h+.215f},.034f,{0x73655a,Steel},5);
+            }
+        }
+        for(float h:{low,(low+high)*.5f,high})
+            w.pole(s.pt(x,start,h),s.pt(x,front,h),.024f,aged,4);
+    }
+    shelterSeat(s,-1.632f,2.725f,1.269f,false);
+    for(float d:{1.06f,2.644f})shelterSeat(s,.402f,d,1.307f,true);
+    shelterBed(s);
 }
 
 inline bool elevation(World& w,const Feature& f,size_t k,float width,float ledge){
