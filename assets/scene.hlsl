@@ -597,7 +597,11 @@ float4 shade(Out i,int family,bool light){
     float f=fbm(uv*.81);
     float3 tint=1;
     if(family==WALL&&(kind==68)){
-        int room=round(base.b*255);
+        // Shop packs the surveyed daylight flag in bit 7 of the room
+        // byte. Keep the panorama, UV span and rotation intact at night.
+        int roomData=round(base.b*255);
+        int room=roomData&127;
+        float sheltered=roomData>>7;
         float span=max(2.1,round(base.g*255)/16.);
         float jitter=base.r-.5;
         // Literal selection keeps the rotation table out of per-pixel indexed temporaries.
@@ -629,6 +633,9 @@ float4 shade(Out i,int family,bool light){
         float3 ambient=(room==6||room==0?float3(1.02,1.06,1.09):float3(1.08,1.01,.91));
         float power=sun.w>1.5?.72:sun.w>.5?.62:.41;
         emission=(inside*power+hot*(sun.w>.5?.82:.32))*tintGlass*ambient*(.36+.62*facing);
+        float3 visible=lerp(float3(.80,.93,1.)*(.113+.064*facing),
+                            float3(1.,1.,1.),saturate(sun.w*.5));
+        emission*=lerp(float3(1.,1.,1.),visible,sheltered);
         base=float3(.065,.088,.092)+smudge*.144;
         rough=.055+smudge*.24;
         reflectance=.15+smudge*.115;
