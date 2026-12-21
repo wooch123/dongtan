@@ -13,7 +13,8 @@ constexpr Profile shape[]={
     {.045f,.124f,2.4f,1.32f}, {.051f,.078f,3.4f,1.19f},
     {.037f,.065f,2.9f,1.27f}, {.093f,.008f,5.2f,.93f},
     {.228f,.016f,4.9f,.61f}, {.109f,.027f,4.3f,.72f},
-    {.243f,.107f,4.55f,.66f}, {.127f,.053f,3.25f,.96f}
+    {.243f,.107f,4.55f,.66f}, {.127f,.053f,3.25f,.96f},
+    {.241f,.119f,6.5f,.31f}
 };
 static_assert(std::size(shape)==LooseItems::TypeCount);
 
@@ -27,22 +28,54 @@ bool clear(const World& w,const Item& a,V p,V u,float span){
     return true;
 }
 
+// Project both rectangular rims onto their four face normals. Wall and
+// post contacts still use a conservative circle around the outer corners.
+bool rimsOverlap(V p,V forward,const Item& other,float extra=0){
+    auto span=[](V axis,V n){
+        return .136f*fabsf(dot(axis,n))+.191f*fabsf(cross(axis,n));
+    };
+    for(V n:{forward,forward.left(),other.axis,other.axis.left()})
+        if(fabsf(dot(other.p-p,n))>=span(forward,n)+span(other.axis,n)+extra)return false;
+    return true;
+}
+
+// Reject a translation or rotation before the wall pins the stack against
+// its neighbour and makes separation impossible.
+bool fitsRow(const LooseItems& scene,const Item& a,V p,V axis){
+    for(const auto& b:scene.items)
+        if(&a!=&b&&b.type==LooseItems::Crates&&rimsOverlap(p,axis,b))return false;
+    return true;
+}
+
+bool seat(const World& w,const LooseItems& scene,Item& a,V p,V axis){
+    if(!scene.floors)return true;
+    float lift=scene.support(w,p,a,axis);
+    if(lift>a.lift+.052f)return false;
+    a.hop+=max(0.f,a.lift-lift-.008f);
+    if(a.hop>0)a.active=true;
+    a.lift=lift;
+    return true;
+}
+
 bool move(const World& w,const LooseItems& scene,Item& a,V to){
     // A push from another object can cross a step too. Update the
     // support after every accepted displacement, even on the last tick.
     auto place=[&](V p){
         if(!clear(w,a,p,a.axis,a.reach()))return false;
-        if(scene.floors){
-            float lift=scene.support(w,p);
-            if(lift>a.lift+.052f)return false;
-            a.hop+=max(0.f,a.lift-lift-.008f);
-            if(a.hop>0)a.active=true;
-            a.lift=lift;
-        }
+        if(a.type==LooseItems::Crates&&!fitsRow(scene,a,p,a.axis))return false;
+        if(!seat(w,scene,a,p,a.axis))return false;
         a.p=p;
         return true;
     };
     if(place(to))return true;
+    if(a.type==LooseItems::Crates){
+        // Slide along the local ribs when a neighbour stops a diagonal
+        // shove. World X/Z would jam rows on a slanted pavement.
+        V d=to-a.p;
+        for(V axis:{a.axis,a.axis.left()})
+            if(!place(a.p+axis*dot(d,axis)))a.velocity=a.velocity-axis*dot(a.velocity,axis);
+        return false;
+    }
     // A glancing blow should slide along a bin rather than bounce straight back.
     for(int k=0;k<2;++k){
         V q=k?V{a.p.x,to.z}:V{to.x,a.p.z};
@@ -54,6 +87,7 @@ bool move(const World& w,const LooseItems& scene,Item& a,V to){
 // Test the nearest parts of the two horizontal capsules. A nudge of the
 // broom handle can displace a nearby can without making either a wall.
 void contact(const World& w,const LooseItems& scene,Item& a,Item& b){
+    if(a.type==LooseItems::Crates&&b.type==LooseItems::Crates)return; // Checked in fitsRow.
     if((a.type==LooseItems::Wrapping&&a.hop>.16f)||
        (b.type==LooseItems::Wrapping&&b.hop>.16f))return;
     V ab=b.p-a.p;
@@ -127,7 +161,9 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
     if(fabsf(a.yawRate)>.035f){
         float t=a.yawRate*dt;
         V u=a.axis*cosf(t)+a.axis.left()*sinf(t);
-        if(clear(w,a,a.p,u,a.reach()))a.axis=u.unit();
+        if(clear(w,a,a.p,u,a.reach())&&
+           (a.type!=LooseItems::Crates||fitsRow(scene,a,a.p,u))&&
+           (a.type!=LooseItems::Broom||seat(w,scene,a,a.p,u)))a.axis=u.unit();
         else a.yawRate*=-.21f;
         a.yawRate*=expf(-4.9f*dt);
     }else a.yawRate=0;
@@ -152,17 +188,18 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
 }
 
 namespace {
-// Two-metre cells around spawn points and their immediate surroundings.
-// The compact index is temporary; only nearby horizontal faces survive.
+// Keep full detail near initial objects. Repeated kicks can carry a can
+// beyond these cells, so retain low pavement faces across the whole map.
 constexpr int bins=640;
 int cell(float x){return clamp(int((x+640)*.5f),0,bins-1);}
 int key(V p){return cell(p.x)+bins*cell(p.z);}
 std::shared_ptr<const LooseItems::Floors> paving(const World& w,const vector<Item>& items){
     auto faces=std::make_shared<LooseItems::Floors>();
     vector<vector<LooseItems::Surface>*> index(bins*bins,nullptr);
+    vector<bool> nearby(bins*bins);
     for(auto& a:items)for(int j=-2;j<=2;++j)for(int i=-2;i<=2;++i){
-        int k=key(a.p)+i+bins*j;
-        index[k]=&(*faces)[k];
+        int x=cell(a.p.x)+i,z=cell(a.p.z)+j;
+        if(x>=0&&z>=0&&x<bins&&z<bins)nearby[x+bins*z]=true;
     }
     for(auto& [id,b]:w.batches){
         if(id>=templatesBase||b.detail<0)continue;
@@ -172,11 +209,18 @@ std::shared_ptr<const LooseItems::Floors> paving(const World& w,const vector<Ite
             P a=first.p;
             float lift=a.y-w.ground(a.flat());
             if(lift<-.02f||lift>.26f)continue;
+            auto mat=first.color>>24;
+            bool pavement=!b.parked&&lift<=.09f&&(mat==Guide||mat==Tactile||
+                mat==Granite||mat==BrickGrey||mat==Grate||mat==Stone||mat==RoadPaint);
             P q=b.vert[b.idx[i+1]].p,r=b.vert[b.idx[i+2]].p;
             int x0=cell(min({a.x,q.x,r.x})),x1=cell(max({a.x,q.x,r.x}));
             int z0=cell(min({a.z,q.z,r.z})),z1=cell(max({a.z,q.z,r.z}));
-            for(int z=z0;z<=z1;++z)for(int x=x0;x<=x1;++x)
-                if(auto list=index[x+bins*z])list->push_back({a,q,r});
+            for(int z=z0;z<=z1;++z)for(int x=x0;x<=x1;++x){
+                int k=x+bins*z;
+                if(!pavement&&!nearby[k])continue;
+                if(!index[k])index[k]=&(*faces)[k];
+                index[k]->push_back({a,q,r});
+            }
         }
     }
     return faces;
@@ -199,6 +243,17 @@ float LooseItems::support(const World& w,V p)const{
     return best+.001f;
 }
 
+float LooseItems::support(const World& w,V p,const Item& a,V axis)const{
+    float lift=support(w,p);
+    // The shaft spans several paving tiles even if only the brush or
+    // handle rests on a raised strip. Recheck on rotation in place too.
+    if(a.type==Broom)for(int i=1;i<=6;++i){
+        V d=axis*(.07f*i);
+        lift=max({lift,support(w,p+d),support(w,p-d)});
+    }
+    return lift;
+}
+
 void LooseItems::place(const World& w){
     items.clear();last=-1;
     auto add=[&](Type type,V p,V axis,uint32_t color,bool down=false,bool open=false){
@@ -207,7 +262,9 @@ void LooseItems::place(const World& w){
         a.open=open;
         if(down)a.lean=flat;
         if(!clear(w,a,p,axis,a.reach())||!w.validSpawn(p))return;
-        for(auto& b:items)if((p-b.p).len()<a.radius+b.radius+a.reach()+b.reach()+.021f)return;
+        for(auto& b:items)if((p-b.p).len()<a.radius+b.radius+a.reach()+b.reach()+.021f){
+            if(type!=Crates||b.type!=Crates||rimsOverlap(p,axis,b,.01f))return;
+        }
         items.push_back(a);
     };
     if(w.localBuildings){
@@ -248,6 +305,15 @@ void LooseItems::place(const World& w){
                 put(Bottle,-c.half-1.79f,1.22f,.28f,0x438c81,true);
                 const auto& deck=w.crowd->city;
                 add(Leaflet,deck.at(3.25f,1.103f),(deck.right+deck.right.left()*.29f).unit(),0xd1c4ae);
+                // Four columns along the service wall in the summer view.
+                // Each column slides as a unit. Keep the entrance clear.
+                constexpr uint32_t colors[]={0x2181b9,0x2265ad,0x1d5846,0xb66825};
+                for(int i=0;i<4;i++){
+                    size_t count=items.size();
+                    V p=deck.at(11.88f+i*.406f,i==1?.898f:.815f);
+                    add(Crates,p,-deck.right.left(),colors[i]);
+                    if(items.size()>count)items.back().tiers=i==1?3:4;
+                }
             }
         }
     }
@@ -277,9 +343,9 @@ void LooseItems::place(const World& w){
         }
     }
     floors=paving(w,items);
-    for(auto& a:items)a.lift=support(w,a.p);
+    for(auto& a:items)a.lift=support(w,a.p,a,a.axis);
     std::erase_if(items,[&](const Item& a){
-        bool raised=a.type==Carton||(a.type==Leaflet&&w.crowd->city.feet(a.p)>.08f);
+        bool raised=a.type==Carton||a.type==Crates||(a.type==Leaflet&&w.crowd->city.feet(a.p)>.08f);
         return a.lift>(raised?.09f:.06f);
     });
     items.reserve(items.size()+std::count_if(items.begin(),items.end(),[](const Item& a){return a.open;}));

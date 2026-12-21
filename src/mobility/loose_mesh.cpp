@@ -110,11 +110,55 @@ struct Prop {
         for(int i=0;i<9;++i)
             box({.08f+i*.008f,.128f,.142f},i%3?.003f:.006f,.024f,.002f,0x494035);
     }
+    void crates(bool nearView){
+        // The top has an open cavity and divider grid. Lower crates are
+        // nested and need no interior. Moulded ribs fade at a distance.
+        constexpr float lift=.238f;
+        for(int i=0;i<a.tiers;++i){
+            float h=i*lift;
+            uint32_t col=tone(a.color,i%2?.89f:1.04f);
+            if(i+1==a.tiers&&a.color==0x2181b9)col=0x253879;
+            auto dark=tone(col,.49f),rim=tone(col,1.27f);
+            bool top=i+1==a.tiers&&nearView;
+            box({0,h,0},.358f,.018f,.25f,dark);
+            if(!top)box({0,h+.018f,0},.371f,.206f,.262f,col);
+            if(!nearView){
+                box({0,h+.224f,0},.38f,.014f,.27f,rim);
+                continue;
+            }
+            if(top){
+                for(int j=-1;j<=1;j++)
+                    box({j*.089f,h+.018f,0},.005f,.145f,.251f,dark);
+                for(float dz:{-.042f,.042f})
+                    box({0,h+.018f,dz},.359f,.145f,.005f,dark);
+            }
+            for(float side:{-1.f,1.f}){
+                if(top){
+                    box({side*.181f,h+.018f,0},.009f,.206f,.251f,col);
+                    box({0,h+.018f,side*.126f},.37f,.137f,.009f,col);
+                    for(float x:{-.124f,.124f})
+                        box({x,h+.155f,side*.126f},.122f,.069f,.009f,col);
+                    box({0,h+.196f,side*.126f},.132f,.028f,.009f,col);
+                }else box({0,h+.155f,side*.132f},.126f,.041f,.003f,dark);
+                box({0,h+.224f,side*.129f},.38f,.014f,.012f,rim);
+                box({side*.184f,h+.224f,0},.012f,.014f,.25f,rim);
+                box({0,h+.048f,side*.132f},.371f,.013f,.005f,rim);
+                for(float dx:{-.165f,-.144f,.144f,.165f})
+                    box({dx,h+.025f,side*.132f},.008f,.199f,.005f,tone(col,1.13f));
+                box({side*.186f,h+.113f,0},.004f,.012f,.252f,dark);
+                box({-.044f,h+.089f,side*.132f},.077f,.022f,.004f,0xbcb9a1);
+                box({.01f,h+.094f,side*.132f},.017f,.015f,.004f,0xa2a89f);
+            }
+        }
+    }
     void build(bool nearView){
         auto col=a.color;
         int sides=nearView?12:7;
         constexpr uint32_t metal=0xbfc2b9,ivory=0xe2dbbf;
         switch(a.type){
+        case LooseItems::Crates:
+            crates(nearView);
+            break;
         case LooseItems::Wrapping:
             wrapping(0,nearView);
             break;
