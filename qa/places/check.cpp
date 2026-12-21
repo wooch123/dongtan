@@ -1952,6 +1952,43 @@ void redCornerCheck(){
 
 // Sample the existing leaves, their actual scene geometry, and the same
 // taxi gaps in both directions. A builds the walk and queue separately.
+void rankCrossingCheck(){
+    if(!world.localBuildings)return;
+    const auto& f=world.find(157);
+    if(f.pts.size()!=5||f.use!=4999||f.levels<4){check(false,"north crossing building");return;}
+    // Test the assembled scene rather than a stand-alone copy of the wall.
+    // Each ordinary group has four panes. The top band and one south
+    // colour panel replace complete groups, never the street-level shops.
+    const auto cap=Paint(0x3b4458,Panels).code(),film=Paint(0x925973,Panels).code();
+    for(int k=0;k<5;++k){
+        V start=f.pts[k],edge=f.pts[(k+1)%5]-start,u=edge.unit();
+        const V centre=start+edge*.5f;
+        int panes=0,heads=0,films=0,errors=0;
+        for(const auto& [key,b]:world.batches){
+            if(b.hi.x<centre.x-edge.len()||b.lo.x>centre.x+edge.len()||
+               b.hi.z<centre.z-edge.len()||b.lo.z>centre.z+edge.len())continue;
+            for(const auto& t:b.vert){
+                bool window=(t.color>>24)==Glass;
+                if(!window&&t.color!=cap&&t.color!=film)continue;
+                V q=t.p.flat()-start;
+                if(fabsf(dot(q,u.left()))>.002f||dot(q,u)<-.002f||dot(q,u)>edge.len()+.002f||
+                   fabsf(dot(t.n.flat(),u.left()))<.999f)continue;
+                if(t.color==cap)++heads;
+                else if(t.color==film)++films;
+                else if(t.color==Paint(0x527383,Glass).code()||t.color==Paint(0x658a96,Glass).code()||
+                        t.color==Paint(0x537e86,Glass).code()||t.color==Paint(0x71939b,Glass).code())++panes;
+                else continue;
+                if(b.detail||t.p.y<=world.ground(t.p.flat()))++errors;
+            }
+        }
+        int groups=k==2?4:k==3?3:0,accent=k==3?1:0;
+        check(heads==4*groups&&films==4*accent&&panes==16*((f.levels-2)*groups-accent)&&!errors,
+              "north crossing glass, face selection or distance detail");
+        if(groups)std::cout<<"Crossing side "<<k<<" panes "<<panes/4<<" heads "<<heads/4
+                           <<" film "<<films/4<<" errors "<<errors<<'\n';
+    }
+}
+
 void plazaWestCheck(){
     using namespace places;
     if(!world.localBuildings)return;
@@ -5945,6 +5982,7 @@ int main(int argc,char** argv){
     civicShelterCheck();
     redCornerCheck();
     plazaWestCheck();
+    rankCrossingCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
     stationFurnitureCheck();
     stationCornerCheck();
