@@ -1371,9 +1371,33 @@ inline bool inspect(const World& w){
             float inlet=low?c.basinStart():-1.31f;
             auto at=[&](float x,float d){return lane.kerb(c.s+x,c.side,d);};
             V mouth=at(0,c.depth);
+            int dots=0,ribs=0,foot=0,lids=0;
+            const auto& wall=w.find(c.id).pts;
+            V footpoint=mouth;
+            if(!low){
+                V delta=wall[5]-wall[4],u=delta.unit();
+                footpoint=wall[4]+u*((delta.len()*.15f+2.69f+8.95f)*.5f-1.815f)-u.left()*.550f;
+            }
             for(const auto& [key,b]:w.batches){
                 if((b.center-mouth).len()>50.f)continue;
                 for(const auto& v:b.vert){
+                    if(!low&&(v.p.flat()-footpoint).len()<4.8f){
+                        V p=v.p.flat();
+                        float x=c.s-lane.along(p)-c.half;
+                        if(v.color==Paint(0x867b68,Granite).code()){
+                            if(fabsf(v.p.y-w.ground(footpoint)-.032f)>.0002f||x<-.084f)
+                                fail("diner casting seat",p);
+                            ++foot;
+                        }
+                        if(v.color==Paint(0x554c45,Cover).code())++lids;
+                        bool warning=v.color==Paint(0xd3ac55,Tactile).code()||v.color==Paint(0xc49b50,Tactile).code();
+                        bool rib=v.color==Paint(0xd4ac59,Guide).code()||v.color==Paint(0xc69c51,Guide).code();
+                        if(warning||rib){
+                            if(x<.09f||fabsf(v.p.y-w.ground(p)-.039f)>.001f)
+                                fail("diner walk over drive",p);
+                            (warning?dots:ribs)++;
+                        }
+                    }
                     bool bolt=v.color==Paint(0x8c7964,Metal).code();
                     bool stone=v.color==Paint(0x918a82,Granite).code()||v.color==Paint(0xb8ada0,Granite).code();
                     if(bolt||stone||(v.color>>24)==RoadPaint){
@@ -1419,6 +1443,8 @@ inline bool inspect(const World& w){
             if(grooves!=(low?57:92)*40||rails!=(low?60:0)||!polished||polished>=grooves)
                 fail("garage sill",mouth);
             if(bolts!=16||stones<(low?160:28)||!marks)fail("drain and edge",mouth);
+            if(!low&&(dots!=24||ribs!=48||foot!=4||lids!=8))
+                fail("diner walk and covers",footpoint);
             float jump=0;
             auto contact=[&](V p){return w.ground(p)+w.crowd->loose.support(w,p);};
             for(int i=0;i<9;++i){
