@@ -25,7 +25,7 @@ inline void curvedShade(const Wall& s,float a,float b){
     for(int k=0;k<panels;++k){
         float x=a+k*pitch,y=a+(k+1)*pitch;
         float join=k+1==panels?y:y-pitch*.155f;
-        strip(x,join,{k%3?0xc36946u:0xb85b3du,Sunshade});
+        strip(x,join,{k%3?0xb56345u:0xa8543bu,Sunshade});
         if(join<y)strip(join,y,{0x492c31,Sunshade});
     }
     s.panel((a+b)*.5f,.242f,2.681f,b-a,.086f,.437f,shadow);
@@ -165,6 +165,54 @@ inline void screen(const Wall& s){
         s.plate(i*.191f,1.122f,1.981f,.025f,.104f,{i%2?0x92324du:0xab475eu,Cloth});
 }
 
+// June, west frontage. Flatten the tall white notice against the fixed
+// pane: the space under it and the way it is held up are not resolved.
+inline void bankNotices(const Wall& s,const Front& f){
+    const float x=f.centre;
+    constexpr Paint stock(0xd7dce2,Panels),metal(0x747e8a,Steel),ink(0x435171,Panels);
+    constexpr Paint green(0x378677,Panels),violet(0x846eaf,Panels);
+    const float board=x+1.667f;
+    s.w.select(s.base,1);
+    s.panel(board,.255f,.101f,.566f,.066f,1.782f,metal);
+    s.plate(board,.299f,.137f,.526f,1.706f,stock);
+    s.plate(board,.31f,.206f,.524f,.108f,{0x9aad52,Panels});
+    s.plate(board+.025f,.31f,.314f,.235f,.218f,violet);
+    s.plate(board+.146f,.31f,1.462f,.159f,.172f,green);
+    for(int i=0;i<3;++i)
+        s.plate(board-.10f,.31f,1.607f-.088f*i,.232f+.027f*i,.049f,ink);
+    // A small blue fitting above the narrow pier and two pale rectangles
+    // on the fixed side of the opening. Keep the moving leaf untouched.
+    const float post=x+1.192f;
+    s.plate(post,.286f,1.924f,.12f,.201f,metal);
+    s.plate(post,.296f,1.945f,.101f,.158f,{0x345eaa,Panels});
+    for(float dx:{2.102f,2.342f}){
+        s.plate(x+dx,.238f,1.603f,.207f,.301f,stock);
+        s.plate(x+dx,.248f,1.772f,.166f,.056f,{0x859bb2,Panels});
+    }
+    // Distant colours on the two blue films, not a second window.
+    s.plate(x+2.904f,.265f,1.287f,.226f,.226f,{0xcfcfb6,Panels});
+    s.plate(x+2.904f,.275f,1.326f,.14f,.105f,{0xc29747,Panels});
+    s.plate(x+3.696f,.244f,.527f,.397f,.356f,{0xbacbd9,Panels});
+    s.plate(x+3.686f,.254f,.527f,.251f,.075f,green);
+    s.w.select(s.base,2);
+    for(float h:{.108f,1.833f})s.panel(board,.309f,h,.564f,.029f,.037f,silver);
+    for(int i=0;i<4;++i){
+        float h=1.223f-.137f*i;
+        s.plate(board-.19f,.31f,h,.061f,.048f,green);
+        s.plate(board+.04f,.31f,h,.328f-.019f*i,.032f,ink);
+    }
+    // Edge and dark return of the adjacent striped hood. The two
+    // movable A-boards on the wooden deck do not belong to this mesh.
+    const float left=-3.86f,right=f.jamb(-1)-.231f;
+    s.plate((left+right)*.5f,.258f,2.377f,right-left,.028f,metal);
+    s.panel(-3.59f,.214f,.13f,.038f,.057f,2.237f,iron);
+    for(float side:{-1.f,1.f}){
+        const float column=-3.025f+side*.317f;
+        for(int i=0;i<3;++i)
+            s.plate(column,.19f,1.75f-i*.128f,.276f-.025f*i,.054f,{0xb7975b,Panels});
+    }
+}
+
 inline void westShop(const Wall& s,const Front& f,float width,int j){
     auto& w=s.w;
     constexpr Paint pale(0xc29d95,Granite),cool(0x9eb2b2,Steel);
@@ -238,6 +286,7 @@ inline void westShop(const Wall& s,const Front& f,float width,int j){
         s.panel(-3.053f,.593f,-.285f,1.361f,.745f,.41f,wood);
         w.block(s.at(-3.47f,.651f),s.at(-2.72f,.651f),.328f);
         curvedShade(s,-3.919f,f.jamb(-1)-.085f);
+        bankNotices(s,f);
     }else{
         shopShade(s,f.centre-2.1f,f.right-.32f,2.679f);
         w.select(s.base,1);
