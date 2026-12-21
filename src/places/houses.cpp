@@ -914,8 +914,9 @@ static void glaze(World& w,const Feature& f){
             places::plaque(w,mid+v*.382f,u,bay-.44f,floor+3.34f,.51f,b->title);
             return;
         }
-        if(w.localBuildings&&f.id==103&&f.name=="88-11"&&street&&!index&&label<0&&
-           u.x>.88f&&u.z<-.43f&&count==2){
+        const bool cityFront=w.localBuildings&&f.id==103&&f.name=="88-11"&&street&&
+                             u.x>.88f&&u.z<-.43f&&count==2;
+        if(cityFront&&!index&&label<0){
             places::cityShop(w,q,u,bay,floor,front,params);
             return;
         }
@@ -1068,7 +1069,10 @@ static void glaze(World& w,const Feature& f){
         bool awning=!study&&!south&&label<0&&!lobby&&!e.hotel&&bay>4.6f&&variant%7==0;
         const bool recessed=lobby&&highvillEntry(f,count);
         V glazing=recessed?q-v*places::highvillDepth:q;
-        places::storefront(w,front,glazing,u,floor,label,params,trim,false,0,awning,recessed);
+        const bool service=cityFront&&index==1&&lobby;
+        places::storefront(w,front,glazing,u,floor,label,params,trim,false,0,awning,recessed,{},
+                           service?places::Sides::Custom:places::Sides::Room);
+        if(service)places::city::serviceWall({w,q,u,floor},front);
         if(lobby){
             places::lobby(w,q,u,floor,front,*b,south&&f.name=="107-2"&&front.width,
                           apron==77||apron==79||apron==108||apron==80);

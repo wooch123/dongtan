@@ -2200,6 +2200,60 @@ void lohasConnectionCheck(){
           "paired garage outlets, side doors and through paths");
 }
 
+void cityFrontCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    const auto& f=world.find(103);
+    V a=f.pts[2],edge=f.pts[3]-a,u=edge.unit(),v=-u.left();
+    float bay=edge.len()*.5f;
+    FixtureAudit audit;
+    auto& [errors,blocked,steps,tris,marks]=audit;
+    int glass=0,hatch=0;
+    float crateMargin=10;
+    for(int j=0;j<2;++j){
+        auto g=std::make_unique<World>();
+        g->terrain=world.terrain;
+        V mid=a+u*((j+.5f)*bay);
+        auto front=layout(bay,-1,false,1);
+        if(j){
+            front.left+=1.52f;
+            front.centre=(front.left+front.right)*.5f;
+            front.width=2.32f;
+        }
+        const services::Wall wall{*g,mid,u,world.ground(mid)+.036f};
+        if(j)city::serviceWall(wall,front);
+        else city::darkWindows(wall,front);
+        if(!g->barriers.empty()||!g->lights.empty())++errors;
+        // Check the generating bay's lintel, including the shared pier
+        // which projects past the seam between the two bays.
+        audit.sample(*g,[&](P p){
+            float x=dot(p.flat()-a,u),z=dot(p.flat()-a,v),h=p.y-wall.level;
+            if(x<.28f||x>edge.len()-.11f||z>.321f||h>3.111f||h<-.094f)++errors;
+            if(x>11.62f&&x<13.36f)crateMargin=min(crateMargin,.815f-.136f-z);
+            if(x>16.31f&&fabsf(z-.23f)<.001f)++hatch;
+            if(x<9.4f&&fabsf(z-.165f)<.001f)++glass;
+        });
+        int leaf=0;
+        for(auto& [key,b]:world.batches)for(const auto& t:b.vert){
+            if(t.color>>24!=Shop)continue;
+            V delta=t.p.flat()-mid;
+            float x=dot(delta,u),z=dot(delta,v);
+            if(fabsf(x)>bay*.5f||fabsf(z)>.2f)continue;
+            if(fabsf(z-leafOffset)>.002f||fabsf(fabsf(x-front.centre)-front.width*.5f)>.003f)++errors;
+            ++leaf;
+        }
+        if(leaf!=4)++errors;
+        V door=mid+u*front.centre;
+        for(float x:{-.54f,0.f,.54f})
+            audit.walk(door+u*x+v*.62f,door+u*x+v*2.72f,70,.29f);
+    }
+    audit.walk(a+u*10.55f+v*1.86f,a+u*16.92f+v*1.86f,160,.29f);
+    std::cout<<"City front smoked "<<glass<<" hatch "<<hatch<<" crate gap "<<crateMargin
+             <<" steps "<<steps<<" blocked "<<blocked<<" tris "<<tris<<" marks "<<marks<<" errors "<<errors<<'\n';
+    check(glass>=8&&hatch==4&&crateMargin>.45f&&!errors&&!blocked&&steps==1160&&marks>=8&&
+          tris<530,"City Plus fixed glazing, parcel window or door clearance");
+}
+
 void pipeCornerCheck(){
     using namespace places;
     if(!world.localBuildings)return;
@@ -4622,6 +4676,7 @@ int main(int argc,char** argv){
     towerRiceCheck();
     towerNorthCheck();
     blackShopCheck();
+    cityFrontCheck();
     pipeCornerCheck();
     lohasConnectionCheck();
     leadersRowCheck();

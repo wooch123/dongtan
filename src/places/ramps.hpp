@@ -3,6 +3,7 @@
 #include "storefront.hpp"
 #include "services.hpp"
 #include "suseong_fittings.hpp"
+#include "city_front.hpp"
 
 namespace village::places {
 // South street front. Keep the full original edge for collision and
@@ -254,7 +255,8 @@ inline void serviceFinish(World& w,V q,V u,float bay,float y,float top,int id,bo
 }
 inline void cityShop(World& w,V q,V u,float bay,float y,const Front& f,unsigned params){
     const V v=-u.left(),mid=q+u*.085f;
-    storefront(w,f,q,u,y,-1,params,0x242530,false,0,false,false);
+    storefront(w,f,q,u,y,-1,params,0x242530,false,0,false,false,{},Sides::Custom);
+    city::darkWindows({w,q,u,y},f);
     mounted(w,mid+v*.172f,u,bay-.32f,.30f,y+3.11f,1.42f,{0x392b2d,Steel});
     mounted(w,mid+v*.394f,u,5.76f,.132f,y+3.293f,.995f,{0x1a202c,Steel});
     plaque(w,mid+v*.482f,u,5.62f,y+3.388f,.80f,CityShop);
