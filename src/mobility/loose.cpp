@@ -367,9 +367,9 @@ void LooseItems::place(const World& w){
                 auto bin=[&](float x,float y,float turn,uint32_t color){
                     add(WheelBin,edge+u*x+out*y,(out+u*turn).unit(),color);
                 };
-                if(high)bin(-.68f,.914f,.16f,0xdc7d42);
+                if(high)bin(-.68f,1.065f,.16f,0xdc7d42);
                 else{
-                    bin(.463f,.839f,-.16f,0xe08a46);
+                    bin(.451f,.949f,-.16f,0xe08a46);
                     bin(.851f,1.87f,.215f,0xe68b4a);
                 }
             }

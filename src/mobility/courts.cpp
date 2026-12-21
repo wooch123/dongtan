@@ -413,6 +413,15 @@ struct Apron {
         // The two neighbouring drives have different depths and brick
         // patterns. Keep the raised separator between them open to view.
         bool low=c.id==78;
+        // Both warning boxes project past the jambs. The shorter drive
+        // has a recessed backing below the lintel.
+        const auto& wall=w.find(c.id).pts;
+        int i=low?1:4;
+        V u=(wall[i+1]-wall[i]).unit();
+        V box=at(0,c.depth)+u*(low?2.006f:-2.39f)-u.left()*(low?.338f:.516f);
+        // Allow 22 mm on each side for the hinge and the tilt of
+        // a metre-tall wheel bin on the sloping approach.
+        w.solid(box,u,.324f,.224f);
         float edge=c.half-.084f;
         float landing=c.depth-(low?1.29f:4.55f);
         for(int j=0;;++j){

@@ -412,6 +412,43 @@ inline bool inspectServiceBin(const World& w,const LooseItems& scene){
 
 inline bool inspectWheelBins(const World& w,const LooseItems& scene){
     using Props=LooseItems;
+    northshops::Lane lane(w);
+    struct Warning {V centre,u;float gap=10;};
+    std::vector<Warning> signs;
+    for(const auto& c:lane.cuts)if(c.id==78||c.id==80){
+        const auto& wall=w.find(c.id).pts;
+        int i=c.id==78?1:4;
+        V u=(wall[i+1]-wall[i]).unit();
+        V face=lane.kerb(c.s,c.side,c.depth);
+        signs.push_back({face+u*(c.id==78?2.006f:-2.39f)-u.left()*(c.id==78?.338f:.516f),u});
+    }
+    if(signs.size()!=2)return false;
+    auto checkLids=[&](const Props& sim){
+        for(auto& sign:signs)for(int j=0;j<3;++j){
+            const auto& bin=sim.items[j];
+            const V v=sign.u.left();
+            if((bin.p-sign.centre).len()>1.5f)continue;
+            // The wheels follow the slope. Project the rim, rear hinge
+            // and front handle separately at their actual heights.
+            auto slope=[&](V d){return (w.ground(bin.p+d*.13f)-w.ground(bin.p-d*.13f))/.26f;};
+            V f=bin.axis,r=-f.left();
+            P x=P(r,slope(r)).unit(),y=cross(P(f,slope(f)),x).unit(),z=cross(x,y);
+            auto part=[&](float h,float offset,float width,float depth,float height){
+                float gap=-10;
+                V centre=bin.p+y.flat()*h+z.flat()*offset;
+                for(V n:{sign.u,v,f,r}){
+                    float box=.14f*fabsf(dot(n,sign.u))+.09f*fabsf(dot(n,v));
+                    float extent=width*fabsf(dot(n,x.flat()))+depth*fabsf(dot(n,z.flat()))+
+                                 height*fabsf(dot(n,y.flat()));
+                    gap=max(gap,fabsf(dot(n,centre-sign.centre))-box-extent);
+                }
+                sign.gap=min(sign.gap,gap);
+            };
+            part(.932f,0,.274f,.269f,.070f);
+            part(.937f,-.277f,.236f,.019f,.044f);
+            part(.942f,.266f,.102f,.016f,.009f);
+        }
+    };
     Props group;group.floors=scene.floors;
     for(auto& a:scene.items)if(a.type==Props::WheelBin&&!a.plainLid)group.items.push_back(a);
     if(group.items.size()!=3)return false;
@@ -437,6 +474,7 @@ inline bool inspectWheelBins(const World& w,const LooseItems& scene){
                 foot=w.step(foot,toward*advance);
                 if(!w.validSpawn(foot))++errors;
                 sim.advance(w,float(i)/hz,foot);
+                checkLids(sim);
                 const auto& target=sim.items[k];
                 shift=max(shift,(target.p-bin.p).len());
                 roll=max(roll,fabsf(target.roll));
@@ -462,7 +500,7 @@ inline bool inspectWheelBins(const World& w,const LooseItems& scene){
     // circle, omitting starts inside a facade or other fixed obstacle.
     int pairs=0,blocked=0,shifts=0;
     float pairGap=10;
-    for(int k=0;k<3;k++)for(int deg=0;deg<360;deg+=15){
+    for(int k=0;k<3;k++)for(int deg=0;deg<360;deg+=5){
         const auto& bin=group.items[k];
         V u=bin.axis*cosf(deg*rad)+bin.axis.left()*sinf(deg*rad);
         V start=bin.p-u*1.11f;
@@ -480,6 +518,7 @@ inline bool inspectWheelBins(const World& w,const LooseItems& scene){
                 foot=w.step(foot,u*step);
                 if(!w.validSpawn(foot))++errors;
                 sim.advance(w,i/float(hz),foot);
+                checkLids(sim);
                 shift=max(shift,(sim.items[k].p-bin.p).len());
                 for(int j=0;j<3;j++){
                     const auto& a=sim.items[j];
@@ -496,11 +535,12 @@ inline bool inspectWheelBins(const World& w,const LooseItems& scene){
             ++pairs;
         }
     }
-    if(pairs<300||shifts!=pairs||pairGap<0)++errors;
+    if(pairs<900||shifts!=pairs||pairGap<0)++errors;
     std::cout<<"Bin repeat "<<pairs<<" blocked starts "<<blocked<<" shifted "<<shifts<<" gap "<<pairGap<<"\n";
     // Same impulse in both directions on the open drive. The wheels
     // spin only on longitudinal travel and must stop with the body.
-    northshops::Lane lane(w);
+    for(auto& sign:signs)if(sign.gap<.005f||sign.gap>1.f||w.validSpawn(sign.centre))++errors;
+    std::cout<<"Passage warning gaps "<<signs[0].gap<<" "<<signs[1].gap<<"\n";
     int glides=0;
     for(const auto& c:lane.cuts)if(c.id==78||c.id==80){
         V origin=lane.kerb(c.s,c.side,2.38f);
