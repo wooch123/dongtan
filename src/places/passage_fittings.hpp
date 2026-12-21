@@ -63,6 +63,58 @@ inline void passageHead(const services::Wall& s,float x,float z,float h,float si
     }
 }
 
+// The returns are separated by a much greater setback in the model.
+// Keep each fitting attached to its own wall. The seasonal bins and
+// loose packing between them are deliberately absent.
+inline void passagePier(World& w,V face,V u,float y,float half,bool high){
+    using namespace services;
+    Wall s{w,face+u*(high?-half:half),u,y};
+    constexpr Paint nickel(0x8a8c89,Steel),edge(0x363840,Metal),
+                    faded(0x777375,Granite),dust(0x676569,Granite);
+    auto* saved=w.active;
+    w.select(face,1);
+    if(high){
+        // Slim vertical run to the left of the black P blade.
+        constexpr float x=-.658f;
+        w.pole(s.pt(x,.062f,1.126f),s.pt(x,.062f,3.331f),.024f,nickel,7);
+        s.panel(x,.047f,1.013f,.082f,.112f,.15f,{0xb3aea4,Steel});
+        s.plate(x,.115f,1.05f,.059f,.058f,edge);
+        for(float h:{1.4f,2.42f,3.276f})s.panel(x,.047f,h,.085f,.096f,.041f,edge);
+        // Pale patch and marks left behind the placards. No notices or
+        // copy of the warning lamp on the traffic equipment.
+        s.plate(-.505f,.016f,.478f,.181f,.23f,{0xaaa7a4,Panels});
+        s.plate(-.197f,.016f,.293f,.146f,.173f,faded);
+        w.select(face,2);
+        for(float a:{-.466f,-.054f}){
+            s.plate(a,.207f,.91f,.01f,1.41f,edge);
+            for(float h:{.874f,1.326f,2.547f,3.21f})
+                disc(s,a,.208f,h,.012f,nickel,6);
+        }
+        for(int j=0;j<4;++j)
+            s.plate(-.524f+j*.023f,.028f,.445f,.009f,.058f+.022f*(j%3),dust);
+    }else{
+        // Short dark return below the 3F sign. Retain the light edging
+        // and the two small worn areas seen from across the drive.
+        s.panel(.416f,.033f,.04f,.625f,.083f,1.294f,{0x292832,Steel});
+        for(float a:{.139f,.691f})
+            s.panel(a,.08f,.055f,.027f,.039f,1.258f,edge);
+        s.plate(.319f,.087f,.256f,.245f,.114f,dust);
+        s.plate(.217f,.087f,.463f,.09f,.077f,{0x9b9788,Panels});
+        s.panel(.414f,.079f,1.275f,.611f,.081f,.046f,nickel);
+        w.select(face,2);
+        for(float a:{.139f,.691f}){
+            for(float h:{.174f,.63f,1.208f})disc(s,a,.108f,h,.013f,nickel,6);
+        }
+        for(int i=0;i<4;++i)s.plate(.267f+.04f*i,.098f,.301f,.022f,.037f,faded);
+    }
+    float dir=high?-1.f:1.f;
+    for(int i=0;i<7;++i){
+        float x=dir*(.176f+.076f*i);
+        s.plate(x,high?.014f:.084f,high?.018f:.046f,.063f,.044f+.013f*((i*7)%5),i%3?dust:faded);
+    }
+    w.active=saved;
+}
+
 inline void passageWiring(World& w,V face,V u,float y,float half,bool high){
     using namespace services;
     Wall s{w,face,u,y};
