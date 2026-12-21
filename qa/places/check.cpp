@@ -1989,6 +1989,59 @@ void rankCrossingCheck(){
     }
 }
 
+void northStopCheck(){
+#if __has_include("../../src/mobility/taxi_rank.hpp")
+    if(!world.localBuildings)return;
+    const mobility::northshops::Lane lane(world);
+    const mobility::northshops::TaxiRank rank(lane);
+    const auto& path=world.find(1407).pts;
+    if(path.size()<3){check(false,"missing north road");return;}
+    auto road=mobility::district::line(path[1],path[2]);
+    V lamp=rank.at(58.34f,-19.8f),centre=road.at(19.65f,-12.125f),stall=rank.at(44.83f,5.51f);
+    int feet=0,roof=0,cap=0,legs=0,panels=0,posts=0,errors=0;
+    float margin=100,head=100,tree=100,kerb=100,bed=100,signal=100;
+    for(const auto& [key,b]:world.batches){
+        if(b.detail<0||(b.center-centre).len()>82)continue;
+        for(const auto& v:b.vert){
+            V p=v.p.flat();
+            float above=v.p.y-world.ground(p);
+            if((p-lamp).len()<.25f&&v.color==Paint(0x443738,Steel).code()){
+                if(above<0)++feet;
+                if(rank.inset(p)>-19.62f||rank.along(p)<58.16f)++errors;
+            }else if((p-centre).len()<4.1f){
+                if(v.color==Paint(0x374043,Steel).code()){
+                    if(above>2.f){++roof;head=min(head,above-.163f);}
+                }else if(v.color==Paint(0x20282b,Steel).code()){
+                    if(above<0)++posts;
+                }else if(v.color==Paint(0x252e30,Metal).code()){
+                    if(above<0)++legs;
+                }else if(v.color==Paint(0xc7cebc,Metal).code())++panels;
+                else continue;
+                float z=dot(p-path[1],road.u),d=-dot(p-path[1],road.u.left());
+                if(z<14.8f||z>24.5f||d<11.35f||d>12.9f)++errors;
+                kerb=min(kerb,d-9.69f);
+                for(auto& g:world.grove)
+                    tree=min(tree,(g.pose.p.flat()-p).len()-g.pose.y.y*.024f);
+            }else if((p-stall).len()<1.72f&&v.color==Paint(0xbdb9a9,Metal).code()){
+                ++cap;
+                float t=rank.along(p);
+                bed=min(bed,min(46.51f-t,t-38.09f));
+                signal=min(signal,(p-rank.at(47.21f,.66f)).len());
+                if(fabsf(t-44.83f)>1.13f||fabsf(rank.inset(p)-5.51f)>1.24f)++errors;
+            }else continue;
+            margin=min(margin,p.len()-radius);
+        }
+    }
+    std::cout<<"Rank stop feet "<<feet<<" posts "<<posts<<" legs "<<legs<<" roof "<<roof
+             <<" panel "<<panels<<" booth "<<cap<<" outside "<<margin<<" head "<<head
+             <<" kerb "<<kerb<<" tree "<<tree<<" bed "<<bed<<" signal "<<signal
+             <<" errors "<<errors<<'\n';
+    check(!errors&&feet>=8&&posts>=28&&legs>=16&&roof>=8&&cap>=8&&panels>=8&&
+          margin>2.f&&head>2.3f&&kerb>1.65f&&tree>3.f&&bed>.54f&&signal>3.f,
+          "rank lamp, shelter or north booth clearance");
+#endif
+}
+
 void crossingFurnitureCheck(){
 #if __has_include("../../src/mobility/taxi_rank.hpp")
     if(!world.localBuildings)return;
@@ -6222,6 +6275,7 @@ int main(int argc,char** argv){
     rankCrossingCheck();
     rankSignalCheck();
     crossingFurnitureCheck();
+    northStopCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
     stationFurnitureCheck();
     stationCornerCheck();
