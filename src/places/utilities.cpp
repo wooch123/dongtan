@@ -2,6 +2,7 @@
 #if __has_include("../mobility/taxi_rank.hpp")
 #include "../mobility/taxi_rank.hpp"
 #include "plaza_corner.hpp"
+#include "rank_verge.hpp"
 #endif
 #include "station_street.hpp"
 #include "station_west.hpp"
@@ -106,6 +107,7 @@ void rankSignals(World& w){
     arm(rank.at(49.56f,.53f),-east,-north,3.25f,6.98f);
     walk(rank.at(47.18f,-20.06f),east);
     walk(rank.at(37.42f,.45f),-east);
+    places::iplaza::crossingFurniture(w,rank);
 
     // Yellow post across the crossing. Only the short bracket, face
     // of the attached box and pale downward fitting are identifiable.
