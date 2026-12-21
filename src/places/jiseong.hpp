@@ -2,6 +2,7 @@
 #include "portals.hpp"
 #include "trim.hpp"
 #include "jiseong_fittings.hpp"
+#include "storefront.hpp"
 
 namespace village::places {
 // These apron ends are not routes in frontage::locate. Keep the
@@ -90,6 +91,61 @@ inline void jisCrop(World& w,V p,V u,float y,float width,float h,int label,int x
     w.quad({l,y},{b,y},{b,y+h},{l,y+h},{uint32_t(r.tile),Sign},
            pixels/896.f,26/256.f,(r.x+x)/896.f,1-(r.y+28)/256.f);
 }
+
+// Geumjeong, looking north. Keep the same registered leaf and shop UVs.
+// Only the fixed panes, stone return and directory differ from a shop.
+inline void geumjeongLobby(const services::Wall& s,float bay,const Front& f,const Block& block){
+    auto& w=s.w;
+    const V q=s.base,u=s.along;
+    const float l=f.jamb(-1),r=f.jamb(1),post=f.right+.78f;
+    const Paint stone(0xaa9082,Granite),trim(0x655d59,Steel),joint(0x645250,Plain);
+    w.select(q);
+    s.panel(0,.102f,3.12f,bay,.21f,1.43f,stone);
+    s.panel(-bay*.5f+.145f,.096f,-.19f,.29f,.236f,3.31f,stone);
+    s.plate((l+f.left)*.5f,.154f,0,l-f.left,3.1f,{0x27313a,Glass});
+    s.panel((l+f.left)*.5f,.112f,-.19f,l-f.left,.18f,.34f,trim);
+    s.panel(post,.105f,-.19f,1.50f,.24f,3.31f,stone);
+    // Splayed return between the glass and the numbered pier. The
+    // louvres face the door, not the street-facing side of the pier.
+    V start=s.at(r+.043f,.073f),end=s.at(f.right+.031f,.225f);
+    V side=(end-start).unit();
+    float run=(end-start).len();
+    services::Wall cheek{w,start,side,s.level};
+    cheek.plate(run*.5f,0,-.19f,run,3.31f,stone);
+    const float vent=run*.59f;
+    cheek.plate(vent,.009f,.395f,.494f,.611f,{0x302d32,Steel});
+    cheek.plate(vent,.017f,.427f,.448f,.547f,{0x17181d,Plain});
+
+    // The small blue panel sits clear of the existing operator. Keep
+    // the surveyed directory rows, with no guessed text in the margin.
+    const float top=f.head+.10f;
+    s.panel(f.centre,.222f,top,1.926f,.184f,.89f,trim);
+    s.plate(f.centre,.326f,top+.03f,1.864f,.83f,{0x173965,Steel});
+    plaque(w,s.at(f.centre+.134f,.343f),u,1.32f,s.level+top+.69f,.135f,block.address);
+    plaque(w,s.at(f.centre,.257f),u,2.35f,s.level+3.71f,.373f,block.title);
+    // A narrow blue band on the glazed door. No shop or floor lettering.
+    s.panel(f.centre,.061f,1.109f,f.width-.10f,.059f,.132f,{0x203665,Steel});
+
+    const float number=post-.173f;
+    s.panel(number,.245f,1.784f,.396f,.052f,.356f,{0xbac0c6,Steel});
+    jisCrop(w,s.at(number,.293f),u,s.level+1.804f,.354f,.314f,No18,96,32);
+    w.select(q,1);
+    for(int i=0;i<6;++i)
+        cheek.panel(vent,.026f,.465f+i*.087f,.439f,.032f,.027f,{0x51484a,Metal});
+    for(float h:{.35f,1.076f,1.742f,2.45f,3.064f}){
+        s.plate(post,.231f,h,1.49f,.012f,joint);
+        cheek.plate(run*.5f,.006f,h,run,.012f,joint);
+    }
+    s.plate(f.centre-.784f,.337f,top+.062f,.085f,.747f,{0x64859b,Steel});
+    const float pitch=.60f/max(1,int(block.directory.size()));
+    for(size_t j=0;j<block.directory.size();++j){
+        float h=top+.66f-(j+1)*pitch;
+        s.plate(f.centre-.629f,.337f,h,.12f,pitch-.014f,{0xbeb9a9,Plain});
+        plaque(w,s.at(f.centre+.134f,.343f),u,1.32f,s.level+h,pitch-.014f,block.directory[j].label);
+    }
+    w.select(q);
+}
+
 inline void jiseongReveal(World& w,ApronRow row,V a,V u,float span,float bottom,float top){
     const bool sam=row.id==72,clinic=row.id==79;
     const V v=-u.left(),p=a+u*row.centre;
@@ -113,6 +169,19 @@ inline void jiseongReveal(World& w,ApronRow row,V a,V u,float span,float bottom,
         w.face(pier,u,wing,bottom,head-bottom,stone);
         for(int i=0;i<3;i++){
             float d=3.566f/3;
+            if(row.id==77&&side>0&&i<2){
+                // Two shaded panes behind the jamb plane, not across it.
+                services::Wall inner{w,rim,v,y};
+                float x=-(i+.5f)*d;
+                inner.plate(x,0,bottom-y,d,y+.61f-bottom,stone);
+                inner.plate(x,0,2.61f,d,head-y-2.61f,stone);
+                inner.plate(x,-.032f,.61f,d,2.f,{0x242831,Glass});
+                for(float h:{.636f,2.584f})
+                    inner.panel(x,-.021f,h-.026f,d-.084f,.042f,.052f,{0x47434a,Steel});
+                for(float edge:{x-d*.5f+.021f,x+d*.5f-.021f})
+                    inner.panel(edge,-.021f,.61f,.042f,.042f,2.f,{0x47434a,Steel});
+                continue;
+            }
             const uint32_t shade[]={clinic?0xaaa69fu:0x71685du,0x474442,0x252528};
             w.face(rim-v*((i+.5f)*d),v*side,d,bottom,head-bottom,{shade[i],Panels});
         }
@@ -138,10 +207,17 @@ inline void jiseongReveal(World& w,ApronRow row,V a,V u,float span,float bottom,
             jisCrop(w,sign+v*.128f,u,y+2.53f-.56f*i,.49f,.49f,VehicleEntry,35+32*i,26);
         mounted(w,front+v*.054f,u,2*half+.06f,.10f,head+.08f,.36f,{0x343337,Steel});
         w.face(mid+v*.016f,u,right-left,head+.84f,.017f,{0x706258,Plain});
+        // Visible face only. Retain the closed back and the full throat.
+        services::Wall rear{w,back,u,y};
+        rear.panel(-.18f,.025f,.06f,2.04f,.064f,1.91f,{0x554a43,Panels});
+        rear.plate(-.18f,.071f,1.018f,1.05f,.61f,{0x272429,Plain});
+        rear.plate(-.18f,.081f,1.245f,.979f,.105f,{0x493637,Plain});
     }
-    V plate=front+u*(half+(clinic?.245f:sam?.25f:.26f))+v*.096f;
-    mounted(w,plate,u,.383f,.04f,y+1.82f,.355f,{0xbac0c6,Steel});
-    jisCrop(w,plate+v*.042f,u,y+1.84f,.353f,.315f,sam?No14:clinic?No20:No18,96,32);
+    if(sam||clinic){
+        V plate=front+u*(half+(clinic?.245f:.25f))+v*.096f;
+        mounted(w,plate,u,.383f,.04f,y+1.82f,.355f,{0xbac0c6,Steel});
+        jisCrop(w,plate+v*.042f,u,y+1.84f,.353f,.315f,sam?No14:No20,96,32);
+    }
     jisHardware(w,p,u,row.id,half,head);
 }
 }
