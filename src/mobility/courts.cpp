@@ -1525,12 +1525,46 @@ struct Apron {
             w.marking(at(x,-.565f),at(end,-.565f),.112f,district::amber);
         }
     }
+    // In the June view a broken pale fan crosses the lip by the
+    // out lane. The material and cause of the mark are undetermined.
+    void suseongWear(){
+        w.select(at(-1.09f,-.91f),2);
+        auto pt=[&](float x,float d,float h){
+            V p=at(x,d);
+            return P{p,w.ground(p)+h};
+        };
+        // Scatter fragments on both sides of the gutter and along
+        // the bricks. Leave the yellow stripe and drain clear.
+        constexpr float left[]={-1.65f,-1.97f,-1.81f,-1.90f,-1.69f,-1.77f,-1.61f,-1.52f,-1.39f};
+        constexpr float right[]={-1.35f,-1.14f,-1.01f,-.76f,-.84f,-.57f,-.34f,-.49f,-.38f};
+        for(int i=0;i<8;i++){
+            float a=-1.56f+i*.112f,b=a+.112f;
+            w.quad(pt(left[i],a,.010f),pt(right[i],a,.010f),
+                   pt(right[i+1],b,.010f),pt(left[i+1],b,.010f),
+                   {i%3?0x999895u:0x939392u,Granite},right[i]-left[i],b-a,0,a);
+        }
+        auto fleck=[&](int i,float x,float d,float r,float h){
+            auto edge=[&](float a,float b){return pt(x+a*r,d+b*r,h);};
+            w.quad(edge(-.8f,-.47f),edge(.63f,-.68f),edge(1,.25f),edge(-.53f,.79f),
+                   {i%5?0xb0ada8u:0xc4c3bdu,Granite},r*2,r*1.4f,x,d);
+        };
+        for(int i=0;i<64;i++){
+            unsigned k=(i*199u+113u)%883u;
+            float x=-2.22f+(k%101)*.022f,d=-1.79f+(k*37%91)*.012f;
+            fleck(i,x,d,.014f+.005f*(k%8),.014f);
+        }
+        for(int i=0;i<35;i++){
+            float x=-1.83f+.033f*((i*23)%46),d=.18f+.022f*((i*31)%48);
+            fleck(i,x,d,.009f+.0031f*(i%8),.033f);
+        }
+    }
     void gutter(){
         // Split the water grate at the white centre channel in front
         // of Suseong. Keep the gap between its entrance and the ramp.
         if(c.id==116){
             grate(-c.half+.06f,c.half-.06f,c.depth-.34f);
         }else if(c.id==92){
+            suseongWear();
             grate(-c.half+.07f,-.23f,3.14f);
             grate(.23f,c.half-.07f,3.14f);
             tile(-.125f,.125f,3.25f,c.depth-.21f,cream,.038f);
