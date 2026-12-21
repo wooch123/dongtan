@@ -588,11 +588,28 @@ inline bool inspectCityApron(const World& w,const Lane& lane,const Cut& c){
         }
     }
     if(invalid||rails!=2)++errors;
+    // Keep the front shrubs outside the shop and either behind or
+    // above the exit light. These leaves never create player barriers.
+    const auto& facade=w.find(108).pts;
+    V eastWall=(facade[3]-facade[2]).unit();
+    V lamp=at(c.s-1.852f,5.319f),bed=at(c.s-1.923f,6.78f);
+    const float lantern=w.ground(bed)+2.486f;
+    int leaves=0;
+    float clearance=10.f,beacon=10.f;
     std::vector<std::pair<float,float>> guide;
     for(auto& [key,b]:w.batches){
         if(b.parked)for(int i=0;i<2;i++)
             if((b.center-at(first+(1+2*i)*bayHalf,-1.134f)).len()<.5f)parked|=1<<i;
         if(b.detail!=1||(b.center-at(c.s,0)).len()>67)continue;
+        for(const auto& v:b.vert){
+            if(v.color!=Paint(0x91a47c,Sprig).code()&&v.color!=Paint(0xadb57d,Sprig).code()&&
+               v.color!=Paint(0xc5ce8d,Sprig).code())continue;
+            V p=v.p.flat();
+            if((p-bed).len()>3)continue;
+            ++leaves;
+            clearance=min(clearance,dot(p-facade[3],eastWall));
+            beacon=min(beacon,max(v.p.y-lantern,dot(p-lamp,lane.base.u.left())-.082f));
+        }
         for(size_t i=0;i+3<b.vert.size();i++){
             const auto& a=b.vert[i];
             V p=a.p.flat(),q=b.vert[i+1].p.flat();
@@ -626,6 +643,8 @@ inline bool inspectCityApron(const World& w,const Lane& lane,const Cut& c){
     for(auto [s,t]:guide){gap=max(gap,fabsf(s-end));end=t;}
     if(end<cityGuideJoint+.49f||gap>.003f||room<.15f||meters!=3||parked!=3||slots!=127||
        ties!=3||dashes!=3||dashGap<.035f||bayGap<.08f||grade>.055f||spare<.04f)++errors;
+    if(leaves<4000||clearance<.025f||beacon<.012f)++errors;
+    std::cout<<"City foliage "<<leaves<<" corner "<<clearance<<" beacon "<<beacon<<"\n";
     std::cout<<"City apron steps "<<steps<<" grade "<<grade<<" spare "<<spare<<" sweep "<<room
              <<" meters "<<meters<<" rails "<<rails<<" turns "<<turns<<" invalid "<<invalid
              <<" bay mask "<<parked<<" slots "<<slots<<" ties "<<ties

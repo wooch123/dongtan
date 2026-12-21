@@ -98,29 +98,31 @@ struct CityEntry {
         }
         w.box(p,u,.426f,2.888f,y+1.537f,.023f,{0x3f382b,Plain});
         for(int j=0;j<7;j++){
-            // The front bush overhangs the coping on the shop side.
-            // Keep the beacon face clear and reuse the existing leaf budget.
-            V q=p+in*(.39f*j-1.297f)-u*(j==0?.127f:0);
-            w.pole({q,y+1.54f},{q+u*.053f,y+2.27f},.022f,{0x645447,Bark},5,.38f);
+            // Train the crowns along the narrow bed. Keep low branches
+            // behind the beacon and clear of the adjacent shop corner.
+            V q=p+in*(.35f*j-1.036f);
+            w.pole({q,y+1.54f},{q+u*.053f,y+2.42f},.022f,{0x645447,Bark},5,.38f);
             for(int k=0;k<9;k++){
                 float f=j*2.9f+k*2.4f;
-                V a=q+u*(-.082f+.154f*sinf(f))+in*(.28f*cosf(f));
-                float h=y+1.75f+.081f*k+.063f*sinf(j*5.f)+.16f*cosf(f);
-                if(j<2){
-                    float spread=k*.042f;
-                    a=a-u*(spread*(1.13f+.49f*sinf(f)))-in*(spread*.68f);
-                    h+=spread*.73f;
-                    if(k%2==0)w.pole({q,y+1.63f+.035f*k},{a,h},.014f,{0x71624a,Bark},5,.32f);
-                }
-                unsigned col=k>6?0x667c38u:k>2?0x475e2du:0x31452bu;
-                w.oval({a,h},.176f+.019f*(k%4),.179f,.204f,{col,Plain},7,4);
-                for(int l=0;l<12;l++){
+                float h=y+1.705f+.143f*k+.069f*sinf(j*5.f)+.074f*cosf(f);
+                bool high=h>y+2.62f;
+                float reach=high?.32f:.254f;
+                V a=q+u*((high?.238f:.119f)*(1+sinf(f)))+in*(.147f*cosf(f));
+                if(!j&&high)a=a-in*.33f;
+                w.pole({q,y+1.62f+.092f*k},{a,h},.011f,{0x71624a,Bark},5,.24f);
+                // Small crossed sprays keep the silhouette porous. Fixed
+                // phase avoids changing the random stream for other lots.
+                for(int l=0;l<21;l++){
                     V d=u*cosf(f+l*2.4f)+in*sinf(f+l*2.4f);
-                    V b=a+d*.144f,r=d.left()*(j<2?.044f:.029f);
-                    float tip=h+.04f+.021f*l;
-                    P high{b+d*(.142f+.018f*(l%5)),tip};
-                    w.tri({b-r,h+.048f},high,{b+r,h+.052f},{col+0x192106u,Plain});
-                    w.tri({b,h+.058f},high,{b+d*.081f+r,tip-.131f},{col+0x10180cu,Plain});
+                    float length=reach*(.61f+.077f*(l%6));
+                    V tip=a+d*length;
+                    tip=tip+u*max(0.f,-.114f-dot(tip-p,u));
+                    if(!high)tip=tip+in*max(0.f,-1.239f-dot(tip-p,in));
+                    P b{tip,h+.012f*l+.047f*sinf(f+l)};
+                    float roll=f+l*1.77f;
+                    P r=P{d.left()*cosf(roll),sinf(roll)}*(.075f+.009f*(l%4));
+                    unsigned tint=k<2?0x91a47cu:k<6?0xadb57du:0xc5ce8du;
+                    w.quad(b-r,b+r,P{a,h}+r,P{a,h}-r,{tint,Sprig},1,1);
                 }
             }
         }
