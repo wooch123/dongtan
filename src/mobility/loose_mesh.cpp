@@ -80,6 +80,8 @@ struct Prop {
         }
     }
     void carton(bool nearView){
+        float scale=a.halfHeight/.107f;
+        x=x*scale;y=y*scale;z=z*scale;
         const uint32_t kraft=a.color,edge=tone(kraft,.72f),tape=0xc8a87c;
         box({0,0,0},.372f,.199f,.276f,kraft);
         if(a.open){

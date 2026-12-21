@@ -35,7 +35,8 @@ inline bool inspectLanding(const World& w,const LooseItems& scene){
     if(fabsf(dot(walk-rail,out)-.347f)>.004f)++errors;
     for(int k=0;k<30;++k)walk=w.step(walk,out*.026f);
     if(!w.validSpawn(walk)||dot(walk-rail,out)<1.11f)++errors;
-    for(auto& b:scene.items)if(b.type==Props::Carton){
+    auto onLanding=[&](const auto& b){return b.type==Props::Carton&&(b.p-pad.at(4.8f,1.2f)).len()<1.5f;};
+    for(auto& b:scene.items)if(onLanding(b)){
         ++boxes;open+=b.open;
         if(fabsf(b.lift-.083f)>.004f||!w.clear(b.p,b.radius+.008f))++errors;
     }
@@ -43,7 +44,7 @@ inline bool inspectLanding(const World& w,const LooseItems& scene){
     // one towards the display. Also push each box straight off the lip.
     for(int hz:{30,60,120})for(float pace:{1.7f,5.4f})for(int path=0;path<3;++path){
         Props sim;sim.floors=scene.floors;
-        for(auto& a:scene.items)if(a.type==Props::Carton)sim.items.push_back(a);
+        for(auto& a:scene.items)if(onLanding(a))sim.items.push_back(a);
         if(sim.items.size()!=2)return false;
         auto before=sim.items;
         V start=pad.at(3.78f,.752f),dir=(u+out*.641f).unit();
@@ -532,6 +533,53 @@ inline bool inspectWheelBins(const World& w,const LooseItems& scene){
     return !errors;
 }
 
+inline bool inspectServiceParcel(const World& w,const LooseItems& scene){
+    using Props=LooseItems;
+    const auto& deck=w.crowd->city;
+    V start=deck.at(16.5f,1.09f),right=deck.right,out=-right.left();
+    Props row;row.floors=scene.floors;
+    for(auto& a:scene.items)
+        if(a.type==Props::Crates||(a.type==Props::Carton&&(a.p-start).len()<.015f))row.items.push_back(a);
+    if(row.items.size()!=5||row.items.back().type!=Props::Carton)return false;
+    const auto& parcel=row.items.back();
+    if(parcel.open||parcel.radius>.14f||fabsf(parcel.lift-deck.serviceTop-.001f)>.003f)return false;
+    float gap=10,drop=0,travel=0;
+    int errors=0,drills=0,shifted=0;
+    for(int k=0;k<5;k++)for(float angle:{-55.f,-25.f,0.f,25.f,55.f,90.f}){
+        V d=right*sinf(angle*rad)-out*cosf(angle*rad);
+        V origin=row.items[k].p-d*1.02f;
+        if(!w.validSpawn(origin))continue;
+        for(int hz:{30,60,120})for(float speed:{1.72f,5.6f}){
+            Props trial=row;
+            V foot=origin;
+            trial.advance(w,0,foot);
+            float moved=0;
+            for(int i=1;i<=hz*5;++i){
+                float stride=clamp(1.5f-speed*(i-1)/hz,0.f,speed/hz);
+                if(i>hz&&i<=2*hz)stride=-1.32f/hz;
+                foot=w.step(foot,d*stride);
+                trial.advance(w,float(i)/hz,foot);
+                const auto& a=trial.items.back();
+                moved=max(moved,(a.p-start).len());
+                drop=max(drop,parcel.lift-a.lift);
+                if(!w.validSpawn(foot))++errors;
+                for(auto& b:trial.items){
+                    if(!w.clear(b.p,b.radius)||fabsf(trial.support(w,b.p)-b.lift)>.001f)++errors;
+                    if(b.type==Props::Crates)gap=min(gap,(b.p-a.p).len()-a.radius-b.radius);
+                }
+            }
+            for(auto& b:trial.items)if(b.active||b.hop)++errors;
+            if(moved>.08f)++shifted;
+            travel=max(travel,moved);
+            ++drills;
+        }
+    }
+    if(drills<150||shifted<18||travel<.30f||drop<.024f||gap<-.0002f)++errors;
+    std::cout<<"Service parcel "<<drills<<" shifted "<<shifted<<" travel "<<travel
+             <<" drop "<<drop<<" gap "<<gap<<" errors "<<errors<<"\n";
+    return !errors;
+}
+
 inline bool inspectCrates(const World& w,const LooseItems& scene){
     using Props=LooseItems;
     const auto& deck=w.crowd->city;
@@ -639,6 +687,7 @@ inline bool inspectLoose(World& w){
     if(!inspectServiceBin(w,original))++errors;
     if(!inspectWheelBins(w,original))++errors;
     if(!inspectCrates(w,original))++errors;
+    if(!inspectServiceParcel(w,original))++errors;
     V u=lane.base.u,n=u.left();
     auto find=[&](Props::Type type)->Props::Item{
         for(auto& a:original.items)if(a.type==type)return a;
