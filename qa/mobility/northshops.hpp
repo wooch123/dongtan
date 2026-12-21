@@ -1207,6 +1207,31 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
              <<" guide "<<guide<<" warning "<<warning<<" blue "<<blue<<" kerb "<<kerb<<" errors "<<errors<<"\n";
     return !errors;
 }
+inline bool inspectRankExit(const World& w,const TaxiRank& rank){
+    int samples=0,first=0,second=0,errors=0;
+    float grade=0,crossfall=0;
+    for(float d:{-4.45f,-7.53f,-13.12f,-16.26f}){
+        for(int i=0;i<380;++i){
+            float t=35+i*.25f;
+            float y=w.ground(rank.at(t,d));
+            grade=max(grade,fabsf(w.ground(rank.at(t+.25f,d))-y)*4);
+            crossfall=max(crossfall,fabsf(w.ground(rank.at(t,d+1))-y));
+            ++samples;
+        }
+    }
+    for(const auto& [key,b]:w.batches)if(b.detail==1&&(b.center-rank.at(42,-4)).len()<68)
+        for(const auto& v:b.vert)if(v.color==Paint(0xe6e2d6,RoadPaint).code()){
+            V p=v.p.flat();
+            float t=rank.along(p),d=rank.inset(p);
+            if(t<37.86f||t>46.26f||d< -9.06f||d>-.5f||
+               fabsf(v.p.y-w.ground(p)-.025f)>.001f||w.pixel(p).asphalt<128)++errors;
+            if(t<42)++first;
+            else ++second;
+        }
+    std::cout<<"Rank exit grade "<<grade<<" cross "<<crossfall<<" samples "<<samples
+             <<" stripes "<<first<<"/"<<second<<" errors "<<errors<<"\n";
+    return samples==1520&&grade<.072f&&crossfall<.034f&&!errors&&first==132&&second==132;
+}
 inline bool inspectRankMedian(const World& w,const TaxiRank& rank){
     int runs=0,shoes=0,foliage=0,samples=0,errors=0;
     constexpr float median=-9.69f;
@@ -1271,6 +1296,7 @@ inline bool inspect(const World& w){
     };
     TaxiRank rank(lane);
     if(!inspectRankMedian(w,rank))++failed;
+    if(!inspectRankExit(w,rank))++failed;
     if(!inspectWestApron(w,rank))++failed;
     if(!inspectCivicGate(w,rank))++failed;
     int rankWalk=0,taxis=0,grilles=0,badges=0,cards=0;
