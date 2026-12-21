@@ -10,6 +10,9 @@
 #include "../../src/places/station_street.hpp"
 #include "../../src/places/tower_edge.hpp"
 #include "../../src/places/tower_north.hpp"
+#if __has_include("../../src/mobility/tower_walk.hpp")
+#include "../../src/mobility/tower_walk.hpp"
+#endif
 #include "../../src/places/plaza_corner.hpp"
 #include "../../src/places/plaza_west.hpp"
 #include "../../src/places/rank_furniture.hpp"
@@ -1957,6 +1960,92 @@ void plazaRackCheck(){
     std::cout<<"Plaza rack leaves "<<leaves<<" steps "<<walk<<" blocked "<<blocked<<" margin "<<spare
              <<" turn "<<arc<<" triangles "<<tris<<" markers "<<marks<<" errors "<<errors<<'\n';
     check(!errors&&marks>40&&tris<2300,"I Plaza display geometry");
+}
+
+void blackShopCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    const auto& f=world.find(93);
+    if(!tower::tower93(world,f))return;
+    V d=f.pts[1]-f.pts[0],u=d.unit(),v=-u.left();
+    auto row=apronRow(world,f,u,d.len());
+    float start=row.edge(1,d.len()),bay=row.edge(2,d.len())-start;
+    V a=f.pts[0]+u*start;
+    auto leaf=EinsteinGlass::layout(bay);
+    V door=a+u*(bay*.5f+leaf.centre)+v*(EinsteinGlass::offset+leafOffset);
+    FixtureAudit audit;
+    auto& [errors,blocked,steps,tris,marks]=audit;
+    auto g=std::make_unique<World>();
+    g->terrain=world.terrain;
+    g->localBuildings=true;
+    float y=world.ground(door)+.045f;
+    tower::grille({*g,a,u,y},bay);
+    int links=0,plate=0,glass=0;
+    audit.sample(*g,[&](P p){
+        float x=dot(p.flat()-a,u),z=dot(p.flat()-a,v);
+        if(x<4.468f){
+            if(fabsf(x-4.02f)>.194f||fabsf(z-.723f)>.002f)++errors;
+            ++plate;
+        }else if(x>bay-.035f||z>.501f)++errors;
+        if(fabsf(z-.303f)<.001f)++links;
+    });
+    for(auto& [key,b]:world.batches){
+        if((b.center-a).len()>80)continue;
+        for(auto& t:b.vert){
+            V p=t.p.flat()-a;
+            if((t.color>>24)==Shop&&dot(p,u)>4.45f&&dot(p,u)<bay&&fabsf(dot(p,v))<1)++glass;
+        }
+    }
+    for(float x:{-.29f,0.f,.29f}){
+        V p=door+u*x;
+        audit.walk(p+v*.59f,p+v*3.9f,110,.29f);
+    }
+    check(links>=384&&plate==4&&!glass&&marks>=12,"grille missing or phantom shop door");
+#if __has_include("../../src/mobility/northshops.hpp")
+    namespace ns=mobility::northshops;
+    ns::Lane lane(world);
+    tower::GrilleVerge verge(lane);
+    g->batches.clear();
+    tower::wheelBin({*g,verge.bin,verge.u,world.ground(verge.bin)});
+    tower::flutedPost({*g,verge.mast,verge.u,world.ground(verge.mast)});
+    V meter=lane.kerb(38.755f,-1,.65f);
+    for(V p:{verge.bin,verge.mast,verge.tree,meter})
+        if(world.clear(p,.08f))++errors;
+    check(std::count_if(world.grove.begin(),world.grove.end(),[&](const auto& tree){
+        return (tree.pose.p.flat()-verge.tree).len()<.35f;
+    })==1,"grille tree count");
+    float kerb=100,gap=100,end=0;
+    for(auto& c:lane.cuts)if(c.id==93)end=c.s-c.half;
+    audit.sample(*g,[&](P p){
+        if(p.y>world.ground(p.flat())+2.35f)return;
+        float s=lane.along(p.flat());
+        float z=dot(lane.kerb(s,-1)-p.flat(),lane.base.u.left());
+        kerb=min(kerb,z);gap=min(gap,1.50f-.29f-z);
+        if(s>end-.61f||fabsf(s-lane.along(meter))<.37f)++errors;
+    });
+    check(kerb>.26f&&gap>.20f,"grille verge clearance");
+    std::cout<<"Black kerb "<<kerb<<" clear "<<gap<<" drive "<<end-lane.along(verge.bin)<<'\n';
+#if __has_include("../../src/mobility/tower_walk.hpp")
+    for(const auto& c:lane.cuts)if(c.id==93){
+        ns::TowerWalk walk(world,lane,c);
+        auto at=[&](float s){
+            return s<walk.end()?walk.guide(s):walk.at(s,ns::apronInset);
+        };
+        for(float z:{-.52f,0.f,.52f}){
+            V shift=lane.base.u.left()*z;
+            for(int i=0;i<96;++i){
+                float delta=(end-.72f-ns::towerJoin)/96;
+                audit.walk(at(ns::towerJoin+i*delta)+shift,at(ns::towerJoin+(i+1)*delta)+shift,6,.29f);
+            }
+        }
+        audit.walk(at(lane.along(door)),door+v*.59f,134,.29f);
+    }
+    check(steps==4384,"tower three guide lines and lobby walk");
+#endif
+#endif
+    std::cout<<"Black shop links "<<links<<" glass "<<glass<<" steps "<<steps<<" blocked "<<blocked
+             <<" marks "<<marks<<" tris "<<tris<<" errors "<<errors<<'\n';
+    check(!errors&&!blocked&&tris<1900,"grille fixtures or door clearance");
 }
 
 void towerNorthCheck(){
@@ -3950,6 +4039,28 @@ void surveyedBuildings(){
         check(p.size()==(world.localBuildings?4:0),"missing/duplicate lane caption");
         if(p.size()!=4)continue;
         V v=-(p[1]-p[0]).flat().unit().left();
+        if(label==places::TowerNumber){
+            const auto& f=world.find(93);
+            V d=f.pts[1]-f.pts[0],u=d.unit();
+            auto row=places::apronRow(world,f,u,d.len());
+            V centre=f.pts[0]+u*(row.edge(1,d.len())+4.02f)+v*.723f;
+            check(dot(v,-u.left())>.9999f&&
+                  (((p[1]+p[0])*.5f).flat()-centre).len()<.002f&&
+                  fabsf((p[1]-p[0]).len()-.385f)<.002f,"entry number or pillar");
+            continue;
+        }
+        if(label==places::TowerGrille){
+            const auto& f=world.find(93);
+            V d=f.pts[1]-f.pts[0],u=d.unit();
+            auto row=places::apronRow(world,f,u,d.len());
+            float l=row.edge(1,d.len())+5.54f,r=row.edge(2,d.len())-.042f;
+            V mid=f.pts[0]+u*((l+r)*.5f);
+            check(dot(v,-u.left())>.9999f&&
+                  (((p[1]+p[0])*.5f).flat()-mid-v*.418f).len()<.002f&&
+                  fabsf((p[1]-p[0]).len()-(r-l-.158f))<.002f&&
+                  fabsf(p[2].y-p[0].y-.486f)<.002f,"black storefront print margin");
+            continue;
+        }
         if(label>=places::CivicCrown&&label<=places::CivicNumber){
             auto& f=world.find(148);
             bool crown=label==places::CivicCrown,door=label==places::CivicEntry;
@@ -4183,6 +4294,7 @@ int main(int argc,char** argv){
     towerBankCheck();
     towerRiceCheck();
     towerNorthCheck();
+    blackShopCheck();
     plazaRackCheck();
     civicCheck();
     redCornerCheck();
