@@ -187,6 +187,15 @@ struct Letter {
         case L'주':jieut(1.4f,.94f,7.2f,3.3f);line(.5f,6,9.5f,6);line(5,6,5,9.7f);break;
         case L'차':line(2,.8f,4,.8f);jieut(.7f,2.6f,4.93f,5.56f);vowel(9.6f);break;
         case L'장':jieut(.7f,.9f,4.95f,4.35f);vowel(5.7f);ring(5,8,3.05f,1.62f);break;
+        case L'애':
+            ring(2.45f,4.83f,1.88f,3.02f);
+            for(float x:{6.14f,9.04f})line(x,.48f,x,9.54f);
+            line(6.14f,4.46f,9.04f,4.46f);break;
+        case L'역':
+            ring(2.96f,3.22f,2.24f,2.28f);
+            for(float y:{1.84f,4.18f})line(5.44f,y,8.45f,y);
+            line(8.45f,.39f,8.45f,5.91f);
+            line(1.65f,6.83f,8.45f,6.83f);line(8.45f,6.83f,8.45f,9.61f);break;
         case L'제':jieut(.3f,1.46f,4.25f,6.4f);line(4.6f,4.1f,6.3f,4.1f);
             line(6.3f,.91f,6.3f,8.7f);line(9,.25f,9,9.5f);break;
         case L'한':line(2,.5f,4,.5f);line(.4f,2,5.65f,2);ring(3,4.47f,1.95f,1.44f);

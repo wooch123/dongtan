@@ -71,6 +71,7 @@ int main(int argc,char** argv){
     int blocked=mobility::checkEstates(w)+mobility::daeun::check(w),walkHits=0,red=0,stops=0;
     blocked+=mobility::district::check(w);
     blocked+=mobility::checkMapEdge(w);
+    blocked+=mobility::checkPlazaTurns(w);
     blocked+=mobility::levels::verify(w);
     float gap=1000,lip=0,axleError=0;
     for(auto& c:mobility::crossings){

@@ -781,6 +781,17 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
         V a=centre.pts[i],b=centre.pts[i+1],u=(b-a).unit();
         return (a+b)*.5f+u*along-u.left()*out;
     };
+    // Project the low wall's sloping handrail onto the ground. Verify
+    // the post and plate clear it even where the rear line is skewed.
+    float halfRail=(centre.pts[11]-centre.pts[10]).len()*.5f;
+    V railA=wallPoint(10,-halfRail+.094f,.363f),railB=wallPoint(10,halfRail-.136f,1.075f);
+    V bayPost=c.at(c.accessibleStart+1.752f,c.step+5.12f);
+    float railSpace=(nearest(bayPost,railA,railB)-bayPost).len()-.062f-.03f;
+    int boundary=0,icon=0,face=0,print=0;
+    for(int i=0;i<=96;++i){
+        V p=c.at(c.accessibleStart+.6f,c.step+.05f+i*.05f);
+        if(!w.clear(p,.49f))fail("transfer aisle",p);
+    }
     float firstLow=10,firstHigh=-10,benchLow=10,benchHigh=-10;
     for(int j=0;j<=32;++j){
         V p=wallPoint(12,-2.276f+.129f*j,2.856f);
@@ -901,7 +912,21 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
             if(t>21.4f&&t<22.5f&&x>.93f&&x<4.91f&&
                (v.color==Paint(0x85827d,Granite).code()||v.color==Paint(0x706c68,Granite).code()))
                 ++returnEdge;
-            if(v.color==Paint(0x326590,RoadPaint).code())++blue;
+            if(v.color==Paint(0x5883a2,RoadPaint).code())++blue;
+            if(t>30.4f&&t<32.1f&&x>4.5f){
+                if(v.color==Paint(0xe0dccb,RoadPaint).code()||v.color==Paint(0xe9e1d6,RoadPaint).code()){
+                    bool border=v.color==Paint(0xe0dccb,RoadPaint).code();
+                    if(x<c.cycleEdge+.21f||x>c.step+.21f||fabsf(t-c.accessibleStart-2.49f)>.28f||
+                       fabsf(v.p.y-w.ground(p)-(border?.025f:.034f))>.001f)fail("threshold marking",p);
+                    if(border)++boundary;else ++icon;
+                }
+                if(x>10.f&&v.color==Paint(0x434793).code()){
+                    railSpace=min(railSpace,(nearest(p,railA,railB)-p).len()-.03f);
+                    if(t<c.accessibleStart+1.36f||v.p.y-w.ground(bayPost)<1.42f)fail("bay sign",p);
+                    ++face;
+                }
+                if(x>10.f&&v.color==Paint(0xfff6e6).code())++print;
+            }
             if(t>25.6f&&t<27.6f&&x>3.1f&&x<5.3f){
                 if(v.color==Paint(0xe5d4c3,RoadPaint).code()){
                     ++bikePaint;
@@ -972,6 +997,10 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
         fail("cycle shoulder",c.at(c.coverT,c.coverX));
     std::cout<<"Civic service cover tread "<<diamonds/4<<" slots "<<grips/4
              <<" high "<<peak<<" gap "<<margin<<" bicycle "<<bikePaint/4<<" spare "<<bikeGap<<"\n";
+    if(railSpace<.12f||w.clear(bayPost,.1f)||boundary!=4||icon!=136||face!=24||print<400)
+        fail("accessible signs",bayPost);
+    std::cout<<"Civic blue post gap "<<railSpace<<" plate "<<face<<" lettering "<<print
+             <<" threshold "<<boundary<<" wheelchair "<<icon<<"\n";
     float headroom=board-high;
     if(steps!=1440||rise>.04f||carry>.03f||corners!=328||room<.30f||headroom<2.2f||headroom>2.5f||
        carsHere!=2||slots!=400||guide<184||warning!=36||blue!=24||!kerb)fail("coverage",c.at(18,5));

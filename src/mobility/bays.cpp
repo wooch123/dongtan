@@ -1,12 +1,30 @@
 #include "estate.hpp"
 #include "streets.hpp"
 #include "manoeuvre.hpp"
+#include "mallramp.hpp"
 
 namespace village::mobility {
 namespace {
 constexpr V east={1,0},north={0,1};
+
+// Use one stencil for the full bay, its threshold and the upright sign.
+template<class Stroke,class Disc>
+void wheelchair(Stroke line,Disc head){
+    V o{-.217f,-.462f};
+    V a=o+dir(.62f*pi)*.548f;
+    for(int j=1;j<=20;j++){
+        V b=o+dir(.62f*pi+(1.856f*pi-.62f*pi)*j/20)*.548f;
+        line(a,b);a=b;
+    }
+    head(V{-.28f,.774f});
+    line({-.27f,.525f},{-.164f,-.133f});
+    line({-.239f,.235f},{.259f,.235f});
+    line({-.228f,-.111f},{.349f,-.111f});
+    line({.3f,-.067f},{.592f,-.73f});
+    line({.53f,-.693f},{.853f,-.58f});
 }
-void accessible(World& w,V p,V transfer,V along,float width){
+}
+void accessible(World& w,V p,V transfer,V along,float width,uint32_t blue){
     // A blue transfer aisle, hatch marks and the wheelchair pictogram.
     const V across=-along.left();
     transfer=transfer*(width/3.762f);
@@ -14,7 +32,7 @@ void accessible(World& w,V p,V transfer,V along,float width){
         V u=transfer*(width*.5f),v=along*(depth*.5f);
         w.select(c,1);
         auto at=[&](V t){return P{t,w.ground(t)+.009f};};
-        w.quad(at(c-u-v),at(c+u-v),at(c+u+v),at(c-u+v),{0x326590,RoadPaint});
+        w.quad(at(c-u-v),at(c+u-v),at(c+u+v),at(c-u+v),{blue,RoadPaint});
     };
     for(int j=-1;j<=1;j++){
         field(p+along*(1.68f*j),2.52f,1.68f);
@@ -26,24 +44,71 @@ void accessible(World& w,V p,V transfer,V along,float width){
     }
     auto toWorld=[&](V q){return p+across*q.x+along*q.z;};
     auto line=[&](V a,V b){w.marking(toWorld(a),toWorld(b),.137f);};
-    auto arc=[&](V o,float radius,float begin,float end,int n){
-        V a=o+dir(begin)*radius;
-        for(int j=1;j<=n;j++){
-            V b=o+dir(begin+(end-begin)*j/n)*radius;
-            line(a,b);a=b;
-        }
+    wheelchair(line,[&](V centre){
+        V head=toWorld(centre);
+        w.select(head,1);
+        auto point=[&](V a){return P{a,w.ground(a)+.021f};};
+        for(int j=0;j<16;j++)w.tri(point(head),point(head+dir(j*pi/8)*.156f),
+                                   point(head+dir((j+1)*pi/8)*.156f),{0xfffdf1,RoadPaint});
+    });
+}
+void civicBaySigns(World& w,V post,V threshold,V right){
+    V back=right.left();
+    float y=w.ground(post);
+    Paint pole{0x999a94,Steel},clamp{0x747675,Metal},ink{0xfff6e6};
+    // The post is in line with the left wheel stop, behind the stall.
+    w.select(post,1);
+    w.solid(post,right,.162f,.124f);
+    w.box(post,right,.162f,.124f,y-.015f,.048f,clamp);
+    w.pole({post,y+.024f},{post,y+1.968f},.038f,pole,10);
+    for(float s:{-1.f,1.f}){
+        for(float k:{-1.f,1.f})
+            w.box(post+right*(s*.061f)+back*(k*.043f),right,.019f,.019f,y+.033f,.015f,pole);
+        w.box(post,right,.146f,.098f,y+.788f+s*.055f,.028f,clamp);
+        w.box(post-back*.035f,right,.58f,.042f,y+1.715f+s*.185f,.035f,pole);
+    }
+    // Keep the printed face separate from the metal edge. A metal sheet
+    // directly behind the ink bleeds through from across the street.
+    V plate=post-back*.071f;
+    w.box(plate,right,.736f,.032f,y+1.43f,.598f,{0x434793});
+    for(float s:{-1.f,1.f}){
+        w.box(plate+right*(s*.372f),right,.008f,.034f,y+1.43f,.598f,clamp);
+        w.box(plate,right,.752f,.034f,y+1.725f+s*.303f,.008f,clamp);
+    }
+    V face=post-back*.096f;
+    mallramp::lettering(w,face,right,y+1.991f,.054f,L"장애인 전용 주차구역",ink);
+    mallramp::lettering(w,face-right*.172f,right,y+1.904f,.309f,L"P",ink);
+    // The narrow print below the symbols is illegible in the panorama.
+    for(int j=0;j<4;++j)
+        w.box(face,right,j==3?.55f:.66f,.003f,y+1.57f-.03f*j,.012f,{0x9394b2});
+
+    // The small repeat crosses the original paint stripe. Seat each layer
+    // on the slope and leave the red cycle track and transfer hatching clear.
+    auto square=[&](float r,float h,Paint color){
+        auto corner=[&](float a,float b){
+            V p=threshold+right*a+back*b;
+            return P{p,w.ground(p)+h};
+        };
+        w.quad(corner(-r,-r),corner(-r,r),corner(r,r),corner(r,-r),color);
     };
-    arc({-.217f,-.462f},.548f,.62f*pi,1.856f*pi,20);
-    V head=toWorld({-.28f,.774f});
-    w.select(head,1);
-    auto point=[&](V a){return P{a,w.ground(a)+.021f};};
-    for(int j=0;j<16;j++)w.tri(point(head),point(head+dir(j*pi/8)*.156f),
-                               point(head+dir((j+1)*pi/8)*.156f),{0xfffdf1,RoadPaint});
-    line({-.27f,.525f},{-.164f,-.133f});
-    line({-.239f,.235f},{.259f,.235f});
-    line({-.228f,-.111f},{.349f,-.111f});
-    line({.3f,-.067f},{.592f,-.73f});
-    line({.53f,-.693f},{.853f,-.58f});
+    w.select(threshold,1);
+    square(.272f,.025f,{0xe0dccb,RoadPaint});
+    square(.238f,.029f,{0x5f849a,RoadPaint});
+    auto icon=[&](auto point,Paint color){
+        wheelchair([&](V a,V b){
+            V v=(b-a).unit().left()*.079f;
+            w.quad(point(a-v),point(a+v),point(b+v),point(b-v),color);
+        },[&](V head){
+            for(int j=0;j<12;++j)w.tri(point(head),point(head+dir((j+1)*pi/6)*.156f),
+                                       point(head+dir(j*pi/6)*.156f),color);
+        });
+    };
+    icon([&](V q){
+        V p=threshold+(right*q.x+back*q.z)*.189f;
+        return P{p,w.ground(p)+.034f};
+    },{0xe9e1d6,RoadPaint});
+    w.select(post,1);
+    icon([&](V q){return P{face+right*(.148f+q.x*.139f),y+1.758f+q.z*.139f};},ink);
 }
 void wheelStop(World& w,V p,V axis){
     w.select(p,2);

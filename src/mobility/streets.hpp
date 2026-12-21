@@ -54,6 +54,7 @@ void alleys(World& w);
 void laneDetails(World& w);
 void arrow(World& w,V p,V u,int turn=0,bool straight=true,float scale=1);
 void parkingLot(World& w);
-void accessible(World& w,V p,V transfer={1,0},V along={0,1},float width=3.762f);
+void accessible(World& w,V p,V transfer={1,0},V along={0,1},float width=3.762f,uint32_t blue=0x326590);
+void civicBaySigns(World& w,V post,V threshold,V right);
 void wheelStop(World& w,V p,V axis={1,0});
 }
