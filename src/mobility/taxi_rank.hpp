@@ -30,6 +30,21 @@ struct TaxiRank {
             float target=base+.018f*(t-4)+crown;
             h+=(target-h)*blend;
         });
+        // Seen from the queue, the road continues past the walk limit.
+        // The old blend climbed back to the raw terrain in only 44 m.
+        // Carry the crown through the crossing, then gradually recover
+        // grade beyond it. Leave even the outer playable grid ring alone.
+        gradeLand(w,at(106,-9),132,[&](V p,float& h){
+            float t=along(p),d=inset(p);
+            if(t<39||t>216||d< -58||d>58||p.len()<503)return;
+            float blend=smooth((p.len()-503)/6)*smooth((t-39)/6)*smooth((216-t)/86)*
+                        smooth((d+58)/36)*smooth((58-d)/45);
+            float crown=clamp(-d,0.f,10.f)*.011f+max(d,0.f)*.012f;
+            float rise=clamp(t-54.f,0.f,16.f);
+            float recovery=.045f*(rise*rise/32+max(t-70,0.f));
+            float target=base+.018f*(t-4)+recovery+crown;
+            h+=blend*(target-h);
+        });
     }
     void walk(World& w,const Lane& lane)const{
         auto vertex=[&](float t,float d,float lift){

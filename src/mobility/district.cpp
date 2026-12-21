@@ -263,9 +263,19 @@ void rankApproach(World& w){
     auto at=[&](float t,float d){return rank.at(t,d);};
     constexpr float first=-10.91f,last=36.7f;
     for(float d:{-6.f,-2.99f})
-        w.marking(at(first,d),at(last,d),.119f,ivory,5.45f);
+        w.marking(at(first,d),at(35.15f,d),.119f,ivory,5.45f);
     for(float t:{-6.4f,14.63f})for(float d:{-7.53f,-4.45f})
         diamond(w,{at(t,d),rank.line.u});
+    // The left through lane also turns left. The stop line is beyond
+    // the last cab. Both bands end before the side street to the east.
+    arrow(w,at(32.36f,-7.53f),rank.line.u,-1,true,.94f);
+    arrow(w,at(32.36f,-4.45f),rank.line.u,0,true,.94f);
+    surface(w,at(35.46f,-9.03f),at(35.46f,-.49f),.387f,ivory,.024f);
+    for(int i=0;i<11;++i){
+        float d=-.74f-.805f*i;
+        surface(w,at(37.87f,d),at(41.82f,d),.435f,0xe6e2d6,.025f);
+        surface(w,at(43.07f,d),at(46.25f,d),.435f,0xe6e2d6,.025f);
+    }
     // The low double rail has yellow inset strips on the traffic side.
     Paint black{0x34383a,Steel},amberBand{0xe4ac39,CarPaint};
     constexpr float center=-9.69f;
