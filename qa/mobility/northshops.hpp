@@ -715,7 +715,10 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
             if(t>9.76f&&t<15.06f&&d>5.24f&&d<6.68f&&v.color==Paint(0xb2a694,Granite).code())
                 ++joints;
             if(t<9.9f||t>14.21f||d<5.32f||d>13.8f)continue;
-            if((v.color>>24)==Sprig&&d<7.21f&&t<13.97f)++foliage;
+            if((v.color>>24)==Sprig&&d<7.21f&&t<13.97f){
+                if((p-c.at(12.34f,6.83f)).len()<.25f)fail("foliage at trunk",p);
+                ++foliage;
+            }
             if(v.color==Paint(0x433224,Granite).code()){
                 if(v.p.y-w.ground(p)>.09f)fail("soil height",p);
                 ++bankFaces;
@@ -770,6 +773,8 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
             if(!w.clear(a,.45f)||w.pixel(a).asphalt<128)fail("bay",a);
         }
     }
+    int lidEdge=0,grips=0,diamonds=0,bikePaint=0;
+    float peak=0,margin=10,bikeGap=10;
     for(auto& [id,b]:w.batches)if(b.detail==1&&(b.center-c.at(22,5)).len()<88){
         for(auto& v:b.vert){
             V p=v.p.flat();
@@ -782,6 +787,24 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
             if(v.color==Paint(0xe5b442,Guide).code())++guide;
             if(v.color==Paint(0xe4b24c,Tactile).code())++warning;
             if(v.color==Paint(0x326590,RoadPaint).code())++blue;
+            if(t>25.6f&&t<27.6f&&x>3.1f&&x<5.3f){
+                if(v.color==Paint(0xe5d4c3,RoadPaint).code()){
+                    ++bikePaint;
+                    bikeGap=min(bikeGap,min(c.cycleEdge-x,x-3.26f));
+                }
+                if(v.color==Paint(0x69605c,Granite).code()){
+                    margin=min(margin,min(x-c.cycleEdge,c.step-.044f-x));
+                    ++lidEdge;
+                }
+                if(v.color==Paint(0x30282a,Steel).code())++grips;
+                if(v.color==Paint(0x986349,Metal).code()||v.color==Paint(0xb98566,Metal).code()||
+                   v.color==Paint(0xa7795b,Metal).code()){
+                    float h=v.p.y-w.ground(p);
+                    if(h<.039f||h>.043f)fail("tread height",p);
+                    peak=max(peak,h);
+                    ++diamonds;
+                }
+            }
             if(t>21.73f&&t<22.38f&&x>1.37f&&x<2.65f&&
                fabsf(t+.215f*x-22.52f)<.12f&&(v.color>>24)==Granite){
                 if(v.p.y-w.ground(p)>.038f)fail("high kerb",p);
@@ -789,6 +812,10 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
             }
         }
     }
+    if(lidEdge!=24||grips!=8||diamonds!=404||margin<.032f||bikePaint!=160||bikeGap<.025f)
+        fail("cycle shoulder",c.at(c.coverT,c.coverX));
+    std::cout<<"Civic service cover tread "<<diamonds/4<<" slots "<<grips/4
+             <<" high "<<peak<<" gap "<<margin<<" bicycle "<<bikePaint/4<<" spare "<<bikeGap<<"\n";
     float headroom=board-high;
     if(steps!=1440||rise>.04f||carry>.03f||corners!=328||room<.30f||headroom<2.2f||headroom>2.5f||
        carsHere!=2||slots!=400||guide<184||warning!=36||blue!=24||!kerb)fail("coverage",c.at(18,5));
