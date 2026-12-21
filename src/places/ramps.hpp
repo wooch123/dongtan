@@ -3,6 +3,7 @@
 #include "storefront.hpp"
 #include "services.hpp"
 #include "suseong_fittings.hpp"
+#include "suseong_exit.hpp"
 #include "city_front.hpp"
 
 namespace village::places {
@@ -175,6 +176,8 @@ inline void parkReturn(World& w,const Feature& f,const ApronRow& row,float botto
         w.box(q,axis,len,.417f,y+.864f,.079f,{0xbdb5a7,Granite});
         if(s>0){
             suseongDivider(w,a,axis,y+.943f);
+            suseong::island(w,a,axis);
+            suseong::islandStops(w,a,axis);
             w.select(p);
         }
         w.face(q-u*(s*.206f),-axis*s,len,y+.46f,.087f,{0x995149,Panels});

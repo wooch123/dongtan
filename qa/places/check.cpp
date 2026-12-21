@@ -3797,6 +3797,53 @@ void suseongFittingsCheck(){
                dot(r,along)>0&&dot(r,along)<run.len();
     });
     V p=a+u*row.centre;
+    // Inspect the artwork without collision proxies, then test the actual
+    // installed stops independently. The cabinet belongs to the divider.
+    const V right=-along.left(),jamb=p+u*row.half;
+    float rampSpace=100,exitSpace=100,leafSpace=100;
+    fittingEnvelope("92 notice",1100,[&](World& m){
+        suseong::island(m,start,along);
+    },[&](P vertex){
+        V r=vertex.flat()-start;
+        float x=dot(r,right),z=dot(r,-along),h=vertex.y-world.ground(start);
+        rampSpace=min(rampSpace,2.008f+x-corner.half);
+        exitSpace=min(exitSpace,-dot(vertex.flat()-p,u)-row.half);
+        return x>-.212f&&x<1.68f&&z>-.81f&&z<.41f&&h>-.27f&&h<2.12f;
+    });
+    fittingEnvelope("92 shop return",600,[&](World& m){
+        suseong::shopEdge(m,jamb,u);
+    },[&](P vertex){
+        V r=vertex.flat()-jamb;
+        float x=dot(r,u),z=dot(r,v),h=vertex.y-world.ground(jamb+u*1.2f+v);
+        leafSpace=min(leafSpace,d.len()*.345f-.955f-row.half-x);
+        return x>.06f&&x<2.27f&&z>.31f&&z<2.72f&&h>-.15f&&h<2.15f;
+    });
+    int faces=0,strokes=0;
+    for(const auto& [key,batch]:world.batches)for(const auto& t:batch.vert){
+        V r=t.p.flat()-start;
+        if(fabsf(dot(r,right)-1.072f)>.52f)continue;
+        if(t.color==Paint(0x214c95,Plain).code()&&fabsf(dot(r,-along)-.292f)<.001f)++faces;
+        if(t.color==Paint(0xf0f0e5,Plain).code()&&fabsf(dot(r,-along)-.308f)<.001f)++strokes;
+    }
+    check(faces==4&&strokes>200,"disposal notice or heading missing or duplicated");
+    check(rampSpace>.045f&&exitSpace>.45f&&leafSpace>.79f,"92-94 side clearance");
+    auto stop=[&](V point,float radius){
+        int hits=0;
+        for(const auto& b:world.barriers)
+            if(fabsf(b.r-radius)<.001f&&(nearest(point,b.a,b.b)-point).len()<.001f)++hits;
+        check(hits==1&&!world.clear(point,.09f),"missing or duplicate Suseong stop");
+    };
+    stop(start-right*.047f-along*.252f,.146f);
+    stop(start+right*.12f-along*.025f,.051f);
+    stop(start+right*.384f+along*.4f,.052f);
+    stop(start+right*1.072f-along*.252f,.06f);
+    stop(jamb+u*.545f+v,.041f);
+    stop(jamb+u*2.207f+v,.055f);
+    stop(jamb+u*1.45f+v*2.308f,.041f);
+    stop(jamb+u*.427f+v*1.8f,.065f);
+    stop(jamb+u*.202f+v*1.274f,.136f);
+    std::cout<<"Suseong side clearance 94/92/shop "<<rampSpace<<"/"<<exitSpace<<"/"<<leafSpace
+             <<" notice vertices "<<faces<<" strokes "<<strokes<<'\n';
     float head=world.ground(p)+3.22f;
     fittingEnvelope("92 hoods",220,[&](World& m){
         suseongHoods(m,p,u,head);
