@@ -6,6 +6,7 @@
 #include "scanout.hpp"
 #include "parking-play.hpp"
 #include "mobility/shoproute.hpp"
+#include "mobility/frontage_routes.hpp"
 using namespace village;
 // Query between timed routes only. A process-wide nonlocal memory spike
 // cannot tell us which mesh pages, if any, moved.
@@ -126,6 +127,7 @@ int main(int argc,char** argv){
         const char* option;
         const char* label;
         vector<mobility::ShopStop> (*build)(const World&);
+        float pitch=-9.f;
     };
     constexpr Route routes[]={
         {"--shopfronts","shopfronts",[](const World& w){return mobility::shopRoute(w);}},
@@ -146,6 +148,9 @@ int main(int argc,char** argv){
         {"--plaza-pair","plaza pair",mobility::plazaPairRoute},
         {"--leaders-bay","leaders bay",mobility::leadersBayRoute},
         {"--city-apron","city apron",mobility::cityApronRoute},
+        {"--city-diner","diner close",mobility::dinerRoute,-10.f},
+        {"--city-bin","bin close",mobility::binRoute,-21.f},
+        {"--city-collection","pickup close",mobility::crateRoute,-21.f},
         {"--south-bays","south bays",mobility::southBaysRoute},
         {"--civic-landing","civic landing",mobility::civicLandingRoute},
         {"--west-corner","west corner",mobility::westCornerRoute},
@@ -224,7 +229,7 @@ int main(int argc,char** argv){
             auto ray=stop.target-stop.eye;
             p.p=stop.eye;
             p.yaw=atan2f(ray.x,ray.z);
-            p.pitch=-9.f*rad;
+            p.pitch=shopfronts->pitch*rad;
             std::cout<<"Approach "<<stop.id<<std::endl;
         }
         if(closeups||estates){
