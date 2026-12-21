@@ -9,6 +9,7 @@
 #include "tower_walk.hpp"
 #include "tower_bin.hpp"
 #include "civic_gate.hpp"
+#include "rank_cycle.hpp"
 
 namespace village::mobility::northshops {
 namespace {
@@ -786,6 +787,7 @@ void bays(World& w){
     group(-1,139.72f,1,25);
     TaxiRank rank(lane);
     rank.queue(w);
+    RankCycle(w,rank).draw(w);
     CivicGate(rank).parking(w);
     deliveryScooter(w,lane);
     WestApron(rank).parkScooter(w);

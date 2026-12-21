@@ -1,5 +1,6 @@
 #pragma once
 #include "station_drive.hpp"
+#include "parked_wheel.hpp"
 
 namespace village::mobility::jiseong {
 // The west frontage has less than a hand's width beyond the inner walk
@@ -27,22 +28,9 @@ struct BankCycle {
         w.block(at(-r+.073f,0,0).flat(),at(base+r-.073f,0,0).flat(),.088f);
         w.block(at(.18f,-.206f,0).flat(),at(.18f,.206f,0).flat(),.046f);
         w.select(front,1);
-        for(float x:{0.f,base}){
-            auto rim=[&](float a,float rad,float z){return at(x+sinf(a)*rad,z,r-cosf(a)*rad);};
-            for(int i=0;i<24;++i){
-                float a=2*pi*i/24,b=2*pi*(i+1)/24;
-                w.quad(rim(a,r,-.018f),rim(a,r,.018f),rim(b,r,.018f),rim(b,r,-.018f),tyre);
-                for(float side:{-.018f,.018f}){
-                    w.quad(rim(a,r,side),rim(b,r,side),rim(b,r-.037f,side),rim(a,r-.037f,side),tyre);
-                    w.quad(rim(a,r-.037f,side),rim(b,r-.037f,side),
-                           rim(b,r-.051f,side),rim(a,r-.051f,side),alloy);
-                }
-                if(i>=7&&i<=(x==0?12:16))
-                    w.quad(rim(a,r+.033f,-.033f),rim(b,r+.033f,-.033f),
-                           rim(b,r+.033f,.033f),rim(a,r+.033f,.033f),x==0?ivory:aqua);
-            }
-            w.pole(at(x,-.058f,r),at(x,.058f,r),.033f,dark,8);
-        }
+        for(float x:{0.f,base})
+            parkedWheel(w,[&](float s,float d,float h){return at(s,d,h);},
+                        x,r,x==0?ivory:aqua,alloy);
         // The two stays clear the rear tyre and meet the low step-through.
         for(float side:{-1.f,1.f}){
             float s=.048f*side;

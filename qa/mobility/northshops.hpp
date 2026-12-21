@@ -3,6 +3,7 @@
 #include "../../src/mobility/civic_gate.hpp"
 #include "../../src/mobility/crowd.hpp"
 #include "../../src/mobility/tower_walk.hpp"
+#include "../../src/mobility/rank_cycle.hpp"
 #include <iostream>
 
 namespace village::mobility::northshops {
@@ -1207,6 +1208,57 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
              <<" guide "<<guide<<" warning "<<warning<<" blue "<<blue<<" kerb "<<kerb<<" errors "<<errors<<"\n";
     return !errors;
 }
+inline bool inspectRankCycle(const World& w,const TaxiRank& rank){
+    RankCycle bike(w,rank);
+    auto shape=std::make_unique<World>();
+    shape->terrain=w.terrain;
+    bike.draw(*shape);
+    int guards=0,hits=0,markers=0,tris=0,contacts=0,errors=0;
+    float rail=99,tree=99,walk=99;
+    for(const auto& b:shape->barriers){
+        for(const auto& c:w.barriers)if((b.a-c.a).len()+(b.b-c.b).len()<.001f&&
+            fabsf(b.r-c.r)<.001f)++guards;
+    }
+    for(const auto& [key,part]:shape->batches){
+        auto actual=w.batches.find(key);
+        if(actual==w.batches.end())return false;
+        tris+=int(part.idx.size()/3);
+        int i=0;
+        for(const auto& v:part.vert){
+            V p=v.p.flat();
+            rail=min(rail,rank.inset(p)-.361f-.045f);
+            tree=min(tree,(p-rank.at(24.68f,.735f)).len()-.168f);
+            walk=min(walk,1.86f-rank.inset(p)-.42f);
+            if(i++%47==0){
+                auto& verts=actual->second.vert;
+                if(std::any_of(verts.begin(),verts.end(),[&](const auto& t){
+                    return v.color==t.color&&(v.p-t.p).len()<.001f;
+                }))++markers;
+                else ++errors;
+            }
+        }
+    }
+    for(float x:{0.f,bike.base}){
+        auto tyre=bike.at(x,0,0);
+        if(!w.clear(tyre.flat(),.01f)&&fabsf(tyre.y-w.ground(tyre.flat())-.017f)<.002f)++contacts;
+    }
+    for(int i=0;i<25;++i){
+        float x=-bike.r+(bike.base+2*bike.r)*i/24;
+        V p=bike.at(x,-.82f,0).flat();
+        bool hit=false;
+        for(int j=0;j<26;++j){
+            p=w.step(p,bike.u.left()*.04f);
+            if(!w.validSpawn(p)||rank.inset(p)<1.21f){++errors;break;}
+            if(!shape->clear(p,.294f))hit=true;
+        }
+        if(hit)++hits;
+    }
+    std::cout<<"Rank cycle tyres "<<contacts<<" hits "<<hits<<" guards "<<guards
+             <<" tags "<<markers<<" tris "<<tris<<" tree "<<tree<<" rail "<<rail
+             <<" walk "<<walk<<" errors "<<errors<<"\n";
+    return guards==2&&hits==25&&contacts==2&&markers>30&&tris<1500&&!errors&&
+           tree>.04f&&rail>.2f&&walk>.11f;
+}
 inline bool inspectRankExit(const World& w,const TaxiRank& rank){
     int samples=0,first=0,second=0,errors=0;
     float grade=0,crossfall=0;
@@ -1297,6 +1349,7 @@ inline bool inspect(const World& w){
     TaxiRank rank(lane);
     if(!inspectRankMedian(w,rank))++failed;
     if(!inspectRankExit(w,rank))++failed;
+    if(!inspectRankCycle(w,rank))++failed;
     if(!inspectWestApron(w,rank))++failed;
     if(!inspectCivicGate(w,rank))++failed;
     int rankWalk=0,taxis=0,grilles=0,badges=0,cards=0;
