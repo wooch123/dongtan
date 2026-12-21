@@ -114,6 +114,19 @@ void Canvas::signs(){
             rect(x+7,y+2,210,26,0xf8efe4);
             text(L"대구",x+85,y+1,22,0x2d2429,true,900);
             text(L"막창",x+138,y+1,22,0xb23525,true,900);
+        }else if(i==places::CivicCrown||i==places::CivicEntry){
+            bool roof=i==places::CivicCrown;
+            rect(x+3,y+1,218,28,roof?0x4a5158:0xf3f4ef);
+            text(L"동탄1동",x+48,y+2,20,roof?0xf6f5f4:0x333943,true,850);
+            text(L"행정복지센터",x+151,y+2,20,roof?0xffceb1:0x905035,true,850);
+        }else if(i==places::CivicNumber){
+            rect(x+3,y+1,218,28,0xf2f2eb);
+            int saved=SaveDC(dc);
+            XFORM scale{5.26f,0,0,1,float(x+112),float(y)};
+            if(saved&&SetGraphicsMode(dc,GM_ADVANCED)&&SetWorldTransform(dc,&scale))
+                text(title,0,1,22,0x314875,true,850);
+            else text(title,x+112,y,21,0x314875,true,850);
+            if(saved)RestoreDC(dc,saved);
         }else if(i>=places::RedName&&i<=places::RedFood){
             const bool food=i==places::RedFood;
             rect(x+3,y+1,218,28,food?0xe8e3da:0xb92e31);

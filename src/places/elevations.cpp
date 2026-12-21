@@ -1,4 +1,5 @@
 #include "elevations.hpp"
+#include "townhall.hpp"
 #include "jiseong.hpp"
 #include "south.hpp"
 #include "square.hpp"
@@ -151,7 +152,8 @@ void upperWalls(World& w,const Feature& f,const Elevation& e,V centre,float y,ui
         if(width<.02f)continue;
         w.select(p);
         int retail=max(1,e.retail);
-        const bool special=station::matches(w,f,k)||landmarkWall(w,f,p,u,width,y,e)||
+        const bool special=townhall::elevation(w,f,k,width,ledge)||
+                           station::matches(w,f,k)||landmarkWall(w,f,p,u,width,y,e)||
                            streetWall(w,f,centre,p,u,width,y,e);
         if(!special&&f.name=="104-6"&&e.base==9&&e.levels==9)
             primeUpper(w,f,e,k,p,u,width,y);
