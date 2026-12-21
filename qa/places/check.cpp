@@ -2855,6 +2855,48 @@ void blackShopCheck(){
         audit.walk(p+v*.59f,p+v*3.9f,110,.29f);
     }
     check(links>=384&&plate==4&&!glass&&marks>=12,"grille missing or phantom shop door");
+    // Inspect the rendered vestibule, including the depth break at
+    // each jamb. A room panorama behind any pane would light it again.
+    g->batches.clear();
+    einsteinPanels(*g,a+u*(bay*.5f),u,y,leaf);
+    FixtureAudit panels;
+    float reserve=10;
+    panels.sample(*g,[&](P pt){
+        V d=pt.flat()-a;
+        float x=dot(d,u),z=dot(d,v);
+        if(x<1.279f||x>3.572f||z<.51f||pt.y<y-.015f)++panels.errors;
+        reserve=min(reserve,.655f+.093f-z);
+    });
+    int panes=0,sides=0,shop=0,rail=0,pull=0,expected=0,entryStops=0;
+    const auto grip=Paint{0xd8d5ce,Steel}.code();
+    for(const auto& [key,b]:g->batches)
+        for(const auto& t:b.vert)expected+=t.color==grip;
+    for(const auto& [key,b]:world.batches){
+        if((b.center-a).len()>80)continue;
+        for(const auto& t:b.vert){
+            V d=t.p.flat()-a;
+            float x=dot(d,u),z=dot(d,v),h=t.p.y-y;
+            if(x<1.27f||x>3.56f||z<.50f||z>.75f||h<-.1f||h>3.16f)continue;
+            if((t.color>>24)==Shop)++shop;
+            if(t.color==Paint{0x303d47,Glass}.code()&&fabsf(z-.528f)<.001f)++panes;
+            if(t.color==Paint{0x374752,Glass}.code()&&fabsf(z-.655f)<.001f)++sides;
+            if(t.color==Paint{0xd7d3c9,Steel}.code()&&h>.10f&&h<.13f)++rail;
+            if(t.color==grip){
+                ++pull;
+                if(fabsf(x-2.183f)>.023f||fabsf(z-.640f)>.023f||h<.76f||h>1.61f)++panels.errors;
+            }
+        }
+    }
+    const EinsteinGlass entry(a+u*(bay*.5f),u,bay);
+    for(const auto& b:world.barriers)
+        if((b.a-entry.knee).len()<.001f&&(b.b-entry.post).len()<.001f&&b.r==.093f)++entryStops;
+    check(!panels.errors&&panels.marks>=4&&panels.tris<200&&reserve>.018f&&g->barriers.empty(),
+          "93 vestibule mesh or collision envelope");
+    check(panes==4&&sides==8&&!shop&&rail==12&&expected>=16&&pull==expected&&entryStops==1,
+          "93 lobby glass, threshold, single pull or original stop");
+    std::cout<<"Vestibule panes "<<panes<<"/"<<sides<<" shop "<<shop<<" rail "<<rail
+             <<" pull "<<pull<<"/"<<expected<<" reserve "<<reserve<<" stop "<<entryStops
+             <<" tris "<<panels.tris<<" errors "<<panels.errors<<'\n';
     g->batches.clear();
     towerPlinth(*g,a,u);
     float frame=10,doorGap=10,stop=10,minRise=10,maxRise=0;
