@@ -1,6 +1,7 @@
 #pragma once
 #include "west_apron.hpp"
 #include "civic_post.hpp"
+#include "civic_verge.hpp"
 #include "streets.hpp"
 
 namespace village::mobility::northshops {
@@ -233,6 +234,7 @@ struct CivicGate : WestApron {
         entrance(w);
         medianSoil(w);
         civicPost(w,*this);
+        CivicVerge::build(w,*this);
         auto point=[&](float t,float x,float h){
             V p=at(t,x);
             return P{p,w.ground(p)+h};
@@ -291,6 +293,7 @@ struct CivicGate : WestApron {
                 w.quad(point(a,x,h),point(b,y,h),point(t+.30f,y,h),point(t+.30f,x,h),mat,y-x,.30f,x,t);
             };
             for(int i=0;i<10;++i){
+                if(CivicVerge::replacesTile(j,i))continue;
                 float x=.12f+i*.3f;
                 unsigned c=(i+5*j)%19==1?0xc1bdb5u:(i*3+j)%11?0x95928fu:0x767370u;
                 if(i==0){

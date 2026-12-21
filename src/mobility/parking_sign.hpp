@@ -35,6 +35,47 @@ struct Letter {
             line(x+width*.36f,y+h*.35f,x+width,y+h);
         };
         switch(c){
+        case L'화':
+            line(2.4f,.7f,4.2f,.7f);line(.8f,2.2f,5.9f,2.2f);
+            ring(3.35f,4.48f,2.1f,1.37f);line(3.35f,5.9f,3.35f,8);
+            line(.39f,8.36f,6.48f,7.81f);vowel(9.5f);break;
+        case L'성':
+            line(3.31f,.5f,.7f,5.2f);line(2.7f,1.8f,5.7f,4.86f);
+            line(5.44f,2.44f,8.43f,2.44f);line(8.43f,.4f,8.43f,5.77f);
+            ring(5.28f,7.85f,3.06f,1.6f);break;
+        case L'특':
+            line(1.6f,.47f,8.43f,.47f);line(1.6f,.47f,1.6f,4.1f);
+            line(1.6f,2.24f,8.26f,2.24f);line(1.6f,4.1f,8.43f,4.1f);
+            line(.48f,5.8f,9.53f,5.8f);line(1.54f,7.42f,8.29f,7.42f);
+            line(8.29f,7.42f,8.29f,9.6f);break;
+        case L'례':
+            line(.61f,1.21f,3.74f,1.21f);line(3.74f,1.21f,3.74f,4.49f);
+            line(.61f,4.49f,3.74f,4.49f);line(.61f,4.49f,.61f,8);
+            line(.61f,8,4.48f,7.76f);line(6.47f,.61f,6.47f,8.97f);
+            line(4.76f,3,6.47f,3);line(4.76f,5.77f,6.47f,5.77f);
+            line(9.1f,.4f,9.1f,9.52f);break;
+        case L'시':
+            line(3.74f,1.23f,.65f,8.06f);line(3.02f,3.02f,6.4f,7.85f);
+            line(8.63f,.44f,8.63f,9.51f);break;
+        case L'급':
+            line(1.54f,.6f,8.26f,.6f);line(8.26f,.6f,8.26f,3.7f);
+            line(.5f,4.3f,9.5f,4.3f);line(1.78f,5.77f,1.78f,9.5f);
+            line(8.22f,5.77f,8.22f,9.5f);line(1.78f,7.3f,8.22f,7.3f);
+            line(1.78f,9.5f,8.22f,9.5f);break;
+        case L'변':
+            line(.85f,.64f,.85f,5.7f);line(4.58f,.64f,4.58f,5.7f);
+            line(.85f,3,4.58f,3);line(.85f,5.7f,4.58f,5.7f);
+            line(5.02f,1.76f,8.25f,1.76f);line(5.02f,4.24f,8.25f,4.24f);
+            line(8.25f,.42f,8.25f,7.17f);line(2.2f,7.09f,2.2f,9.4f);
+            line(2.2f,9.4f,8.65f,9.4f);break;
+        case L'는':
+            line(1.65f,.54f,1.65f,3.5f);line(1.65f,3.5f,8.37f,3.5f);
+            line(.5f,5.32f,9.5f,5.32f);line(1.65f,7,1.65f,9.46f);
+            line(1.65f,9.46f,8.37f,9.46f);break;
+        case L'대':
+            line(.8f,1.14f,4.46f,1.14f);line(.8f,1.14f,.8f,8);
+            line(.8f,8,4.68f,7.6f);line(6.18f,.72f,6.18f,9);
+            line(6.18f,4.63f,9,4.63f);line(9,.49f,9,9.51f);break;
         case L'횡':
             line(2.46f,.22f,4.15f,.22f);line(.65f,1.51f,5.88f,1.51f);
             ring(3.3f,3.14f,1.99f,.83f);line(3.3f,3.98f,3.3f,5.46f);
