@@ -206,9 +206,19 @@ inline void fishCabinet(World& w,V cabinet,V u,float y){
     s.plate(-.318f,.209f,.079f,.644f,.472f,{0xc3c1bb,Panels});
     s.plate(.015f,.212f,.014f,.017f,.573f,frame);
     w.box(cabinet,u,1.432f,.416f,y+1.057f,.053f,{0xe6e2dd,Steel});
+    // Retain the existing grille on the blue-awning display. Its pale
+    // surround and folded blades stay inside the old front envelope.
+    constexpr Paint lip(0xcac7b8,Steel);
+    for(float side:{-1.f,1.f}){
+        s.plate(.366f+side*.285f,.221f,.072f,.016f,.486f,lip);
+        s.plate(.366f,.221f,.307f+side*.235f,.554f,.016f,lip);
+    }
+    for(int j=0;j<9;j++){
+        const float h=.096f+.052f*j;
+        w.quad(s.pt(.089f,.221f,h),s.pt(.643f,.221f,h),
+               s.pt(.643f,.209f,h+.025f),s.pt(.089f,.209f,h+.025f),frame);
+    }
     w.select(cabinet,2);
-    for(int j=0;j<9;j++)
-        s.plate(.366f,.221f,.096f+.052f*j,.563f,.021f,frame);
     s.panel(-.318f,.227f,.441f,.157f,.017f,.025f,frame);
     w.select(cabinet,1);
     for(float x:{-.68f,0.f,.68f})s.panel(x,.201f,.666f,.024f,.025f,.344f,frame);

@@ -2083,9 +2083,34 @@ void leadersRowCheck(){
         V q=a+u*(start+bay*.5f);
         float lo=100,hi=-100;
         int ends=0;
+        int surround=0,bladeFront=0,bladeBack=0,paper=0,bowls=0;
+        float displayRight=-100,displayOut=0;
         for(auto& [key,b]:world.batches){
             if((b.center-q).len()>80)continue;
             for(const auto& t:b.vert){
+                // The ventilated cabinet is in bay 1. Only a flat display
+                // belongs on the fixed pane beside the ramp in bay 3.
+                if(j==1&&(t.color==Paint(0xcac7b8,Steel).code()||
+                          t.color==Paint(0xb2b2ad,Steel).code())){
+                    V r=t.p.flat()-(q+u*.967f+v*.42f);
+                    float x=dot(r,u),z=dot(r,v),h=t.p.y-world.ground(q)-.036f;
+                    if(x>.07f&&x<.662f&&h>.07f&&h<.56f){
+                        if(t.color==Paint(0xcac7b8,Steel).code()){
+                            if(fabsf(z-.221f)<.0002f)++surround;
+                        }else if(fabsf(z-.221f)<.0002f)++bladeFront;
+                        else if(fabsf(z-.209f)<.0002f)++bladeBack;
+                    }
+                }
+                if(j==3&&(t.color==Paint(0xd9cfb9,Panels).code()||
+                          t.color==Paint(0x373133,Panels).code())){
+                    V r=t.p.flat()-q;
+                    float x=dot(r,u),z=dot(r,v);
+                    if(fabsf(x)<bay*.5f&&fabsf(z-.215f)<.01f){
+                        if(t.color==Paint(0xd9cfb9,Panels).code())++paper;
+                        else ++bowls;
+                        displayRight=max(displayRight,x);
+                    }
+                }
                 if((t.color>>24)!=Shop)continue;
                 V offset=t.p.flat()-q;
                 float x=dot(offset,u);
@@ -2103,6 +2128,7 @@ void leadersRowCheck(){
             if(h<2.4f)wallGap=min(wallGap,max(lo-x,x-hi));
             if(out>1.06f&&j==1)blue=min(blue,h);
             if(out>1.06f&&j==3)brown=min(brown,h);
+            if(j==3&&x<-1.f&&p.y-world.ground(q)<1.2f)displayOut=max(displayOut,out);
             if(j==3&&fabsf(x-bay*.5f+.459f)<.20f&&h<.8f&&out<.38f){
                 coverDepth=max(coverDepth,out);
                 if(fabsf(out-.374f)<.001f)
@@ -2111,6 +2137,10 @@ void leadersRowCheck(){
             if(x>bay*.5f+.21f||x<-.5f*bay||out>1.37f)++errors;
         });
         if(j==3){
+            if(paper!=4||bowls!=54||lo-displayRight<.60f||
+               displayOut<.2179f||displayOut>.219f)++errors;
+            std::cout<<"Leaders lower strip "<<paper<<" bowls "<<bowls
+                     <<" leaf gap "<<lo-displayRight<<" front "<<displayOut<<'\n';
             // At the east end the notice case is the only new blocker.
             // Resolve the clearance against the constructed leaf, not
             // the nominal centre of the shop.
@@ -2153,6 +2183,9 @@ void leadersRowCheck(){
             }
         }
         if(j==1){
+            if(surround!=16||bladeFront!=18||bladeBack!=18)++errors;
+            std::cout<<"Leaders grille rim "<<surround<<" folds "<<bladeFront
+                     <<"/"<<bladeBack<<'\n';
             int endsSeen=0;
             for(const auto& [key,mesh]:world.batches){
                 if((mesh.center-q).len()>80)continue;
