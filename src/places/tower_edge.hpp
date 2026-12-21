@@ -51,6 +51,35 @@ inline void pot(const Wall& s,float x,float size,Paint ceramic){
     }
 }
 
+// West window film. The overlapping sweeps are colour only, not a sign
+// texture. Keep the return glazing, eaves and fence on separate planes.
+inline void bankFilm(const Wall& s){
+    auto& w=s.w;
+    w.select(s.base,1);
+    s.plate(.883f,.211f,.146f,1.077f,2.136f,{0x112e2b,Plain});
+    s.plate(.883f,.226f,1.13f,1.061f,.082f,{0x216048,Steel});
+    s.plate(.883f,.239f,1.199f,1.061f,.014f,{0x819889,Metal});
+    s.plate(.883f,.224f,1.392f,.248f,.304f,{0x447372,Panels});
+    s.plate(2.341f,.226f,.188f,1.744f,2.096f,{0x719dc3,Panels});
+    auto sheet=[&](float x,float h){return s.pt(x,.239f,h);};
+    w.quad(sheet(1.47f,2.28f),sheet(3.21f,2.28f),sheet(2.93f,1.59f),
+           sheet(1.88f,1.38f),{0x32569b,Panels});
+    w.quad(sheet(1.47f,.19f),sheet(3.21f,.19f),sheet(3.21f,.83f),
+           sheet(2.73f,.334f),{0x46936c,Panels});
+    w.select(s.base,2);
+    w.quad(s.pt(1.47f,.249f,2.28f),s.pt(2.01f,.249f,2.28f),
+           s.pt(2.1f,.249f,2.137f),s.pt(1.47f,.249f,2.137f),{0x79a065,Plain});
+    w.quad(s.pt(2.52f,.249f,.247f),s.pt(3.21f,.249f,.858f),
+           s.pt(3.21f,.249f,.764f),s.pt(2.72f,.249f,.257f),{0x8cae66,Plain});
+    for(float x:{.324f,1.445f,3.237f}){
+        s.plate(x,.252f,.105f,.045f,2.21f,silver);
+        s.plate(x-.017f,.261f,.105f,.009f,2.21f,{0xced0c7,Steel});
+    }
+    for(float h:{.091f,2.284f})s.plate(1.78f,.251f,h,2.934f,.058f,silver);
+    s.plate(1.78f,.261f,.15f,2.934f,.021f,dark);
+    s.plate(1.78f,.25f,2.357f,2.934f,.32f,{0x211c26,Plain});
+}
+
 // West face, left to right from the pavement. One existing shop door is
 // retained. The adjacent automatic service sign does not create a new door.
 inline void bankCorner(const Wall& s){
@@ -63,31 +92,18 @@ inline void bankCorner(const Wall& s){
     plaque(w,s.at(1.945f,.428f),s.along,3.16f,s.level+3.446f,.495f,TowerAuto);
     w.select(s.base,1);
     s.panel(.262f,.205f,-.063f,.11f,.078f,3.235f,silver);
-    for(float x:{.776f,1.79f,2.804f})
-        s.plate(x,.18f,.19f,.96f,2.354f,{0x214441,CarPaint});
-    for(float y:{.809f,1.934f,2.227f})s.plate(1.842f,.221f,y,2.937f,.042f,{0x49857d,Steel});
-    // Muted paper and blue window film. Omit the promotion and contact details.
-    s.plate(2.346f,.228f,.203f,1.721f,2.052f,{0x6e98b5,Panels});
-    s.plate(2.346f,.235f,2.146f,1.721f,.11f,{0x86af60,Steel});
-    s.plate(.883f,.214f,1.38f,.861f,.326f,{0x35645c,Steel});
-    s.plate(1.82f,.213f,2.334f,2.84f,.191f,{0x231c25,Metal});
     s.panel(3.465f,.198f,-.124f,.481f,.075f,3.262f,tile);
-    w.select(s.base,2);
+    bankFilm(s);
     for(int i=0;i<6;++i)
         s.plate(3.465f,.24f,.164f+.516f*i,.476f,.012f,{0x6c6662,Metal});
-    for(int i=0;i<5;++i){
-        float x=1.704f+.321f*i;
-        s.plate(x,.235f,.319f,.281f,.08f+.027f*(i==2),{0x679655,Steel});
-        s.plate(x,.236f,1.994f,.253f,.072f,{0xd2d6cf,Panels});
-    }
     // Teal and midnight-blue eaves have different projections.
-    shade(s,1.91f,3.17f,.927f,jade);
+    shade(s,1.91f,3.17f,.927f,{0x293748,Sunshade});
     w.select(s.base,1);
     for(float z:{.33f,1.008f})s.panel(-1.69f,z,z<.5f?3.164f:2.807f,3.79f,.057f,.121f,dark);
     for(float side:{-1.f,1.f}){
         P l=s.pt(-3.586f,.33f,3.273f),r=s.pt(.204f,.33f,3.273f);
         if(side<0)w.quad(l,s.pt(-3.586f,1.01f,2.923f),s.pt(.204f,1.01f,2.923f),r,
-                          {0x323344,Sunshade});
+                          {0x252838,Sunshade});
         float x=-1.69f+1.821f*side;
         w.pole(s.pt(x,.33f,2.72f),s.pt(x,.987f,2.868f),.018f,dark,6);
     }
@@ -97,7 +113,15 @@ inline void bankCorner(const Wall& s){
     pot(s,-2.81f,.19f,{0x393b40,Steel});
     pot(s,-2.488f,.118f,{0xb5b5ad,Steel});
     w.select(s.base,2);
-    for(int i=0;i<4;++i)s.plate(-2.906f,.261f,-.058f+i*.035f,1.352f,.007f,dark);
+    s.plate(-1.69f,1.047f,2.816f,3.78f,.018f,{0x686774,Steel});
+    s.plate(-1.69f,1.047f,2.899f,3.78f,.012f,{0x464657,Steel});
+    s.plate(-2.299f,.226f,.154f,.088f,2.059f,{0x751e28,Panels});
+    s.plate(-2.25f,.239f,.154f,.013f,2.059f,silver);
+    for(int i=0;i<4;++i){
+        float h=-.058f+i*.035f;
+        s.plate(-2.906f,.261f,h,1.352f,.027f,{i%2?0x513b31u:0x352926u,Plank});
+        s.plate(-3.14f+.14f*i,.268f,h+.014f,.548f,.006f,{0x76594b,Plain});
+    }
 }
 
 inline constexpr float rails[][2]={{.19f,1.075f},{3.84f,6.84f}};
@@ -158,6 +182,18 @@ inline void bankReturn(const Wall& s){
     s.panel(3.59f,.168f,3.123f,6.985f,.241f,1.44f,tile);
     plaque(w,s.at(3.59f,.318f),s.along,5.173f,s.level+3.497f,.801f,TowerSide);
     shade(s,3.599f,6.679f,.889f,jade);
+    // The return has a high continuous transom, with its lower mullions
+    // behind the two existing rail sections. Leave the door gap untouched.
+    w.select(s.base,1);
+    for(auto& range:rails){
+        float a=range[0]+.133f,b=range[1]-.094f;
+        s.plate((a+b)*.5f,.217f,1.963f,b-a,.055f,{0x827d70,Metal});
+        s.plate((a+b)*.5f,.215f,2.031f,b-a,.566f,{0x283532,Plain});
+        s.plate((a+b)*.5f,.216f,.159f,b-a,.108f,dark);
+        for(float x:{a,b})s.plate(x,.23f,.162f,.038f,2.443f,{0x575552,Steel});
+    }
+    s.plate(5.287f,.229f,.162f,.034f,2.443f,{0x575552,Steel});
+    s.plate(3.59f,.229f,2.611f,6.596f,.062f,{0x827d70,Metal});
     bankFence(s);
 }
 

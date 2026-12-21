@@ -820,12 +820,12 @@ static void glaze(World& w,const Feature& f){
                 return;
             }
             if(count==2&&index==1&&v.x<-.89f){
-                places::storefront(w,front,q,u,floor,-1,(params&~255u)|1u,0x303533,false,0,false,false);
+                places::storefront(w,front,q,u,floor,-1,(params&~255u)|1u|daylight,0x303533,false,0,false,false);
                 places::tower::bankCorner({w,q,u,floor});
                 return;
             }
             if(count==5&&!index&&v.z<-.90f){
-                places::storefront(w,front,q,u,floor,-1,(params&~255u)|9u,0x707375,false,0,false,false);
+                places::storefront(w,front,q,u,floor,-1,(params&~255u)|9u|daylight,0x707375,false,0,false,false);
                 places::tower::bankReturn({w,q-u*(bay*.5f),u,floor});
                 return;
             }
