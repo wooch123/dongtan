@@ -328,11 +328,13 @@ void plazaPairCheck(){
         for(auto c:lane.cuts){
             auto at=[&](float x,float d){return lane.kerb(c.s+x,c.side,d);};
             if(c.id==103){
-                int arms=0,oldMirrors=0,newMirrors=0;
-                const V oldPole=at(-1.63f,c.depth-1.71f),newPole=at(-1.736f,4.54f);
+                int arms=0,oldMirrors=0,newMirrors=0,retiredMirrors=0;
+                const V oldPole=at(-1.63f,c.depth-1.71f),retired=at(-1.736f,4.54f);
+                const V newPole=at(-1.736f,ns::cityMirrorDepth);
                 for(auto& b:world.barriers){
                     if((b.a-oldPole).len()<.01f&&(b.b-oldPole).len()<.01f&&fabsf(b.r-.059f)<.001f)++oldMirrors;
                     if((b.a-newPole).len()<.01f&&(b.b-newPole).len()<.01f&&fabsf(b.r-.057f)<.001f)++newMirrors;
+                    if((b.a-retired).len()<.01f&&(b.b-retired).len()<.01f&&fabsf(b.r-.057f)<.001f)++retiredMirrors;
                     if((b.a-at(-1.58f,c.depth-.23f)).len()<.01f&&
                        (b.b-at(1.64f,c.depth-.23f)).len()<.01f&&fabsf(b.r-.091f)<.001f)++arms;
                 }
@@ -341,7 +343,7 @@ void plazaPairCheck(){
 #else
                 constexpr int expectedNew=0;
 #endif
-                check(arms==1&&newMirrors==expectedNew&&oldMirrors==1-expectedNew,
+                check(arms==1&&newMirrors==expectedNew&&oldMirrors==1-expectedNew&&!retiredMirrors,
                       "City Plus arm or mirror duplicated or missing");
                 walk(at(0,1.95f),at(0,c.depth-1.1f));
                 ++matched;
