@@ -1207,6 +1207,56 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
              <<" guide "<<guide<<" warning "<<warning<<" blue "<<blue<<" kerb "<<kerb<<" errors "<<errors<<"\n";
     return !errors;
 }
+inline bool inspectRankMedian(const World& w,const TaxiRank& rank){
+    int runs=0,shoes=0,foliage=0,samples=0,errors=0;
+    constexpr float median=-9.69f;
+    float margin=99;
+    for(auto& block:w.barriers){
+        float t=rank.along((block.a+block.b)*.5f);
+        if(t<-10.92f||t>36.71f||fabsf(rank.inset(block.a)-median)>.01f||
+           fabsf(rank.inset(block.b)-median)>.01f||fabsf(block.r-.367f)>.002f)continue;
+        ++runs;
+        for(int j=0;j<=24;++j){
+            V q=block.a+(block.b-block.a)*(j/24.f);
+            if(w.clear(q,.02f))++errors;
+            for(float side:{-1.f,1.f}){
+                V n=rank.line.u.left()*side;
+                if(w.clear(q+n*.65f,.29f)||!w.clear(q+n*.67f,.29f))++errors;
+            }
+        }
+    }
+    // Scenery continues past the 500 m limit. Sample the reachable
+    // strip, then walk up to the circular boundary and back on each side.
+    for(float side:{-1.f,1.f}){
+        V n=rank.line.u.left()*side;
+        for(int i=0;i<500;++i){
+            V q=rank.at(-10.90f+i*.08f,median),p=q+n*.87f;
+            if(!w.validSpawn(p))++errors;
+            for(int k=0;k<12;++k)p=w.step(p,-n*.04f);
+            if(!w.validSpawn(p)||fabsf(dot(p-q,n)-.657f)>.003f)++errors;
+            ++samples;
+        }
+        V p=rank.at(29,median)+n*.68f;
+        for(int i=0;i<240;++i){
+            p=w.step(p,rank.line.u*(i<120?.05f:-.05f));
+            if(!w.validSpawn(p)||dot(p-rank.at(29,median),n)<.656f)++errors;
+            if(i==119&&p.len()<radius-.01f)++errors;
+        }
+        if(rank.along(p)>27.5f)++errors;
+    }
+    for(auto& [key,b]:w.batches)if(b.detail>=1&&(b.center-rank.at(13,median)).len()<83)
+        for(auto& v:b.vert){
+            V p=v.p.flat();
+            float x=fabsf(rank.inset(p)-median),t=rank.along(p);
+            if(t< -11.1f||t>36.9f||x>.52f)continue;
+            if(v.color==Paint(0x68625c,Steel).code())++shoes;
+            if((v.color>>24)==Sprig){++foliage;margin=min(margin,.462f-x);}
+        }
+    std::cout<<"Rank divider spans "<<runs<<" feet "<<shoes<<" foliage "<<foliage
+             <<" stripe "<<margin<<" contacts "<<samples<<" errors "<<errors<<"\n";
+    return runs==20&&samples==1000&&!errors&&shoes==42*24&&foliage>5000&&margin>.08f;
+}
+
 inline bool inspect(const World& w){
     if(!w.localBuildings)return true;
     Lane lane(w);
@@ -1220,6 +1270,7 @@ inline bool inspect(const World& w){
         ++steps;
     };
     TaxiRank rank(lane);
+    if(!inspectRankMedian(w,rank))++failed;
     if(!inspectWestApron(w,rank))++failed;
     if(!inspectCivicGate(w,rank))++failed;
     int rankWalk=0,taxis=0,grilles=0;

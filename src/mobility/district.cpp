@@ -274,23 +274,36 @@ void rankApproach(World& w){
         surface(w,at(first,center+.35f*side),at(last,center+.35f*side),.13f,0xa09b8e,.024f);
     for(float side:{-1.f,1.f})
         w.marking(at(first,center+.52f*side),at(last,center+.52f*side),.116f,amber);
+    // The rank side has a planted strip between two low rails. Keep
+    // the two open ends bare and split the foliage at the thin patches.
     V previous{};
     for(int i=0;i<=20;++i){
         float t=first+i*((last-first)/20);
         V p=at(t,center);
-        float y=w.ground(p);
         w.select(p,1);
-        w.pole({p,y},{p,y+.83f},.057f,black,8);
-        for(float h:{.22f,.65f,.812f})
-            w.pole({p,y+h},{p,y+h+.042f},.059f,amberBand,8);
-        if(i){
-            float low=w.ground(previous);
-            for(float h:{.21f,.61f}){
-                w.pole({previous,low+h},{p,y+h},.033f,black,6);
-                V d=-rank.line.u.left()*.031f;
-                w.pole({previous+d,low+h},{p+d,y+h},.012f,amberBand,5);
+        for(float side:{-1.f,1.f}){
+            V offset=-rank.line.u.left()*(side*.314f);
+            V foot=p+offset;
+            float y=w.ground(foot);
+            w.box(foot,rank.line.u,.206f,.154f,y+.01f,.036f,{0x68625c,Steel});
+            w.pole({foot,y+.041f},{foot,y+.831f},.052f,black,8);
+            w.oval({foot,y+.828f},.054f,.023f,.054f,{0x49484a,Metal},8,2);
+            for(float h:{.192f,.62f,.765f})
+                w.pole({foot,y+h},{foot,y+h+.047f},.055f,amberBand,8);
+            if(!i)continue;
+            V a=previous+offset;
+            float low=w.ground(a);
+            for(float h:{.198f,.58f}){
+                w.pole({a,low+h},{foot,y+h},.032f,black,6);
+                V face=offset*.097f;
+                w.pole({a+face,low+h},{foot+face,y+h},.012f,amberBand,5);
             }
-            w.block(previous,p,.069f);
+        }
+        if(i){
+            // One envelope for both posts and the bed. Two independent
+            // lines would leave a gap down the centre for small objects.
+            w.block(previous,p,.367f);
+            if(i>=3&&i<=19)rank.medianPlants(w,previous,p,i);
         }
         previous=p;
     }
