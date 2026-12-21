@@ -221,6 +221,13 @@ int main(int argc,char** argv){
              <<count<<" frames measured per stop, "
              <<(shopfronts?shopfronts->label:estates?"estates":closeups?"closeups":"standard")<<"\n";
     std::cout<<"Stop  weather  light  distance_m  fps  p95_ms  p99_ms  max_ms  over_25ms\n";
+    // This mode owns no scanout probe. Its marker brackets the DXGI call
+    // without inserting a GPU query or a file write in the timed loop.
+    static FrameClock::time_point presenting;
+    if(traceGaps){
+        if(app.gpu.frameTag){std::cerr<<"Present marker already in use\n";return 2;}
+        app.gpu.frameTag=[](Renderer&){presenting=FrameClock::now();};
+    }
     double total=0;
     vector<double> all;
     for(int k=0;k<9;k++){
@@ -240,9 +247,9 @@ int main(int argc,char** argv){
             p.pitch=-9.f*rad;
         }
         p.weather=(k+1)%3;p.seasonLight=(2+k/3)%3;
-        auto draw=[&](){
+        auto draw=[&](FrameMarks* marks=nullptr){
             app.clock+=1.f/60;
-            app.gpu.render(app.world,p,float(app.clock),false,false,true,true);
+            app.gpu.render(app.world,p,float(app.clock),false,false,true,true,nullptr,0,true,marks);
         };
         // First input uses the same one-time load as the game. Include every
         // subsequent change of camera, time and weather in the measured run.
@@ -266,7 +273,12 @@ int main(int argc,char** argv){
         vector<double> gaps;gaps.reserve(count);
         // Keep timings in memory until this stop is complete. Printing
         // inside the loop can itself stall the frame after a long wait.
-        struct Phases {double update,draw,wait; PaceSample timing;};
+        struct Phases {
+            double update,draw,wait;
+            PaceSample timing;
+            FrameClock::time_point updated,entry,submitted;
+            FrameMarks marks;
+        };
         vector<Phases> phases(traceGaps?count:0);
         Pacer cap;
         auto start=Clock::now(),prev=start;
@@ -280,14 +292,16 @@ int main(int argc,char** argv){
             }
             dist+=(p.p-pos).len();
             auto updated=traceGaps?Clock::now():prev;
-            draw();
+            draw(traceGaps?&phases[i].marks:nullptr);
             auto submitted=traceGaps?Clock::now():prev;
             auto timing=cap.wait();
             auto now=Clock::now();
             gaps.push_back(std::chrono::duration<double,std::milli>(now-prev).count());
             if(traceGaps){
                 auto ms=[](auto d){return std::chrono::duration<double,std::milli>(d).count();};
-                phases[i]={ms(updated-prev),ms(submitted-updated),ms(now-submitted),timing};
+                auto& f=phases[i];
+                f.update=ms(updated-prev);f.draw=ms(submitted-updated);f.wait=ms(now-submitted);
+                f.timing=timing;f.updated=updated;f.entry=presenting;f.submitted=submitted;
             }
             prev=now;
         }
@@ -295,11 +309,31 @@ int main(int argc,char** argv){
         total+=time;
         if(traceGaps){
             auto worst=std::max_element(gaps.begin(),gaps.end())-gaps.begin();
-            for(int i=0;i<count;i++)if(i==worst||gaps[i]>20.){
+            for(int i=0;i<count;i++){
                 auto& f=phases[i];
+                auto ms=[](auto d){return std::chrono::duration<double,std::milli>(d).count();};
+                static constexpr const char* labels[]={"start","shadows","environment","mirror",
+                    "facades","props","ground","plants","actors","sky","scene","post","hud","finish"};
+                static_assert(sizeof(labels)/sizeof(*labels)==FrameMarks::Count+1);
+                auto last=f.updated;
+                int peak=0;
+                double longest=0;
+                for(int j=0;j<=FrameMarks::Count;++j){
+                    auto end=j==FrameMarks::Count?f.entry:f.marks.cpu[j];
+                    if(end==FrameClock::time_point{})continue;
+                    if(end<last){std::cerr<<"Out of order frame marker\n";return 1;}
+                    if(ms(end-last)>longest){longest=ms(end-last);peak=j;}
+                    last=end;
+                }
+                auto returned=f.marks.afterPresent;
+                if(returned<f.entry||returned>f.submitted){std::cerr<<"Invalid Present timing\n";return 1;}
+                if(i!=worst&&gaps[i]<=20.)continue;
                 std::cout<<"Phases stop="<<k+1<<" frame="<<i+1<<" ms="<<gaps[i]
                          <<" update="<<f.update<<" render="<<f.draw<<" wait="<<f.wait
-                         <<" late="<<f.timing.late<<" timer="<<f.timing.result<<"\n";
+                         <<" late="<<f.timing.late<<" timer="<<f.timing.result
+                         <<" submit="<<ms(f.entry-f.updated)<<" present="<<ms(returned-f.entry)
+                         <<" tail="<<ms(f.submitted-returned)
+                         <<" longest_cpu="<<labels[peak]<<" cpu_ms="<<longest<<"\n";
             }
         }
         if(fromFirst){
