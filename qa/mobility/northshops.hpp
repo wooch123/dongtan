@@ -1,6 +1,7 @@
 #pragma once
 #include "../../src/mobility/northshops.hpp"
 #include "../../src/mobility/civic_gate.hpp"
+#include "../../src/mobility/crowd.hpp"
 #include "../../src/mobility/tower_walk.hpp"
 #include <iostream>
 
@@ -1366,11 +1367,34 @@ inline bool inspect(const World& w){
         if(c.id==78||c.id==80){
             const bool low=c.id==78;
             int grooves=0,rails=0,polished=0;
+            int bolts=0,stones=0,marks=0;
+            float inlet=low?c.basinStart():-1.31f;
             auto at=[&](float x,float d){return lane.kerb(c.s+x,c.side,d);};
             V mouth=at(0,c.depth);
             for(const auto& [key,b]:w.batches){
                 if((b.center-mouth).len()>50.f)continue;
                 for(const auto& v:b.vert){
+                    bool bolt=v.color==Paint(0x8c7964,Metal).code();
+                    bool stone=v.color==Paint(0x918a82,Granite).code()||v.color==Paint(0xb8ada0,Granite).code();
+                    if(bolt||stone||(v.color>>24)==RoadPaint){
+                        V p=v.p.flat();
+                        float x=lane.along(p)-c.s,d=dot(p-at(x,0),lane.base.u.left())*c.side;
+                        if(fabsf(x)<c.half+.74f&&d<0&&d>-.72f){
+                            float h=v.p.y-w.ground(p);
+                            if(bolt){
+                                if(x<inlet-.001f||x>inlet+.521f||d<-.42f||d>-.09f||
+                                   fabsf(h-.043f)>.001f)fail("inlet frame",p);
+                                ++bolts;
+                            }else if(stone){
+                                if(b.detail!=2||h>.028f||h<.024f||d>-.106f||d<-.30f)
+                                    fail("broken edge",p);
+                                ++stones;
+                            }else if(fabsf(x)<c.half+.6f){
+                                if(d>-.439f)fail("paint over gutter",p);
+                                ++marks;
+                            }
+                        }
+                    }
                     bool rub=v.color==Paint(0x757675,Plain).code()||v.color==Paint(0x81817f,Plain).code();
                     bool ring=rub||v.color==Paint(0x5e6061,Plain).code()||v.color==Paint(0x767876,Plain).code();
                     bool rail=v.color==Paint(0x737779,Metal).code()||v.color==Paint(0x444548,Metal).code();
@@ -1394,6 +1418,21 @@ inline bool inspect(const World& w){
             }
             if(grooves!=(low?57:92)*40||rails!=(low?60:0)||!polished||polished>=grooves)
                 fail("garage sill",mouth);
+            if(bolts!=16||stones<(low?160:28)||!marks)fail("drain and edge",mouth);
+            float jump=0;
+            auto contact=[&](V p){return w.ground(p)+w.crowd->loose.support(w,p);};
+            for(int i=0;i<9;++i){
+                float x=i?c.half*(i-4.5f)/4.f:inlet+.22f;
+                for(int k=0;k<32;++k){
+                    float d=-.88f+k*.04f;
+                    V p=at(x,d),q=at(x,d+.04f);
+                    walk(p,q);walk(q,p);
+                    jump=max(jump,fabsf(contact(p)-contact(q)));
+                }
+            }
+            if(jump>.052f)fail("gutter step",mouth);
+            std::cout<<"Gutter "<<c.id<<" bolts "<<bolts<<" chips "<<stones/4
+                     <<" paint "<<marks<<" peak "<<jump<<" steps 576\n";
             // The mobility branch also runs against the older shop
             // fronts. Only the full-width glazing adds a second wall
             // here. Allow its measured projection and extra thickness.

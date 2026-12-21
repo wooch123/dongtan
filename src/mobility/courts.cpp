@@ -409,6 +409,69 @@ struct Apron {
             }
         }
     }
+    void passageGutter(bool low){
+        // Narrow, broken asphalt beside the lower garage. A lighter
+        // poured channel surrounds the grate at the higher one.
+        float drain=low?c.basinStart():-1.31f;
+        float end=drain+(low?.463f:.52f);
+        const float l=low?drain-.11f:-c.half-.07f,r=c.half+.09f;
+        auto course=[&](float a,float b){
+            int n=max(1,int(ceilf((b-a)/.81f)));
+            for(int i=0;i<n;i++){
+                float x=a+(b-a)*i/n,t=a+(b-a)*(i+1)/n;
+                unsigned col=low?0x676563u:0x9e9a92u;
+                tile(x,t,-.42f,-.109f,{0x535252,Granite},.017f);
+                tile(x+.004f,t-.004f,-.413f,-.116f,{col+(i*7u%12)*0x010101u,Granite},.019f);
+            }
+        };
+        course(l,drain-.035f);course(end+.035f,r);
+        if(low){
+            tile(drain-.035f,end+.035f,-.42f,-.044f,{0x675d53,Metal},.033f);
+            tile(drain-.009f,end+.009f,-.385f,-.279f,{0x454240,Metal},.036f);
+            for(float z:{-.226f,-.138f})
+                tile(drain-.004f,end+.004f,z,z+.013f,{0x746a61,Metal},.039f);
+        }else{
+            tile(drain-.035f,end+.035f,-.429f,-.097f,{0x766f65,Granite},.030f);
+            for(float z:{-.371f,-.181f})
+                tile(drain+.014f,end-.014f,z,z+.011f,{0x68635d,Metal},.041f);
+        }
+        for(float x:{drain+.011f,end-.029f})for(float z:{-.411f,-.119f})
+            tile(x,x+.018f,z,z+.017f,{0x8c7964,Metal},.043f);
+        auto pt=[&](float x,float d,float h){
+            V p=at(x,d);
+            return P{p,w.ground(p)+h};
+        };
+        // The filled edge breaks into exposed stones, with gaps between
+        // the fragments. Stay clear of the iron plate and yellow paint.
+        float start=low?-.98f:end+.065f;
+        int count=low?21:11;
+        float width=low?.094f:.063f;
+        w.select(at(start,-.22f),2);
+        auto fracture=[&](int i){return -.138f-(low?.128f:.066f)*((i*17+i*i*13)%29)/29;};
+        for(int i=0;i<count;i++){
+            float x=start+i*width,t=x+width;
+            float a=fracture(i),b=fracture(i+1);
+            w.quad(pt(x,a,.022f),pt(t,b,.022f),pt(t,-.111f,.022f),pt(x,-.111f,.022f),
+                   {i%3?0x484548u:0x555051u,Plain});
+            if(i%5==1)continue;
+            for(int j=0;j<(low?3:1);j++){
+                float u=x+width*(.12f+.27f*j),d=a+(b-a)*(.12f+.27f*j);
+                float size=.009f+.004f*((i+3*j)%5);
+                unsigned shade=(i+2*j)%4?0x918a82u:0xb8ada0u;
+                w.quad(pt(u-size*.43f,d,.025f),pt(u,d-size*.57f,.025f),
+                       pt(u+size,d+.002f,.027f),pt(u+.003f,d+size*.82f,.026f),{shade,Granite});
+            }
+        }
+        for(float x:{-.97f,.51f,1.27f}){
+            if(x<=end+.1f)continue;
+            for(int i=0;i<6;i++){
+                float z=-.406f+.043f*i,t=x+((i%3)?-.037f:.062f);
+                w.quad(pt(x,z,.024f),pt(x+.009f,z,.024f),pt(t+.009f,z+.043f,.024f),
+                       pt(t,z+.043f,.024f),{0x494647,Plain});
+                x=t;
+            }
+        }
+    }
     void passage(){
         // The two neighbouring drives have different depths and brick
         // patterns. Keep the raised separator between them open to view.
@@ -422,6 +485,7 @@ struct Apron {
         // Allow 22 mm on each side for the hinge and the tilt of
         // a metre-tall wheel bin on the sloping approach.
         w.solid(box,u,.324f,.224f);
+        passageGutter(low);
         float edge=c.half-.084f;
         float landing=c.depth-(low?1.29f:4.55f);
         for(int j=0;;++j){
