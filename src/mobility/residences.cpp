@@ -6,6 +6,42 @@ namespace village {
 namespace {
 constexpr Paint basalt(0x575953,Granite),trim(0x363e41,Steel),limestone(0xc6c0b4,Granite),
                 copper(0x947459,Steel),glazing(0x384950,Glass);
+// Across the avenue only the ends and the projecting balcony strips
+// are readable. Use the mapped footprints and level counts. The
+// building numbers painted in Street View aren't confidently matched.
+void avenueRibs(World& w,V mid,V u,float width,float base,float top,int floors,bool end){
+    V v=-u.left();
+    const Paint cement{0xf0f0ea,Panels},blue{0x587387,Cladding},shade{0x8c999c,Panels};
+    auto band=[&](float x,float depth,float along,float thick,float y,float h,Paint material){
+        w.box(mid+u*x+v*depth,u,along,thick,y,h,material);
+    };
+    if(end){
+        // The gable has a blue recessed vertical stripe between a
+        // white return and the thin column of service windows.
+        float half=width*.5f;
+        band(0,.137f,width-.15f,.217f,base,top-base,cement);
+        band(-half+.87f,.267f,.88f,.116f,base,top-base+.21f,blue);
+        for(int i=1;i<floors;++i){
+            float y=base+(i-1)*2.91f;
+            band(.71f,.273f,.79f,.092f,y+1.02f,.96f,glazing);
+            band(.71f,.347f,.92f,.216f,y+.957f,.105f,shade);
+        }
+        return;
+    }
+    int spans=max(2,int(roundf(width/4.7f)));
+    float bay=(width-.73f)/spans;
+    for(int j=0;j<=spans;++j){
+        float x=(j-spans*.5f)*bay;
+        band(x,.209f,.39f,.489f,base,top-base+.69f,cement);
+        band(x+.168f,.458f,.065f,.043f,base,top-base+.29f,shade);
+        if(j==spans)continue;
+        if(!(j%2))band(x+.44f,.187f,.432f,.316f,base,top-base,blue);
+        for(int i=1;i<=floors;++i){
+            float y=base+(i-1)*2.91f;
+            band(x+bay*.5f,.248f,bay-.39f,.632f,y-.107f,.183f,cement);
+        }
+    }
+}
 // Four tall residential towers above the west shopping district. The
 // rectangular roof is suspended inside an open, pointed steel frame.
 void roofFrame(World& w,V p,float top){
@@ -183,6 +219,9 @@ void World::apartment(const Feature& f){
         int podium=platinum?4:1;
         float start=y+first+(podium-1)*2.91f;
         if(floors>podium)wallSkin(id,p,u,w,top-start,start,floors-podium,Tower,color);
+        if(localBuildings&&pts.size()==16&&floors>15&&
+           ((id==228&&(k==9||k==10))||(id==272&&(k==0||k==15))))
+            avenueRibs(*this,p,u,w,start,top,floors,(id==228?k==10:k==15));
         if(w>3){
             box(p,u,w,.31f,top-.28f,.66f,{0x9c9f9c,Steel});
             if(meta){

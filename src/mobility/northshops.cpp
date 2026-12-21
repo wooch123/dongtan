@@ -455,6 +455,218 @@ void plaza(World& w,const Lane& lane){
         }
     }
 }
+// The two sides of the crossing have different post counts and the
+// utility covers sit on the east side of the warning strip.
+static void rankLanding(World& w,const TaxiRank& lane){
+    auto pt=[&](float t,float x,float h){
+        V p=lane.at(t,x);
+        return P{p,w.ground(p)+h};
+    };
+    for(int k=0;k<46;++k){
+        float t=35.40f+.30f*k;
+        w.select(lane.at(t,1),1);
+        auto tile=[&](float a,float b,float h,Paint m){
+            w.quad(pt(t,a,h),pt(t+.30f,a,h),pt(t+.30f,b,h),pt(t,b,h),m,.30f,b-a,t,a);
+        };
+        tile(.113f,1.22f,.015f,{k%4?0x969393u:0x878788u,BrickGrey});
+        tile(1.22f,3.84f,.016f,{k%9?0xaaa8a7u:0x9e9c99u,BrickGrey});
+        tile(2.35f,2.65f,.033f,{0xd6af4c,Guide});
+        if(k>=8&&k<36)tile(.17f,.77f,.032f,{0xd9b155,Tactile});
+        if(k>=18&&k<20)tile(.77f,2.35f,.033f,{0xd6af4c,Guide});
+        if(k>=5&&k<8){
+            tile(-.41f,-.126f,.022f,{0x484440,Steel});
+            for(float offset:{.045f,.115f,.185f,.255f}){
+                float x=t+offset;
+                w.quad(pt(x-.021f,-.368f,.027f),pt(x+.021f,-.368f,.027f),
+                       pt(x+.021f,-.152f,.027f),pt(x-.021f,-.152f,.027f),{0x282929,Steel});
+            }
+        }
+    }
+    for(int i=0;i<5;++i){
+        V p=lane.at(38.44f+1.82f*i,.936f);
+        float h=w.ground(p);
+        w.select(p,1);
+        auto rib=[&](float low,float high,float width,Paint m){
+            w.pole({p,h+low},{p,h+high},width,m,8);
+        };
+        rib(.012f,.052f,.093f,{0x443e39,Steel});
+        rib(.052f,.735f,.058f,{0x242325,Steel});
+        rib(.735f,.794f,.059f,{0xb3a49a,CarPaint});
+        rib(.794f,.886f,.058f,{0x342d2a,Steel});
+        w.oval({p,h+.886f},.058f,.016f,.058f,{0x4c4540,Steel},8,2);
+    }
+    for(float t:{38.98f,42.95f}){
+        V c=lane.at(t,1.72f);
+        w.select(c,1);
+        for(float r:{.372f,.344f}){
+            float h=r>.35f?.026f:.031f;
+            w.quad(pt(t-r,1.72f-r,h),pt(t+r,1.72f-r,h),pt(t+r,1.72f+r,h),
+                   pt(t-r,1.72f+r,h),{r>.35f?0x433833u:0x715953u,Cover},2,2,-1,-1);
+        }
+    }
+}
+
+// The route between the two small kiosks is paved. Keep the two
+// beds outside the through strip and leave the signal footings bare.
+static void plazaThroat(World& w,const TaxiRank& rank){
+    auto pt=[&](float t,float x,float h){
+        V p=rank.at(t,x);return P{p,w.ground(p)+h};
+    };
+    for(int i=0;i<24;++i)for(int j=0;j<16;++j){
+        float a=35.40f+i*.575f,b=a+.575f,x=3.84f+j*.60f,d=x+.60f;
+        w.select(rank.at(a,x),1);
+        Paint mat{j==0?0x978e85u:j==4||j==11?0xa79285u:
+                  (i+3*j)%7?0xb49786u:0xb19e92u,BrickGrey};
+        w.quad(pt(a,x,.018f),pt(b,x,.018f),pt(b,d,.018f),pt(a,d,.018f),mat,.575f,.60f,a,x);
+    }
+    for(int i:{0,1}){
+        float t=i?47.82f:36.78f;
+        V p=rank.at(t,4.76f),u=rank.line.u;
+        w.select(p,1);
+        float y=w.ground(p);
+        // Only the southern box is inside the walkable map.
+        if(!i)w.solid(p,u,2.56f,1.65f);
+        w.box(p,u,2.55f,1.64f,y-.16f,.63f,{0x836651,Granite});
+        w.box(p,u,2.62f,1.71f,y+.47f,.092f,{0xbfaa99,Granite});
+        w.box(p,u,2.38f,1.47f,y+.562f,.028f,{0x614c37,Granite});
+        for(float s:{-1.f,1.f})for(int j=0;j<5;++j){
+            V a=rank.at(t+.463f*(j-2),4.76f+s*.293f);
+            P crown{a,y+.843f+.056f*sinf(j*1.33f+i+s)};
+            w.oval(crown,.362f,.372f,.369f,{j%2?0x3c5f2du:0x4b692fu,Plain},9,5);
+            for(int k=0;k<11;++k){
+                V out=dir(2.4f*k+j+.22f*s);
+                P tip=crown+P{out*(k<7?.26f:.147f),k<7?.06f:.265f};
+                V v=out.left()*.227f;
+                w.quad(tip-P{v,.22f},tip+P{v,-.22f},tip+P{v,.213f},tip-P{v,-.213f},
+                       {k%2?0x739a45u:0x6d853cu,Sprig},1,1);
+            }
+        }
+    }
+}
+
+// The far kerb turns with the next map link. Leave its bus stop, the
+// pedestrian crossing, and the upper signal heads clear. The first two
+// trees stand in front of the bank of signs, the others beyond the bay.
+static void busVerge(World& w,const TaxiRank& rank){
+    auto& path=w.find(1407).pts;
+    if(path.size()<3)return;
+    district::Axis road=district::line(path[1],path[2]);
+    auto plant=[&](int id,V p,float h,float breadth,int species){
+        V u=dir(2.39996f*id+.7f);
+        Pose m;
+        m.p={p,w.ground(p)-.044f};
+        m.x={u*breadth,0};m.z={u.left()*(breadth*.94f),0};m.y={0,h,0};
+        m.shade=.811f+.042f*(id%4);m.tint=.94f+.022f*(id%3);
+        w.grove.push_back({m,species});
+    };
+    int id=0;
+    for(float z:{5.85f,12.05f,27.5f,34.80f,42.15f,49.84f}){
+        V p=road.at(z,-10.81f);
+        w.select(p,1);
+        for(float side:{-1.f,1.f}){
+            V a=p+road.u*(side*.36f);
+            w.box(a,road.u,.718f,1.21f,w.ground(a)-.033f,.072f,{0x564c40,Granite});
+            V rail=p-road.u.left()*(side*.623f);
+            w.box(rail,road.u,1.52f,.055f,w.ground(rail)-.039f,.102f,{0x817d72,Granite});
+        }
+        plant(id,p,9.57f+.45f*(id%3),id==0?7.62f:8.29f+.6f*(id%2),id%3==1?2:0);
+        ++id;
+    }
+    // Taller shapes behind the trunks fill the visible slope on the
+    // opposite side. End before the low commercial frontage.
+    for(int i=0;i<5;++i){
+        V p=rank.at(75.6f+i*5.69f,-26.21f+.25f*sinf(i));
+        plant(id++,p,9.7f+.71f*(i%3),8.8f+.73f*(i%2),i%3?0:2);
+    }
+}
+
+// West of the crossing the rack sits in the grey strip between the
+// kerb and the continuous guidance line. The camera can see past the
+// walk radius, so these parked vehicles don't create extra blockers.
+static void civicCycles(World& w,const CivicGate& side){
+    const Paint rack{0x397957,Steel},rail{0x779080,Steel},rim{0xb5b8b1,Steel};
+    const Paint rubber{0x22242b},stem{0x36373d,Metal},blue{0x235590,CarPaint};
+    auto at=[&](float t,float x,float h){
+        auto p=side.at(t,x);
+        return P{p,w.ground(p)+.016f+h};
+    };
+    for(int i=0;i<=3;i++){
+        float t=53.17f+i*1.58f;
+        w.select(side.at(t,.35f),1);
+        w.box(side.at(t,.28f),side.edge.u,.154f,.206f,at(t,.28f,.001f).y,.033f,rail);
+        w.pole(at(t,.28f,.026f),at(t,.28f,.83f),.039f,rack,7);
+        if(i){
+            w.pole(at(t-1.58f,.28f,.77f),at(t,.28f,.77f),.058f,rack,7);
+            w.pole(at(t-1.58f,.28f,.70f),at(t,.28f,.70f),.022f,rail,5);
+        }
+    }
+    // Leave two loops empty and turn the blue hires away from the rack.
+    for(int i=-2;i<6;i++){
+        float t=i<0?52.01f+.81f*(i+2):53.336f+.79f*i;
+        w.select(side.at(t,1),1);
+        if(i>=0)for(float a:{-.105f,.105f}){
+            w.pole(at(t+a+.301f,.28f,.70f),at(t+a+.227f,.56f,.033f),.017f,rail,5);
+            w.pole(at(t+a+.227f,.56f,.033f),at(t+a+.174f,.76f,.033f),.017f,rail,5);
+        }
+        if(i>=0){
+            w.pole(at(t+.069f,.76f,.033f),at(t+.279f,.76f,.033f),.017f,rail,5);
+            for(float a:{-.105f,.105f})
+                w.pole(at(t+a+.174f,.76f,.004f),at(t+a+.174f,.76f,.034f),.031f,rail,5);
+        }
+        if(i==1||i==3)continue;
+        V u=(side.edge.u*(i<0?.41f:.263f)-side.edge.u.left()).unit();
+        const V front=side.at(t,1.42f);
+        constexpr float base=.90f,r=.259f;
+        float ground=w.ground(front)+.016f;
+        float slope=(w.ground(front+u*base)+.016f-ground)/base;
+        auto p=[&](float x,float d,float h){return P{front+u*x+u.left()*d,ground+slope*x+h};};
+        Paint enamel=i<0?blue:Paint(i%2?0xc4c5bc:0x518475,CarPaint);
+        for(float x:{0.f,base}){
+            parkedWheel(w,p,x,r,stem,rim);
+            for(int k=0;k<8;++k){
+                float a=(k+.13f*i)*pi/4;
+                w.pole(p(x,k%2?.038f:-.038f,r),p(x+.213f*sinf(a),0,r+.213f*cosf(a)),
+                       .004f,{0x879395,Steel},3);
+            }
+        }
+        for(float s:{-1.f,1.f}){
+            w.pole(p(.547f,s*.072f,.29f),p(.547f+s*.065f,s*.074f,.29f+s*.107f),.013f,rim,5);
+            w.pole(p(.547f+s*.065f,s*.074f,.29f+s*.107f),p(.547f+s*.065f,s*.142f,.29f+s*.107f),.021f,rubber,5);
+            w.pole(p(0,s*.046f,r),p(.103f,0,.599f),.019f,stem,6);
+            w.pole(p(base,s*.048f,r),p(.547f,0,.29f),.016f,enamel,5);
+            w.pole(p(base,s*.048f,r),p(.606f,0,.711f),.014f,stem,5);
+            w.pole(p(.142f,0,.94f),p(.18f,s*.245f,.992f),.017f,rim,5);
+            w.pole(p(.169f,s*.155f,.973f),p(.18f,s*.249f,.994f),.023f,rubber,6);
+        }
+        w.pole(p(.103f,0,.58f),p(.142f,0,.95f),.031f,stem,6);
+        w.pole(p(.113f,0,.665f),p(.547f,0,.29f),i<0?.06f:.037f,enamel,6);
+        w.pole(p(.547f,0,.29f),p(.633f,0,.797f),.029f,enamel,6);
+        w.oval(p(.63f,0,.803f),.11f,.044f,.113f,rubber,6,3);
+        w.pole(p(.547f,-.068f,.29f),p(.547f,.068f,.29f),.089f,stem,7);
+        if(i<0){
+            w.box(p(-.013f,0,0).flat(),u,.182f,.30f,ground+.621f,.17f,blue);
+            w.box(p(-.013f,0,0).flat(),u,.192f,.312f,ground+.785f,.042f,rubber);
+            w.pole(p(.474f,0,.39f),p(.224f,0,.64f),.073f,blue,6);
+        }
+    }
+    // Purple kick scooters at either end. Align both wheels to grade.
+    const Paint purple{0x75539b,CarPaint};
+    for(float t:{49.53f,58.87f}){
+        w.select(side.at(t,1),1);
+        auto q=[&](float x,float z,float h){return at(t+x,1.03f+z+.21f*x,h);};
+        for(float x:{-.427f,.427f}){
+            w.pole(q(x,-.034f,.105f),q(x,.034f,.105f),.105f,rubber,12);
+            w.pole(q(x,-.041f,.105f),q(x,.041f,.105f),.062f,rim,8);
+        }
+        w.pole(q(-.402f,0,.124f),q(.31f,0,.124f),.055f,purple,6);
+        w.pole(q(.264f,0,.119f),q(.424f,0,.274f),.041f,purple,5);
+        w.pole(q(.428f,0,.11f),q(.313f,0,1.116f),.029f,stem,6);
+        w.pole(q(.411f,0,.287f),q(.348f,0,.82f),.035f,purple,6);
+        w.pole(q(.313f,-.23f,1.102f),q(.313f,.23f,1.102f),.024f,rubber,6);
+        w.pole(q(-.218f,0,.115f),q(-.24f,.093f,.009f),.012f,stem,4);
+    }
+}
+
 // Continue the existing civic footway on the west side of the crossing.
 // The walk limit cuts the street before the trees. Reuse the same two
 // canopy meshes as the closer island and leave the collision grid alone.
@@ -602,6 +814,12 @@ void northLanding(World& w,const Lane& lane){
     CivicGate civic(rank);
     civic.landing(w);
     crossingWalk(w,civic);
+    civicCycles(w,civic);
+    if(w.localBuildings){
+        rankLanding(w,rank);
+        plazaThroat(w,rank);
+        busVerge(w,rank);
+    }
     auto garage=std::find_if(lane.cuts.begin(),lane.cuts.end(),[](const Cut& c){return c.id==116;});
     if(garage==lane.cuts.end())return;
     V p[]={lane.base.at(12,11.8f),lane.base.at(12,10.10f),

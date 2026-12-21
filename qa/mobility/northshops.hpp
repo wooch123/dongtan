@@ -1208,6 +1208,158 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
              <<" guide "<<guide<<" warning "<<warning<<" blue "<<blue<<" kerb "<<kerb<<" errors "<<errors<<"\n";
     return !errors;
 }
+inline bool inspectPlazaThroat(const World& w,const TaxiRank& lane){
+    int beds=0,paving=0,errors=0;
+    for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-lane.at(42,6)).len()<61)
+        for(auto& v:b.vert){
+            V p=v.p.flat();
+            float t=lane.along(p),x=lane.inset(p);
+            if(t<35.37f||t>49.24f||x<3.82f||x>13.46f)continue;
+            if(v.color==Paint(0xbfaa99,Granite).code()){
+                if(x<3.90f||(t>38.10f&&t<46.49f))++errors;
+                if(t<42){
+                    if(p.len()>radius||w.clear(p,.15f))++errors;
+                }else if(p.len()<=radius||!w.clear(p,.15f))++errors;
+                ++beds;
+            }
+            if(v.color==Paint(0xa79285,BrickGrey).code()){
+                if(fabsf(v.p.y-w.ground(p)-.018f)>.001f)++errors;
+                ++paving;
+            }
+        }
+    if(w.validSpawn(lane.at(36.78f,4.76f)))++errors;
+    for(int j=0;j<=24;++j){
+        float t=35.58f+.10f*j;
+        V p=lane.at(t,2.50f);
+        if(!w.validSpawn(p))++errors;
+        for(int k=0;k<32;++k){
+            p=w.step(p,-lane.line.u.left()*.052f);
+            if(!w.validSpawn(p)||lane.inset(p)>3.66f)++errors;
+        }
+        if(lane.inset(p)<3.49f)++errors;
+    }
+    std::cout<<"Plaza beds "<<beds<<" paving "<<paving<<" errors "<<errors<<"\n";
+    return beds==48&&paving==192&&!errors;
+}
+inline bool inspectRankLanding(const World& w,const TaxiRank& lane){
+    int posts=0,pads=0,covers=0,slits=0,lip=0,errors=0;
+    float gap=99,peak=0;
+    for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-lane.at(42,1)).len()<58){
+        for(auto& v:b.vert){
+            V p=v.p.flat();
+            float t=lane.along(p),x=lane.inset(p);
+            if(t<35.39f||t>49.21f||x<-.45f||x>2.70f)continue;
+            float h=v.p.y-w.ground(p);
+            if(v.color==Paint(0xb3a49a,CarPaint).code()){
+                if(x<.87f||x>1.f||h<.71f||h>.82f||p.len()<=radius)++errors;
+                for(float z:{0.f,.6f}){
+                    V q=nearest(p,lane.at(40.8f+z,.77f),lane.at(40.8f+z,2.35f));
+                    gap=min(gap,(p-q).len());
+                }
+                ++posts;
+            }
+            if(v.color==Paint(0xd9b155,Tactile).code()){
+                if(fabsf(h-.032f)>.001f||x<.169f||x>.771f)++errors;
+                ++pads;
+            }
+            if(v.color==Paint(0x715953,Cover).code()){
+                if(fabsf(h-.031f)>.001f||x<1.34f||x>2.11f)++errors;
+                ++covers;
+            }
+            if(v.color==Paint(0x282929,Steel).code())++slits;
+            if(t>37.88f&&t<46.25f&&fabsf(x)<.12f&&(v.color>>24)==Granite){
+                peak=max(peak,h);
+                if(h>.011f)++lip;
+            }
+        }
+    }
+    std::cout<<"Rank landing posts "<<posts<<" tactile "<<pads<<" covers "<<covers<<" slots "<<slits
+             <<" lip "<<lip<<"/"<<peak<<" guide "<<gap<<" errors "<<errors<<"\n";
+    return !errors&&posts==160&&pads==112&&covers==8&&slits==48&&lip>=32&&peak<.024f&&gap>.4f;
+}
+inline bool inspectBusVerge(const World& w,const TaxiRank& rank){
+    const auto& path=w.find(1407).pts;
+    if(path.size()<3)return false;
+    auto line=district::line(path[1],path[2]);
+    int front=0,far=0,blue=0,spandrel=0,bed=0,errors=0;
+    float clearance=99;
+    for(auto& tree:w.grove){
+        V p=tree.pose.p.flat();
+        float t=rank.along(p),x=rank.inset(p);
+        if(t<53||t>101||fabsf(tree.pose.p.y-w.ground(p)+.044f)>.002f)continue;
+        float radius0=tree.pose.y.y*.024f;
+        if(fabsf(dot(p-line.p,line.u.left())+10.81f)<.1f){
+            ++front;
+            float z=dot(p-line.p,line.u);
+            if(z>12.07f&&z<27.48f)++errors;
+            if(w.pixel(p).asphalt>127||p.len()<510.f)++errors;
+            clearance=min(clearance,10.81f-9.69f-radius0);
+        }else if(t>75&&fabsf(x+26.21f)<.27f){
+            ++far;
+            if(p.len()<510.f||w.pixel(p).asphalt>127)++errors;
+        }
+    }
+    for(auto& [key,b]:w.batches)for(auto& v:b.vert){
+        if(v.color==Paint(0x564c40,Granite).code()){
+            if(w.pixel(v.p.flat()).asphalt>127)++errors;
+            ++bed;
+        }
+        if(v.color==Paint(0x587387,Cladding).code())++blue;
+        if(v.color==Paint(0xf0f0ea,Panels).code())++spandrel;
+    }
+    std::cout<<"Rank tree beds "<<bed<<" front "<<front<<" shade "<<far<<" clearance "<<clearance
+             <<" ribs "<<spandrel<<" blue "<<blue<<" errors "<<errors<<"\n";
+    return !errors&&bed==288&&front==6&&far==5&&clearance>.84f&&blue==192&&spandrel==6456;
+}
+inline bool inspectCivicCycles(const World& w,const TaxiRank& rank){
+    CivicGate side(rank);
+    int rail=0,tyres=0,baskets=0,scooters=0,errors=0;
+    float spare=99,lowest=99,highest=-99;
+    int contacts[12]{},sockets[12]{};
+    int spokes=0;
+    for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-side.at(54,1)).len()<60)
+        for(auto& v:b.vert){
+            V p=v.p.flat();
+            float t=side.along(p),x=side.depth(p);
+            if(t<48.7f||t>59.58f||x<-.1f||x>2.55f)continue;
+            if(v.color==Paint(0x779080,Steel).code()&&fabsf(x-.28f)<.021f&&
+               fabsf(v.p.y-w.ground(p)-.716f)<.022f){
+                for(int i=0;i<12;++i){
+                    float top=53.336f+.79f*(i/2)+.301f+(i%2?.105f:-.105f);
+                    if(fabsf(t-top)<.022f)++sockets[i];
+                }
+            }
+            if(v.color==Paint(0x879395,Steel).code())++spokes;
+            bool wheel=v.color==Paint(0x252733,Plain).code();
+            bool rack=v.color==Paint(0x397957,Steel).code();
+            bool blue=v.color==Paint(0x235590,CarPaint).code();
+            bool purple=v.color==Paint(0x75539b,CarPaint).code();
+            if(!wheel&&!rack&&!blue&&!purple)continue;
+            float h=v.p.y-w.ground(p)-.016f;
+            if(x<.14f||x>side.guide-.15f||p.len()<510||h<-.011f||h>1.2f)++errors;
+            spare=min(spare,side.guide-.15f-x);
+            rail+=rack;tyres+=wheel;baskets+=blue;scooters+=purple;
+            if(wheel&&h<.006f){
+                lowest=min(lowest,h);highest=max(highest,h);
+                int index=0;
+                for(int i:{-2,-1,0,2,4,5}){
+                    float s=i<0?52.01f+.81f*(i+2):53.336f+.79f*i;
+                    V u=(side.edge.u*(i<0?.41f:.263f)-side.edge.u.left()).unit();
+                    for(float offset:{0.f,.90f}){
+                        V hub=side.at(s,1.42f)+u*offset;
+                        if((p-hub).len()<.025f)++contacts[index];
+                        ++index;
+                    }
+                }
+            }
+        }
+    for(int n:contacts)if(n<4)++errors;
+    for(int n:sockets)if(n<5)++errors;
+    if(spokes!=12*8*3*4)++errors;
+    std::cout<<"Civic cycles rail "<<rail<<" tyres "<<tyres<<" blue "<<baskets<<" scooters "<<scooters
+             <<" guide "<<spare<<" contact "<<lowest<<"/"<<highest<<" errors "<<errors<<"\n";
+    return !errors&&rail==196&&tyres==3456&&baskets>120&&scooters==136&&spare>.12f;
+}
 inline bool inspectCrossingWalk(const World& w,const TaxiRank& rank){
     CivicGate side(rank);
     int trees=0,edges=0,cycle=0,rings=0,dots=0,stripes=0,lip=0,errors=0;
@@ -1453,6 +1605,10 @@ inline bool inspect(const World& w){
     if(!inspectWestApron(w,rank))++failed;
     if(!inspectCivicGate(w,rank))++failed;
     if(!inspectCrossingWalk(w,rank))++failed;
+    if(!inspectCivicCycles(w,rank))++failed;
+    if(!inspectBusVerge(w,rank))++failed;
+    if(!inspectRankLanding(w,rank))++failed;
+    if(!inspectPlazaThroat(w,rank))++failed;
     int rankWalk=0,taxis=0,grilles=0,badges=0,cards=0;
     float rankGrade=0,crossSlope=0,spare=99,lowestLight=100;
     for(float d:{1.86f,2.50f,3.16f})for(float sign:{-1.f,1.f}){
