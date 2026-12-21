@@ -191,7 +191,10 @@ void trim(World& w,V p,V u,int model,float length,float y,unsigned id,bool comme
         constexpr float high[]={.474f,.473f,.555f,.439f,.456f,.545f};
         constexpr float low[]={.531f,.479f,.513f,.486f,.555f,.534f};
         plate(w,p+u*(nose[model]*length/4.69f),u,y+high[model],id,commercial);
-        plate(w,p-u*(tail[model]*length/4.69f),-u,y+low[model],id,commercial);
+        // The lower SUV valance recedes by 78 mm at the corners.
+        // Keep the whole plate backing on the straight part of the bumper.
+        float rearHeight=commercial&&model==5?.642f:low[model];
+        plate(w,p-u*(tail[model]*length/4.69f),-u,y+rearHeight,id,commercial);
         return;
     }
     if(model==6){
