@@ -131,12 +131,53 @@ inline void northLintel(World& w,V p,V u,float y,float head,bool tower,float hal
     departure::northAlert(w,face,u,y,tower,half);
 }
 
-inline void einsteinEntry(World& w,V q,V u,float bay,float y,const Front& f,unsigned room){
+// The north vestibule has a single recessed leaf. positionDoor and
+// EinsteinGlass::block still own the opening and the two collision lines.
+inline void einsteinPanels(World& w,V q,V u,float y,const Front& f){
+    const services::Wall s{w,q,u,y};
+    const float fixed=EinsteinGlass::offset+.165f,leaf=EinsteinGlass::offset+leafOffset;
+    const float l=f.jamb(-1),r=f.jamb(1);
+    const Paint satin(0xa49f99,Steel),reveal(0x575556,Steel),seal(0x252729,Metal);
+    w.select(q);
+    // No panoramic shop behind the glass. Keep the side lights forward
+    // of the leaf and close both reveals, even beyond the trim LOD.
+    s.plate((f.left+l)*.5f,fixed,0,l-f.left,f.head,{0x374752,Glass});
+    s.plate(f.centre,leaf,0,f.width,f.head,{0x303d47,Glass});
+    s.plate((r+f.right)*.5f,fixed,0,f.right-r,f.head,{0x374752,Glass});
+    s.plate((f.left+f.right)*.5f,fixed,f.head,f.right-f.left,3.14f-f.head,{0x475763,Glass});
+    for(float x:{l,r})
+        s.panel(x,.619f,-.012f,.073f,.204f,3.135f,reveal);
+    s.panel(f.centre,.62f,f.head-.088f,f.width,.214f,.153f,reveal);
+    s.panel((f.left+l)*.5f,fixed,f.head,l-f.left,.079f,.065f,satin);
+    s.panel((r+f.right)*.5f,fixed,f.head,f.right-r,.079f,.065f,satin);
+    // The kick rail steps back with the door. Its rolled top catches
+    // the light without extending a second threshold onto the red cover.
+    auto rail=[&](float a,float b,float out,float base){
+        s.panel((a+b)*.5f,out+.009f,base,b-a,.044f,.105f-base,satin);
+        w.quad(s.pt(a,out+.031f,.105f),s.pt(b,out+.031f,.105f),
+               s.pt(b,out,.121f),s.pt(a,out,.121f),{0xd7d3c9,Steel});
+    };
+    rail(f.left,l,fixed,-.013f);
+    rail(l,r,leaf,.015f);
+    rail(r,f.right,fixed,-.013f);
+    s.plate(f.centre,leaf+.018f,0,f.width,.015f,seal);
+    s.plate(f.right+.031f,.697f,0,.018f,3.115f,seal);
+
+    // One pull on the left stile, clear of the small jamb control.
+    w.select(q,1);
+    const float x=l+.173f;
+    for(float h:{.79f,1.58f})
+        s.panel(x,leaf+.055f,h-.019f,.044f,.114f,.038f,satin);
+    w.pole(s.pt(x,leaf+.112f,.763f),s.pt(x,leaf+.112f,1.607f),
+           .022f,{0xd8d5ce,Steel},8);
+    w.select(q);
+}
+
+inline void einsteinEntry(World& w,V q,V u,float bay,float y,const Front& f,unsigned){
     const V v=-u.left(),a=q-u*(bay*.5f);
     const EinsteinGlass g(q,u,bay);
-    const Paint frame(0x9d9e9b,Steel),stone(0xe1ded5,Panels),smoke(0x405556,Glass);
-    w.select(q);
-    storefront(w,f,q+v*g.offset,u,y,-1,(room&~255u)|9u,0x656e70,false,0,false,false);
+    const Paint frame(0x9d9e9b,Steel),stone(0xe1ded5,Panels),smoke(0x394b55,Glass);
+    einsteinPanels(w,q,u,y,f);
     V bend=(g.heel+g.knee)*.5f,dir=(g.knee-g.heel).unit();
     float length=(g.knee-g.heel).len();
     // Extend the sill down to the sloping pavement, without inserting
@@ -145,10 +186,10 @@ inline void einsteinEntry(World& w,V q,V u,float bay,float y,const Front& f,unsi
     w.face((g.knee+g.post)*.5f,u,(g.post-g.knee).len(),y-.65f,.65f,{0x776f67,Granite});
     mounted(w,q+u*f.centre+v*.619f,u,f.width+.11f,.252f,y-.34f,.34f,{0x706e6b,Granite});
     w.face(bend,dir,length,y,3.14f,smoke);
-    w.face((g.knee+g.post)*.5f+v*.014f,u,(g.post-g.knee).len(),y+2.65f,.49f,smoke);
     for(V post:{g.heel,g.knee,g.post})
         w.box(post,u,.068f,.074f,y-.04f,3.24f,frame);
-    for(float h:{.04f,2.56f,3.11f})
+    w.box(bend,dir,length,.066f,y-.012f,.127f,frame);
+    for(float h:{2.56f,3.11f})
         w.box(bend,dir,length,.066f,y+h,.063f,frame);
     w.box((g.knee+g.post)*.5f,u,(g.post-g.knee).len(),.087f,y+3.11f,.067f,frame);
     V hinge=a+u*4.02f;
