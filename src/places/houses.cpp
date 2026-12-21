@@ -18,6 +18,9 @@
 #include "station.hpp"
 #include "tower_edge.hpp"
 #include "tower_north.hpp"
+#if __has_include("../mobility/platinum.hpp")
+#include "platinum_trim.hpp"
+#endif
 #include "plaza_corner.hpp"
 #include "plaza_west.hpp"
 #include "trim.hpp"
@@ -1089,6 +1092,9 @@ static void glaze(World& w,const Feature& f){
     });
 }
 void places::finishFronts(World& w){
+#if __has_include("../mobility/platinum.hpp")
+    if(w.localBuildings)places::platinumTrim(w);
+#endif
     places::hotelHeader(w);
     places::sideBadge(w);
     places::terraceReturns(w);
