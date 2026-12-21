@@ -14,7 +14,7 @@ constexpr Profile shape[]={
     {.037f,.065f,2.9f,1.27f}, {.093f,.008f,5.2f,.93f},
     {.228f,.016f,4.9f,.61f}, {.109f,.027f,4.3f,.72f},
     {.243f,.107f,4.55f,.66f}, {.127f,.053f,3.25f,.96f},
-    {.241f,.119f,6.5f,.31f}
+    {.241f,.119f,6.5f,.31f}, {.395f,.50f,3.45f,.285f}
 };
 static_assert(std::size(shape)==LooseItems::TypeCount);
 
@@ -64,6 +64,8 @@ bool move(const World& w,const LooseItems& scene,Item& a,V to){
         if(!clear(w,a,p,a.axis,a.reach()))return false;
         if(a.type==LooseItems::Crates&&!fitsRow(scene,a,p,a.axis))return false;
         if(!seat(w,scene,a,p,a.axis))return false;
+        // Contact correction and glancing slides travel on the same wheels.
+        if(a.type==LooseItems::WheelBin)a.roll+=dot(p-a.p,a.axis)/.10f;
         a.p=p;
         return true;
     };
@@ -91,7 +93,10 @@ void contact(const World& w,const LooseItems& scene,Item& a,Item& b){
     if((a.type==LooseItems::Wrapping&&a.hop>.16f)||
        (b.type==LooseItems::Wrapping&&b.hop>.16f))return;
     V ab=b.p-a.p;
-    float gap=a.radius+b.radius,limit=gap+a.reach()+b.reach();
+    // Keep a sub-millimetre margin when a bin nudges the next loose item.
+    float gap=a.radius+b.radius;
+    if(a.type==LooseItems::WheelBin||b.type==LooseItems::WheelBin)gap+=.0008f;
+    float limit=gap+a.reach()+b.reach();
     if(dot(ab,ab)>=limit*limit)return;
     V u=a.axis*a.reach(),v=b.axis*b.reach();
     V p=nearest(b.p,a.p-u,a.p+u),q=nearest(p,b.p-v,b.p+v);
@@ -177,6 +182,12 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
         bool rolling=a.rolls()&&a.lean==flat;
         float side=rolling?dot(a.velocity,a.axis.left())/v:0;
         float friction=a.drag*(1-.72f*side*side);
+        if(a.type==LooseItems::WheelBin){
+            // Rubber wheels turn along the bin axis. Sideways motion
+            // drags the front skids and loses speed sooner.
+            float lateral=dot(a.velocity,a.axis.left())/v;
+            friction*=1.f+1.9f*lateral*lateral;
+        }
         V before=a.p;
         move(w,scene,a,before+a.velocity*dt);
         if(rolling)a.roll+=dot(a.p-before,a.axis.left())/a.radius;
@@ -319,6 +330,23 @@ void LooseItems::place(const World& w){
                     V p=deck.at(11.88f+i*.406f,i==1?.898f:.815f);
                     add(Crates,p,-deck.right.left(),colors[i]);
                     if(items.size()>count)items.back().tiers=i==1?3:4;
+                }
+            }
+            if(c.id==78||c.id==80){
+                // Summer arrangement. Use each jamb as the reference because
+                // these garages have different setbacks on the original map.
+                const bool high=c.id==80;
+                const auto& wall=w.find(c.id).pts;
+                int i=high?4:1;
+                V u=(wall[i+1]-wall[i]).unit(),out=-u.left();
+                V edge=lane.kerb(c.s,c.side,c.depth)+u*(high?-2.13f:1.59f);
+                auto bin=[&](float x,float y,float turn,uint32_t color){
+                    add(WheelBin,edge+u*x+out*y,(out+u*turn).unit(),color);
+                };
+                if(high)bin(-.68f,.914f,.16f,0xdc7d42);
+                else{
+                    bin(.463f,.839f,-.16f,0xe08a46);
+                    bin(.851f,1.87f,.215f,0xe68b4a);
                 }
             }
         }

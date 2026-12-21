@@ -327,6 +327,32 @@ struct Apron {
         w.select(at(x,d),1);
         w.quad(lid(-1,-1),lid(1,-1),lid(1,1),lid(-1,1),{0x554c45,Cover},2,2,-1,-1);
     }
+    // The collection area beside the low entrance has a pale, patched
+    // surface with a dark joint across the front. Follow the actual jamb.
+    void collectionPad(V edge,V u){
+        auto point=[&](float t,float d,float h){
+            V p=edge+u*t-u.left()*d;
+            return P{p,w.ground(p)+h};
+        };
+        auto strip=[&](float a,float b,float inner,float outer,float height,Paint mat){
+            w.quad(point(a,outer,height),point(b,outer,height),point(b,inner,height),
+                   point(a,inner,height),mat,b-a,outer-inner,a,inner);
+        };
+        w.select(edge,1);
+        constexpr unsigned shades[]={0x817c75,0x969085,0x85817b,0x87837c,0x777572,0x878077};
+        for(int i=0;i<3;i++)for(int j=0;j<2;j++){
+            float t=.103f+.581f*i,d=.348f+.801f*j;
+            strip(t,t+.581f,d,d+.801f,.031f,{0x544e48,Granite});
+            strip(t+.003f,t+.578f,d+.002f,d+.796f,.034f,{shades[2*i+j],Granite});
+        }
+        w.select(edge,2);
+        strip(.103f,1.846f,1.95f,1.964f,.031f,{0x464440,Granite});
+        for(int i=0;i<8;i++){
+            float t=.143f+.204f*i;
+            float d=1.913f+.019f*sinf(i*3.6f);
+            strip(t,t+.079f+.019f*(i%4),d,d+.009f,.035f,{0xa7a295,Plain});
+        }
+    }
     void passage(){
         // The two neighbouring drives have different depths and brick
         // patterns. Keep the raised separator between them open to view.
@@ -406,6 +432,7 @@ struct Apron {
             // Align the treads with the actual facade, not the road.
             const auto& wall=w.find(78).pts;
             V u=(wall[2]-wall[1]).unit(),v=-u.left(),p=at(0,c.depth)-u*3.814f;
+            collectionPad(at(0,c.depth)+u*1.59f,u);
             float h=w.ground(p+v*.038f);
             for(int i=0;i<2;++i)for(int j=-2;j<2;++j){
                 V q=p+u*((j+.5f)*.728f)+v*(.72f-.34f*i);
