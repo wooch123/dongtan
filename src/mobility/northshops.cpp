@@ -7,6 +7,7 @@
 #include "parking_meter.hpp"
 #include "station_corner.hpp"
 #include "tower_walk.hpp"
+#include "tower_bin.hpp"
 #include "civic_gate.hpp"
 
 namespace village::mobility::northshops {
@@ -178,10 +179,10 @@ void meterCap(World& w,P p,P normal,float radius,Paint paint,int sides){
         last=next;
     }
 }
-// The City Plus posts have a guard in front of the cabinet.
+// The City Plus and tower posts have a guard in front of the cabinet.
 // Its legs are on the pavement, clear of the gutter and the bay stripe.
-void cityPost(World& w,const Lane& lane,float s){
-    V u=lane.frame(s).u,v=-u.left(),p=lane.kerb(s,1,.65f);
+void frontGuardMeter(World& w,const Lane& lane,float s,float curbSide){
+    V u=lane.frame(s).u*curbSide,v=-u.left(),p=lane.kerb(s,curbSide,.65f);
     float h=w.ground(p);
     w.select(p,1);
     constexpr Paint enamel{0x2852b6,Plain},black{0x1d2024,Metal},stripe{0xe6ae35,Metal};
@@ -218,10 +219,32 @@ void cityPost(World& w,const Lane& lane,float s){
     w.pole(point(-.152f,.655f),point(.152f,.655f),.036f,stripe,9);
     w.block(q-u*.237f,q+u*.237f,.052f);
 }
+// One short rubber block at the end of the south bay. Two round
+// reflectors face the lane. The adjacent garage has no matching block.
+void towerWheelStop(World& w,const Lane& lane){
+    V p=lane.kerb(towerStop,-1,-.209f),u=lane.frame(towerStop).u,v=u.left();
+    w.select(p,1);
+    auto pt=[&](float x,float d,float h){
+        V q=p+u*x+v*d;
+        return P{q,w.ground(q)+h};
+    };
+    constexpr Paint rubber{0x242630,Plain};
+    for(float side:{-1.f,1.f}){
+        w.quad(pt(-.442f,.091f*side,.004f),pt(.442f,.091f*side,.004f),
+               pt(.391f,.044f*side,.124f),pt(-.391f,.044f*side,.124f),rubber);
+        w.quad(pt(.442f*side,.091f,.004f),pt(.442f*side,-.091f,.004f),
+               pt(.391f*side,-.044f,.124f),pt(.391f*side,.044f,.124f),rubber);
+        P normal=P{v,.392f}.unit();
+        P face=pt(.269f*side,.0675f,.064f)+normal*.004f;
+        meterCap(w,face,normal,.045f,{0xe9af26,CarPaint},12);
+    }
+    w.quad(pt(-.391f,-.044f,.124f),pt(.391f,-.044f,.124f),
+           pt(.391f,.044f,.124f),pt(-.391f,.044f,.124f),rubber);
+}
 // The middle and far meters have a second, taller rail on three sides.
 // Its rear tube runs along the footway. The ends turn towards the road.
 void cityFence(World& w,const Lane& lane,float s){
-    cityPost(w,lane,s);
+    frontGuardMeter(w,lane,s,1);
     V u=lane.frame(s).u,p=lane.kerb(s,1,.65f),v=u.left();
     float h=w.ground(p);
     constexpr Paint steel{0xaaa7a4,Steel},foot{0x787167,Metal};
@@ -634,6 +657,7 @@ void paint(World& w){
                 }
                 if(side>0&&s+.5f>leadersBay-bayHalf-.06f&&s<deliveryStop+1.9f)continue;
                 if(side<0&&s+.5f>southRow-.06f&&s<southEnd+.06f)continue;
+                if(side<0&&s+.5f>towerMeter-1.05f&&s<towerMeter+1.32f)continue;
                 // The City apron owns the dashed line up to its first
                 // metered bay. Keep yellow off the gutter and parking paint.
                 if(side>0&&city&&s+.5f>city->s-city->half-1.f&&s<cityMeter(*city)+4*bayHalf+.07f)continue;
@@ -661,10 +685,12 @@ void paint(World& w){
     }
     for(float s:{19.16f,25.67f,31.87f,107.45f,140.62f})meter(w,lane,s,1);
     if(city){
-        cityPost(w,lane,cityMeter(*city));
+        frontGuardMeter(w,lane,cityMeter(*city),1);
         for(int k:{2,4})cityFence(w,lane,cityMeter(*city)+k*bayHalf);
     }
-    for(float s:{26.335f,38.755f,106.715f,142.825f})meter(w,lane,s,-1);
+    for(float s:{26.335f,106.715f,142.825f})meter(w,lane,s,-1);
+    frontGuardMeter(w,lane,towerMeter,-1);
+    towerWheelStop(w,lane);
     for(const auto& c:lane.cuts)if(c.id==85)southParking(w,lane,c);
     leadersParking(w,lane);
     for(float s:{40.f,110.f}){
@@ -705,7 +731,10 @@ void bays(World& w){
                 if(w.pixel(q).asphalt<128||!w.clear(q,.26f))free=false;
             }
             if(!free){join=false;continue;}
-            auto end=[&](float d){w.marking(lane.kerb(d,side,-2.08f),lane.kerb(d,side,-.16f),.111f,district::ivory);};
+            auto end=[&](float d){
+                float inset=side<0&&fabsf(d-towerMeter)<.01f?-.535f:-.16f;
+                w.marking(lane.kerb(d,side,-2.08f),lane.kerb(d,side,inset),.111f,district::ivory);
+            };
             float a=s-half,b=s+half;
             if(!join)end(a);
             end(b);

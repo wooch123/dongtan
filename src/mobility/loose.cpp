@@ -461,7 +461,9 @@ void LooseItems::place(const World& w){
             }else if(c.id==93){
                 northshops::TowerBin curb(lane);
                 V along=-curb.out.left();
-                add(WheelBin,curb.bin,(curb.out+along*.085f).unit(),curb.lid);
+                auto count=items.size();
+                add(WheelBin,curb.bin,(curb.out-along*.41f).unit(),curb.lid);
+                if(items.size()>count)items.back().paperLabel=true;
                 add(Sack,curb.sack,along,0xd7d9d1);
                 add(Wrapping,curb.wrap,(along+curb.out*.32f).unit(),0xe8ebe5);
                 add(Leaflet,curb.scrap,(along-curb.out*.51f).unit(),0xdcd9cc);

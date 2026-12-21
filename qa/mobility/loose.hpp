@@ -1119,6 +1119,32 @@ inline bool inspectTowerBin(const World& w,const LooseItems& scene,const northsh
     // A leftover static shell can be picked up as the floor even after
     // removing its collision segment. Check all four contacts at rest.
     const auto& parked=group.items[0];
+    V stop=lane.kerb(northshops::towerStop,-1,-.209f);
+    V cabinet=lane.kerb(northshops::towerMeter,-1,.65f);
+    V rail=cabinet+site.out*.314f;
+    float baseGap=(parked.p-cabinet).len();
+    if(!parked.paperLabel||baseGap<.64f||baseGap>.72f||
+       w.clear(rail,.045f)||w.clear(cabinet,.045f))++errors;
+    int studs=0;
+    for(auto& [key,b]:w.batches){
+        if((b.center-stop).len()>50.f)continue;
+        for(auto& a:b.vert)if(a.color==Paint{0xe9af26,CarPaint}.code()&&
+            (a.p.flat()-stop).len()<.42f)++studs;
+    }
+    // At the end of the last stall, sample the whole rubber face.
+    // It must not float on the old kerb, hit a parked car or cross
+    // the garage cut. Keep both the cabinet and front hoop solid.
+    int probes=0;
+    for(int i=-7;i<=7;i++){
+        V p=stop+site.out.left()*(i*.05f);
+        float h=scene.support(w,p);
+        if(h<.115f||h>.133f||w.pixel(p).asphalt<128||!w.clear(p,.103f))++errors;
+        for(auto& cut:lane.cuts)if(cut.id==93&&cut.contains(lane.along(p),-1,.43f))++errors;
+        ++probes;
+    }
+    if(studs!=72)++errors;
+    std::cout<<"Tower curb stop "<<probes<<" reflector vertices "<<studs
+             <<" meter to bin "<<baseGap<<"\n";
     float air=0;
     for(float sign:{-1.f,1.f}){
         V side=parked.axis.left()*sign;
