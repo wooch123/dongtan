@@ -1990,6 +1990,8 @@ void plazaWestCheck(){
     V wall=f.pts[2]-f.pts[1],u=wall.unit(),v=-u.left();
     int errors=0,blocked=0,steps=0,tris=0,marks=0,leaves=0;
     float spare=100;
+    int cashGlass=0,film=0;
+    float hood=100,frameGap=100;
     auto walk=[&](V p,V end,int n,float r){
         V d=end-p;
         for(int j=0;j<2*n;++j){
@@ -2025,7 +2027,16 @@ void plazaWestCheck(){
             if((b.center-base).len()>80)continue;
             for(auto& t:b.vert){
                 V p=t.p.flat()-base;
-                if(t.color>>24!=Shop||fabsf(dot(p,v)-leafOffset)>.002f||fabsf(dot(p,u))>width*.5f)continue;
+                if(t.color>>24!=Shop||fabsf(dot(p,u))>width*.5f)continue;
+                bool leaf=fabsf(dot(p,v)-leafOffset)<=.002f;
+                if(!leaf&&fabsf(dot(p,v)-.165f)>.002f)continue;
+                unsigned expected=i==0?10u:9u;
+#if __has_include("../../src/shop_light.hpp")
+                if(i==1)expected|=shopDaylightShade;
+#endif
+                if((t.color&255u)!=expected)++errors;
+                if(i==1)++cashGlass;
+                if(!leaf)continue;
                 ++leaves;
                 if(fabsf(fabsf(dot(p,u)-door.centre)-.955f)>.002f)++errors;
             }
@@ -2037,6 +2048,19 @@ void plazaWestCheck(){
         auto g=std::make_unique<World>();
         g->terrain=world.terrain;
         iplaza::westShop({*g,base,u,world.ground(base)+.036f},door,width,i);
+        if(i==1){
+            for(const auto& [key,b]:g->batches)for(const auto& t:b.vert){
+                V p=t.p.flat()-base;
+                float x=dot(p,u),z=dot(p,v),h=t.p.y-world.ground(t.p.flat());
+                if(z>1.05f&&x<door.jamb(-1))hood=min(hood,h);
+                if((t.color&0xffffffu)==0x153a86u){
+                    ++film;
+                    if(x<door.jamb(1)+.34f||fabsf(z-.231f)>.002f)++errors;
+                }
+                if((t.color&0xffffffu)==0x19212eu&&h<2.25f)
+                    frameGap=min(frameGap,max(door.jamb(-1)-x,x-door.jamb(1)));
+            }
+        }
         sample(*g,[&](P p){
             float x=dot(p.flat()-base,u);
             if(p.y-world.ground(p.flat())<2.25f)
@@ -2047,6 +2071,9 @@ void plazaWestCheck(){
              <<" tris "<<tris<<" markers "<<marks<<" errors "<<errors<<'\n';
     check(!blocked&&!errors&&leaves==12&&steps==2478&&spare>.04f&&marks>20&&tris<2300,
           "west shops or 365 approach");
+    std::cout<<"365 glass "<<cashGlass<<" film "<<film<<" frame "<<frameGap<<" hood "<<hood<<'\n';
+    check(cashGlass==12&&film==8&&frameGap>.055f&&frameGap<.08f&&hood>2.3f&&hood<2.8f,
+          "365 film, door frame or striped hood");
 #if __has_include("../../src/mobility/taxi_rank.hpp")
     const mobility::northshops::Lane lane(world);
     const mobility::northshops::TaxiRank rank(lane);
@@ -4297,7 +4324,7 @@ void shopDaylightCheck(){
     for(const auto& [key,b]:world.batches)for(const auto& t:b.vert)
         if((t.color>>24)==Shop&&(t.color&shopDaylightShade))++marked;
     // towerBankCheck and towerRiceCheck independently check the added bays.
-    check(marked==32+24+12+12,"unexpected daylight vertex count");
+    check(marked==32+24+12+12+12,"unexpected daylight vertex count");
     for(int id:{71,78,77,72}){
         const auto& f=world.find(id);
         const bool hotel=id==71||id==78;

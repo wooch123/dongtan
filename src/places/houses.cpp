@@ -792,7 +792,9 @@ static void glaze(World& w,const Feature& f){
         if(!lobby&&label<0&&places::iplaza::matches(w,f)){
             const bool west=count==4&&dot(u,(f.pts[2]-f.pts[1]).unit())>.999f;
             if(west&&index<3){
-                places::storefront(w,front,q,u,floor,-1,(params&~255u)|(index==0?10u:9u),
+                unsigned glass=(params&~255u)|(index==0?10u:9u);
+                if(index==1)glass|=daylight;
+                places::storefront(w,front,q,u,floor,-1,glass,
                                    0x424748,false,0,false,false);
                 places::iplaza::westShop({w,q,u,floor},front,bay,index);
                 return;
