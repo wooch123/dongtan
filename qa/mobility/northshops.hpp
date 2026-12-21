@@ -774,6 +774,8 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
         }
     }
     int lidEdge=0,grips=0,diamonds=0,bikePaint=0;
+    int drainBars=0,drainFrame=0,returnEdge=0,joins=0;
+    float firstGuide=99,firstDotEnd=99,lastDotEnd=0,kerbGap=1;
     float peak=0,margin=10,bikeGap=10;
     for(auto& [id,b]:w.batches)if(b.detail==1&&(b.center-c.at(22,5)).len()<88){
         for(auto& v:b.vert){
@@ -784,8 +786,43 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
                (v.color==Paint(0xf4c342,Metal).code()||v.color==Paint(0xe2ab3c,Metal).code()))
                 board=min(board,v.p.y);
             if(v.color==Paint(0x827e78,Metal).code()&&x>4.9f&&x<5.2f)++slots;
-            if(v.color==Paint(0xe5b442,Guide).code())++guide;
-            if(v.color==Paint(0xe4b24c,Tactile).code())++warning;
+            if(v.color==Paint(0xe5b442,Guide).code()){
+                // The bars follow U along the walk. V spans the width.
+                float along=t-22.90f-v.uv.x;
+                if(fabsf(along-.30f*roundf(along/.30f))>.001f||
+                   fabsf(x+v.uv.z-(c.guide+.15f))>.001f)fail("guide direction",p);
+                firstGuide=min(firstGuide,t);
+                ++guide;
+            }
+            if(v.color==Paint(0xe4b24c,Tactile).code()){
+                // Adjacent, staggered tiles share depth coordinates. Check
+                // the end of each actual slab under the guide's 30 cm width.
+                float lo=x-v.uv.x;
+                if(lo<c.guide+.15f&&lo+.30f>c.guide-.15f&&v.uv.z>.59f){
+                    firstDotEnd=min(firstDotEnd,t);
+                    lastDotEnd=max(lastDotEnd,t);
+                    ++joins;
+                }
+                if(x>3.25f)fail("warning on cycle strip",p);
+                ++warning;
+            }
+            if(t>20.8f&&t<21.6f&&x>4.2f&&x<5.2f){
+                if(v.color==Paint(0x938b81,Metal).code()||v.color==Paint(0x91735e,Metal).code()){
+                    if(fabsf(v.p.y-w.ground(p)-.031f)>.001f)fail("drain bar height",p);
+                    ++drainBars;
+                }
+                if(v.color==Paint(0x69615a,Granite).code()){
+                    V edge=nearest(p,c.at(21.46f,4.90f),c.at(21.88f,2.97f));
+                    kerbGap=min(kerbGap,(p-edge).len()-.099f);
+                    V turn=nearest(p,c.at(20.99f,5.31f),c.at(21.46f,4.90f));
+                    kerbGap=min(kerbGap,(p-turn).len()-.099f);
+                    if(x>c.step-.05f||w.pixel(p).asphalt<128)fail("drain in paving",p);
+                    ++drainFrame;
+                }
+            }
+            if(t>21.4f&&t<22.5f&&x>.93f&&x<4.91f&&
+               (v.color==Paint(0x85827d,Granite).code()||v.color==Paint(0x706c68,Granite).code()))
+                ++returnEdge;
             if(v.color==Paint(0x326590,RoadPaint).code())++blue;
             if(t>25.6f&&t<27.6f&&x>3.1f&&x<5.3f){
                 if(v.color==Paint(0xe5d4c3,RoadPaint).code()){
@@ -812,6 +849,19 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
             }
         }
     }
+    float seam=max(fabsf(firstGuide-firstDotEnd),fabsf(firstGuide-lastDotEnd));
+    if(drainBars!=40||drainFrame!=4||kerbGap<.035f||returnEdge!=120||
+       guide!=228||joins!=4||seam>.001f)fail("return and drain",c.at(21.2f,4.6f));
+    int turns=0;
+    for(float x:{.83f,1.38f,1.98f})for(float sign:{1.f,-1.f})for(int j=0;j<120;++j){
+        float t=19.90f+(sign>0?j:120-j)*.025f;
+        V a=c.at(t,x),delta=c.edge.u*(sign*.025f),q=a+delta;
+        if(!w.validSpawn(q)||!w.clear(q,.42f)||(w.step(a,delta)-q).len()>.003f||
+           fabsf(w.ground(q)-w.ground(a))>.001f)fail("dropped return",q);
+        ++turns;
+    }
+    std::cout<<"Civic landing bars "<<drainBars/4<<" frame "<<drainFrame<<" drain gap "<<kerbGap
+             <<" edging "<<returnEdge/4<<" guide join "<<seam<<" steps "<<turns<<"\n";
     if(lidEdge!=24||grips!=8||diamonds!=404||margin<.032f||bikePaint!=160||bikeGap<.025f)
         fail("cycle shoulder",c.at(c.coverT,c.coverX));
     std::cout<<"Civic service cover tread "<<diamonds/4<<" slots "<<grips/4

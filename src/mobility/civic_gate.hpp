@@ -247,42 +247,93 @@ struct CivicGate : WestApron {
                 panel(a,a+.022f,4.96f,5.14f,.031f,{0x827e78,Metal});
             }
         }
-        // A square catch pit sits beside the north post. The round cover
-        // occupies the worn gap between the two groups of white stripes.
-        panel(21.10f,21.68f,4.95f,5.32f,.027f,{0x534e4b,Steel});
-        for(int i=0;i<9;++i){
-            float t=21.13f+.061f*i;
-            panel(t,t+.023f,4.95f,5.32f,.031f,{0x8a847f,Metal});
+        // The catch pit lies in the asphalt in front of the post, short
+        // of both the diagonal kerb and the first white parking stripe.
+        panel(20.857f,21.297f,4.354f,4.794f,.015f,{0x69615a,Granite});
+        panel(20.874f,21.28f,4.371f,4.777f,.020f,{0x874e34,Steel});
+        panel(20.892f,21.262f,4.389f,4.759f,.023f,{0x373330,Steel});
+        for(float x:{4.396f,4.566f,4.736f})
+            panel(20.89f,21.264f,x,x+.016f,.027f,{0x73645b,Metal});
+        for(int i=0;i<10;++i){
+            float t=20.90f+.037f*i;
+            panel(t,t+.014f,4.383f,4.765f,.031f,{i%4?0x938b81u:0x91735eu,Metal});
+            // The exposed ribs are brighter at the middle. Leave the ends
+            // dark with short, irregular ochre patches around the frame.
+            float x=4.396f+.013f*((i*7)%5);
+            panel(t,t+.014f,x,4.738f-.011f*((i*3)%4),.033f,{0xb6aea1,Metal});
+            if(i%3!=0)panel(t,t+.014f,4.746f,4.765f,.033f,{0x83563e,Steel});
         }
         w.select(at(15.51f,3.45f),1);
         w.quad(point(15.12f,3.06f,.036f),point(15.12f,3.84f,.036f),
                point(15.90f,3.84f,.036f),point(15.90f,3.06f,.036f),
                {0x594637,Cover},2,2,-1,-1);
-        // Follow the bevelled kerb back to the cycle path. Half tiles
-        // at the ramp prevent a square step across the diagonal joint.
+        // Start each strip at the actual return. Clamping its two ends to
+        // each tile independently used to leave thin red triangles on the kerb.
+        auto start=[](float x){
+            if(x<.24f)return 22.74f+(.24f-x)*2.f;
+            if(x<.54f)return 22.46f+(.54f-x)*(.28f/.30f);
+            if(x<.94f)return 22.31f+(.94f-x)*.375f;
+            if(x<2.97f)return 21.88f+(2.97f-x)*(.43f/2.03f);
+            if(x<4.90f)return 21.46f+(4.90f-x)*(.42f/1.93f);
+            return 21.46f-(x-4.90f)*(.47f/.41f);
+        };
         for(int j=0;j<62;++j){
             float t=21.40f+j*.30f;
             auto strip=[&](float x,float y,float h,Paint mat){
-                auto begin=[&](float d){return max(t,22.65f-.215f*d+.31f*max(0.f,1.f-d));};
-                float a=min(t+.30f,begin(x)),b=min(t+.30f,begin(y));
-                if(a==t+.30f&&b==a)return;
+                float a=start(x)+.127f,b=start(y)+.127f;
+                // Cut the first slab obliquely, then resume whole courses.
+                float first=max(a,b)+.025f;
+                if(t+.30f<=first)return;
+                if(t>=first)a=b=t;
                 w.select(at(t,x),1);
                 w.quad(point(a,x,h),point(b,y,h),point(t+.30f,y,h),point(t+.30f,x,h),mat,y-x,.30f,x,t);
             };
             for(int i=0;i<10;++i){
                 float x=.12f+i*.3f;
-                unsigned c=(i+5*j)%19==1?0xaea797u:(i*3+j)%8?0x91877cu:0x9c9388u;
-                strip(x,x+.3f,.016f,{c,BrickGrey});
+                unsigned c=(i+5*j)%19==1?0xc1bdb5u:(i*3+j)%11?0x95928fu:0x767370u;
+                if(i==0){
+                    strip(x,.24f,.016f,{c,BrickGrey});
+                    strip(.24f,x+.3f,.016f,{c,BrickGrey});
+                }else strip(x,x+.3f,.016f,{c,BrickGrey});
             }
             strip(3.12f,3.26f,.019f,{0xa29890,Granite});
             strip(3.26f,cycleEdge,.018f,{j%12?0xb15e55u:0xa05d52u,Granite});
             strip(cycleEdge,cycleEdge+.026f,.016f,{0x76625c,Granite});
             strip(cycleEdge+.026f,step,.016f,{j%13?0x918983u:0x958e87u,Granite});
-            if(t>=22.6f)strip(guide-.15f,guide+.15f,.031f,{0xe5b442,Guide});
+            if(j>=5){
+                // The shader lays the bars along U. Run them along the walk
+                // and butt the first tile against the two warning courses.
+                w.select(at(t,guide),1);
+                w.quad(point(t,guide+.15f,.031f),point(t+.30f,guide+.15f,.031f),
+                       point(t+.30f,guide-.15f,.031f),point(t,guide-.15f,.031f),
+                       {0xe5b442,Guide},.30f,.30f);
+            }
+        }
+        // Grey stone edging between the dropped kerb and the cut pavers.
+        for(int i=0;i<30;++i){
+            float x=.94f+.132f*i,y=min(x+.132f,4.90f);
+            float a=start(x),b=start(y);
+            w.select(at(a,x),1);
+            w.quad(point(a+.042f,x,.020f),point(b+.042f,y,.020f),
+                   point(b+.13f,y,.020f),point(a+.13f,x,.020f),
+                   {i%8?0x85827du:0x706c68u,Granite});
         }
         for(int i=0;i<9;++i){
-            float x=.63f+.3f*i,a=22.64f-.215f*x+.31f*max(0.f,1.f-x);
-            panel(a,a+.60f,x,x+.30f,.036f,{0xe4b24c,Tactile});
+            float x=.54f+.3f*i,a=i==4||i==5?22.30f:start(x)+.18f;
+            w.select(at(a,x),1);
+            w.quad(point(a,x,.036f),point(a,x+.30f,.036f),
+                   point(a+.60f,x+.30f,.036f),point(a+.60f,x,.036f),
+                   {0xe4b24c,Tactile},.30f,.60f);
+        }
+        // Interrupt the cut edge with a few worn aggregate patches. Keep the
+        // stripes, guide, cycle symbol and road mask untouched.
+        for(int j=0;j<46;++j){
+            float x=3.29f+.027f*j;
+            float t=start(x)+.13f+.001f*((j*31)%17),len=.006f+.001f*((j*23)%29);
+            if(j%7==2||j%5==0)continue;
+            w.select(at(t,x),1);
+            w.tri(point(t,x,.022f),point(t-.004f,x+.025f,.022f),point(t+len,x+.016f,.022f),
+                  {j%3?0x88766bu:0xa28a7au,Granite});
         }
         serviceCover(w);
         bicycle(w,at(26.65f,(3.26f+cycleEdge)*.5f));
