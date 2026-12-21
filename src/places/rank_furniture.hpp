@@ -86,7 +86,11 @@ inline void endRail(World& w,const TaxiRank& r){
     }
     Wall face{w,r.at((a+b)*.5f,d),-r.line.u,w.ground(r.at((a+b)*.5f,d))};
     services::disc(face,0,.028f,.975f,.166f,iron,14);
-    services::disc(face,0,.033f,.975f,.139f,{0xc9d1cd,Panels},14);
+    services::disc(face,0,.035f,.975f,.151f,{0x8c9698,Metal},18);
+    services::disc(face,0,.043f,.975f,.134f,{0xd4d9d6,Panels},18);
+    w.select(face.base,2);
+    for(float x:{-.116f,.116f})
+        services::disc(face,x,.049f,.975f,.009f,iron,6);
 }
 
 inline void waiting(World& w,const TaxiRank& r){
@@ -107,6 +111,11 @@ inline void waiting(World& w,const TaxiRank& r){
     }
     w.select(r.at(30),1);
     box(30,1.075f,2.247f,7.37f,.143f,.191f,black);
+    // Recessed longitudinal rails under the existing roof ribs.
+    for(float d:{.175f,.933f}){
+        box(30,d,2.483f,7.46f,.052f,.061f,{0x485354,Steel});
+        box(30,d-.027f,2.486f,7.46f,.014f,.012f,{0x819392,Metal});
+    }
     // The window shader is opaque. Carry the glass edges and reflective
     // plinth but leave eye level open. Keep the middle boarding gap.
     for(auto [a,b]:{std::pair{26.33f,27.986f},std::pair{29.383f,31.36f}}){
@@ -116,6 +125,14 @@ inline void waiting(World& w,const TaxiRank& r){
         box(c,1.075f,.319f,len,.025f,.311f,tint);
         box(c,1.075f,.63f,len,.036f,.021f,silver);
         box(c,1.075f,2.123f,len,.027f,.124f,tint);
+        // The narrow return on each post catches the sky. Keep the
+        // central opening and both glazed sight lines free of solid panes.
+        for(float t:{a+.089f,b-.089f}){
+            box(t,1.071f,.651f,.018f,.025f,1.472f,{0x679b98,CarPaint});
+            box(t,1.055f,.651f,.009f,.007f,1.472f,{0xacc9c1,Metal});
+        }
+        box(c,1.055f,2.094f,len-.034f,.012f,.023f,{0x8fb6ab,CarPaint});
+        box(c,1.054f,.667f,len-.034f,.014f,.019f,{0x619a93,CarPaint});
         w.select(r.at(c),2);
         for(float z:{.709f,.746f,2.041f})box(c,1.075f,z,len,.018f,.011f,tint);
         for(int k=1;k<6;++k)box(a+(b-a)*k/6,1.048f,2.151f,.032f,.032f,.059f,silver);
@@ -128,12 +145,23 @@ inline void waiting(World& w,const TaxiRank& r){
         float y=w.ground(p);
         w.box(p,u,.087f,.389f,y,datum+.451f-y,black);
     }
+    constexpr uint32_t grain[]={0xac8150,0xbd985c,0xb79055,0xb18c54};
     for(int j=0;j<4;++j)
-        box(30.376f,.546f+.112f*j,.437f,1.759f,.099f,.073f,{0xb08852,Plank});
+        box(30.376f,.546f+.112f*j,.437f,1.759f,.099f,.073f,{grain[j],Plank});
+    box(30.376f,.711f,.392f,1.613f,.312f,.045f,iron);
     w.block(r.at(29.681f,.72f),r.at(31.071f,.72f),.225f);
+    // Road-facing colour blocks only. The southern notice sits below
+    // standing eye height. The second one fits on the bench-end post.
+    box(26.692f,1.061f,.853f,.446f,.016f,.222f,{0xe0e1da,Panels});
+    box(26.692f,1.045f,.872f,.408f,.012f,.131f,{0x284951,Panels});
+    box(26.692f,1.038f,.983f,.398f,.008f,.009f,{0x80a29e,Metal});
+    box(31.36f,.981f,1.327f,.191f,.028f,.247f,{0xe4ded0,Panels});
+    box(31.36f,.962f,1.37f,.157f,.01f,.051f,{0x995852,Panels});
     box(33.67f,1.075f,1.276f,.405f,.227f,.658f,{0xe3e0d1,Panels});
     box(33.67f,1.075f,1.281f,.414f,.24f,.139f,{0xb65c37,Steel});
     w.select(r.at(30),2);
+    for(float t:{29.69f,31.06f})for(int j=0;j<4;++j)
+        box(t,.546f+.112f*j,.51f,.015f,.015f,.005f,{0x665342,Metal});
     for(float t:{26.33f,27.986f,29.383f,31.36f,33.67f}){
         V p=r.at(t,1.075f);
         w.box(p,u,.188f,.205f,w.ground(p),.102f,black);
