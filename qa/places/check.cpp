@@ -1621,6 +1621,51 @@ struct FixtureAudit {
 
 // The centre door and the four marked bays are outside the walk circle.
 // Audit the visible structure there, and only step on the public approach.
+void civicShelterCheck(){
+    if(!world.localBuildings)return;
+    namespace hall=places::townhall;
+    const auto& f=world.find(148);
+    if(!hall::matches(world,f))return;
+    FixtureAudit audit;
+    auto& [errors,blocked,steps,tris,marks]=audit;
+    auto g=std::make_unique<World>();
+    g->terrain=world.terrain;
+    auto s=hall::frame(*g,f,hall::bench);
+    hall::waiting(s);
+    float edge=100,head=100,front=0,range=100;
+    const float level=world.ground(s.at(-.613f,2.773f));
+    int foot=0,shortSeat=0,backs=0,roofEnds=0;
+    audit.sample(*g,[&](P p){
+        V d=p.flat()-s.base;
+        float x=dot(d,s.along),z=dot(d,-s.along.left());
+        range=min(range,p.flat().len()-radius);
+        edge=min(edge,z);
+        front=max(front,z);
+        if(x>-.986f&&x<.055f&&p.y-world.ground(p.flat())<1.80f)++errors;
+    });
+    for(auto& [key,b]:g->batches)for(const auto& t:b.vert){
+        V p=t.p.flat();
+        float x=dot(p-s.base,s.along);
+        if(t.color==Paint(0x605c55,Metal).code()){
+            if(fabsf(t.p.y-world.ground(p))>.135f)++errors;
+            ++foot;
+        }
+        if(t.color==Paint(0xa0846e,Wood).code()&&x<-1.35f)++shortSeat;
+        if(t.color==Paint(0x62453a,Wood).code()&&x>.52f&&t.p.y>level+.51f)++backs;
+        // Sample the actual flat part of the curved roof. Side screens
+        // also use the green finish and must not stand in for the roof.
+        if(t.color==Paint(0x458985,CarPaint).code()&&x<.21f&&t.p.y>level+2.4f){
+            head=min(head,t.p.y-world.ground(p));
+            ++roofEnds;
+        }
+    }
+    std::cout<<"Civic shelter rear "<<edge<<" front "<<front<<" roof "<<head<<" feet "<<foot
+             <<" short "<<shortSeat<<" backs "<<backs<<" outside "<<range<<" tris "<<tris
+             <<" samples "<<marks<<" errors "<<errors<<'\n';
+    check(foot>=64&&shortSeat>=16&&backs>=64&&roofEnds>=4&&!errors&&head>1.9f&&head<2.6f&&edge>.022f&&front<3.61f&&
+          range>10.f&&g->barriers.empty()&&g->lights.empty()&&g->grove.empty(),"civic waiting area");
+}
+
 void civicCheck(){
     namespace hall=places::townhall;
     if(!world.localBuildings)return;
@@ -4472,6 +4517,7 @@ int main(int argc,char** argv){
     leadersRowCheck();
     plazaRackCheck();
     civicCheck();
+    civicShelterCheck();
     redCornerCheck();
     plazaWestCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
