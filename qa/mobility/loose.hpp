@@ -1125,11 +1125,18 @@ inline bool inspectTowerBin(const World& w,const LooseItems& scene,const northsh
     float baseGap=(parked.p-cabinet).len();
     if(!parked.paperLabel||baseGap<.64f||baseGap>.72f||
        w.clear(rail,.045f)||w.clear(cabinet,.045f))++errors;
-    int studs=0;
+    int studs=0,repair=0;
     for(auto& [key,b]:w.batches){
         if((b.center-stop).len()>50.f)continue;
-        for(auto& a:b.vert)if(a.color==Paint{0xe9af26,CarPaint}.code()&&
-            (a.p.flat()-stop).len()<.42f)++studs;
+        for(auto& a:b.vert){
+            V p=a.p.flat();
+            if(a.color==Paint{0xe9af26,CarPaint}.code()&&(p-stop).len()<.42f)++studs;
+            if(a.color==Paint{0x9d9893,Granite}.code()&&(p-stop).len()<1.3f){
+                float d=dot(p-stop,site.out);
+                if(d<-.175f||d>.271f||fabsf(a.p.y-w.ground(p)-.009f)>.001f)++errors;
+                ++repair;
+            }
+        }
     }
     // At the end of the last stall, sample the whole rubber face.
     // It must not float on the old kerb, hit a parked car or cross
@@ -1142,9 +1149,9 @@ inline bool inspectTowerBin(const World& w,const LooseItems& scene,const northsh
         for(auto& cut:lane.cuts)if(cut.id==93&&cut.contains(lane.along(p),-1,.43f))++errors;
         ++probes;
     }
-    if(studs!=72)++errors;
+    if(studs!=72||repair!=64)++errors;
     std::cout<<"Tower curb stop "<<probes<<" reflector vertices "<<studs
-             <<" meter to bin "<<baseGap<<"\n";
+             <<" repair "<<repair<<" meter to bin "<<baseGap<<"\n";
     float air=0;
     for(float sign:{-1.f,1.f}){
         V side=parked.axis.left()*sign;
@@ -1202,6 +1209,41 @@ inline bool inspectTowerBin(const World& w,const LooseItems& scene,const northsh
     return !errors;
 }
 
+inline bool inspectSackContact(const World& w,const LooseItems& scene){
+    int count=0,samples=0,errors=0;
+    float tallest=0,shortest=10,low=10,high=-10,reach=0;
+    LooseItems bag;
+    Batch b;
+    for(auto& start:scene.items)if(start.type==LooseItems::Sack){
+        ++count;
+        bag.items={start};
+        auto& a=bag.items.front();
+        for(int i=0;i<=12;i++)for(int j=0;j<8;j++)for(int lod=0;lod<2;lod++){
+            a.lean=i*pi/24;
+            a.roll=j*pi/4;
+            a.velocity=i>0&&i<12?a.axis*1.6f:V{};
+            b.vert.clear();b.idx.clear();
+            bag.draw(w,b,a.p+a.axis*(lod?9.f:0.f));
+            float base=10,top=-10;
+            V d=a.axis*a.reach();
+            for(auto& v:b.vert){
+                V p=v.p.flat();
+                float h=v.p.y-w.ground(p)-a.lift;
+                if(!std::isfinite(h))++errors;
+                base=min(base,h);
+                top=max(top,h);
+                reach=max(reach,(p-nearest(p,a.p-d,a.p+d)).len()-a.radius);
+            }
+            low=min(low,base);high=max(high,base);
+            if(i==0){tallest=max(tallest,top);shortest=min(shortest,top);}
+            if(b.vert.empty()||b.vert.size()>(lod?480:960)||base<-.005f||base>.006f)++errors;
+            samples++;
+        }
+    }
+    std::cout<<"Soft bags "<<count<<" poses "<<samples<<" contact "<<low<<"/"<<high
+             <<" height "<<shortest<<"/"<<tallest<<" overhang "<<reach<<" errors "<<errors<<"\n";
+    return count>=3&&tallest-shortest>.10f&&reach<.035f&&errors==0;
+}
 inline bool inspectLoose(World& w){
     using Props=LooseItems;
     auto& live=w.crowd->loose;
@@ -1221,6 +1263,7 @@ inline bool inspectLoose(World& w){
     // The sheet on the ramp is independent of the one inside the carton.
     if(original.items.empty()||(w.localBuildings&&(types!=(1u<<Props::TypeCount)-1||areas<3)))return false;
     if(!w.localBuildings)return errors==0;
+    if(!inspectSackContact(w,original))++errors;
     if(!inspectLanding(w,original))++errors;
     northshops::Lane lane(w);
     if(!inspectCityMirror(w,original,lane))++errors;

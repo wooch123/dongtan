@@ -219,9 +219,9 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
                 float threshold=a.type==LooseItems::Drum?.90f:.49f;
                 if(a.lean==0&&!a.fallRate&&((a.rolls()&&impact>threshold)||
                     (a.type==LooseItems::Sack&&closing>2.55f))){
-                    if(a.type==LooseItems::Drum){
+                    if(a.type==LooseItems::Sack||a.type==LooseItems::Drum){
                         a.roll+=atan2f(cross(n,a.axis),dot(n,a.axis));
-                        a.yawRate=0;
+                        if(a.type==LooseItems::Drum)a.yawRate=0;
                     }
                     a.axis=n;
                     a.fallRate=1.9f+min(impact,3.f);
@@ -404,6 +404,7 @@ void LooseItems::place(const World& w){
     auto add=[&](Type type,V p,V axis,uint32_t color,bool down=false,bool open=false,float scale=1.f){
         auto s=shape[type];
         if(type==Carton){s.radius*=scale;s.halfHeight*=scale;}
+        if(type==Sack)s.halfHeight*=scale;
         Item a{type,p,axis,s.radius,s.halfHeight,s.drag,s.kick,0,color};
         a.open=open;
         if(down)a.lean=flat;
@@ -429,7 +430,7 @@ void LooseItems::place(const World& w){
                     add(WheelBin,bins.centre(i),bins.facing(i),bins.lids[i]);
                     if(i&&items.size()>count)items.back().halfHeight=.4365f;
                 }
-                add(Sack,bins.at(-2.11f,.81f),(bins.out+bins.along*.19f).unit(),0xc4d3ca);
+                add(Sack,bins.at(-2.11f,.81f),(bins.out+bins.along*.19f).unit(),0xc4d3ca,false,false,.84f);
                 add(Box,bins.at(-.92f,1.39f),bins.out,0xdcdace);
                 add(Cardboard,bins.at(-1.50f,.86f),(bins.out+bins.along*.22f).unit(),0x315ca9);
                 // The bottle is incidental litter, out of the wheel path.
@@ -464,7 +465,7 @@ void LooseItems::place(const World& w){
                 auto count=items.size();
                 add(WheelBin,curb.bin,(curb.out-along*.41f).unit(),curb.lid);
                 if(items.size()>count)items.back().paperLabel=true;
-                add(Sack,curb.sack,along,0xd7d9d1);
+                add(Sack,curb.sack,along,0xd7d9d1,false,false,.625f);
                 add(Wrapping,curb.wrap,(along+curb.out*.32f).unit(),0xe8ebe5);
                 add(Leaflet,curb.scrap,(along-curb.out*.51f).unit(),0xdcd9cc);
                 // Incidental litter farther along the pavement.

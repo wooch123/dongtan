@@ -51,22 +51,80 @@ struct Prop {
         quad(e[3],e[2],e[1],e[0],tone(color,.78f));
     }
     struct Ring {float h,r;uint32_t color;};
-    void turned(std::initializer_list<Ring> rings,int sides,bool bag=false){
-        // Sculpt off-centre lobes and a cinched neck into thin plastic.
+    void turned(std::initializer_list<Ring> rings,int sides){
         auto point=[&](Ring ring,int i){
             float t=(i%sides)*(2*pi/sides);
-            float wrinkle=bag?.072f*sinf(t*5+ring.h*9)+.093f*sinf(t*3-ring.h*8)
-                +.042f*sinf(t*11+ring.h*7):0;
-            float r=ring.r*(1+wrinkle);
-            float k=bag?ring.h:0;
-            return P{r*cosf(t)-.11f*k,ring.h+wrinkle*k*.29f,r*sinf(t)+.057f*k};
+            return P{ring.r*cosf(t),ring.h,ring.r*sinf(t)};
         };
         for(auto k=rings.begin()+1;k<rings.end();++k){
             for(int i=0;i<sides;i++){
                 Ring lo=k[-1],hi=*k;
-                float tint=bag?.95f+.116f*sinf(i*2.1f+hi.h*27):1;
-                quad(point(lo,i),point(lo,i+1),point(hi,i+1),point(hi,i),tone(hi.color,tint));
+                quad(point(lo,i),point(lo,i+1),point(hi,i+1),point(hi,i),hi.color);
             }
+        }
+    }
+    void sack(bool nearView){
+        // The contents rest on a broad base. Narrow pleats converge on an
+        // off-centre knot; two free ends bend back under their own weight.
+        struct Row {float h,r,knot,shade;};
+        static constexpr Row rows[]={
+            {0,.02f,0,.80f},{0,.72f,0,.89f},{.10f,.94f,0,.94f},
+            {.26f,.91f,0,1.03f},{.35f,.97f,.02f,.92f},{.56f,.84f,.12f,1.f},
+            {.69f,.64f,.38f,.95f},{.78f,.42f,.64f,1.02f},{.84f,.13f,.95f,.82f},
+            {.88f,.18f,1,1.10f},{.91f,.07f,1,.79f},{.92f,.01f,1,1.f}
+        };
+        struct Flute {float dx,dz,depth,stretch;};
+        static const auto folds=[]{
+            std::array<Flute,20> f;
+            for(int i=0;i<20;i++){
+                float t=i*(pi/10);
+                f[i]={cosf(t),sinf(t),.56f*sinf(3*t)+.28f*cosf(5*t)+.16f*sinf(9*t),
+                      .39f*cosf(7*t)+.61f*sinf(2*t)};
+            }
+            return f;
+        }();
+        float width=a.radius,H=a.halfHeight*2;
+        float sign=(a.color&2)?1.f:-1.f;
+        float skew=sign*((a.color&8)?.51f:.33f);
+        float speed=min(1.f,a.velocity.len()*.52f);
+        float sag=1-.14f*speed-.10f*sinf(a.lean);
+        // Lower and trail the loose top while the foot is driving the bag.
+        P trail={-dot(x.flat(),a.velocity),0,-dot(z.flat(),a.velocity)};
+        trail=trail*(.043f/max(1.f,a.velocity.len()));
+        P knot=P{skew*width,0,sign*.027f}+trail;
+        P ring[std::size(rows)][20];
+        int sides=nearView?20:10;
+        float c=cosf(a.lean),s=sinf(a.lean);
+        P normal{-s*sinf(a.roll),c,-s*cosf(a.roll)};
+        float low=0;
+        for(int j=0;j<int(std::size(rows));j++){
+            float h=rows[j].h,r=rows[j].r,k=rows[j].knot;
+            for(int i=0;i<sides;i++){
+                auto [dx,dz,d,e]=folds[i*20/sides];
+                float fold=sign*d*(1.f-h)+e*h;
+                float radius=width*r*(.939f+.086f*fold);
+                float height=H*sag*h*(1+.16f*fold*(1-k)+.086f*dx*(1-k));
+                P p=knot*k+P{dx*radius,height,dz*radius*(.89f+.068f*e)};
+                low=min(low,p.x*normal.x+p.y*normal.y+p.z*normal.z);
+                ring[j][i]=p;
+            }
+        }
+        // Use the lowest real fold throughout the fall. A bounding cylinder
+        // propped a crumpled bag in midair at intermediate tilt angles.
+        origin=origin-(x*normal.x+y*normal.y+z*normal.z)*(low+width*s-.001f);
+        for(int j=1;j<int(std::size(rows));j++)for(int i=0;i<sides;i++){
+            int n=(i+1)%sides;
+            float detail=folds[i*20/sides].depth;
+            quad(ring[j-1][i],ring[j-1][n],ring[j][n],ring[j][i],
+                 tone(a.color,rows[j].shade*(1+.13f*detail)));
+        }
+        P tie=knot+P{0,H*sag*.891f,0};
+        for(float side:{-1.f,1.f}){
+            P mid=tie+P{.033f*side,.069f*H,-.018f};
+            P end=tie+P{.067f*side,.027f*H,side*.015f};
+            P l{0,0,.01f},m{.005f,0,.023f},r{0,.017f,.014f};
+            quad(tie-l,tie+l,mid+m,mid-m,tone(a.color,1.07f));
+            quad(mid-m,mid+m,end+r,end-r,tone(a.color,.91f));
         }
     }
     void wrapping(float h,bool nearView){
@@ -398,16 +456,7 @@ struct Prop {
             carton(nearView);
             break;
         case LooseItems::Sack:
-            turned({{.001f,.002f,col},{.001f,.116f,col},{.037f,.155f,col},
-                {.083f,.161f,tone(col,.93f)},{.121f,.152f,col},{.136f,.166f,col},
-                {.201f,.158f,col},{.241f,.156f,tone(col,1.08f)},{.262f,.148f,col},
-                {.301f,.163f,col},{.339f,.143f,col},{.379f,.101f,tone(col,.94f)},
-                {.405f,.026f,col},{.416f,.032f,tone(col,.7f)},{.448f,.062f,col},
-                {.451f,.002f,tone(col,1.08f)}},nearView?26:11,true);
-            if(nearView){
-                box({-.079f,.412f,.018f},.068f,.042f,.042f,tone(col,.9f));
-                box({-.02f,.426f,.041f},.062f,.038f,.051f,tone(col,1.12f));
-            }
+            sack(nearView);
             break;
         case LooseItems::Box:
             box({0,0,0},.392f,.181f,.273f,col);
