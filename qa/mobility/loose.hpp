@@ -282,6 +282,68 @@ inline bool inspectCityDeck(const World& w,const LooseItems& scene,const northsh
     return !errors;
 }
 
+inline bool inspectLohasSweep(const World& w,const LooseItems& scene){
+    using Props=LooseItems;
+    auto& wall=w.find(85).pts;
+    V u=(wall[1]-wall[0]).unit(),out=-u.left();
+    auto at=[&](float x,float d){return wall[1]+u*x+out*d;};
+    Props pair;pair.floors=scene.floors;
+    for(const auto& a:scene.items)
+        if((a.p-at(-1.44f,1.33f)).len()<.93f&&(a.type==Props::Broom||a.type==Props::Sack))
+            pair.items.push_back(a);
+    if(pair.items.size()!=2||pair.items[0].type!=Props::Sack||pair.items[1].type!=Props::Broom)return false;
+    int errors=0,drills=0,falls=0,blocked=0;
+    float least=10,closest=10;
+    if(fabsf(pair.items[0].lift-.038f)>.004f)++errors;
+    // Press towards the wall and from nine more directions. A sack
+    // blocked mid-fall must come to rest without going through the wall.
+    for(int angle=-1;angle<10;++angle)for(int hz:{30,60,120})for(float pace:{1.7f,5.4f}){
+        auto sim=pair;
+        const auto& target=sim.items[angle<0?1:0];
+        V start=target.p;
+        float t=angle*.37f;
+        V toward=angle<0?u:u*sinf(t)-out*cosf(t);
+        // The available run-up against the wall changes with the fittings.
+        V foot=start-toward*.95f;
+        if(!w.validSpawn(foot))foot=start-toward*.72f;
+        if(!w.validSpawn(foot))++errors;
+        sim.advance(w,0,foot);
+        float shift=0,peak=0;
+        for(int i=1;i<=hz*6;++i){
+            float step=clamp(1.41f-pace*(i-1)/hz,0.f,pace/hz);
+            if(i>hz&&i<=2*hz)step=-1.08f/hz;
+            foot=w.step(foot,toward*step);
+            sim.advance(w,float(i)/hz,foot);
+            peak=max(peak,target.lean);
+            shift=max(shift,dot(target.p-start,toward));
+            if(!w.validSpawn(foot))++errors;
+            for(const auto& a:sim.items){
+                if(fabsf(a.lift-sim.support(w,a.p,a,a.axis))>.001f)++errors;
+                for(int j=-6;j<=6;++j)
+                    if(!w.clear(a.p+a.axis*(a.reach()*j/6.f),a.radius))++errors;
+            }
+            auto& sack=sim.items[0];
+            auto& broom=sim.items[1];
+            V handle=broom.axis*broom.reach(),span=sack.axis*sack.reach();
+            for(int j=-3;j<=3;++j){
+                V p=sack.p+span*(j/3.f);
+                closest=min(closest,(p-nearest(p,broom.p-handle,broom.p+handle)).len()-sack.radius-broom.radius);
+            }
+        }
+        if(angle>=0&&pace>5){
+            if(target.lean>1.5f)++falls;
+            if(angle==0&&peak>.1f&&target.lean<.01f)++blocked;
+        }
+        for(auto& a:sim.items)if(a.active||a.hop)++errors;
+        least=min(least,shift);
+        ++drills;
+    }
+    if(least<.17f||closest<-.003f||falls<3||blocked!=3||drills!=66)++errors;
+    std::cout<<"Lohas collection pushes "<<drills<<" falls "<<falls<<" wall "<<blocked<<" travel "<<least
+             <<" gap "<<closest<<" errors "<<errors<<"\n";
+    return !errors;
+}
+
 inline bool inspectCrates(const World& w,const LooseItems& scene){
     using Props=LooseItems;
     const auto& deck=w.crowd->city;
@@ -375,6 +437,7 @@ inline bool inspectLoose(World& w){
     if(!inspectCityMirror(w,original,lane))++errors;
     if(!inspectCityDeck(w,original,lane))++errors;
     if(!inspectCityFences(w,original,lane))++errors;
+    if(!inspectLohasSweep(w,original))++errors;
     if(!inspectCrates(w,original))++errors;
     V u=lane.base.u,n=u.left();
     auto find=[&](Props::Type type)->Props::Item{
