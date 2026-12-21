@@ -67,6 +67,61 @@ inline void lohasReturn(World& w,V corner,V u){
     w.active=saved;
 }
 
+// Four elbow outlets behind two red posts. Keep the array together by
+// the existing riser at No. 8. Do not bridge the gap in the source map.
+inline void lohasConnections(World& w,V corner,V u){
+    using namespace services;
+    auto* saved=w.active;
+    V v=-u.left();
+    constexpr Paint zinc(0x717b80,Steel),iron(0x46494c,Metal),cap(0xb0a99f,Steel),
+                    red(0x8f2931,Metal),wine(0x601e28,Metal);
+    constexpr float first=-.923f,pitch=.341f;
+    for(int i=0;i<4;++i){
+        V base=corner+u*(first+i*pitch)+v*.624f;
+        Wall s{w,base,u,w.ground(base)};
+        w.select(base,1);
+        pipe(w,{s.pt(0,0,-.062f),s.pt(0,0,.786f),s.pt(0,.023f,.845f),
+                s.pt(0,.074f,.868f),s.pt(0,.186f,.868f)},.057f,zinc,8);
+        w.pole(s.pt(0,.146f,.868f),s.pt(0,.213f,.868f),.076f,iron,8);
+        disc(s,0,.217f,.868f,.076f,cap,8);
+        disc(s,0,.227f,.868f,.049f,i<2?red:iron,8);
+        w.select(base,2);
+        w.pole(s.pt(0,0,.027f),s.pt(0,0,.082f),.071f,iron,8);
+        w.pole(s.pt(0,.161f,.868f),s.pt(0,.181f,.868f),.082f,i<2?wine:zinc,8);
+        disc(s,0,.235f,.868f,.024f,i<2?wine:cap,6);
+    }
+    // One continuous envelope covers the four close pipes and their
+    // projecting ends. There is no body across the open side passage.
+    w.block(corner+u*first+v*.73f,corner+u*(first+3*pitch)+v*.73f,.164f);
+    for(float x:{first,-.193f}){
+        V base=corner+u*x+v*1.006f;
+        Wall s{w,base,u,w.ground(base)};
+        auto p=[&](float h){return s.pt(0,0,h);};
+        w.select(base,1);
+        w.pole(p(-.046f),p(.498f),.084f,red,9);
+        w.pole(p(.493f),p(.58f),.09f,wine,9,.22f);
+        w.pole(p(.568f),p(.603f),.028f,iron,6);
+        w.pole(p(.603f),p(.608f),.028f,zinc,6,.02f);
+        w.pole(s.pt(-.137f,0,.376f),s.pt(.137f,0,.376f),.059f,iron,8);
+        w.pole(p(.056f),p(.107f),.111f,wine,9);
+        w.select(base,2);
+        for(float h:{.115f,.45f,.484f})w.pole(p(h),p(h+.021f),.097f,h>.46f?iron:wine,9);
+        // Short, discontinuous areas of faded finish, without lettering.
+        for(int i=0;i<3;++i){
+            float h=.161f+.056f*i;
+            float offset=x==first?-.021f:.013f;
+            s.plate(offset,.091f,h,i==1?.029f:.049f,i==2?.012f:.021f,
+                    {i==0?0xa77063u:0xa24b46u,Metal});
+        }
+        for(float sign:{-1.f,1.f}){
+            w.pole(s.pt(sign*.108f,0,.376f),s.pt(sign*.141f,0,.376f),.071f,zinc,8);
+            w.pole(s.pt(sign*.141f,0,.376f),s.pt(sign*.145f,0,.376f),.056f,iron,8,.04f);
+        }
+        w.block(base-u*.048f,base+u*.048f,.108f);
+    }
+    w.active=saved;
+}
+
 // Louvered unit against the last window before the shared lobby. Keep
 // its whole footprint behind the pedestrian approach to that lobby.
 inline void lohasPlant(World& w,V end,V u){

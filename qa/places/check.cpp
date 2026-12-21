@@ -2136,6 +2136,70 @@ void leadersRowCheck(){
           max(blue,brown)<3.f,"Leaders row clearance");
 }
 
+void lohasConnectionCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    const auto& f=world.find(85);
+    const auto& other=world.find(93);
+    V a=f.pts[1],opposite=other.pts[0],u=(a-f.pts[0]).unit(),v=-u.left();
+    FixtureAudit audit;
+    auto& [errors,blocked,steps,tris,marks]=audit;
+    auto g=std::make_unique<World>();
+    g->terrain=world.terrain;
+    lohasConnections(*g,a,u);
+    float drive=100,spare=100;
+    int tips[4]{};
+    auto row=apronRow(world,f,u,(a-f.pts[0]).len());
+    V axis=f.pts[0]+u*row.centre;
+    audit.sample(*g,[&](P p){
+        float x=dot(p.flat()-a,u),z=dot(p.flat()-a,v),h=p.y-world.ground(p.flat());
+        if(x< -1.08f||x>.19f||z<.54f||z>1.13f||h>1.01f||h<-.09f)++errors;
+        drive=min(drive,dot(p.flat()-axis,u)-row.half);
+        spare=min(spare,1.66f-z-.29f);
+        // Count the centre of each cap independently of the adjacent pipe rim.
+        for(int i=0;i<4;++i){
+            V origin=a+u*(-.923f+.341f*i)+v*.624f;
+            if((p.flat()-origin-v*.217f).len()<.001f&&
+               fabsf(p.y-world.ground(origin)-.868f)<.001f)++tips[i];
+        }
+    });
+    if(g->barriers.size()!=3||!g->lights.empty())++errors;
+    for(auto& b:g->barriers){
+        int n=0;
+        for(auto& c:world.barriers)
+            if((c.a-b.a).len()<.001f&&(c.b-b.b).len()<.001f&&fabsf(c.r-b.r)<.001f)++n;
+        if(n!=1||world.clear((b.a+b.b)*.5f,.01f))++errors;
+    }
+    for(float z:{1.66f,2.12f,2.66f})audit.walk(a+v*z-u*2.83f,a+v*z+u*3.26f,156,.29f);
+    for(bool east:{true,false}){
+        V p=east?a:opposite,t=((east?f.pts[2]:other.pts.back())-p).unit();
+        V n=t.left();
+        if(dot(n,(east?opposite:a)-p)<0)n=-n;
+        float lo=100,hi=-100;
+        int ends=0;
+        for(auto& [key,b]:world.batches){
+            if((b.center-p).len()>80)continue;
+            for(auto& m:b.vert){
+                if(m.color>>24!=Shop)continue;
+                V d=m.p.flat()-p;
+                float x=dot(d,t);
+                if(x<.6f||x>4.45f||fabsf(dot(d,n)-leafOffset)>.002f)continue;
+                ++ends;lo=min(lo,x);hi=max(hi,x);
+            }
+        }
+        if(ends!=4||fabsf(hi-lo-1.91f)>.006f){++errors;continue;}
+        V sill=p+t*((lo+hi)*.5f)+n*leafOffset;
+        for(float x:{-.4f,0.f,.4f})audit.walk(sill+n*.56f+t*x,sill+n*1.66f+t*x,40,.29f);
+        audit.walk(p+n*.91f-v*3.41f,p+n*.91f+v*1.94f,134,.29f);
+    }
+    for(int n:tips)if(n!=1)++errors;
+    std::cout<<"Valve tips "<<tips[0]<<'/'<<tips[1]<<'/'<<tips[2]<<'/'<<tips[3]
+             <<" drive "<<drive<<" spare "<<spare<<" walk "<<steps
+             <<" blocked "<<blocked<<" marks "<<marks<<" tris "<<tris<<" errors "<<errors<<'\n';
+    check(drive>.91f&&spare>.21f&&steps==1952&&!errors&&!blocked&&marks>12&&tris<1100,
+          "paired garage outlets, side doors and through paths");
+}
+
 void pipeCornerCheck(){
     using namespace places;
     if(!world.localBuildings)return;
@@ -4536,6 +4600,7 @@ int main(int argc,char** argv){
     towerNorthCheck();
     blackShopCheck();
     pipeCornerCheck();
+    lohasConnectionCheck();
     leadersRowCheck();
     plazaRackCheck();
     civicCheck();
