@@ -104,6 +104,24 @@ void CityDeck::build(World& w)const{
         float x=.124f+.729f*i;
         panel(x,x+.175f+i*.027f,lip-.022f,lip-.005f,.088f,{0xc4af9a,Wood});
     }
+    // Narrow weathered ledge below the service window. Stop short of the
+    // common entrance mat and retain a dark seam at the paving edge.
+    w.select(at(12.f,.8f),1);
+    board(serviceLeft,serviceRight,back,serviceFront,serviceTop-.006f,{0x51463a,Granite});
+    constexpr float width=(serviceRight-serviceLeft)/6.f;
+    for(int i=0;i<6;++i){
+        float x=serviceLeft+i*width;
+        uint32_t stone=0x908172u+((7*i+3)%5)*0x040404u;
+        panel(x+.002f,x+width-.002f,back,serviceFront-.015f,serviceTop,{stone,Granite});
+        panel(x+.003f,x+width-.003f,serviceFront-.015f,serviceFront,serviceTop-.002f,
+              {i==1?0x918980u:0xb5aa97u,Granite});
+    }
+    w.select(at(12.f,.8f),2);
+    for(int i=0;i<10;++i){
+        float x=serviceLeft+.052f+.318f*i;
+        float d=serviceFront-.034f-.017f*(i%3);
+        panel(x,x+.072f+.017f*(i%4),d,d+.007f,serviceTop+.001f,{0xc7b89e,Plain});
+    }
 }
 
 namespace {

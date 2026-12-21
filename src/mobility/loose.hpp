@@ -5,7 +5,7 @@ namespace village::mobility {
 // Lightweight street clutter has no static blocker. The player transfers
 // momentum after World::step has resolved walls, cars and fixed furniture.
 struct LooseItems {
-    enum Type { Sack, Box, Bottle, Cup, Can, Leaflet, Cardboard, Broom, Carton, Wrapping, TypeCount };
+    enum Type { Sack, Box, Bottle, Cup, Can, Leaflet, Cardboard, Broom, Carton, Wrapping, Crates, TypeCount };
     struct Item {
         Type type;
         V p,axis;
@@ -14,6 +14,7 @@ struct LooseItems {
         V velocity{};
         float yawRate=0,lean=0,fallRate=0,roll=0,hop=0,rise=0;
         bool active=false,open=false,spilled=false;
+        uint8_t tiers=0;
         bool rolls()const{return type==Bottle||type==Cup||type==Can;}
         float reach()const{
             if(type==Broom)return .364f;
@@ -25,6 +26,7 @@ struct LooseItems {
     // Stored once before renderer upload releases the static triangles.
     std::shared_ptr<const Floors> floors;
     float support(const World&,V p)const;
+    float support(const World&,V p,const Item&,V axis)const;
     vector<Item> items;
     float last=-1;
     V previous;

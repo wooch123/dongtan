@@ -178,9 +178,18 @@ inline bool inspectCityFences(const World& w,const LooseItems& scene,const north
                 Props sim;sim.floors=scene.floors;
                 V start=rear+out*.978f,foot=rear+out*1.956f;
                 sim.items.push_back({type,start,u,it->radius,it->halfHeight,it->drag,it->kick,
-                                     sim.support(w,start),it->color});
+                                     sim.support(w,start,*it,u),it->color});
                 sim.advance(w,0,foot);
                 const auto& item=sim.items.front();
+                // This guide strip is beyond the initial clutter cells.
+                // Turn the broom across it with either end on the strip.
+                if(k==4&&type==Props::Broom){
+                    if(fabsf(sim.support(w,start)-.036f)>.002f)++errors;
+                    for(float t:{-.42f,.42f}){
+                        V p=start+out*t;
+                        if(sim.support(w,p,item,out)<.034f)++errors;
+                    }
+                }
                 float travel=0,gap=10;
                 for(int j=1;j<=hz*6;++j){
                     float step=clamp(2.f-pace*(j-1)/hz,0.f,pace/hz);
@@ -188,6 +197,7 @@ inline bool inspectCityFences(const World& w,const LooseItems& scene,const north
                     foot=w.step(foot,-out*step);
                     sim.advance(w,float(j)/hz,foot);
                     if(!w.validSpawn(foot))++errors;
+                    if(type==Props::Broom&&fabsf(item.lift-sim.support(w,item.p,item,item.axis))>.001f)++errors;
                     travel=max(travel,dot(start-item.p,out));
                     for(int i=-6;i<=6;++i){
                         V q=item.p+item.axis*(item.reach()*i/6.f);
@@ -272,6 +282,75 @@ inline bool inspectCityDeck(const World& w,const LooseItems& scene,const northsh
     return !errors;
 }
 
+inline bool inspectCrates(const World& w,const LooseItems& scene){
+    using Props=LooseItems;
+    const auto& deck=w.crowd->city;
+    Props row;row.floors=scene.floors;
+    int tiers=0,steps=0,errors=0,drills=0;
+    for(const auto& a:scene.items)if(a.type==Props::Crates){
+        row.items.push_back(a);
+        tiers+=a.tiers;
+        if(fabsf(a.lift-(deck.serviceTop+.001f))>.002f)++errors;
+    }
+    if(row.items.size()!=4||tiers!=15)return false;
+    float jump=0,least=10,room=10;
+    // Cross the worn edge in both directions and check the adjacent mat.
+    for(float x:{10.63f,11.48f,12.51f,13.29f,15.07f})for(int dir:{-1,1}){
+        V before;
+        float h=0;
+        for(int i=0;i<=80;i++){
+            V p=deck.at(x,.69f+.025f*(dir==1?i:80-i));
+            float y=levels::floor(w,levels::Layer::street,p);
+            if(!w.validSpawn(p))++errors;
+            if(i){
+                jump=max(jump,fabsf(y-h));
+                if((w.step(before,p-before)-p).len()>.003f)++errors;
+                ++steps;
+            }
+            before=p;h=y;
+        }
+    }
+    // Check the visible rims independently of the larger simulation bounds.
+    auto separation=[](const Props::Item& a,const Props::Item& b){
+        float best=-1.f;
+        for(V n:{a.axis,a.axis.left(),b.axis,b.axis.left()}){
+            float width=0;
+            for(V axis:{a.axis,b.axis})
+                width+=.135f*fabsf(dot(axis,n))+.190f*fabsf(cross(axis,n));
+            best=max(best,fabsf(dot(a.p-b.p,n))-width);
+        }
+        return best;
+    };
+    for(int hz:{30,60,120})for(float speed:{1.72f,5.6f})for(size_t k=0;k<4;++k)
+        for(float side:{-.55f,0.f,.55f}){
+            Props sim=row;
+            V inward=(deck.right.left()+deck.right*side).unit();
+            V foot=row.items[k].p-inward*1.10f;
+            sim.advance(w,0,foot);
+            float travel=0;
+            for(int i=1;i<=hz*5;++i){
+                float run=clamp(1.25f-speed*(i-1)/hz,0.f,speed/hz);
+                if(i>hz&&i<=2*hz)run=-1.15f/hz;
+                foot=w.step(foot,inward*run);
+                if(!w.validSpawn(foot))++errors;
+                sim.advance(w,float(i)/hz,foot);
+                for(size_t j=0;j<4;++j){
+                    const auto& a=sim.items[j];
+                    if(!w.clear(a.p,a.radius)||fabsf(sim.support(w,a.p)-a.lift)>.001f)++errors;
+                    for(size_t l=0;l<j;++l)room=min(room,separation(a,sim.items[l]));
+                }
+                travel=max(travel,(sim.items[k].p-row.items[k].p).len());
+            }
+            least=min(least,travel);
+            for(const auto& a:sim.items)if(a.active||a.hop)++errors;
+            ++drills;
+        }
+    if(drills!=72||room<0||least<.12f||jump>.009f)++errors;
+    std::cout<<"City crates "<<tiers<<" steps "<<steps<<" jump "<<jump<<" pushes "<<drills
+             <<" travel "<<least<<" gap "<<room<<" errors "<<errors<<"\n";
+    return !errors;
+}
+
 inline bool inspectLoose(World& w){
     using Props=LooseItems;
     auto& live=w.crowd->loose;
@@ -283,7 +362,7 @@ inline bool inspectLoose(World& w){
         types|=1u<<item.type;
         quadrant[(item.p.x>0)+2*(item.p.z>0)]=true;
         if(!w.validSpawn(item.p)||!w.clear(item.p,item.radius)||
-           fabsf(original.support(w,item.p)-item.lift)>.0011f)++errors;
+           fabsf(original.support(w,item.p,item,item.axis)-item.lift)>.0011f)++errors;
         for(int i=-4;i<=4;i++)if(!w.clear(item.p+item.axis*(item.reach()*i*.25f),item.radius))++errors;
     }
     for(bool q:quadrant)areas+=q;
@@ -296,6 +375,7 @@ inline bool inspectLoose(World& w){
     if(!inspectCityMirror(w,original,lane))++errors;
     if(!inspectCityDeck(w,original,lane))++errors;
     if(!inspectCityFences(w,original,lane))++errors;
+    if(!inspectCrates(w,original))++errors;
     V u=lane.base.u,n=u.left();
     auto find=[&](Props::Type type)->Props::Item{
         for(auto& a:original.items)if(a.type==type)return a;
@@ -308,8 +388,8 @@ inline bool inspectLoose(World& w){
     auto exercise=[&](Props::Item a,int hz,float pace,V toward,bool fallen=false){
         Props sim;sim.floors=original.floors;
         a.p=lane.kerb(lane.along(sack.p),1,2.36f);
-        a.lift=sim.support(w,a.p);
         a.axis=toward.left();a.lean=fallen?pi*.5f:0;
+        a.lift=sim.support(w,a.p,a,a.axis);
         sim.items={a};
         V from=a.p-toward*1.12f;
         auto& b=sim.items.front();
