@@ -63,7 +63,7 @@ bool World::clear(V p,float r)const {
 V World::step(V p,V delta)const {
     V q=p+delta;
     bool clipped=false;
-    for(int k=0;k<(clipped?8:4);k++){
+    for(int k=0;k<8;k++){
         bool hit=live&&crowd->gate.portal->push(q);
         if(live&&crowd->aisle.shopper.push(q))hit=true;
         for(int i:grid[bin(q.z)*bins+bin(q.x)]){
@@ -91,6 +91,10 @@ V World::step(V p,V delta)const {
             clipped=hit=true;
         }
         if(!hit)break;
+        // A round obstacle can push the walker back into the adjacent
+        // wall. Allow more passes only for unresolved static contacts
+        // or for the circular map boundary.
+        if(k>=3&&!clipped&&clear(q,.29f))break;
     }
 
     for(int id:nearCars)if(fleet[id].fromBody(q).len()<.29f)return p;
@@ -98,7 +102,7 @@ V World::step(V p,V delta)const {
     if(live&&crowd->gate.portal->push(check)&&(q-check).len()>.001f)return p;
     const auto& visitor=crowd->aisle.shopper;
     if(live&&visitor.id>=0&&visitor.pose.separation(q)<-.00001f)return p;
-    return clear(q,clipped?.29f:.288f)&&q.len()<=radius?q:p;
+    return clear(q,.29f)&&q.len()<=radius?q:p;
 }
 void World::load(){
     std::ifstream hills("assets/hills.dat",std::ios::binary);
