@@ -344,6 +344,88 @@ inline bool inspectLohasSweep(const World& w,const LooseItems& scene){
     return !errors;
 }
 
+inline bool inspectWheelBins(const World& w,const LooseItems& scene){
+    using Props=LooseItems;
+    Props group;group.floors=scene.floors;
+    for(auto& a:scene.items)if(a.type==Props::WheelBin)group.items.push_back(a);
+    if(group.items.size()!=3)return false;
+    for(auto& a:scene.items)if(a.type!=Props::WheelBin)
+        for(size_t i=0;i<3;++i)if((a.p-group.items[i].p).len()<3.8f){
+            group.items.push_back(a);break;
+        }
+    int errors=0,drills=0;
+    float nearestGap=10,least=10,spin=100;
+    for(int k=0;k<3;++k){
+        auto& bin=group.items[k];
+        if(bin.lift<.004f||bin.lift>.05f)++errors;
+        for(int hz:{30,60,120})for(float pace:{1.7f,5.4f})for(int side:{-1,0,1}){
+            Props sim=group;
+            V toward=side?bin.axis.left()*float(side):-bin.axis;
+            V foot=bin.p-toward*1.08f;
+            if(!w.validSpawn(foot))++errors;
+            sim.advance(w,0,foot);
+            float shift=0,roll=0;
+            for(int i=1;i<=hz*6;++i){
+                float advance=clamp(1.36f-pace*(i-1)/hz,0.f,pace/hz);
+                if(i>hz&&i<=2*hz)advance=-1.05f/hz;
+                foot=w.step(foot,toward*advance);
+                if(!w.validSpawn(foot))++errors;
+                sim.advance(w,float(i)/hz,foot);
+                const auto& target=sim.items[k];
+                shift=max(shift,(target.p-bin.p).len());
+                roll=max(roll,fabsf(target.roll));
+                for(size_t j=0;j<sim.items.size();j++){
+                    auto& a=sim.items[j];
+                    if(!w.clear(a.p,a.radius)||fabsf(sim.support(w,a.p,a,a.axis)-a.lift)>.001f)++errors;
+                    if(j>=3)continue;
+                    for(size_t l=j+1;l<sim.items.size();l++){
+                        auto& b=sim.items[l];V v=b.axis*b.reach();
+                        nearestGap=min(nearestGap,(a.p-nearest(a.p,b.p-v,b.p+v)).len()-a.radius-b.radius);
+                    }
+                }
+            }
+            for(auto& a:sim.items)if(a.active||a.hop)++errors;
+            ++drills;
+            least=min(least,shift);
+            if(!side)spin=min(spin,roll);
+        }
+    }
+    if(least<.07f||nearestGap<0||spin<.20f||drills!=54)++errors;
+    // Same impulse in both directions on the open drive. The wheels
+    // spin only on longitudinal travel and must stop with the body.
+    northshops::Lane lane(w);
+    int glides=0;
+    for(const auto& c:lane.cuts)if(c.id==78||c.id==80){
+        V origin=lane.kerb(c.s,c.side,2.38f);
+        for(int hz:{30,60,120}){
+            float distance[2]{};
+            for(int side:{0,1}){
+                Props sim;sim.floors=scene.floors;
+                sim.items={group.items[0]};
+                auto& a=sim.items.front();
+                a.p=origin;a.lift=scene.support(w,origin);
+                a.axis=lane.base.u.left();
+                V toward=side?a.axis.left():a.axis;
+                a.velocity=toward*1.85f;a.active=true;
+                V observer=origin+lane.base.u*1.3f;
+                sim.advance(w,0,observer);
+                for(int j=1;j<=hz*2;++j){
+                    sim.advance(w,float(j)/hz,observer);
+                    if(!w.clear(a.p,a.radius)||fabsf(a.roll*.10f-dot(a.p-origin,a.axis))>.001f)++errors;
+                }
+                if(a.active||a.velocity.len()>.001f)++errors;
+                distance[side]=dot(a.p-origin,toward);
+                ++glides;
+            }
+            if(distance[0]<1.6f*distance[1]||distance[1]<.08f)++errors;
+        }
+    }
+    if(glides!=12)++errors;
+    std::cout<<"Passage bins "<<drills<<" travel "<<least<<" spin "<<spin
+             <<" gap "<<nearestGap<<" glides "<<glides<<" errors "<<errors<<"\n";
+    return !errors;
+}
+
 inline bool inspectCrates(const World& w,const LooseItems& scene){
     using Props=LooseItems;
     const auto& deck=w.crowd->city;
@@ -438,6 +520,7 @@ inline bool inspectLoose(World& w){
     if(!inspectCityDeck(w,original,lane))++errors;
     if(!inspectCityFences(w,original,lane))++errors;
     if(!inspectLohasSweep(w,original))++errors;
+    if(!inspectWheelBins(w,original))++errors;
     if(!inspectCrates(w,original))++errors;
     V u=lane.base.u,n=u.left();
     auto find=[&](Props::Type type)->Props::Item{

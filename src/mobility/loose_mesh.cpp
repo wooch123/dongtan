@@ -24,9 +24,10 @@ struct Prop {
         P up=cross(front,right).unit();
         front=cross(right,up).unit();
         P back=front*c-up*s;
-        x=right*cosf(a.roll)+back*sinf(a.roll);
+        float body=a.type==LooseItems::WheelBin?0.f:a.roll;
+        x=right*cosf(body)+back*sinf(body);
         y=up*c+front*s;
-        z=back*cosf(a.roll)-right*sinf(a.roll);
+        z=back*cosf(body)-right*sinf(body);
         origin=P(a.p,w.ground(a.p)+a.lift+a.hop)+up*(a.halfHeight*c+a.radius*s)-y*a.halfHeight;
     }
     P at(P p)const{return origin+x*p.x+y*p.y+z*p.z;}
@@ -151,11 +152,88 @@ struct Prop {
             }
         }
     }
+    void wheelBin(bool detail){
+        constexpr uint32_t ash=0x5b6168,rubber=0x292931,rim=0x676e74,steel=0x979d9a;
+        auto p=[](int i,bool high){
+            return P{(i==0||i==3?-1.f:1.f)*(high?.253f:.196f),high?.873f:.099f,
+                     (i<2?-1.f:1.f)*(high?.248f:.183f)};
+        };
+        for(int i=0;i<4;++i){
+            int j=(i+1)&3;
+            quad(p(i,false),p(j,false),p(j,true),p(i,true),i%2?ash:0x505660);
+        }
+        box({0,.863f,0},.547f,.065f,.538f,rim);
+        box({0,.928f,0},.533f,.047f,.532f,tone(a.color,.86f));
+        // Sloping faded shoulder of the lid and its inset top.
+        auto lid=[](int i,bool top){
+            return P{(i==0||i==3?-1.f:1.f)*(top?.218f:.258f),top?.999f:.974f,
+                     (i<2?-1.f:1.f)*(top?.199f:.249f)};
+        };
+        for(int i=0;i<4;++i){
+            int j=(i+1)%4;
+            quad(lid(i,false),lid(j,false),lid(j,true),lid(i,true),tone(a.color,i%2?1.03f:.94f));
+        }
+        quad(lid(0,true),lid(1,true),lid(2,true),lid(3,true),tone(a.color,1.08f));
+        box({0,.084f,-.146f},.437f,.038f,.038f,0x3d4043);
+        for(float side:{-1.f,1.f}){
+            box({side*.158f,.001f,.144f},.053f,.116f,.062f,ash);
+            box({side*.164f,.894f,-.268f},.063f,.063f,.047f,rim);
+            float outer=side*.257f,inner=side*.206f;
+            int n=detail?12:7;
+            auto wheel=[&](int i,float x,float r){
+                float k=i*(2*pi/n)+a.roll;
+                return P{x,.103f+r*cosf(k),-.146f+r*sinf(k)};
+            };
+            for(int i=0;i<n;++i){
+                int l=i,j=(l+1)%n;
+                if(side<0)std::swap(l,j);
+                quad(wheel(l,inner,.10f),wheel(l,outer,.10f),wheel(j,outer,.10f),wheel(j,inner,.10f),rubber);
+                quad(wheel(l,outer,.10f),wheel(l,outer,.034f),wheel(j,outer,.034f),wheel(j,outer,.10f),
+                     detail&&i%3==0?0x383941:rubber);
+                quad(wheel(l,outer,.034f),wheel(l,outer,0),wheel(j,outer,0),wheel(j,outer,.034f),
+                     i<2?0x666766:steel);
+                if(detail)quad(wheel(l,inner,.10f),wheel(j,inner,.10f),
+                               wheel(j,inner,0),wheel(l,inner,0),rubber);
+            }
+        }
+        if(!detail)return;
+        box({0,.923f,-.277f},.364f,.028f,.037f,0x404449);
+        box({0,.933f,.266f},.203f,.018f,.032f,tone(a.color,.85f));
+        for(float side:{-1.f,1.f}){
+            box({side*.19f,.998f,0},.013f,.005f,.363f,tone(a.color,1.16f));
+            box({side*.223f,.904f,-.267f},.026f,.083f,.031f,tone(a.color,.78f));
+        }
+        box({.008f,1.f,.019f},.167f,.001f,.091f,0xd4d0bb);
+        box({-.014f,1.0012f,.018f},.063f,.001f,.061f,tone(a.color,.91f));
+        for(int i=0;i<3;i++)box({.051f,1.0012f,.036f-.018f*i},.044f,.001f,.007f,0x9c9786);
+        // Faded printed bands, no legible labels. Follow the body taper.
+        for(float side:{1.f,-1.f}){
+            auto mark=[&](float x,float y){return P{x,y,side*(.185f+.084f*(y-.099f))};};
+            for(int row=0;row<2;++row)for(int i=0;i<5;++i){
+                float l=-.154f+i*.065f,h=.505f+.176f*row;
+                auto stroke=[&](float t,float y,float w,float b){
+                    auto ink=(i+row)%3?0x303341:0x393b4a;
+                    quad(mark(t,y),mark(t+w,y),mark(t+w,y+b),mark(t,y+b),ink);
+                };
+                stroke(l,h,.041f,.013f);
+                stroke(l,h+.025f,.026f,.032f);
+                stroke(l+.034f,h+.014f,.011f,(i+row)%2?.050f:.037f);
+                if(i%3!=row)stroke(l+.001f,h+.061f,.035f,.009f);
+            }
+            for(int i=0;i<7;++i){
+                float l=-.149f+.041f*i,h=.235f+.013f*(i%3);
+                quad(mark(l,h),mark(l+.027f,h),mark(l+.027f,h+.005f),mark(l,h+.005f),0x7b8084);
+            }
+        }
+    }
     void build(bool nearView){
         auto col=a.color;
         int sides=nearView?12:7;
         constexpr uint32_t metal=0xbfc2b9,ivory=0xe2dbbf;
         switch(a.type){
+        case LooseItems::WheelBin:
+            wheelBin(nearView);
+            break;
         case LooseItems::Crates:
             crates(nearView);
             break;
