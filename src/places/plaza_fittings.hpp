@@ -1,5 +1,5 @@
 #pragma once
-#include "services.hpp"
+#include "rolling_bin.hpp"
 
 namespace village::places {
 
@@ -42,6 +42,96 @@ inline void iPlazaPipes(World& w,V corner,V along,float y){
         s.panel(x+.028f,.163f,3.188f,.058f,.151f,.096f,dark);
     }
     w.select(corner);
+}
+
+// Two adjacent bins are visible at the service corner in both seasons.
+// Keep only the wall-side row. The other objects move between views.
+struct PipeCorner {
+    V base,north;
+    V bin(int i)const{return base-north*(.739f+.638f*i)-north.left()*(i?.033f:.054f);}
+};
+
+inline void serviceCorner(World& w,const PipeCorner& site){
+    using namespace services;
+    const BinFinish orange{{0x4f5764,Plain},{0x444855,Plain},{0x454149,Steel},
+                           {0xaf6436,Plain},{0xc48154,Plain}};
+    const BinFinish red{{0x312e35,Plain},{0x272528,Plain},{0x332f30,Steel},
+                        {0xb52e38,Plain},{0xd4474c,Plain}};
+    for(int i=0;i<2;++i){
+        V p=site.bin(i),u=site.north;
+        float y=w.ground(p);
+        float trim=i?.127f:0;
+        w.block(p-u*.056f,p+u*.056f,.258f);
+        wheelBin({w,p,u,y},i?red:orange,trim);
+        // Recessed handle on the end facing the street and the
+        // bleached patches across the crown. No refuse or printing.
+        Wall end{w,p,-u.left(),y-trim};
+        w.select(p,2);
+        end.panel(0,.289f,.924f,.257f,.043f,.047f,{0x343139,Plain});
+        if(!i){
+            w.quad(end.pt(-.133f,.116f,1.045f),end.pt(.047f,.085f,1.045f),
+                   end.pt(.032f,-.024f,1.045f),end.pt(-.15f,.009f,1.045f),{0xc6b39c,Plain});
+            end.panel(.119f,.259f,.784f,.137f,.029f,.054f,{0x747781,Plain});
+        }
+        for(int j=0;j<4;++j){
+            float x=-.163f+j*.077f+i*.017f,z=.218f-j*.006f;
+            float span=j==2?.018f:.037f;
+            w.quad(end.pt(x,z,1.045f),end.pt(x+span,z+.005f,1.045f),
+                   end.pt(x+span+.015f,z-.009f,1.045f),end.pt(x+.012f,z-.015f,1.045f),
+                   {i?0xea695fu:0xd5986du,Plain});
+        }
+    }
+    Wall s{w,site.base,site.north,w.ground(site.base)};
+    // Sleeves follow the existing pair of pipes. Larger rings bracket
+    // the short raised section, with a clear gap to the lower branch.
+    constexpr Paint nut(0x624242,Steel),edge(0x744744,Plain),zinc(0xc7b79f,Plain);
+    w.select(site.base,1);
+    for(float h:{1.116f,1.385f})
+        w.pole(s.pt(.629f,.281f,h),s.pt(.629f,.281f,h+.046f),.094f,nut,10);
+    for(float h:{1.733f,2.073f})
+        w.pole(s.pt(.343f,.263f,h),s.pt(.343f,.263f,h+.121f),.0515f,zinc,8);
+    w.pole(s.pt(.629f,.281f,1.748f),s.pt(.629f,.281f,1.912f),.068f,zinc,10);
+    w.select(site.base,2);
+    for(float h:{1.139f,1.408f})for(int i=0;i<6;++i){
+        float a=i*pi/3,x=.629f+.091f*cosf(a),z=.281f+.091f*sinf(a);
+        w.pole(s.pt(x,z,h-.031f),s.pt(x,z,h+.034f),.010f,edge,5);
+    }
+    for(float h:{1.764f,1.86f,2.711f}){
+        s.plate(.629f,.353f,h,.056f,.017f,edge);
+        s.plate(.343f,.318f,h,.048f,.022f,{0x786657,Plain});
+    }
+    s.panel(.12f,.225f,1.461f,.094f,.04f,.22f,{0xaca091,Plain});
+    s.plate(.12f,.25f,1.497f,.082f,.068f,{0xa1555a,Plain});
+    w.select(site.base);
+}
+
+// Dust and discoloured lower joints stay on the masonry and the
+// existing corner guards, without widening either return into the cut.
+inline void pierWear(const services::Wall& s,float half,bool rose){
+    auto& w=s.w;
+    const float side=rose?1.f:-1.f,x=side*(half+.104f);
+    float span=rose?.678f:.604f;
+    w.select(s.base,1);
+    s.plate(side*(half+(span+.07f)*.5f),.016f,.032f,span-.10f,.071f,
+            {rose?0x795349u:0x685e4fu,Plain});
+    w.select(s.base,2);
+    for(int j=0;j<8;++j){
+        float u=side*(half+.206f+(span-.229f)*j/8);
+        float h=.016f*(1+(j*3+2)%5);
+        s.plate(u,.024f,.091f,.037f,h,{rose?0x885d55u:0x726857u,Granite});
+    }
+    constexpr float scuffs[][3]={{.027f,.073f,.021f},{.015f,.115f,.009f},
+            {-.011f,.16f,.019f},{-.017f,.184f,.012f},{.014f,.451f,.014f},{.063f,.598f,.018f}};
+    for(auto [dx,h,r]:scuffs){
+        float a=x+side*dx;
+        s.plate(a,.085f,h,r*1.84f,r,{rose?0xa9814au:0xb1945bu,Plain});
+    }
+    if(rose){
+        float a=half+.44f;
+        w.quad(s.pt(a,.019f,1.886f),s.pt(a+.113f,.019f,1.859f),
+               s.pt(a+.128f,.019f,1.891f),s.pt(a+.008f,.019f,1.941f),{0xb89e8c,Plain});
+    }
+    w.select(s.base);
 }
 
 inline void plazaJambHardware(World& w,V face,V u,float y,float half,bool rose){

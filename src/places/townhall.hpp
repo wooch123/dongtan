@@ -127,8 +127,8 @@ inline void planters(const Wall& s,float span){
     for(int j=0;j<21;++j){
         float x=(span-.56f)*(float(j)/20-.5f);
         P p=s.pt(x,.961f,.759f);
-        station::sprayFan(w,p,.62f+.08f*sinf(j),.366f,15,j+73,false);
-        if(j%3==0)s.plate(x,1.352f,.18f,.16f,.29f+.141f*sinf(j),{0xc5c1b6,Panels});
+        station::sprayFan(w,p,.62f+.08f*sinf(float(j)),.366f,15,j+73,false);
+        if(j%3==0)s.plate(x,1.352f,.18f,.16f,.29f+.141f*sinf(float(j)),{0xc5c1b6,Panels});
     }
     pine(s,-1.62f,.698f,1.11f);
     pine(s,.984f,.694f,.867f);
