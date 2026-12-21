@@ -46,6 +46,32 @@ inline void returnDuct(const Wall& s,float x,float height){
     w.pole(s.pt(x,1.022f,height+.779f),s.pt(x,1.052f,height+.779f),.127f,ring,10);
 }
 
+// June, immediately to the left of the ramp. The pale cover and the
+// paired ends are visible, but their function and hidden route are not.
+inline void pierCover(const Wall& s,float x){
+    auto& w=s.w;
+    constexpr Paint enamel(0xd3d0bf,Steel),edge(0x888679,Metal),red(0x88443a,Metal);
+    w.select(s.base,1);
+    s.panel(x,.289f,-.073f,.381f,.044f,.754f,enamel);
+    s.panel(x,.294f,.681f,.408f,.062f,.032f,{0xe3dece,Steel});
+    s.panel(x,.285f,1.126f,.227f,.033f,.249f,edge);
+    s.plate(x,.306f,1.139f,.204f,.224f,enamel);
+    s.panel(x-.024f,.315f,1.213f,.017f,.021f,.078f,{0x514f48,Metal});
+    services::disc(s,x,.316f,.461f,.104f,red,12);
+    w.pole(s.pt(x-.076f,.323f,.461f),s.pt(x+.076f,.323f,.461f),.043f,edge,8);
+    for(float side:{-1.f,1.f}){
+        const float tap=x+side*.071f;
+        w.pole(s.pt(tap,.334f,.461f),s.pt(tap,.371f,.461f),.04f,red,8);
+        services::disc(s,tap,.372f,.461f,.04f,red,8);
+        services::disc(s,tap,.374f,.461f,.027f,{0x382e2e,Metal},8);
+    }
+    w.select(s.base,2);
+    for(float side:{-1.f,1.f}){
+        s.plate(x+side*.167f,.315f,.038f,.009f,.616f,{0xb6b2a3,Steel});
+        s.plate(x+.103f,.312f,1.243f+side*.074f,.014f,.039f,edge);
+    }
+}
+
 // The timber shade and pale return share the last model bay. They are
 // finishes only, with no new lease boundary, lettering or second entry.
 inline void shopEnd(const Wall& s,float bay){
@@ -86,8 +112,8 @@ inline void shopEnd(const Wall& s,float bay){
     s.panel(pier,.316f,2.502f,.247f,.111f,.046f,{0x45464a,Steel});
     s.plate(pier,.284f,2.35f,.166f,.141f,{0xbfb8a8,Panels});
     s.plate(pier+.023f,.284f,2.28f,.082f,.07f,{0xcac4b7,Panels});
-    s.panel(pier,.292f,1.129f,.199f,.039f,.231f,{0xc5beae,Steel});
-    s.plate(pier-.069f,.32f,1.235f,.012f,.061f,{0x615c55,Steel});
+    pierCover(s,pier);
+    w.select(s.base,1);
     for(float edge:{a,b})
         s.panel(edge,.316f,3.037f,.066f,.111f,.121f,trim);
     for(float y:{3.28f,3.56f,3.85f,4.17f,4.35f})
@@ -105,7 +131,8 @@ inline void shopEnd(const Wall& s,float bay){
     }
     // Blue cases sit under the shade against the side of the display.
     cases(w,s.at(-.795f,.436f),s.along,3);
-    // The two front bins stop short of the mirror and the ramp lip.
+#if !__has_include("../mobility/leaders_bins.hpp")
+    // Only older builds need the two fixed bins and their collision lines.
     for(int i:{0,1}){
         V p=s.at(bay*.5f-(i?.118f:.73f),i?.72f:.67f);
         services::BinFinish finish{{0x404149,Plain},{0x36373a,Plain},{0x4d4b48,Steel},
@@ -113,6 +140,7 @@ inline void shopEnd(const Wall& s,float bay){
         w.block(p-s.along*.046f,p+s.along*.046f,.265f);
         services::wheelBin({w,p,s.along,w.ground(p)},finish,i?.04f:0);
     }
+#endif
 }
 
 inline float blueLift(const Wall& s,float bay){

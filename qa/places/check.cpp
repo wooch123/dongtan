@@ -2088,6 +2088,11 @@ void plazaRackCheck(){
 void leadersRowCheck(){
     using namespace places;
     if(!world.localBuildings)return;
+#if __has_include("../../src/mobility/leaders_bins.hpp")
+    constexpr int fixedBins=0;
+#else
+    constexpr int fixedBins=2;
+#endif
     const auto& f=world.find(108);
     V a=f.pts[2],d=f.pts[3]-a,u=d.unit(),v=-u.left();
     auto row=apronRow(world,f,u,d.len());
@@ -2098,6 +2103,8 @@ void leadersRowCheck(){
     g->terrain=world.terrain;
     g->localBuildings=true;
     float wallGap=100,blue=100,brown=100;
+    float coverDepth=0;
+    int coverEnds=0;
     int count=0;
     for(int j=1;j<=3;++j){
         float start=row.edge(j,d.len()),bay=row.edge(j+1,d.len())-start;
@@ -2124,8 +2131,29 @@ void leadersRowCheck(){
             if(h<2.4f)wallGap=min(wallGap,max(lo-x,x-hi));
             if(out>1.06f&&j==1)blue=min(blue,h);
             if(out>1.06f&&j==3)brown=min(brown,h);
+            if(j==3&&fabsf(x-bay*.5f+.459f)<.20f&&h<.8f&&out<.38f){
+                coverDepth=max(coverDepth,out);
+                if(fabsf(out-.374f)<.001f)
+                    coverEnds|=x<bay*.5f-.459f?1:2;
+            }
             if(x>bay*.5f+.21f||x<-.5f*bay||out>1.37f)++errors;
         });
+        if(j==3){
+            for(int i:{0,1}){
+                V p=f.pts[3]-u*(i?.118f:.73f)+v*(i?.72f:.67f);
+                int lines=0,lids=0;
+                for(const auto& b:world.barriers)
+                    if(fabsf(b.r-.265f)<.0001f&&(b.a-p+u*.046f).len()<.001f&&
+                       (b.b-p-u*.046f).len()<.001f)++lines;
+                const auto top=Paint(i?0x717170u:0xdf9462u,Plain).code();
+                for(const auto& [key,mesh]:world.batches){
+                    if((mesh.center-q).len()>80)continue;
+                    for(const auto& t:mesh.vert)
+                        if(t.color==top&&(t.p.flat()-p).len()<.36f)++lids;
+                }
+                if(lines!=(fixedBins?1:0)||(lids>0)!=(fixedBins!=0))++errors;
+            }
+        }
         if(j==1){
             int endsSeen=0;
             for(const auto& [key,mesh]:world.batches){
@@ -2146,7 +2174,9 @@ void leadersRowCheck(){
         }
     }
     for(const auto& b:g->barriers)if(world.clear((b.a+b.b)*.5f,.05f))++errors;
-    check(count==3&&g->barriers.size()==4&&g->lights.empty()&&steps==1800,"Leaders leaf count or cases");
+    std::cout<<"Leaders fixed bins "<<fixedBins<<" cover ends "<<coverEnds<<" depth "<<coverDepth<<'\n';
+    check(coverEnds==3&&fabsf(coverDepth-.374f)<.001f,"Leaders pier cover lost or moved");
+    check(count==3&&g->barriers.size()==2+fixedBins&&g->lights.empty()&&steps==1800,"Leaders leaf count or cases");
 #if __has_include("../../src/mobility/northshops.hpp")
     mobility::northshops::Lane lane(world);
     leaders::streetTrees(*g,lane);
