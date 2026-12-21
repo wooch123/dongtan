@@ -63,6 +63,40 @@ inline void passageHead(const services::Wall& s,float x,float z,float h,float si
     }
 }
 
+// The small red rim and grey neck are visible below the blade in both
+// seasons. End at the black facing, without inferring a stand below it.
+inline void greenPierFinish(const services::Wall& s){
+    auto& w=s.w;
+    constexpr Paint sleeve(0x787677,Steel),lip(0x98463b,Steel),shadow(0x372e32,Steel);
+    constexpr float x=.608f;
+    w.select(s.base,1);
+    w.pole(s.pt(x,.056f,.964f),s.pt(x,.088f,1.169f),.029f,sleeve,8,1.17f);
+    w.pole(s.pt(x,.088f,1.169f),s.pt(x,.088f,1.184f),.034f,shadow,8,1.23f);
+    w.pole(s.pt(x,.088f,1.184f),s.pt(x,.088f,1.237f),.042f,lip,8);
+    w.pole(s.pt(x,.088f,1.237f),s.pt(x,.088f,1.249f),.042f,{0x753932,Steel},8,.83f);
+
+    // Uneven patches on the dark tiles beside and below the alarm.
+    // Keep the lettering and the edge rails clear at both viewing angles.
+    w.select(s.base,2);
+    constexpr Paint pale(0xb1a894,Panels),stain(0x524a46,Granite),joint(0x17191d,Panels);
+    for(float a:{.221f,.614f})
+        for(float h:{.401f,.819f})
+            s.plate(a,.081f,h,.120f,.008f,joint);
+    s.plate(.225f,.085f,.647f,.098f,.059f,{0x887644,Panels});
+    s.plate(.201f,.091f,.66f,.049f,.026f,{0xb7a46a,Panels});
+    s.plate(.241f,.093f,.475f,.054f,.041f,pale);
+    s.plate(.184f,.093f,.454f,.011f,.035f,stain);
+    s.plate(.569f,.084f,.26f,.105f,.093f,{0x96908a,Panels});
+    s.plate(.578f,.091f,.273f,.074f,.063f,pale);
+    for(int j=0;j<6;++j){
+        float a=.515f+.019f*j,h=.013f*(1+(j*3)%5);
+        s.plate(a,.094f,.282f-h,.012f,h,stain);
+    }
+    s.plate(.416f,.082f,.159f,.516f,.008f,joint);
+    for(int j=0;j<3;++j)
+        s.plate(.221f+.153f*j,.084f,.169f,.022f,.013f+.009f*j,stain);
+}
+
 // The returns are separated by a much greater setback in the model.
 // Keep each fitting attached to its own wall. The seasonal bins and
 // loose packing between them are deliberately absent.
@@ -112,6 +146,7 @@ inline void passagePier(World& w,V face,V u,float y,float half,bool high){
             for(float h:{.174f,.63f,1.208f})disc(s,a,.108f,h,.013f,nickel,6);
         }
         for(int i=0;i<4;++i)s.plate(.267f+.04f*i,.098f,.301f,.022f,.037f,faded);
+        greenPierFinish(s);
     }
     float dir=high?-1.f:1.f;
     for(int i=0;i<7;++i){
