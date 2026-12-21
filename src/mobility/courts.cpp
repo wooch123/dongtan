@@ -608,6 +608,13 @@ struct Apron {
 
     void northPair(){
         bool glass=c.id==93;
+        // Parking equipment projects beyond the wall collision line.
+        // Match both housings and the two stencilled faces at the jambs.
+        const auto& wall=w.find(c.id).pts;
+        V edge=wall[1]-wall[0],u=edge.unit();
+        V mouth=wall[0]+edge*(glass?.139f:.867f);
+        V alarm=mouth+u*(glass?-3.305f:2.135f)-u.left()*.391f;
+        w.solid(alarm,u,.29f,.29f);
         float side=glass?-1.f:1.f;
         float margin=c.half+.12f;
         float end=glass?towerApron:southApron;
@@ -667,8 +674,6 @@ struct Apron {
         }
         // Two different lids. The red one sits in front of the glass
         // return, the darker one has a square frame in the grey walk.
-        const auto& wall=w.find(93).pts;
-        V u=(wall[1]-wall[0]).unit();
         V door=at(0,c.depth)+u*5.05f-u.left()*.655f;
         towerGate(u);
         stampedJoints();
