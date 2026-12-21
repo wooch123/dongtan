@@ -1,0 +1,157 @@
+#include "loose.hpp"
+
+namespace village::mobility {
+namespace {
+using Item=LooseItems::Item;
+uint32_t tone(uint32_t c,float k){
+    auto channel=[&](int n){return uint32_t(min(255.f,k*((c>>n)&255)))<<n;};
+    return channel(16)|channel(8)|channel(0);
+}
+
+// Emit into the existing dynamic walker buffer, including the moving shadow
+// pass. Local Y is the long axis of a standing bottle; Z points down the fall.
+struct Prop {
+    Batch& mesh;
+    const Item& a;
+    P origin,x,y,z;
+    Prop(const World& w,Batch& b,const Item& item):mesh(b),a(item){
+        float c=cosf(a.lean),s=sinf(a.lean);
+        V f=a.axis,r=-f.left();
+        auto slope=[&](V dir){
+            return (w.ground(a.p+dir*.13f)-w.ground(a.p-dir*.13f))/.26f;
+        };
+        P right=P(r,slope(r)).unit(),front=P(f,slope(f)).unit();
+        P up=cross(front,right).unit();
+        front=cross(right,up).unit();
+        P back=front*c-up*s;
+        x=right*cosf(a.roll)+back*sinf(a.roll);
+        y=up*c+front*s;
+        z=back*cosf(a.roll)-right*sinf(a.roll);
+        origin=P(a.p,w.ground(a.p)+a.lift+a.hop)+up*(a.halfHeight*c+a.radius*s)-y*a.halfHeight;
+    }
+    P at(P p)const{return origin+x*p.x+y*p.y+z*p.z;}
+    void quad(P l,P r,P t,P h,uint32_t col){
+        P p=at(l),q=at(r),s=at(h),n=cross(q-p,s-p).unit();
+        uint32_t start=uint32_t(mesh.vert.size());
+        mesh.vert.insert(mesh.vert.end(),{{p,n,{},col},{q,n,{1,0},col},
+            {at(t),n,{1,1},col},{s,n,{0,1},col}});
+        mesh.idx.insert(mesh.idx.end(),{start,start+1,start+2,start,start+2,start+3});
+    }
+    void box(P o,float width,float height,float depth,uint32_t color){
+        float x=width*.5f,z=depth*.5f;
+        P e[]={o+P{-x,0,-z},o+P{x,0,-z},o+P{x,0,z},o+P{-x,0,z}},h{0,height,0};
+        for(int i=0;i<4;++i){
+            P p=e[i],q=e[(i+1)%4];quad(p,q,q+h,p+h,color);
+        }
+        quad(e[0]+h,e[1]+h,e[2]+h,e[3]+h,color);
+        quad(e[3],e[2],e[1],e[0],tone(color,.78f));
+    }
+    struct Ring {float h,r;uint32_t color;};
+    void turned(std::initializer_list<Ring> rings,int sides,bool bag=false){
+        // Sculpt off-centre lobes and a cinched neck into thin plastic.
+        auto point=[&](Ring ring,int i){
+            float t=(i%sides)*(2*pi/sides);
+            float wrinkle=bag?.072f*sinf(t*5+ring.h*9)+.093f*sinf(t*3-ring.h*8)
+                +.042f*sinf(t*11+ring.h*7):0;
+            float r=ring.r*(1+wrinkle);
+            float k=bag?ring.h:0;
+            return P{r*cosf(t)-.11f*k,ring.h+wrinkle*k*.29f,r*sinf(t)+.057f*k};
+        };
+        for(auto k=rings.begin()+1;k<rings.end();++k){
+            for(int i=0;i<sides;i++){
+                Ring lo=k[-1],hi=*k;
+                float tint=bag?.95f+.116f*sinf(i*2.1f+hi.h*27):1;
+                quad(point(lo,i),point(lo,i+1),point(hi,i+1),point(hi,i),tone(hi.color,tint));
+            }
+        }
+    }
+    void build(bool nearView){
+        auto col=a.color;
+        int sides=nearView?12:7;
+        constexpr uint32_t metal=0xbfc2b9,ivory=0xe2dbbf;
+        switch(a.type){
+        case LooseItems::Sack:
+            turned({{.001f,.002f,col},{.001f,.116f,col},{.037f,.155f,col},
+                {.083f,.161f,tone(col,.93f)},{.121f,.152f,col},{.136f,.166f,col},
+                {.201f,.158f,col},{.241f,.156f,tone(col,1.08f)},{.262f,.148f,col},
+                {.301f,.163f,col},{.339f,.143f,col},{.379f,.101f,tone(col,.94f)},
+                {.405f,.026f,col},{.416f,.032f,tone(col,.7f)},{.448f,.062f,col},
+                {.451f,.002f,tone(col,1.08f)}},nearView?26:11,true);
+            if(nearView){
+                box({-.079f,.412f,.018f},.068f,.042f,.042f,tone(col,.9f));
+                box({-.02f,.426f,.041f},.062f,.038f,.051f,tone(col,1.12f));
+            }
+            break;
+        case LooseItems::Box:
+            box({0,0,0},.392f,.181f,.273f,col);
+            box({0,.181f,0},.401f,.007f,.281f,tone(col,.72f));
+            box({0,.188f,0},.403f,.027f,.283f,tone(col,1.06f));
+            for(float i:{-1.f,1.f})box({i*.128f,.002f,0},.029f,.214f,.285f,0xc9b687);
+            box({-.014f,.216f,.027f},.096f,.0015f,.071f,0xbab5a2);
+            for(int i=0;i<5;++i)box({-.041f+.009f*i,.218f,.032f},.005f,.001f,.037f,0x676462);
+            break;
+        case LooseItems::Bottle:
+            turned({{0,.001f,metal},{0,.031f,0x667577},{.02f,.043f,0x92a49d},
+                {.047f,.04f,0xaebcaf},{.06f,.043f,0x718683},{.077f,.039f,0xabbaaf},
+                {.095f,.043f,col},{.14f,.043f,col},{.155f,.043f,ivory},{.162f,.041f,col},
+                {.185f,.043f,0x9daea8},{.214f,.019f,0xb9c2b7},{.228f,.016f,0x95a29e},
+                {.229f,.019f,col},{.249f,.019f,col},{.249f,.001f,tone(col,1.24f)}},sides);
+            break;
+        case LooseItems::Cup:
+            turned({{0,.001f,ivory},{0,.032f,ivory},{.024f,.034f,ivory},{.027f,.036f,col},
+                {.105f,.043f,col},{.143f,.048f,ivory},{.145f,.052f,0x47403b},
+                {.156f,.052f,0x322e29},{.156f,.001f,0x544b42}},sides);
+            box({0,.051f,.039f},.029f,.028f,.006f,ivory);
+            box({0,.157f,.031f},.012f,.002f,.004f,0x1d1c1b);
+            break;
+        case LooseItems::Can:
+            turned({{0,.001f,metal},{0,.029f,metal},{.008f,.036f,metal},
+                {.035f,.036f,col},{.041f,.036f,ivory},{.052f,.036f,col},
+                {.059f,.036f,ivory},{.115f,.036f,col},{.125f,.031f,metal},
+                {.13f,.032f,metal},{.13f,.001f,0x85857c}},sides);
+            box({0,.131f,.011f},.018f,.002f,.02f,0x363937);
+            box({0,.131f,-.008f},.012f,.003f,.019f,metal);
+            break;
+        case LooseItems::Leaflet:
+        case LooseItems::Cardboard:{
+            bool paper=a.type==LooseItems::Leaflet;
+            float u=paper?.064f:.169f,v=paper?.042f:.133f;
+            float h=paper?.006f:.013f;
+            // Bent flap and exposed fibre along the torn edge.
+            for(int i=-2;i<2;++i){
+                float r=i*.5f*v,t=r+.5f*v;
+                float left=-u+((i&1)?.07f:0)*u;
+                float high=(i==1?2.6f:i==0?1.5f:1.f)*h;
+                quad({left,h,r},{u,h,r},{u*.94f,high,t},{-u,high,t},tone(col,1+.035f*i));
+                quad({-u,high,t},{u*.94f,high,t},{u,h,r},{left,h,r},tone(col,.67f));
+            }
+            box({0,.001f,0},u*1.89f,h*.92f,v*1.93f,tone(col,.78f));
+            if(nearView)for(int i=0;i<4;++i)
+                box({u*.13f,h+.0005f,v*(-.76f+i*.17f)},u*(i==2?.57f:1.1f),.001f,.003f,
+                    paper?0x746d67:0x755139);
+            break;
+        }
+        case LooseItems::Broom:
+            box({0,.009f,-.064f},.018f,.021f,.738f,0x988151);
+            box({0,.007f,-.381f},.023f,.025f,.116f,0x59775a);
+            box({0,.003f,.233f},.184f,.039f,.055f,0x558078);
+            box({0,.01f,.268f},.193f,.032f,.022f,0xddbc63);
+            for(int i=-6;i<=6;++i){
+                float x=i*.014f;
+                float length=.153f+.008f*sinf(i*4.f);
+                box({x,.002f,.275f+length*.5f},.013f,.025f,length,tone(col,i%3?.97f:.77f));
+            }
+            break;
+        }
+    }
+};
+}
+
+void LooseItems::draw(const World& w,Batch& mesh,V eye)const{
+    for(auto& a:items){
+        float d=dot(eye-a.p,eye-a.p);
+        float range=a.radius>.1f?28.f:15.f;
+        if(d<=range*range)Prop(w,mesh,a).build(d<8*8);
+    }
+}
+}

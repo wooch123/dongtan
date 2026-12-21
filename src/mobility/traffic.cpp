@@ -279,6 +279,7 @@ void World::drive(float dt,float now,V observer){
     }
 }
 void World::simulate(float time,V observer){
+    crowd->loose.advance(*this,time,observer);
     if(!live||lanes.empty())return;
     if(time==lastTime&&(observer-lastObserver).len()<.00001f)return;
     bool jump=lastTime<0||time<lastTime||time-lastTime>1.f;

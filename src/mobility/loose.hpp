@@ -1,0 +1,35 @@
+#pragma once
+#include "../world.hpp"
+
+namespace village::mobility {
+// Lightweight street clutter has no static blocker. The player transfers
+// momentum after World::step has resolved walls, cars and fixed furniture.
+struct LooseItems {
+    enum Type { Sack, Box, Bottle, Cup, Can, Leaflet, Cardboard, Broom };
+    struct Item {
+        Type type;
+        V p,axis;
+        float radius,halfHeight,drag,kick,lift;
+        uint32_t color;
+        V velocity{};
+        float yawRate=0,lean=0,fallRate=0,roll=0,hop=0,rise=0;
+        bool active=false;
+        bool rolls()const{return type==Bottle||type==Cup||type==Can;}
+        float reach()const{
+            if(type==Broom)return .364f;
+            return max(0.f,halfHeight-radius*.55f)*sinf(lean);
+        }
+    };
+    struct Surface {P a,b,c;};
+    using Floors=std::map<int,vector<Surface>>;
+    // Stored once before renderer upload releases the static triangles.
+    std::shared_ptr<const Floors> floors;
+    float support(const World&,V p)const;
+    vector<Item> items;
+    float last=-1;
+    V previous;
+    void place(const World&);
+    void advance(const World&,float now,V player);
+    void draw(const World&,Batch&,V eye)const;
+};
+}

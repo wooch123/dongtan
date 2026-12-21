@@ -368,10 +368,10 @@ void Renderer::pedestrians(const World& w,const Player& pl,float time,FrameMarks
     walkerMesh.vert.clear();walkerMesh.idx.clear();
     std::fill_n(frame.feet,16,XMFLOAT4{});
     int shoe=0;
-    if(!w.live)return;
+    w.crowd->loose.draw(w,walkerMesh,pl.p);
     auto& shopper=w.crowd->aisle.shopper;
     auto& pose=shopper.pose;
-    for(size_t i=0;i<=w.crowd->count;i++){
+    for(size_t i=0;w.live&&i<=w.crowd->count;i++){
         bool driving=i==w.crowd->count;
         if(driving&&(shopper.id<0||!pose.visible()||w.fleet[shopper.id].hidden))continue;
         int id=driving?40+shopper.id:mobility::walks[i].id;
