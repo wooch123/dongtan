@@ -93,17 +93,20 @@ inline void shopFurniture(const Wall& s){
         V foot=s.at(table+side*.143f,d+side*.016f);
         w.pole({foot,w.ground(foot)},s.pt(table-side*.143f,d+side*.016f,.734f),.012f,leg,5);
     }
-    // Turn the existing pair toward the blue top. Leave the door side
-    // of the curtain open and stay behind the old collision envelope.
-    for(float d:{.398f,.689f}){
-        w.box(s.at(-2.852f,d),s.along,.334f,.267f,s.level+.464f,.059f,seat);
-        s.panel(-2.698f,d,.522f,.037f,.253f,.295f,seat);
-        s.panel(-2.698f,d,.817f,.037f,.205f,.042f,seat);
-        for(float x:{-2.979f,-2.733f})for(float side:{-.102f,.102f}){
-            V foot=s.at(x,d+side);
+    // Stagger the two chairs within the old seating strip. Rotate the
+    // legs with the shell so all four feet still meet the sloping walk.
+    auto chair=[&](float x,float d,float turn){
+        Wall c{w,s.at(x,d),(s.along-s.along.left()*turn).unit(),s.level};
+        w.box(c.base,c.along,.334f,.267f,s.level+.464f,.059f,seat);
+        c.panel(.154f,0,.522f,.037f,.253f,.295f,seat);
+        c.panel(.154f,0,.817f,.037f,.205f,.042f,seat);
+        for(float dx:{-.127f,.119f})for(float side:{-.102f,.102f}){
+            V foot=c.at(dx,side);
             w.pole({foot,w.ground(foot)},{foot,s.level+.47f},.016f,silver,5);
         }
-    }
+    };
+    chair(-2.895f,.38f,-.05f);
+    chair(-2.85f,.699f,.027f);
     w.select(s.base,2);
     for(int i=1;i<=4;++i)s.panel(bay,.313f,.144f+.276f*i,.341f,.012f,.013f,rim);
     for(float x:{bay-.09f,bay,bay+.09f})s.panel(x,.324f,.144f,.012f,.009f,1.383f,rim);
@@ -213,6 +216,51 @@ inline void bankNotices(const Wall& s,const Front& f){
     }
 }
 
+// Recess the front board under a worn lip. Keep the top and outside
+// edge of the original step, including the space beside the bank door.
+inline void woodStep(const Wall& s){
+    constexpr float centre=-3.053f,width=1.361f,front=.9655f;
+    constexpr Paint fascia(0x412e2a,Plank),groove(0x221e21,Wood);
+    s.w.select(s.base,1);
+    s.panel(centre,.583f,-.285f,width,.725f,.353f,fascia);
+    s.panel(centre,.586f,.068f,width,.722f,.018f,groove);
+    s.panel(centre,.593f,.086f,width,.745f,.028f,{0x5e423a,Plank});
+    // Long seams never overlap the top. The dark support shows through.
+    constexpr unsigned boards[]={0x503b34,0x49332d,0x523932,0x46302d,0x533a36};
+    for(int i=0;i<5;++i){
+        float d=front-.149f*i;
+        float a=centre-width*.5f,b=centre+width*.5f;
+        s.w.quad(s.pt(a,d-.144f,.125f),s.pt(b,d-.144f,.125f),
+                 s.pt(b,d,.125f),s.pt(a,d,.125f),{boards[i],Plank},width,.144f);
+    }
+    s.plate(centre,front,.114f,width,.011f,{0x907463,Plank});
+    s.w.select(s.base,2);
+    for(int i=0;i<4;++i){
+        float x=centre-.635f+i*.379f;
+        s.w.tri(s.pt(x,front+.003f,.109f),s.pt(x+.036f,front+.003f,.091f),
+                s.pt(x+.121f,front+.003f,.111f),{0x9c7965,Wood});
+    }
+}
+
+// Only the exposed wood below the seating and the returns behind
+// the curtain. Never add another sheet over the clear centre.
+inline void screenTrim(const Wall& s){
+    constexpr Paint skirt(0x443230,Plank),shade(0x241e23,Steel);
+    s.w.select(s.base,1);
+    s.panel(-2.977f,.859f,-.143f,.666f,.027f,.191f,skirt);
+    s.plate(-2.977f,.876f,.038f,.663f,.016f,{0x887973,Metal});
+    s.panel(-1.355f,1.106f,-.137f,2.462f,.108f,.198f,skirt);
+    s.plate(-1.355f,1.166f,.035f,2.46f,.018f,{0x674c3f,Wood});
+    s.panel(-1.355f,.606f,1.879f,2.446f,.729f,.057f,shade);
+    for(float side:{-1.f,1.f}){
+        float x=-1.355f+side*1.187f;
+        s.panel(x,.609f,.065f,.079f,.727f,1.81f,shade);
+    }
+    s.w.select(s.base,2);
+    for(int i=0;i<4;++i)
+        s.plate(-2.279f+i*.562f,1.164f,-.074f,.014f,.109f,shade);
+}
+
 inline void westShop(const Wall& s,const Front& f,float width,int j){
     auto& w=s.w;
     constexpr Paint pale(0xc29d95,Granite),cool(0x9eb2b2,Steel);
@@ -228,6 +276,7 @@ inline void westShop(const Wall& s,const Front& f,float width,int j){
         shopShade(s,-3.72f,3.13f,2.758f);
         Wall blind{w,s.at(-1.355f,0),s.along,s.level};
         screen(blind);
+        screenTrim(s);
         shopFurniture(s);
         w.block(blind.at(-1.067f,.725f),blind.at(1.063f,.725f),.459f);
         w.block(blind.at(-2.19f,.53f),blind.at(-1.69f,.53f),.222f);
@@ -283,7 +332,7 @@ inline void westShop(const Wall& s,const Front& f,float width,int j){
         s.plate(x+1.192f,.288f,1.294f,.106f,.179f,cool);
         s.plate(x+1.192f,.297f,1.381f,.081f,.025f,black);
         // Keep the wooden edge below the shade clear of the existing leaf.
-        s.panel(-3.053f,.593f,-.285f,1.361f,.745f,.41f,wood);
+        woodStep(s);
         w.block(s.at(-3.47f,.651f),s.at(-2.72f,.651f),.328f);
         curvedShade(s,-3.919f,f.jamb(-1)-.085f);
         bankNotices(s,f);
