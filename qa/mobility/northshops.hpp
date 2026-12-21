@@ -776,11 +776,23 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
     int lidEdge=0,grips=0,diamonds=0,bikePaint=0;
     int drainBars=0,drainFrame=0,returnEdge=0,joins=0;
     float firstGuide=99,firstDotEnd=99,lastDotEnd=0,kerbGap=1;
+    V post=c.at(24.11f,.38f);
+    int disc=0,plates=0,legend=0;
+    float lowSign=99;
     float peak=0,margin=10,bikeGap=10;
     for(auto& [id,b]:w.batches)if(b.detail==1&&(b.center-c.at(22,5)).len()<88){
         for(auto& v:b.vert){
             V p=v.p.flat();
             float t=c.along(p),x=c.depth(p);
+            if(fabsf(t-24.11f)<.6f&&fabsf(x-.38f)<.6f){
+                float h=v.p.y-w.ground(post);
+                if(v.color==Paint(0xb32633).code())++disc;
+                if(v.color==Paint(0x293c94).code())++plates;
+                if(v.color==Paint(0xf2eee0).code()){
+                    lowSign=min(lowSign,h);
+                    if((h>2.19f&&h<2.30f)||(h>3.34f&&h<3.44f))++legend;
+                }
+            }
             if(t<14.8f||t>40.1f||x<.1f||x>10.4f)continue;
             if(fabsf(t-c.mid)<1.f&&fabsf(x-5.02f)<.09f&&
                (v.color==Paint(0xf4c342,Metal).code()||v.color==Paint(0xe2ab3c,Metal).code()))
@@ -849,6 +861,25 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
             }
         }
     }
+    // The centre of the post lies close to the map limit. Approach its
+    // base from the three playable directions, then walk back out.
+    float postStop=99;
+    for(V approach:{c.edge.u,c.edge.u.left(),(c.edge.u+c.edge.u.left()).unit()}){
+        V p=post-approach*1.42f;
+        for(int j=0;j<50;++j){
+            p=w.step(p,approach*.025f);
+            if(!w.validSpawn(p))fail("crossing post contact",p);
+        }
+        float distance=(post-p).len();
+        postStop=min(postStop,distance);
+        if(distance<.442f||distance>.445f)fail("crossing post gap",p);
+        for(int j=0;j<38;++j)p=w.step(p,-approach*.025f);
+        if(!w.validSpawn(p)||(post-p).len()<1.39f)fail("crossing post return",p);
+    }
+    if(plates!=103||disc!=104||legend<180||lowSign<2.16f||lowSign>2.18f||
+       !w.clear(c.at(23.42f,.51f),.42f))fail("road signs",post);
+    std::cout<<"Civic sign plates "<<plates<<" red "<<disc<<" legend "<<legend
+             <<" base stop "<<postStop<<" bottom "<<lowSign<<"\n";
     float seam=max(fabsf(firstGuide-firstDotEnd),fabsf(firstGuide-lastDotEnd));
     if(drainBars!=40||drainFrame!=4||kerbGap<.035f||returnEdge!=120||
        guide!=228||joins!=4||seam>.001f)fail("return and drain",c.at(21.2f,4.6f));

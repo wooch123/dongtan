@@ -35,6 +35,23 @@ struct Letter {
             line(x+width*.36f,y+h*.35f,x+width,y+h);
         };
         switch(c){
+        case L'횡':
+            line(2.46f,.22f,4.15f,.22f);line(.65f,1.51f,5.88f,1.51f);
+            ring(3.3f,3.14f,1.99f,.83f);line(3.3f,3.98f,3.3f,5.46f);
+            line(.28f,5.65f,6.45f,5.34f);line(8.39f,.24f,8.39f,6.05f);
+            ring(5.f,8.01f,3.11f,1.55f);break;
+        case L'단':
+            line(.9f,.86f,5.38f,.86f);line(.9f,.86f,.9f,5.5f);
+            line(.9f,5.5f,5.38f,5.5f);vowel(6.68f);
+            line(1.99f,6.93f,1.99f,9.39f);line(1.99f,9.39f,8.56f,9.39f);break;
+        case L'보':
+            line(1.85f,.56f,1.85f,5.46f);line(8.15f,.56f,8.15f,5.46f);
+            line(1.85f,2.86f,8.15f,2.86f);line(1.85f,5.46f,8.15f,5.46f);
+            line(5,5.46f,5,9.04f);line(.46f,9.04f,9.54f,9.04f);break;
+        case L'도':
+            line(1.88f,.78f,8.14f,.78f);line(1.88f,.78f,1.88f,5.4f);
+            line(1.88f,5.4f,8.14f,5.4f);line(5,5.4f,5,9.04f);
+            line(.46f,9.04f,9.54f,9.04f);break;
         case L'민':case L'인':
             if(c==L'민'){
                 for(float x:{.99f,5.24f})line(x,1,x,5.11f);
