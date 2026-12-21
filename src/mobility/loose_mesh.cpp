@@ -65,11 +65,62 @@ struct Prop {
             }
         }
     }
+    void wrapping(float h,bool nearView){
+        int count=nearView?10:5;
+        auto fold=[&](int i,float rim){
+            float t=2*pi*(i%count)/count;
+            return P{.127f*rim*cosf(t),h+.109f-.088f*rim+.021f*sinf(3*t+rim),.083f*rim*sinf(t)};
+        };
+        for(int i=0;i<count;++i){
+            P p=fold(i,1),q=fold(i+1,1);
+            quad(p,q,fold(i+1,.55f),fold(i,.55f),i%2?0xa2a6a7:0xe6e7dc);
+            quad(fold(i,.55f),fold(i+1,.55f),fold(i+1,.02f),fold(i,.02f),i%3?0xd2d4cf:0xf1eee1);
+            quad(q,p,{p.x*.5f,h+.004f,p.z*.5f},{q.x*.5f,h+.004f,q.z*.5f},0x999c9e);
+        }
+    }
+    void carton(bool nearView){
+        const uint32_t kraft=a.color,edge=tone(kraft,.72f),tape=0xc8a87c;
+        box({0,0,0},.372f,.199f,.276f,kraft);
+        if(a.open){
+            box({0,.199f,0},.362f,.006f,.269f,tone(kraft,.44f));
+            for(float sign:{-1.f,1.f}){
+                box({0,.198f,sign*.136f},.372f,.023f,.006f,edge);
+                box({sign*.183f,.198f,0},.006f,.023f,.269f,tone(kraft,1.13f));
+                P l{-.18f,.215f,.137f*sign},r{.18f,.215f,.137f*sign};
+                P dl{.012f,sign>0?.023f:.045f,-sign*.068f},dr{0,.044f,-sign*.079f};
+                quad(l,r,r+dr,l+dl,tone(kraft,1.18f));
+                quad(l+dl,r+dr,r,l,edge);
+            }
+            // Rumpled wrapping just above the open flaps.
+            if(!a.spilled)wrapping(.217f,nearView);
+        }else{
+            for(float side:{-1.f,1.f}){
+                box({0,.199f,side*.07f},.372f,.014f,.136f,tone(kraft,1.09f));
+                box({side*.187f,.137f,0},.004f,.075f,.051f,tape);
+            }
+            box({0,.213f,0},.376f,.002f,.051f,tape);
+        }
+        if(!nearView)return;
+        for(float sign:{-1.f,1.f}){
+            box({sign*.173f,.008f,0},.009f,.008f,.278f,edge);
+            box({0,.093f,sign*.139f},.11f,.021f,.002f,edge);
+            box({-.114f,.039f,sign*.14f},.082f,.01f,.003f,edge);
+        }
+        box({.114f,.105f,.14f},.094f,.063f,.002f,0xe0d8bf);
+        for(int i=0;i<9;++i)
+            box({.08f+i*.008f,.128f,.142f},i%3?.003f:.006f,.024f,.002f,0x494035);
+    }
     void build(bool nearView){
         auto col=a.color;
         int sides=nearView?12:7;
         constexpr uint32_t metal=0xbfc2b9,ivory=0xe2dbbf;
         switch(a.type){
+        case LooseItems::Wrapping:
+            wrapping(0,nearView);
+            break;
+        case LooseItems::Carton:
+            carton(nearView);
+            break;
         case LooseItems::Sack:
             turned({{.001f,.002f,col},{.001f,.116f,col},{.037f,.155f,col},
                 {.083f,.161f,tone(col,.93f)},{.121f,.152f,col},{.136f,.166f,col},

@@ -1,5 +1,6 @@
 #include "loose.hpp"
 #include "northshops.hpp"
+#include "crowd.hpp"
 
 namespace village::mobility {
 namespace {
@@ -11,8 +12,10 @@ constexpr Profile shape[]={
     {.181f,.221f,5.7f,.43f}, {.245f,.107f,4.1f,.64f},
     {.045f,.124f,2.4f,1.32f}, {.051f,.078f,3.4f,1.19f},
     {.037f,.065f,2.9f,1.27f}, {.093f,.008f,5.2f,.93f},
-    {.228f,.016f,4.9f,.61f}, {.109f,.027f,4.3f,.72f}
+    {.228f,.016f,4.9f,.61f}, {.109f,.027f,4.3f,.72f},
+    {.243f,.107f,4.55f,.66f}, {.127f,.053f,3.25f,.96f}
 };
+static_assert(std::size(shape)==LooseItems::TypeCount);
 
 bool clear(const World& w,const Item& a,V p,V u,float span){
     // Sample a swept capsule, including both ends of a long broom.
@@ -24,20 +27,35 @@ bool clear(const World& w,const Item& a,V p,V u,float span){
     return true;
 }
 
-bool move(const World& w,Item& a,V to){
-    if(clear(w,a,to,a.axis,a.reach())){a.p=to;return true;}
+bool move(const World& w,const LooseItems& scene,Item& a,V to){
+    // A push from another object can cross a step too. Update the
+    // support after every accepted displacement, even on the last tick.
+    auto place=[&](V p){
+        if(!clear(w,a,p,a.axis,a.reach()))return false;
+        if(scene.floors){
+            float lift=scene.support(w,p);
+            if(lift>a.lift+.052f)return false;
+            a.hop+=max(0.f,a.lift-lift-.008f);
+            if(a.hop>0)a.active=true;
+            a.lift=lift;
+        }
+        a.p=p;
+        return true;
+    };
+    if(place(to))return true;
     // A glancing blow should slide along a bin rather than bounce straight back.
     for(int k=0;k<2;++k){
         V q=k?V{a.p.x,to.z}:V{to.x,a.p.z};
-        if(clear(w,a,q,a.axis,a.reach()))a.p=q;
-        else (k?a.velocity.z:a.velocity.x)*=-.17f;
+        if(!place(q))(k?a.velocity.z:a.velocity.x)*=-.17f;
     }
     return false;
 }
 
 // Test the nearest parts of the two horizontal capsules. A nudge of the
 // broom handle can displace a nearby can without making either a wall.
-void contact(const World& w,Item& a,Item& b){
+void contact(const World& w,const LooseItems& scene,Item& a,Item& b){
+    if((a.type==LooseItems::Wrapping&&a.hop>.16f)||
+       (b.type==LooseItems::Wrapping&&b.hop>.16f))return;
     V ab=b.p-a.p;
     float gap=a.radius+b.radius,limit=gap+a.reach()+b.reach();
     if(dot(ab,ab)>=limit*limit)return;
@@ -55,17 +73,17 @@ void contact(const World& w,Item& a,Item& b){
         a.active=b.active=true;
     }
     float depth=gap-d+.0005f;
-    bool first=move(w,a,a.p-n*(depth*share));
-    if(!move(w,b,b.p+n*(depth*(first?1-share:1)))&&first)
-        move(w,a,a.p-n*(depth*(1-share)));
+    bool first=move(w,scene,a,a.p-n*(depth*share));
+    if(!move(w,scene,b,b.p+n*(depth*(first?1-share:1)))&&first)
+        move(w,scene,a,a.p-n*(depth*(1-share)));
 }
 
-void tick(const World& w,Item& a,V foot,V speed,float dt){
+void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt){
     V offset=a.axis*a.reach();
     V hit=nearest(foot,a.p-offset,a.p+offset);
     V d=hit-foot;
     float dist=d.len(),limit=.238f+a.radius;
-    if(dist<limit&&dot(speed,speed)>.0001f){
+    if(dist<limit&&dot(speed,speed)>.0001f&&a.hop<.12f){
         V n=dist>.0001f?d*(1/dist):speed.unit();
         float closing=dot(speed,n);
         if(closing>0){
@@ -75,7 +93,8 @@ void tick(const World& w,Item& a,V foot,V speed,float dt){
                 a.velocity=a.velocity+n*gain;
                 a.yawRate=clamp(a.yawRate+cross(hit-a.p,n)*gain*11.f+
                     cross(speed,n)*.42f,-6.f,6.f);
-                if(!a.active&&a.type==LooseItems::Leaflet)a.rise=.32f*impact;
+                if(!a.active&&(a.type==LooseItems::Leaflet||a.type==LooseItems::Wrapping))
+                    a.rise=.32f*impact;
                 if(a.lean==0&&!a.fallRate&&((a.rolls()&&impact>.49f)||
                     (a.type==LooseItems::Sack&&closing>2.55f))){
                     a.axis=n;
@@ -86,7 +105,7 @@ void tick(const World& w,Item& a,V foot,V speed,float dt){
             // Correct residual penetration, but do not add the same stroke
             // a second time when integrating the velocity below.
             float overlap=limit-dist-max(0.f,dot(a.velocity,n))*dt;
-            if(overlap>0)move(w,a,a.p+n*min(overlap,closing*dt));
+            if(overlap>0)move(w,scene,a,a.p+n*min(overlap,closing*dt));
         }
     }
     if(!a.active)return;
@@ -123,7 +142,7 @@ void tick(const World& w,Item& a,V foot,V speed,float dt){
         float side=rolling?dot(a.velocity,a.axis.left())/v:0;
         float friction=a.drag*(1-.72f*side*side);
         V before=a.p;
-        move(w,a,before+a.velocity*dt);
+        move(w,scene,a,before+a.velocity*dt);
         if(rolling)a.roll+=dot(a.p-before,a.axis.left())/a.radius;
         a.velocity=a.velocity*max(0.f,1-dt*(friction/v+1.04f));
     }
@@ -182,9 +201,10 @@ float LooseItems::support(const World& w,V p)const{
 
 void LooseItems::place(const World& w){
     items.clear();last=-1;
-    auto add=[&](Type type,V p,V axis,uint32_t color,bool down=false){
+    auto add=[&](Type type,V p,V axis,uint32_t color,bool down=false,bool open=false){
         auto s=shape[type];
         Item a{type,p,axis,s.radius,s.halfHeight,s.drag,s.kick,0,color};
+        a.open=open;
         if(down)a.lean=flat;
         if(!clear(w,a,p,axis,a.reach())||!w.validSpawn(p))return;
         for(auto& b:items)if((p-b.p).len()<a.radius+b.radius+a.reach()+b.reach()+.021f)return;
@@ -205,6 +225,13 @@ void LooseItems::place(const World& w){
                 put(Bottle,c.half+1.17f,3.93f,.85f,0x487aaa);
                 put(Leaflet,c.half+1.88f,3.73f,.28f,0xc6b798);
                 put(Cup,-c.half-.95f,1.22f,.12f,0x956542);
+            }else if(c.id==108){
+                // Winter arrangement just left of the display. The two
+                // existing plastic stacks and wheelie bins are fixed.
+                const auto& pad=w.crowd->leaders;
+                V u=pad.right,out=-u.left();
+                add(Carton,pad.at(4.542f,1.246f),(out+u*.17f).unit(),0xb98b60);
+                add(Carton,pad.at(5.083f,1.185f),(out-u*.08f).unit(),0x97704e,false,true);
             }else if(c.id==93){
                 // Cleaning items on the narrow verge across the road.
                 put(Sack,c.half+.52f,2.81f,.3f,0x97394a);
@@ -248,7 +275,10 @@ void LooseItems::place(const World& w){
     }
     floors=paving(w,items);
     for(auto& a:items)a.lift=support(w,a.p);
-    std::erase_if(items,[](const Item& a){return a.lift>.06f;});
+    std::erase_if(items,[](const Item& a){
+        return a.lift>(a.type==Carton?.09f:.06f);
+    });
+    items.reserve(items.size()+std::count_if(items.begin(),items.end(),[](const Item& a){return a.open;}));
 }
 
 void LooseItems::advance(const World& w,float now,V player){
@@ -262,26 +292,29 @@ void LooseItems::advance(const World& w,float now,V player){
     int steps=max(1,int(ceilf(elapsed*120-.0001f)));
     float dt=elapsed/steps;
     for(int i=1;i<=steps;++i){
-        for(auto& a:items){
+        // A hard shove can shed one sheet from an open carton. New
+        // sheets enter the simulation on the next substep.
+        for(size_t j=0,count=items.size();j<count;++j){
+            auto& a=items[j];
             V q=a.p-player;
             if(!a.active&&(seek||dot(q,q)>6.25f))continue;
-            V before=a.p;
-            tick(w,a,start+speed*(i*dt),speed,dt);
-            if(floors&&dot(a.p-before,a.p-before)>0){
-                float lift=support(w,a.p);
-                if(lift>a.lift+.052f){
-                    a.p=before;
-                    a.velocity=a.velocity*(-.19f);
-                }else{
-                    a.hop+=max(0.f,a.lift-lift-.008f);
-                    a.lift=lift;
-                }
+            tick(w,*this,a,start+speed*(i*dt),speed,dt);
+            if(a.open&&!a.spilled&&dot(a.velocity,a.velocity)>2.1f*2.1f){
+                const auto& s=shape[Wrapping];
+                Item paper{Wrapping,a.p,a.axis,s.radius,s.halfHeight,s.drag,s.kick,a.lift,0xd2d4cf};
+                paper.velocity=a.velocity*.12f+a.axis.left()*.91f;
+                paper.hop=.217f;
+                paper.rise=.97f;
+                paper.yawRate=4.7f;
+                paper.active=true;
+                a.spilled=true;
+                items.push_back(paper);
             }
         }
         for(auto& a:items)if(a.active){
             for(auto& b:items){
                 if(&a==&b||(b.active && &b<&a))continue;
-                if(fabsf(a.p.x-b.p.x)<1.f)contact(w,a,b);
+                if(fabsf(a.p.x-b.p.x)<1.f)contact(w,*this,a,b);
             }
         }
     }
