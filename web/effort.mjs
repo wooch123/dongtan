@@ -14,7 +14,8 @@ export function classify(stage) {
 }
 const levels=['first','change','retry','repeat','control'];
 const zero=()=>Object.fromEntries(Object.keys(labels).map(k=>[k,0]));
-export function account(events, pauses, from, until) {
+const quarter=15*60000;
+export function account(events, pauses, from, until, compare=true) {
   const stations={}, keys=new Set(), hours={};
   for(const role of ['a','b']) {
     const totals=zero(), reasons=Object.fromEntries(levels.map(k=>[k,0]));
@@ -39,7 +40,8 @@ export function account(events, pauses, from, until) {
       const t=Date.parse(e.updated);
       last=t;
       if(e.state==='done'){
-        if(t>=from && !keys.has(role+t)) {done++;keys.add(role+t);}
+        const key=role+'|'+(e.photo||t);
+        if(t>=from && !keys.has(key)) {done++;keys.add(key);}
         continue;
       }
       const start=Math.max(t,from);
@@ -63,6 +65,19 @@ export function account(events, pauses, from, until) {
     }
     stations[role]={totals,reasons,elapsed,done,last};
   }
+  // Use the same silence cutoff and overlap rules for both full windows.
+  // No timestamps, raw command text or local task names are published.
+  if(compare && until-from>=2*quarter) {
+    for(const [i,name] of ['recent','prior'].entries()){
+      const end=until-i*quarter;
+      const window=account(events,pauses,end-quarter,end,false);
+      for(const role of ['a','b']){
+        const {totals,reasons,elapsed}=window.stations[role];
+        stations[role][name]={elapsed,wait:totals.wait,unknown:totals.unknown,
+          retry:reasons.retry,repeat:reasons.repeat};
+      }
+    }
+  }
   return {from,until,stations,hours};
 }
 export function safeReport(data) {
@@ -76,6 +91,18 @@ export function safeReport(data) {
     const v=data.stations[role], totals=bag(v.totals,Object.keys(labels)), reasons=bag(v.reasons,levels);
     if(v.elapsed>until-from||checkSum(totals)!==v.elapsed||checkSum(reasons)!==v.elapsed-totals.wait-totals.unknown)throw Error('Overlap');
     stations[role]={totals,reasons,done:ms(v.done),elapsed:ms(v.elapsed),last:ms(v.last)};
+    if(v.recent||v.prior){
+      if(until-from<2*quarter)throw Error('Short comparison');
+      for(const name of ['recent','prior']){
+        const part=bag(v[name],['elapsed','wait','unknown','retry','repeat']);
+        if(part.elapsed>quarter||checkSum(part)>2*part.elapsed)throw Error('Overlapping periods');
+        stations[role][name]=part;
+      }
+      for(const [key,limit] of Object.entries({elapsed:v.elapsed,wait:totals.wait,unknown:totals.unknown,
+          retry:reasons.retry,repeat:reasons.repeat})){
+        if(v.recent[key]+v.prior[key]>limit)throw Error('Inconsistent periods');
+      }
+    }
   }
   const hours={};
   for(const [at,values] of Object.entries(data.hours)){

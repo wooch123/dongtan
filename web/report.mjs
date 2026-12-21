@@ -34,6 +34,8 @@ export function transition(prev, action, args) {
   const updated = new Date().toISOString();
   if (action === 'start') {
     const [title,...stages] = args;
+    if(prev&&prev.state!=='done'&&title===prev.title&&JSON.stringify(prev.stages)===JSON.stringify(stages))
+      return prev;
     return task({title,stages,done:0,state:'running',updated});
   }
   if (!prev) throw Error('Start a task first');
@@ -45,6 +47,7 @@ export function transition(prev, action, args) {
     data.state='running';
   } else if (action === 'pause') data.state='paused';
   else if (action === 'finish') {
+    if(prev.state==='done'&&prev.photo===args[0])return prev;
     data.done=data.stages.length;
     data.state='done';
     data.photo=args[0];
@@ -58,6 +61,10 @@ async function main([role,action,...args]) {
   const path=join(dir,role+'.json');
   const prev=existsSync(path) ? JSON.parse(readFileSync(path,'utf8')) : null;
   const state=transition(prev,action,args);
+  if(state===prev){
+    console.log(role,'unchanged',state.state,state.done+'/'+state.stages.length,state.updated);
+    return;
+  }
   const bytes=JSON.stringify(state);
   if (role==='a') await post('a',Buffer.from(bytes));
   replaceFile(path,bytes);

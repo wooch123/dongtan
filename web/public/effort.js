@@ -47,6 +47,18 @@ function draw(){
     main&&['test','build'].includes(main[0])?'변경된 구역을 먼저 검사하고 전체 검사는 두 작업을 합친 뒤 진행합니다.':
     '이미 확인한 거리뷰와 기준 화면을 먼저 사용하고 달라진 지점만 다시 촬영합니다.';
   el('insight').textContent=(main?'작업 중 '+main[1]+' 비중이 '+percent(main[2],elapsed)+'로 가장 큽니다. ':'')+advice;
+  const trend=el('trend');
+  trend.hidden=true;
+  if(selected.every(s=>s.prior&&s.recent)){
+    const times=key=>['prior','recent'].map(w=>sum(s=>s[w][key]));
+    const windows=times('elapsed');
+    const pair=key=>times(key).map((n,i)=>percent(n,windows[i])).join(' → ');
+    const coverage=windows.map(duration).join(' → ');
+    trend.hidden=false;
+    trend.textContent='직전 15분 → 최근 15분  ·  기록 '+coverage+
+      '  ·  대기 '+pair('wait')+'  ·  실패 후 재시도 '+pair('retry')+'  ·  중복 '+pair('repeat')+
+      '  ·  미확인 '+pair('unknown');
+  }
   el('reasons').textContent='변경 후 재검사 '+duration(byReason('change'))+' · 실패 후 재시도 '+duration(retry)+
     ' · 필수 통합 검사 '+duration(byReason('control'))+' · 불필요한 반복 '+duration(repeat)+' ('+percent(repeat,elapsed)+')';
   el('evidence').replaceChildren(...reuse.slice().reverse().map(item=>node('li',

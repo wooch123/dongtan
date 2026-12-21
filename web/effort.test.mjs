@@ -3,6 +3,21 @@ import assert from 'node:assert/strict';
 import {account,safeReport,classify} from './effort.mjs';
 const from=Date.parse('2026-12-21T23:59:00+09:00'),at=minute=>from+minute*60000;
 const event=(role,t,kind,reason,state='running')=>({role,updated:new Date(at(t)).toISOString(),kind,reason,state});
+test('two 15-minute windows split a wait and count repeated delivery once',()=>{
+  const done=t=>({...event('b',t,null,null,'done'),photo:'20261222-103-35'});
+  const events=[event('a',0,'build'),event('a',12,'test','retry'),event('a',19,'design'),
+    event('b',0,'survey'),done(7),done(11)];
+  const pauses=[{role:'a',start:at(14),end:at(16)}];
+  const report=safeReport(account(events,pauses,from,at(30)));
+  const {a,b}=report.stations;
+  assert.equal(b.done,1);
+  assert.deepEqual(a.prior,{elapsed:900000,wait:60000,unknown:0,retry:120000,repeat:0});
+  assert.deepEqual(a.recent,{elapsed:900000,wait:60000,unknown:0,retry:180000,repeat:0});
+  assert.equal(b.recent.elapsed,0);
+  assert.equal(account(events,pauses,from,at(29)).stations.a.recent,undefined);
+  a.recent.wait++;
+  assert.throws(()=>safeReport(report));
+});
 test('per-PC timelines split across midnight and overlapping approvals are charged once',()=>{
   const events=[event('a',4,'test','control'),event('b',0,'build'),event('a',0,'survey'),
     event('a',2,'design'),event('a',2,'design'),event('b',3,'test','retry'),

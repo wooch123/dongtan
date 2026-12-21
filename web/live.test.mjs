@@ -29,6 +29,9 @@ test('task percentage comes only from completed milestones',()=>{
   const v=transition(null,'start',['차고','조사','구현','검증']);
   assert.equal(v.done,0);
   const step=transition(v,'step',['2']);
+  assert.equal(transition(step,'start',['차고','조사','구현','검증']),step);
+  const done=transition(step,'finish',['20261221-80-32']);
+  assert.equal(transition(done,'finish',['20261221-80-32']),done);
   assert.equal(transition(step,'pause',[]).state,'paused');
   assert.throws(()=>transition(step,'step',['1']));
   assert.throws(()=>transition(step,'step',['3']));
