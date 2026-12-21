@@ -455,6 +455,57 @@ void plaza(World& w,const Lane& lane){
         }
     }
 }
+// The two sides of the crossing have different post counts and the
+// utility covers sit on the east side of the warning strip.
+static void rankLanding(World& w,const TaxiRank& lane){
+    auto pt=[&](float t,float x,float h){
+        V p=lane.at(t,x);
+        return P{p,w.ground(p)+h};
+    };
+    for(int k=0;k<46;++k){
+        float t=35.40f+.30f*k;
+        w.select(lane.at(t,1),1);
+        auto tile=[&](float a,float b,float h,Paint m){
+            w.quad(pt(t,a,h),pt(t+.30f,a,h),pt(t+.30f,b,h),pt(t,b,h),m,.30f,b-a,t,a);
+        };
+        tile(.113f,1.22f,.015f,{k%4?0x969393u:0x878788u,BrickGrey});
+        tile(1.22f,3.84f,.016f,{k%9?0xaaa8a7u:0x9e9c99u,BrickGrey});
+        tile(2.35f,2.65f,.033f,{0xd6af4c,Guide});
+        if(k>=8&&k<36)tile(.17f,.77f,.032f,{0xd9b155,Tactile});
+        if(k>=18&&k<20)tile(.77f,2.35f,.033f,{0xd6af4c,Guide});
+        if(k>=5&&k<8){
+            tile(-.41f,-.126f,.022f,{0x484440,Steel});
+            for(float offset:{.045f,.115f,.185f,.255f}){
+                float x=t+offset;
+                w.quad(pt(x-.021f,-.368f,.027f),pt(x+.021f,-.368f,.027f),
+                       pt(x+.021f,-.152f,.027f),pt(x-.021f,-.152f,.027f),{0x282929,Steel});
+            }
+        }
+    }
+    for(int i=0;i<5;++i){
+        V p=lane.at(38.44f+1.82f*i,.936f);
+        float h=w.ground(p);
+        w.select(p,1);
+        auto rib=[&](float low,float high,float width,Paint m){
+            w.pole({p,h+low},{p,h+high},width,m,8);
+        };
+        rib(.012f,.052f,.093f,{0x443e39,Steel});
+        rib(.052f,.735f,.058f,{0x242325,Steel});
+        rib(.735f,.794f,.059f,{0xb3a49a,CarPaint});
+        rib(.794f,.886f,.058f,{0x342d2a,Steel});
+        w.oval({p,h+.886f},.058f,.016f,.058f,{0x4c4540,Steel},8,2);
+    }
+    for(float t:{38.98f,42.95f}){
+        V c=lane.at(t,1.72f);
+        w.select(c,1);
+        for(float r:{.372f,.344f}){
+            float h=r>.35f?.026f:.031f;
+            w.quad(pt(t-r,1.72f-r,h),pt(t+r,1.72f-r,h),pt(t+r,1.72f+r,h),
+                   pt(t-r,1.72f+r,h),{r>.35f?0x433833u:0x715953u,Cover},2,2,-1,-1);
+        }
+    }
+}
+
 // The far kerb turns with the next map link. Leave its bus stop, the
 // pedestrian crossing, and the upper signal heads clear. The first two
 // trees stand in front of the bank of signs, the others beyond the bay.
@@ -726,7 +777,10 @@ void northLanding(World& w,const Lane& lane){
     civic.landing(w);
     crossingWalk(w,civic);
     civicCycles(w,civic);
-    if(w.localBuildings)busVerge(w,rank);
+    if(w.localBuildings){
+        rankLanding(w,rank);
+        busVerge(w,rank);
+    }
     auto garage=std::find_if(lane.cuts.begin(),lane.cuts.end(),[](const Cut& c){return c.id==116;});
     if(garage==lane.cuts.end())return;
     V p[]={lane.base.at(12,11.8f),lane.base.at(12,10.10f),

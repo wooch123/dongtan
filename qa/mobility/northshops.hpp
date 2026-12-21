@@ -1208,6 +1208,42 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
              <<" guide "<<guide<<" warning "<<warning<<" blue "<<blue<<" kerb "<<kerb<<" errors "<<errors<<"\n";
     return !errors;
 }
+inline bool inspectRankLanding(const World& w,const TaxiRank& lane){
+    int posts=0,pads=0,covers=0,slits=0,lip=0,errors=0;
+    float gap=99,peak=0;
+    for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-lane.at(42,1)).len()<58){
+        for(auto& v:b.vert){
+            V p=v.p.flat();
+            float t=lane.along(p),x=lane.inset(p);
+            if(t<35.39f||t>49.21f||x<-.45f||x>2.70f)continue;
+            float h=v.p.y-w.ground(p);
+            if(v.color==Paint(0xb3a49a,CarPaint).code()){
+                if(x<.87f||x>1.f||h<.71f||h>.82f||p.len()<=radius)++errors;
+                for(float z:{0.f,.6f}){
+                    V q=nearest(p,lane.at(40.8f+z,.77f),lane.at(40.8f+z,2.35f));
+                    gap=min(gap,(p-q).len());
+                }
+                ++posts;
+            }
+            if(v.color==Paint(0xd9b155,Tactile).code()){
+                if(fabsf(h-.032f)>.001f||x<.169f||x>.771f)++errors;
+                ++pads;
+            }
+            if(v.color==Paint(0x715953,Cover).code()){
+                if(fabsf(h-.031f)>.001f||x<1.34f||x>2.11f)++errors;
+                ++covers;
+            }
+            if(v.color==Paint(0x282929,Steel).code())++slits;
+            if(t>37.88f&&t<46.25f&&fabsf(x)<.12f&&(v.color>>24)==Granite){
+                peak=max(peak,h);
+                if(h>.011f)++lip;
+            }
+        }
+    }
+    std::cout<<"Rank landing posts "<<posts<<" tactile "<<pads<<" covers "<<covers<<" slots "<<slits
+             <<" lip "<<lip<<"/"<<peak<<" guide "<<gap<<" errors "<<errors<<"\n";
+    return !errors&&posts==160&&pads==112&&covers==8&&slits==48&&lip>=32&&peak<.024f&&gap>.4f;
+}
 inline bool inspectBusVerge(const World& w,const TaxiRank& rank){
     const auto& path=w.find(1407).pts;
     if(path.size()<3)return false;
@@ -1538,6 +1574,7 @@ inline bool inspect(const World& w){
     if(!inspectCrossingWalk(w,rank))++failed;
     if(!inspectCivicCycles(w,rank))++failed;
     if(!inspectBusVerge(w,rank))++failed;
+    if(!inspectRankLanding(w,rank))++failed;
     int rankWalk=0,taxis=0,grilles=0,badges=0,cards=0;
     float rankGrade=0,crossSlope=0,spare=99,lowestLight=100;
     for(float d:{1.86f,2.50f,3.16f})for(float sign:{-1.f,1.f}){
