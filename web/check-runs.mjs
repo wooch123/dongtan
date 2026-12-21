@@ -15,6 +15,13 @@ export function summarizeChecks(rows) {
         row.ms < 0 || typeof row.success !== 'boolean') throw Error('Malformed validation row');
     const name = id(row.key,row);
     const evidence = has(row.product) && has(row.hash) && has(row.path);
+    // A resumed writer may send a reference twice or point back to the
+    // original run. Neither is a new reuse. Keep the valid source so
+    // a later execution is still flagged as a potential duplicate.
+    if ((!row.ms && latest.has(name)) || (row.ms && Object.hasOwn(row,'sourceKey'))) {
+      result.unverified++;
+      continue;
+    }
     if (!row.ms) {
       // Use an earlier successful recording of the same command and build.
       // References may be chained. A chain cannot vouch for its own start.
