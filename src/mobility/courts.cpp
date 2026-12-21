@@ -789,6 +789,91 @@ struct Apron {
         plazaRepairs(left,right,length);
         vacancyBoard(right,next.depth);
     }
+    // On the shop side of I Plaza a square beacon faces both the walk
+    // and the drive. The casing projects beyond the masonry line.
+    void exitBeacon(V face,V u){
+        V out=-u.left(),p=face-u*2.846f+out*.159f;
+        float y=w.ground(p)+.025f;
+        w.select(p,1);
+        w.solid(p,u,.284f,.28f);
+        w.box(p,u,.284f,.28f,y-.035f,.097f,{0x8e867d,Granite});
+        w.box(p,u,.157f,.154f,y+.062f,.025f,{0x494544,Steel});
+        w.box(p,u,.063f,.063f,y+.087f,.346f,{0x806b5f,Steel});
+        w.box(p,u,.238f,.238f,y+.421f,.648f,{0x484445,Metal});
+        for(V right:{u,u.left()}){
+            V panel=p-right.left()*.121f;
+            w.face(panel,right,.217f,y+.435f,.618f,{0x212536,Plain});
+            constexpr std::wstring_view sign=L"출차주의";
+            for(int i=0;i<4;++i)
+                mallramp::lettering(w,panel-right.left()*.003f,right,y+1.027f-i*.147f,
+                                    .108f,sign.substr(i,1),{0xf3eedb});
+        }
+        w.pole({p,y+1.069f},{p,y+1.11f},.086f,{0x272527,Metal},10);
+        w.pole({p,y+1.11f},{p,y+1.23f},.077f,{0xaf2131,CarPaint},10,.91f);
+        w.pole({p,y+1.23f},{p,y+1.256f},.07f,{0xd13745,CarPaint},10,.65f);
+        w.select(p,2);
+        for(float dx:{-.057f,.057f})for(float dz:{-.054f,.054f})
+            w.box(p+u*dx+out*dz,u,.018f,.018f,y+.087f,.016f,{0x938474,Steel});
+        for(int i=0;i<3;++i)
+            w.pole({p,y+1.122f+i*.033f},{p,y+1.13f+i*.033f},.078f-i*.002f,{0x77242d,Metal},10);
+    }
+    // Match the skew of the two visible wall returns. These ramps
+    // terminate at the existing building boundary for simulation.
+    void plazaControls(bool west){
+        const auto& wall=w.find(c.id).pts;
+        int end=west?4:3;
+        V u=(wall[end]-wall[end-1]).unit(),in=u.left();
+        V mouth=at(0,c.depth),face=mouth-in*.245f;
+        V run=in+u*(west?.0485f:.0462f);
+        float y=w.ground(mouth);
+        if(west)exitBeacon(face,u);
+        w.select(face,1);
+        // Stop the exterior paving at the drain / sill. Shade the
+        // concrete and the worn tyre tracks towards the back wall.
+        float half=west?2.50f:1.92f;
+        constexpr unsigned shades[]={0x696561,0x544f4d,0x3e3a3a,0x302c2e,0x252327,0x1c1b20,0x17171c,0x14151a};
+        const float seams[]={-half,-1.024f,-.672f,.672f,1.024f,half};
+        for(int j=0;j<8;++j){
+            auto point=[&](float x,int i){
+                V q=face+run*(.166f+i*.428f)+u*x;
+                return P{q,w.ground(q)+.037f};
+            };
+            for(int k=0;k<5;++k){
+                float l=seams[k],r=seams[k+1];
+                unsigned shade=shades[j]-(k%2?0x060605u:0u);
+                w.quad(point(l,j),point(r,j),point(r,j+1),point(l,j+1),
+                       {shade,Granite},r-l,.428f,l,j*.428f);
+            }
+        }
+        if(west){
+            // The low wheel kerb starts behind the transverse drain.
+            for(int j=0;j<8;++j){
+                V centre=face+run*(.477f+.413f*j)-u*2.367f;
+                float h=w.ground(centre);
+                w.box(centre,run.unit(),.413f,.238f,h-.041f,.177f,
+                      j%2?Paint(0xb98d30,Granite):Paint(0x29282c,Granite));
+            }
+            return;
+        }
+        // A single recessed red bar with its drive on the right. Keep
+        // the two small wall lights at different depths along that side.
+        V axle=face+run*2.901f,post=axle+u*1.392f;
+        w.box(post,u,.32f,.405f,y-.14f,1.288f,{0x292c34,Metal});
+        w.box(post,u,.332f,.417f,y+1.148f,.051f,{0x41444c,Steel});
+        w.face(post-in*.206f,u,.096f,y+.894f,.032f,{0xc4e37d,Illuminated});
+        V arm=axle+u*.013f;
+        w.box(arm,u,2.51f,.077f,y+.784f,.092f,{0x55262c,Metal});
+        w.face(arm-in*.041f,u,2.462f,y+.795f,.07f,{0x9f262d,Plain});
+        w.face(arm-in*.044f,u,2.442f,y+.815f,.03f,{0xfa3936,Bulb});
+        for(float d:{1.32f,2.74f}){
+            // Recess the housing into the return. The lower lamp
+            // passes through eye level alongside the clear opening.
+            V lamp=face+run*d+u*1.908f;
+            float h=y+(d<2?1.813f:1.533f);
+            w.box(lamp,u,.038f,.247f,h,.137f,{0x434449,Steel});
+            w.box(lamp-u*.023f-in*.017f,u,.027f,.223f,h+.016f,.101f,{0xd5f0f2,Illuminated});
+        }
+    }
     // I Plaza and Leaders open onto the same street but have distinct
     // aprons. The grey island between them is continuous at the back.
     void plazaPair(){
@@ -796,6 +881,7 @@ struct Apron {
         float length=c.depth-.05f;
         float pitch=west?.87f:.279f,step=west?.88f:.142f;
         plazaWalk(west);
+        plazaControls(west);
         for(int row=0;;++row){
             float z=.17f+row*step;
             if(z>=length-.004f)break;
