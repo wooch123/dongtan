@@ -1,7 +1,8 @@
 #pragma once
 #include "../world.hpp"
 namespace village::mobility {
-void parkTaxi(World&,V p,V u,int model,uint32_t color);
+enum class CabLivery {None,White,Yellow,Green};
+void parkTaxi(World&,V p,V u,int model,uint32_t color,CabLivery livery);
 void parkCourier(World&,V p,V u,bool blackCase=false);
 void parkCivicBike(World&,V p,V u);
 // Body axes are in unit bounds. Axles and track below refer to the 4.69 x

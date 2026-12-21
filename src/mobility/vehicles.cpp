@@ -5,7 +5,12 @@ namespace village {
 namespace {
 struct Point {P pos,n;V uv;};
 struct Strip {P a,b,c,d;Paint finish;bool parkedOnly;};
-struct Body {vector<Point> vertices;vector<uint32_t> idx;vector<Strip> trim;};
+using mobility::CabLivery;
+struct Body {
+    vector<Point> vertices;
+    vector<uint32_t> idx;
+    vector<Strip> trim,cab,placard;
+};
 
 // The compact mesh has a raised circular scan artefact on one side of
 // the bonnet. Mirror the clean side's fitted panel, UVs and tangents in a
@@ -47,7 +52,10 @@ void repairBonnet(Body& body){
 
 // Cast orthographic samples against the actual body panels, once per model.
 // Store fitted quads in unit space so they follow both scale and suspension.
-void detail(Body& body,int model){
+void detail(Body& body,int model,CabLivery livery=CabLivery::None){
+    bool taxi=livery!=CabLivery::None;
+    bool advert=livery==CabLivery::Green;
+    auto& strips=advert?body.placard:taxi?body.cab:body.trim;
     float height=mobility::cars[model].height;
     bool tall=model==2||model>=4;
     constexpr Paint chrome(0xaeb6b9,Steel),black(0x23262a,CarPaint),red(0xbd241c,CarPaint);
@@ -79,12 +87,41 @@ void detail(Body& body,int model){
                       min(fabsf(side?c.x:c.z),fabsf(side?d.x:d.z)))>.34f
                     &&(a-c).len()<.13f&&(b-d).len()<.13f){
                 bool flip=(x1>x0)==(sign>0);
-                if(flip!=side)body.trim.push_back({c,a,b,d,mat,parkedOnly});
-                else body.trim.push_back({a,c,d,b,mat,parkedOnly});
+                if(flip!=side)strips.push_back({c,a,b,d,mat,parkedOnly});
+                else strips.push_back({a,c,d,b,mat,parkedOnly});
             }
             a=c;b=d;
         }
     };
+    if(taxi){
+        // Project the taxi markings onto the door skin before grounding.
+        // Only the silver saloon next to the shelter has a visible
+        // left-side placard. Use colour blocks, no real ad or fleet ID.
+        float h=tall?.812f:.72f;
+        for(float side:{-1.f,1.f}){
+            auto badge=[&](float start,float length,float y,float size,Paint paint){
+                ribbon(true,side,start,start+length,h+y,0,size,.006f,paint,3);
+            };
+            for(float z:{.284f,.457f}){
+                badge(z,.061f,0,.065f,{0x977b55,CarPaint});
+                badge(z+.021f,.011f,-.016f,.016f,{0x54452e,CarPaint});
+            }
+            badge(.247f,.313f,-.123f,.027f,{0xb39c72,CarPaint});
+            badge(.275f,.266f,-.157f,.012f,{0x73695a,CarPaint});
+        }
+        if(advert){
+            for(int j=0;j<5;++j)
+                ribbon(true,1,-.829f,-.184f,.439f+j*.071f,0,.071f,.006f,
+                       {j?0xf5f6f8u:0x49875eu,CarPaint},9);
+            for(int j=0;j<2;++j)
+                ribbon(true,1,-.596f,-.25f,.619f+j*.083f,0,.042f,.012f,
+                       {j?0xb9464au:0x44566eu,CarPaint},6);
+            for(float dir:{-1.f,1.f})
+                ribbon(true,1,-.788f,-.68f,.608f+(dir>0?.0255f:-.0255f),dir*.059f,.051f,.012f,{0xc0363c,CarPaint},4);
+            ribbon(true,1,-.94f,-.876f,.55f,.034f,.074f,.009f,{0x486998,CarPaint},3);
+        }
+        return;
+    }
     for(float s:{-1.f,1.f}){
         // Leave the central lens open on moving cars for the in-shader
         // brake and headlight intensities. Trim the edges in both modes.
@@ -116,7 +153,8 @@ void World::car(V p,V u,uint32_t color,bool van){
     vehicle(p,u,model,a.length,a.width,a.height,color);
 }
 static void bodyMesh(World& world,V p,V u,int model,float length,float width,float height,
-                     uint32_t color,bool moving,float y,int seed,bool taxi=false){
+                     uint32_t color,bool moving,float y,int seed,CabLivery livery=CabLivery::None){
+    bool taxi=livery!=CabLivery::None;
     auto active=world.active;
     // Body assets have separate cross-car, height, and longitudinal axes, in unit bounds.
     static std::array<Body,12> cars;
@@ -155,6 +193,9 @@ static void bodyMesh(World& world,V p,V u,int model,float length,float width,flo
         world.quad(place(r.a),place(r.b),place(r.c),place(r.d),r.finish);
     mobility::trim(world,p,u,model,length,y,seed,taxi);
     if(taxi){
+        auto& decals=livery==CabLivery::Green?body.placard:body.cab;
+        if(decals.empty())detail(body,model,livery);
+        for(const auto& r:decals)world.quad(place(r.a),place(r.b),place(r.c),place(r.d),r.finish);
         // Both the sign and its rubber foot tilt with the body. Measure
         // the crown before fitting the chassis to the four tyre samples.
         float top=y;
@@ -166,7 +207,8 @@ static void bodyMesh(World& world,V p,V u,int model,float length,float width,flo
         world.box(roof,u,.177f,.402f,top+.017f,.121f,{0xeff4f0,CarPaint});
         for(float side:{-1.f,1.f}){
             world.box(roof+v*(side*.214f),u,.177f,.026f,top+.017f,.12f,
-                      {seed%3?0xf0b333u:0x368779u,CarPaint});
+                      {livery==CabLivery::Green?0x368779u:livery==CabLivery::White?0xe0e7edu:0xf0b333u,CarPaint});
+            world.box(roof+v*(side*.189f),u,.18f,.018f,top+.018f,.116f,{0xcbd6cc,CarPaint});
             V axis=v*side;
             auto stroke=[&](float x,float h,float width,float size){
                 world.face(roof+u*(side*.092f)+axis*x,axis,width,top+h,size,{0x243a55,CarPaint});
@@ -189,7 +231,7 @@ void mobility::levels::indoorCar(World& w,V p,V u,float y,int id){
 }
 using mobility::ParkingTrim;
 static void stationaryVehicle(World& world,V p,V u,int model,float length,float width,float height,
-                              uint32_t color,ParkingTrim trim){
+                              uint32_t color,ParkingTrim trim,CabLivery livery=CabLivery::None){
     auto previous=world.active;
     // Give each surface model its own bounds for visibility and tyre sampling.
     auto active=world.active=&world.batches[500000+world.parkedCount++];
@@ -198,7 +240,7 @@ static void stationaryVehicle(World& world,V p,V u,int model,float length,float 
     V v=u.left();
     uint32_t start=(uint32_t)active->vert.size();
     float y=world.ground(p)+(trim==ParkingTrim::CivicBike?.016f:0.f);
-    bodyMesh(world,p,u,model,length,width,height,color,false,y,world.parkedCount,trim==ParkingTrim::Taxi);
+    bodyMesh(world,p,u,model,length,width,height,color,false,y,world.parkedCount,livery);
     if(trim==ParkingTrim::Courier||trim==ParkingTrim::BlackCourier||
        trim==ParkingTrim::CivicBike||trim==ParkingTrim::RedCourier)
         mobility::courierTrim(world,start,p,u,y,trim);
@@ -227,9 +269,9 @@ void World::vehicle(V p,V u,int model,float length,float width,float height,uint
     if(moving)bodyMesh(*this,p,u.unit(),model,length,width,height,color,true,0.f,301+model);
     else stationaryVehicle(*this,p,u,model,length,width,height,color,ParkingTrim::Standard);
 }
-void mobility::parkTaxi(World& w,V p,V u,int model,uint32_t color){
+void mobility::parkTaxi(World& w,V p,V u,int model,uint32_t color,CabLivery livery){
     auto a=cars[model];
-    stationaryVehicle(w,p,u,model,a.length,a.width,a.height,color,ParkingTrim::Taxi);
+    stationaryVehicle(w,p,u,model,a.length,a.width,a.height,color,ParkingTrim::Taxi,livery);
 }
 void mobility::parkCourier(World& w,V p,V u,bool blackCase){
     stationaryVehicle(w,p,u,8,2.f,.81f,1.39f,0xffffff,

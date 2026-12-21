@@ -1273,7 +1273,7 @@ inline bool inspect(const World& w){
     if(!inspectRankMedian(w,rank))++failed;
     if(!inspectWestApron(w,rank))++failed;
     if(!inspectCivicGate(w,rank))++failed;
-    int rankWalk=0,taxis=0,grilles=0;
+    int rankWalk=0,taxis=0,grilles=0,badges=0,cards=0;
     float rankGrade=0,crossSlope=0,spare=99,lowestLight=100;
     for(float d:{1.86f,2.50f,3.16f})for(float sign:{-1.f,1.f}){
         for(int j=0;j<700;++j){
@@ -1295,12 +1295,41 @@ inline bool inspect(const World& w){
            fabsf(rank.inset(b.center)+1.46f)<.15f){
             ++taxis;
             int plate=0,light=0;
-            for(auto& v:b.vert){
-                if(v.color==Paint(0xf7b82e,CarPaint).code())++plate;
-                if(v.color!=Paint(0xeff4f0,CarPaint).code())continue;
-                lowestLight=min(lowestLight,v.p.y-w.ground(v.p.flat()));
-                ++light;
+            int first=0,green=0,amber=0,white=0,badge=0,card=0;
+            for(const auto& vertex:b.vert){
+                if(vertex.color==Paint(0xf7b82e,CarPaint).code()){
+                    ++plate;
+                    if(rank.along(b.center)<rank.spacing&&rank.along(vertex.p.flat())<rank.along(b.center)){
+                        float high=vertex.p.y-w.ground(vertex.p.flat());
+                        if(high<.54f||high>.75f)fail("taxi bumper plate",vertex.p.flat());
+                    }
+                }
+                if(vertex.color==Paint(0xeff4f0,CarPaint).code()){
+                    lowestLight=min(lowestLight,vertex.p.y-w.ground(vertex.p.flat()));
+                    ++light;
+                }
+                if((vertex.color>>24)==53)++first;
+                if(vertex.color==Paint(0x368779,CarPaint).code())++green;
+                if(vertex.color==Paint(0xf0b333,CarPaint).code())++amber;
+                if(vertex.color==Paint(0xe0e7ed,CarPaint).code())++white;
+                bool taxiID=vertex.color==Paint(0x977b55,CarPaint).code();
+                bool panel=vertex.color==Paint(0xf5f6f8,CarPaint).code();
+                if(!panel&&!taxiID)continue;
+                if(taxiID)++badge;
+                if(panel)++card;
+                V point=vertex.p.flat()-b.center;
+                float side=dot(point,rank.line.u.left());
+                float h=vertex.p.y-w.ground(vertex.p.flat());
+                if(fabsf(side)<.75f||fabsf(side)>.996f||h<.36f||h>1.08f||
+                   (panel&&(side<0||dot(point,rank.line.u)>-.1f)))
+                    fail("taxi decal off door",vertex.p.flat());
             }
+            int slot=int(rank.along(b.center)/rank.spacing);
+            if((first>0)!=(slot==0)||white!=(slot==0?48:0)||green!=(slot==4?48:0)||
+               amber!=(slot==4||slot==0?0:48)||badge!=48||card!=(slot==4?144:0))
+                fail("taxi livery",b.center);
+            cards+=card;
+            badges+=badge;
             if(plate!=48||light!=24||w.validSpawn(b.center))fail("taxi hardware",b.center);
             for(float side:{-1.f,1.f}){
                 V q=b.center+rank.line.u.left()*(side*.92f);
@@ -1315,7 +1344,7 @@ inline bool inspect(const World& w){
         }
     }
     std::cout<<"Taxi rank steps "<<rankWalk<<" grade "<<rankGrade<<" cross "<<crossSlope
-             <<" cars "<<taxis<<" light "<<lowestLight<<" slots "<<grilles<<" spare "<<spare<<"\n";
+             <<" cars "<<taxis<<" badges "<<badges<<" card "<<cards<<" light "<<lowestLight<<" slots "<<grilles<<" spare "<<spare<<"\n";
     if(rankWalk!=4200||rankGrade>.055f||crossSlope>.032f||taxis!=6||
        lowestLight<1.33f||grilles!=104||spare<.39f)fail("taxi rank",rank.at(0));
     for(float side:{-1.f,1.f}){

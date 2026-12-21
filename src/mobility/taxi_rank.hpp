@@ -151,7 +151,11 @@ struct TaxiRank {
             stripe(x-.23f,-1.94f,x-.23f,-1.06f,.12f);
             stripe(x-.23f,-1.06f,x-.93f,-1.06f,.12f);
         }
-        constexpr int model[]={0,2,0,0,1,0};
+        // The parked textures carry their own paint. Use the light SUV
+        // and saloons for the observed white and silver queue.
+        constexpr int model[]={5,2,0,3,0,0};
+        constexpr CabLivery signs[]={CabLivery::White,CabLivery::Yellow,CabLivery::Yellow,
+                                     CabLivery::Yellow,CabLivery::Green,CabLivery::Yellow};
         constexpr float shift[]={-.04f,.13f,-.10f,.04f,.04f,-.13f};
         for(int j=0;j<6;++j){
             float t=first+(j+.5f)*spacing+shift[j];
@@ -162,8 +166,8 @@ struct TaxiRank {
                 V q=p+line.u*(sign*car.length*.5f)+line.u.left()*(side*car.width*.5f);
                 if(w.pixel(q).asphalt<128||!w.clear(q,.23f))clear=false;
             }
-            constexpr uint32_t tint[]={0xffffff,0xfdfbf8,0xf9fbff,0xbabfc6,0xffffff,0xe1e2df};
-            if(clear)parkTaxi(w,p,line.u,model[j],tint[j]);
+            constexpr uint32_t tint[]={0xffffff,0xfdfbf8,0xf9fbff,0xe1e2df,0xbabfc6,0xc9cdd3};
+            if(clear)parkTaxi(w,p,line.u,model[j],tint[j],signs[j]);
         }
     }
 };
