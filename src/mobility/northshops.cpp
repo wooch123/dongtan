@@ -638,8 +638,15 @@ void paint(World& w){
                 // metered bay. Keep yellow off the gutter and parking paint.
                 if(side>0&&city&&s+.5f>city->s-city->half-1.f&&s<cityMeter(*city)+4*bayHalf+.07f)continue;
                 bool breaks=drive||(side>0?(s>43&&s<64)||(s>117&&s<131):s>107&&s<140);
-                if(!breaks||int(s*2)%4<2)
-                    w.marking(lane.kerb(s,side,-.31f),lane.kerb(s+.5f,side,-.31f),.111f,district::amber);
+                if(!breaks||int(s*2)%4<2){
+                    auto edge=[&](float x){
+                        float margin=0;
+                        for(const auto& c:lane.cuts)if(c.side==side&&(c.id==78||c.id==80))
+                            margin=max(margin,clamp(c.half+2.f-fabsf(c.s-x),0.f,1.f));
+                        return lane.kerb(x,side,-.31f-.246f*margin);
+                    };
+                    w.marking(edge(s),edge(s+.5f),.111f,district::amber);
+                }
             }
         }
     }
