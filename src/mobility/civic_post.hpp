@@ -22,7 +22,19 @@ inline void civicPost(World& w,const WestApron& side){
     };
     sleeve(.023f,.069f,.152f,base);
     sleeve(.055f,2.13f,.101f,base);
-    sleeve(2.12f,4.91f,.073f,{0x524746,Metal});
+    Paint bronze{0x524746,Metal};
+    sleeve(2.12f,8.73f,.073f,bronze);
+    // The upper arm projects out across the street, independently of
+    // the oblique signs. It shares their mast and their single footing.
+    V road=-side.edge.u.left();
+    auto arm=[&](float reach,float h){return P{pole+road*reach,y+h};};
+    w.pole(arm(0,8.64f),arm(2.64f,8.45f),.049f,bronze,9,.74f);
+    w.pole(arm(0,7.91f),arm(2.06f,8.49f),.032f,bronze,8);
+    for(float h:{7.87f,8.60f})w.pole(arm(0,h),arm(0,h+.085f),.086f,base,12);
+    w.pole(arm(2.48f,8.46f),arm(2.75f,8.44f),.056f,steel,8);
+    w.oval(arm(2.88f,8.44f),.30f,.092f,.235f,steel,10,4);
+    w.oval(arm(2.88f,8.397f),.25f,.077f,.202f,{0xffeac6,Illuminated},10,4);
+    w.light(arm(2.88f,8.28f),15,9,{1,.86f,.72f});
     sleeve(2.08f,2.14f,.109f,{0x7f6d63,Metal});
     for(int i=0;i<16;++i){
         V l=dir(i*pi/8);

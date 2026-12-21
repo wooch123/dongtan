@@ -777,6 +777,10 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
     int drainBars=0,drainFrame=0,returnEdge=0,joins=0;
     float firstGuide=99,firstDotEnd=99,lastDotEnd=0,kerbGap=1;
     V post=c.at(24.11f,.38f);
+    int lamps=0,caps=0,soil=0,hem=0;
+    float hemLow=99,hemHigh=0,guideSpace=99;
+    for(auto& lamp:w.lights)if((lamp.p.flat()-c.at(24.11f,-2.50f)).len()<.12f&&
+            fabsf(lamp.p.y-w.ground(post)-8.28f)<.02f&&lamp.energy>0)++lamps;
     int disc=0,plates=0,legend=0;
     float lowSign=99;
     float peak=0,margin=10,bikeGap=10;
@@ -784,6 +788,26 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
         for(auto& v:b.vert){
             V p=v.p.flat();
             float t=c.along(p),x=c.depth(p);
+            if(t>25.29f&&t<37.91f&&x>.08f&&x<1.35f){
+                float h=v.p.y-w.ground(p);
+                if(v.color==Paint(0x938cac,Metal).code()){
+                    if(p.len()<=radius+.42f||x>.34f||h<.91f)fail("verge post",p);
+                    ++caps;
+                }
+                if(v.color==Paint(0xc5bdaf,Cloth).code()){
+                    ++hem;
+                    hemLow=min(hemLow,h);hemHigh=max(hemHigh,h);
+                }
+                unsigned tint=v.color-Paint(0x94704a,Granite).code();
+                if(tint<=0x070707u&&tint%0x010101u==0){
+                    if(h<.014f||h>.09f)fail("soil height",p);
+                    ++soil;
+                }
+                if(v.color==Paint(0x9c9181,Granite).code()||v.color==Paint(0x968878,Granite).code())
+                    guideSpace=min(guideSpace,c.guide-.15f-x);
+                if(t>25.301f&&t<37.899f&&x>.121f&&x<1.019f&&
+                   (v.color>>24)==BrickGrey&&fabsf(h-.016f)<.001f)fail("paving under soil",p);
+            }
             if(fabsf(t-24.11f)<.6f&&fabsf(x-.38f)<.6f){
                 float h=v.p.y-w.ground(post);
                 if(v.color==Paint(0xb32633).code())++disc;
@@ -880,6 +904,10 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
        !w.clear(c.at(23.42f,.51f),.42f))fail("road signs",post);
     std::cout<<"Civic sign plates "<<plates<<" red "<<disc<<" legend "<<legend
              <<" base stop "<<postStop<<" bottom "<<lowSign<<"\n";
+    if(lamps!=1||caps!=72||soil!=336||hem!=128||hemLow<.075f||hemHigh-hemLow<.10f||
+       guideSpace<.80f||guideSpace>.82f)fail("street verge",c.at(26.5f,.24f));
+    std::cout<<"Civic verge lamps "<<lamps<<" caps "<<caps<<" soil "<<soil
+             <<" hem "<<hem<<" height "<<hemLow<<" to "<<hemHigh<<" guide gap "<<guideSpace<<"\n";
     float seam=max(fabsf(firstGuide-firstDotEnd),fabsf(firstGuide-lastDotEnd));
     if(drainBars!=40||drainFrame!=4||kerbGap<.035f||returnEdge!=120||
        guide!=228||joins!=4||seam>.001f)fail("return and drain",c.at(21.2f,4.6f));
