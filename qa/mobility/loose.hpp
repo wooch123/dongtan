@@ -790,7 +790,11 @@ inline bool inspectCrates(const World& w,const LooseItems& scene){
         V before;
         float h=0;
         for(int i=0;i<=80;i++){
-            V p=deck.at(x,.69f+.025f*(dir==1?i:80-i));
+            float d=.69f+.025f*(dir==1?i:80-i);
+            // Pass right of the pickup fan, keeping the original test
+            // line across the lip in both directions.
+            float bend=x==18.23f?.27f*clamp((1.14f-d)/.36f,0.f,1.f):0;
+            V p=deck.at(x+bend,d);
             float y=levels::floor(w,levels::Layer::street,p);
             if(!w.validSpawn(p))++errors;
             if(i){
@@ -892,6 +896,89 @@ inline bool inspectFolded(const World& w,const LooseItems& scene){
     return errors==0;
 }
 
+inline bool inspectDrum(const World& w,const LooseItems& scene){
+    using Props=LooseItems;
+    const auto& deck=w.crowd->city;
+    auto found=std::find_if(scene.items.begin(),scene.items.end(),
+        [](const auto& a){return a.type==Props::Drum;});
+    if(found==scene.items.end()||(found->p-deck.at(18.50f,.68f)).len()>.002f||
+       fabsf(found->lift-deck.serviceTop)>.004f)return false;
+    int errors=0,moved=0,fallen=0,rolled=0,dropped=0,trials=0;
+    V out=-deck.right.left();
+    // On the combined map walk straight up to the appliance. This also
+    // exercises the former walking line before it bends around the corner.
+    bool fan=!w.clear(deck.at(17.98f,.51f),.04f);
+    if(fan){
+        V q=deck.at(17.98f,1.38f);
+        for(int k=0;k<44;k++)q=w.step(q,-out*.02f);
+        if((q-deck.at(17.98f,.801f)).len()>.007f||!w.clear(q,.289f))++errors;
+    }
+    Props local;
+    local.floors=scene.floors;
+    local.items.push_back(*found);
+    for(const auto& b:scene.items)if(&b!=&*found&&(b.p-found->p).len()<4.f)local.items.push_back(b);
+    float gap=10.f;
+    for(int hz:{30,60,120})for(float speed:{1.72f,5.4f})for(int j=0;j<24;j++){
+        float angle=pi*j/12;
+        V d=out*cosf(angle)+deck.right*sinf(angle),p=found->p-d*.70f;
+        if(!w.validSpawn(p))continue;
+        Props sim=local;
+        float peak=0,turn=0,drop=0;
+        for(int frame=0;frame<=4*hz;frame++){
+            float t=frame/float(hz);
+            if(frame)p=w.step(p,d*clamp(1.34f-speed*(frame-1)/hz,0.f,speed/hz));
+            float roll=sim.items.front().roll;
+            sim.advance(w,t,p);
+            const auto& a=sim.items.front();
+            if(a.lean==pi*.5f)turn+=fabsf(a.roll-roll);
+            peak=max(peak,a.lean);
+            drop=max(drop,a.hop);
+            V span=a.axis*a.reach();
+            for(int k=-4;k<=4;k++)if(!w.clear(a.p+span*(k*.25f),a.radius))++errors;
+            for(size_t i=1;i<sim.items.size();i++){
+                const auto& b=sim.items[i];
+                V q=nearest(b.p,a.p-span,a.p+span);
+                gap=min(gap,(b.p-q).len()-b.radius-a.radius);
+            }
+        }
+        const auto& a=sim.items.front();
+        if(a.active||a.hop||a.fallRate||fabsf(a.lift-sim.support(w,a.p,a,a.axis))>.0011f)++errors;
+        if(speed<2&&peak>0)++errors;
+        if(a.lean==pi*.5f)++fallen;
+        else if(a.lean!=0)++errors;
+        if(turn>.05f)++rolled;
+        if(drop>.012f)++dropped;
+        if((a.p-found->p).len()>.05f)++moved;
+        ++trials;
+    }
+    // A head-on run can topple a drum without rolling it. Give the
+    // fallen drum an independent lateral push on the clear pavement.
+    int sideRolls=0;
+    for(int hz:{30,60,120})for(float sign:{-1.f,1.f}){
+        Props sim=local;
+        auto& a=sim.items.front();
+        V start=deck.at(18.50f,2.53f),d=deck.right*sign;
+        a.p=start;
+        a.lean=pi*.5f;
+        a.lift=sim.support(w,a.p,a,a.axis);
+        V p=start-d*.72f;
+        if(!w.validSpawn(p))++errors;
+        for(int i=0;i<=hz*3;i++){
+            if(i&&i<=hz)p=w.step(p,d*(1.72f/hz));
+            sim.advance(w,i/float(hz),p);
+            if(!w.clear(a.p,a.radius))++errors;
+        }
+        float travel=dot(a.p-start,d);
+        if(a.active||travel<.25f||fabsf(fabsf(a.roll)*a.radius-travel)>.035f)++errors;
+        else ++sideRolls;
+    }
+    if(trials<36||fallen<3||sideRolls!=6||moved<30||dropped<3||gap<0)++errors;
+    std::cout<<"Pickup drum "<<trials<<" moved "<<moved<<" fallen "<<fallen
+             <<" rolled "<<rolled<<" side rolls "<<sideRolls<<" dropped "<<dropped
+             <<" gap "<<gap<<" fan "<<fan<<" errors "<<errors<<"\n";
+    return errors==0;
+}
+
 inline bool inspectLoose(World& w){
     using Props=LooseItems;
     auto& live=w.crowd->loose;
@@ -920,6 +1007,7 @@ inline bool inspectLoose(World& w){
     if(!inspectServiceBin(w,original))++errors;
     if(!inspectWheelBins(w,original))++errors;
     if(!inspectFolded(w,original))++errors;
+    if(!inspectDrum(w,original))++errors;
     if(!inspectCover(w,original))++errors;
     if(!inspectWrapping(w,original))++errors;
     if(!inspectCrates(w,original))++errors;

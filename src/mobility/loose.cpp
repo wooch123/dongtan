@@ -15,7 +15,8 @@ constexpr Profile shape[]={
     {.228f,.016f,4.9f,.61f}, {.109f,.027f,4.3f,.72f},
     {.243f,.107f,4.55f,.66f}, {.127f,.053f,3.25f,.96f},
     {.241f,.119f,6.5f,.31f}, {.395f,.50f,3.45f,.285f},
-    {.309f,.047f,3.28f,.79f}, {.234f,.582f,4.35f,.47f}
+    {.309f,.047f,3.28f,.79f}, {.234f,.582f,4.35f,.47f},
+    {.210f,.300f,4.85f,.40f}
 };
 static_assert(std::size(shape)==LooseItems::TypeCount);
 
@@ -67,6 +68,10 @@ bool move(const World& w,const LooseItems& scene,Item& a,V to){
         if(!seat(w,scene,a,p,a.axis))return false;
         // Contact correction and glancing slides travel on the same wheels.
         if(a.type==LooseItems::WheelBin)a.roll+=dot(p-a.p,a.axis)/.10f;
+        // A shoe can move the drum farther than its free velocity would.
+        // Count every accepted sideways displacement, including contact
+        // corrections, exactly once.
+        if(a.rolls()&&a.lean==flat)a.roll+=dot(p-a.p,a.axis.left())/a.radius;
         a.p=p;
         return true;
     };
@@ -100,6 +105,7 @@ bool contact(const World& w,const LooseItems& scene,Item& a,Item& b,bool impulse
     if(a.type==LooseItems::WheelBin||b.type==LooseItems::WheelBin||
        a.type==LooseItems::Wrapping||b.type==LooseItems::Wrapping||
        a.type==LooseItems::Cover||b.type==LooseItems::Cover||
+       a.type==LooseItems::Drum||b.type==LooseItems::Drum||
        a.type==LooseItems::Folded||b.type==LooseItems::Folded)gap+=.0008f;
     // Leave enough clearance for the parcel between adjacent crate
     // columns while positional corrections settle along the row.
@@ -129,11 +135,12 @@ bool contact(const World& w,const LooseItems& scene,Item& a,Item& b,bool impulse
     return true;
 }
 
-// Rotate a bundle about its bottom crease. Sweep the growing footprint
+// Rotate a tall object about its base. Sweep the growing footprint
 // before moving the centre. If a wall or another bin arrests the fall,
 // return to the upright folds without driving the top through the wall.
-void tipBundle(const World& w,const LooseItems& scene,Item& a,float dt){
-    if(a.fallRate>0)a.fallRate+=12.64f*sinf(a.lean+.04f)*dt;
+void tipFromBase(const World& w,const LooseItems& scene,Item& a,float dt){
+    float gravity=a.type==LooseItems::Drum?22.f:12.64f;
+    if(a.fallRate>0)a.fallRate+=gravity*sinf(a.lean+.04f)*dt;
     float old=a.lean,span=a.reach();
     a.lean=clamp(old+a.fallRate*dt,0.f,flat);
     float reach=a.reach();
@@ -191,8 +198,14 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
                         a.yawRate=0;
                     }
                 }
-                if(a.lean==0&&!a.fallRate&&((a.rolls()&&impact>.49f)||
+                // The broad, weighted foot slides under normal walking.
+                float threshold=a.type==LooseItems::Drum?.90f:.49f;
+                if(a.lean==0&&!a.fallRate&&((a.rolls()&&impact>threshold)||
                     (a.type==LooseItems::Sack&&closing>2.55f))){
+                    if(a.type==LooseItems::Drum){
+                        a.roll+=atan2f(cross(n,a.axis),dot(n,a.axis));
+                        a.yawRate=0;
+                    }
                     a.axis=n;
                     a.fallRate=1.9f+min(impact,3.f);
                 }
@@ -215,8 +228,8 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
             a.lidRate=a.lidRate<-.82f?-.24f*a.lidRate:0;
         }
     }
-    if(a.type==LooseItems::Folded&&a.fallRate!=0){
-        tipBundle(w,scene,a,dt);
+    if((a.type==LooseItems::Folded||a.type==LooseItems::Drum)&&a.fallRate!=0){
+        tipFromBase(w,scene,a,dt);
     }else if(a.type==LooseItems::Cover&&a.fallRate!=0){
         a.fallRate-=23.f*dt;
         a.lean+=a.fallRate*dt;
@@ -244,7 +257,8 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
         V u=a.axis*cosf(t)+a.axis.left()*sinf(t);
         if(clear(w,a,a.p,u,a.reach())&&
            (a.type!=LooseItems::Crates||fitsRow(scene,a,a.p,u))&&
-           ((a.type!=LooseItems::Broom&&a.type!=LooseItems::WheelBin&&a.type!=LooseItems::Folded)||
+           ((a.type!=LooseItems::Broom&&a.type!=LooseItems::WheelBin&&
+             a.type!=LooseItems::Folded&&a.type!=LooseItems::Drum)||
             seat(w,scene,a,a.p,u)))a.axis=u.unit();
         else a.yawRate*=-.21f;
         a.yawRate*=expf(-4.9f*dt);
@@ -265,9 +279,7 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
             float lateral=dot(a.velocity,a.axis.left())/v;
             friction*=1.f+1.9f*lateral*lateral;
         }
-        V before=a.p;
-        move(w,scene,a,before+a.velocity*dt);
-        if(rolling)a.roll+=dot(a.p-before,a.axis.left())/a.radius;
+        move(w,scene,a,a.p+a.velocity*dt);
         a.velocity=a.velocity*max(0.f,1-dt*(friction/v+1.04f));
     }
     a.active=dot(a.velocity,a.velocity)>.00001f||a.yawRate||a.fallRate||a.hop>0||a.lid||a.lidRate;
@@ -337,6 +349,15 @@ float LooseItems::support(const World& w,V p,const Item& a,V axis)const{
         for(float sign:{-1.f,1.f}){
             V end=p+axis*(sign*a.reach());
             for(float side:{-1.f,1.f})lift=max(lift,support(w,end+axis.left()*(side*.182f)));
+        }
+    }
+    if(a.type==Drum){
+        // As the drum tips, support changes from the circular foot to
+        // the two hoops. Only the last hoop leaving the step starts a drop.
+        float width=.173f*cosf(a.lean);
+        for(float sign:{-1.f,1.f}){
+            V end=p+axis*(sign*max(width,a.reach()));
+            lift=max({lift,support(w,end),support(w,p+axis.left()*(sign*width))});
         }
     }
     if(a.type==Cover){
@@ -437,6 +458,9 @@ void LooseItems::place(const World& w){
                 // front edge. The white service door remains accessible.
                 add(Carton,deck.at(16.50f,1.09f),(-deck.right.left()+deck.right*.08f).unit(),
                     0xb38b60,false,false,.54f);
+                // Dark vessel below the right side of the pickup window
+                // in both seasons. Its use and contents are unknown.
+                add(Drum,deck.at(18.50f,.68f),-deck.right.left(),0x343538);
             }
             if(c.id==78||c.id==80){
                 // Summer arrangement. Use each jamb as the reference because
@@ -495,7 +519,8 @@ void LooseItems::place(const World& w){
     floors=paving(w,items);
     for(auto& a:items)a.lift=support(w,a.p,a,a.axis);
     std::erase_if(items,[&](const Item& a){
-        bool raised=a.type==Carton||a.type==Crates||(a.type==Leaflet&&w.crowd->city.feet(a.p)>.08f);
+        bool raised=a.type==Carton||a.type==Crates||a.type==Drum||
+            (a.type==Leaflet&&w.crowd->city.feet(a.p)>.08f);
         return a.lift>(raised?.09f:.06f);
     });
     items.reserve(items.size()+std::count_if(items.begin(),items.end(),[](const Item& a){return a.open;}));
