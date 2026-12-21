@@ -316,6 +316,33 @@ struct Prop {
             }
             break;
         }
+        case LooseItems::Drum:{
+            // Rolled bottom hoop and a slightly wider cap. Keep the handle
+            // below the envelope used when the vessel lies on its side.
+            turned({{.006f,.001f,0x17181a},{.001f,.169f,0x1d1e20},
+                    {.008f,.195f,0x393a3d},{.030f,.204f,0x262729},
+                    {.041f,.204f,0x3e3f42},{.048f,.185f,0x292a2c},
+                    {.163f,.189f,col},{.171f,.196f,0x414245},
+                    {.187f,.196f,0x232427},{.194f,.190f,0x46474a},
+                    {.407f,.195f,col},{.415f,.202f,0x27282b},
+                    {.433f,.202f,0x414246},{.441f,.196f,0x4e4f50},
+                    {.501f,.197f,col},{.513f,.210f,0x1f2022},
+                    {.542f,.210f,0x303136},{.552f,.203f,0x58595a},
+                    {.553f,.186f,0x414246},{.545f,.172f,0x242529},
+                    {.558f,.128f,col},{.565f,.001f,0x404145}},nearView?24:10);
+            for(float s:{-.051f,.051f})box({s,.56f,0},.017f,.029f,.027f,0x202123);
+            box({0,.584f,0},.121f,.016f,.029f,0x2b2c30);
+            if(nearView){
+                // Pale grit caught on short sections of the bottom lip.
+                for(int i=0;i<13;i++){
+                    float t=.21f+i*2.367f,dt=.032f+.021f*(i%4);
+                    auto edge=[](float a,float h){return P{.2045f*cosf(a),h,.2045f*sinf(a)};};
+                    quad(edge(t,.034f),edge(t+dt,.033f),edge(t+dt,.037f),
+                         edge(t,.040f),i%3?0x595854:0x787468);
+                }
+            }
+            break;
+        }
         case LooseItems::Cover:
             turned({{.005f,.002f,0x212229},{.001f,.286f,0x202128},
                     {.004f,.302f,0x25262a},{.019f,.304f,0x23252b},
