@@ -341,7 +341,8 @@ void LooseItems::place(const World& w){
                 constexpr uint32_t colors[]={0x2181b9,0x2265ad,0x1d5846,0xb66825};
                 for(int i=0;i<4;i++){
                     size_t count=items.size();
-                    V p=deck.at(11.88f+i*.406f,i==1?.898f:.815f);
+                    constexpr float column[]={16.62f,16.823f,17.026f,17.432f};
+                    V p=deck.at(column[i],i==1?1.117f:.677f);
                     add(Crates,p,-deck.right.left(),colors[i]);
                     if(items.size()>count)items.back().tiers=i==1?3:4;
                 }

@@ -8,11 +8,14 @@ struct CityDeck {
     V origin,right;
     static constexpr float start=.012f,edge=5.12f,end=7.21f,back=.245f;
     static constexpr float lip=1.425f,slot=1.584f,front=1.743f;
-    static constexpr float serviceLeft=10.28f,serviceRight=13.63f,serviceFront=1.26f,serviceTop=.071f;
+    // East of the public doors, leaving the rubber mat and service
+    // cabinet uncovered. The short blue stack sits one row forward.
+    static constexpr float serviceLeft=16.36f,serviceRight=18.78f,serviceFront=1.30f,serviceTop=.071f;
     V at(float x,float d)const{return origin+right*x-right.left()*d;}
     float feet(V p)const{
         V v=p-origin;
-        if(dot(v,v)>200.f)return 0;
+        constexpr float reach=serviceRight+.16f;
+        if(dot(v,v)>reach*reach+(front+.16f)*(front+.16f))return 0;
         float x=dot(v,right),d=-dot(v,right.left());
         // A shoe bridges the exposed joists. Ease the two steps separately.
         auto blend=[](float t){return clamp(.5f+t/.30f,0.f,1.f);};
