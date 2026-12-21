@@ -410,6 +410,56 @@ inline bool inspectServiceBin(const World& w,const LooseItems& scene){
     return !errors;
 }
 
+inline bool inspectCover(const World& w,const LooseItems& scene){
+    using Props=LooseItems;
+    Props group;group.floors=scene.floors;
+    for(auto& a:scene.items)if(a.type==Props::Cover)group.items.push_back(a);
+    if(group.items.size()!=1)return false;
+    const V centre=group.items.front().p;
+    for(auto& a:scene.items)if(a.type!=Props::Cover&&(a.p-centre).len()<2.8f)group.items.push_back(a);
+    if(group.items.size()<5)return false;
+    int errors=0,trials=0,moved=0,rocked=0;
+    float gap=10,peak=0,slide=0;
+    for(int deg=0;deg<360;deg+=15){
+        V dir{cosf(deg*rad),sinf(deg*rad)};
+        V start=centre-dir*1.12f;
+        if(!w.validSpawn(start))continue;
+        for(int hz:{30,60,120})for(float pace:{1.72f,5.36f}){
+            Props sim=group;
+            V foot=start;
+            sim.advance(w,0,foot);
+            float tilt=0,travel=0;
+            for(int frame=1;frame<=hz*5;++frame){
+                float step=clamp(1.64f-pace*(frame-1)/hz,0.f,pace/hz);
+                if(frame>hz&&frame<=2*hz)step=-1.24f/hz;
+                foot=w.step(foot,dir*step);
+                sim.advance(w,float(frame)/hz,foot);
+                const auto& disk=sim.items.front();
+                if(!w.validSpawn(foot)||!w.clear(disk.p,disk.radius)||
+                   fabsf(disk.lift-sim.support(w,disk.p,disk,disk.axis))>.001f)++errors;
+                tilt=max(tilt,disk.lean);
+                travel=max(travel,(disk.p-centre).len());
+                for(size_t j=1;j<sim.items.size();++j){
+                    const auto& b=sim.items[j];
+                    V span=b.axis*b.reach();
+                    gap=min(gap,(disk.p-nearest(disk.p,b.p-span,b.p+span)).len()-disk.radius-b.radius);
+                }
+            }
+            for(auto& a:sim.items)if(a.active||a.hop)++errors;
+            if(sim.items.front().lean||sim.items.front().fallRate)++errors;
+            if(tilt>.06f)++rocked;
+            if(travel>.12f)++moved;
+            peak=max(peak,tilt);
+            slide=max(slide,travel);
+            ++trials;
+        }
+    }
+    if(trials<96||moved<48||rocked<18||slide<.35f||peak>.24f||gap<0)++errors;
+    std::cout<<"Round cover "<<trials<<" moved "<<moved<<" rocked "<<rocked<<" tilt "<<peak
+             <<" travel "<<slide<<" gap "<<gap<<" errors "<<errors<<"\n";
+    return !errors;
+}
+
 inline bool inspectWheelBins(const World& w,const LooseItems& scene){
     using Props=LooseItems;
     northshops::Lane lane(w);
@@ -726,6 +776,7 @@ inline bool inspectLoose(World& w){
     if(!inspectLohasSweep(w,original))++errors;
     if(!inspectServiceBin(w,original))++errors;
     if(!inspectWheelBins(w,original))++errors;
+    if(!inspectCover(w,original))++errors;
     if(!inspectCrates(w,original))++errors;
     if(!inspectServiceParcel(w,original))++errors;
     V u=lane.base.u,n=u.left();
