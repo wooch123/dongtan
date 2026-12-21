@@ -455,6 +455,86 @@ void plaza(World& w,const Lane& lane){
         }
     }
 }
+// Continue the existing civic footway on the west side of the crossing.
+// The walk limit cuts the street before the trees. Reuse the same two
+// canopy meshes as the closer island and leave the collision grid alone.
+static void crossingWalk(World& w,const CivicGate& side){
+    constexpr float start=21.40f+77*.30f;
+    auto point=[&](float t,float x,float y){
+        V p=side.at(t,x);
+        return P{p,w.ground(p)+y};
+    };
+    for(int j=0;j<98;++j){
+        float a=start+j*.30f,b=start+(j+1)*.30f;
+        w.select(side.at(a,2),1);
+        auto strip=[&](float x,float z,float h,Paint paint){
+            w.quad(point(a,x,h),point(a,z,h),point(b,z,h),point(b,x,h),paint,z-x,.30f,x,a);
+        };
+        for(int i=0;i<3;++i){
+            float x=.12f+i;
+            strip(x,x+1,.016f,{(j+7*i)%11?0x989694u:0x868382u,BrickGrey});
+        }
+        strip(3.12f,3.26f,.019f,{0xa29890,Granite});
+        strip(3.26f,side.cycleEdge,.018f,{j%12?0xb15e55u:0xa05d52u,Granite});
+        strip(side.cycleEdge,side.cycleEdge+.026f,.016f,{0x76625c,Granite});
+        strip(side.cycleEdge+.026f,side.step,.016f,{0x96918b,Granite});
+        float x=side.guide;
+        w.quad(point(a,x+.15f,.031f),point(b,x+.15f,.031f),point(b,x-.15f,.031f),
+               point(a,x-.15f,.031f),{0xd9b04a,Guide},.30f,.30f);
+        strip(side.step,side.step+.215f,.034f,{0x897f73,Granite});
+        strip(side.step+.215f,side.step+1.80f,.018f,{0x695b43,Granite});
+    }
+    // Opposite half of the crossing and its dropped kerb. Two tactile
+    // courses sit in front of the bollards and clear of the cycle strip.
+    for(int i=0;i<11;++i){
+        float x=-.76f-.805f*i;
+        district::surface(w,side.at(37.87f,x),side.at(41.82f,x),.435f,0xe6e2d6,.025f);
+        district::surface(w,side.at(43.07f,x),side.at(46.25f,x),.435f,0xe6e2d6,.025f);
+    }
+    for(int j=0;j<28;++j){
+        float t=37.87f+j*.30f;
+        w.select(side.at(t,.54f),1);
+        w.quad(point(t,.24f,.035f),point(t,.84f,.035f),point(t+.30f,.84f,.035f),
+               point(t+.30f,.24f,.035f),{0xd9b249,Tactile},.60f,.30f);
+    }
+    for(int j=0;j<6;++j){
+        V p=side.at(38.16f+1.56f*j,1.01f);
+        float y=w.ground(p);
+        w.select(p,1);
+        auto band=[&](float low,float top,float r,Paint paint){
+            w.pole({p,y+low},{p,y+top},r,paint,8);
+        };
+        band(.015f,.074f,.124f,{0x393937,Steel});
+        band(.074f,.697f,.084f,{0x24272a,Steel});
+        band(.697f,.769f,.084f,{0xb4ada3,CarPaint});
+        band(.769f,.851f,.084f,{0x303137,Steel});
+        w.oval({p,y+.852f},.084f,.018f,.084f,{0x504d48,Steel},8,3);
+    }
+    const auto saved=w.rng;
+    w.rng.seed(148641);
+    w.landscaping(side.at(45.6f,6.18f),side.at(55.3f,6.18f),.436f,.944f,true);
+    w.landscaping(side.at(56.1f,6.32f),side.at(69.7f,6.32f),.463f,1.132f,true);
+    w.rng=saved;
+    // A second row fills the green bank behind the shorter street trees.
+    // Keep the shelter and the service driveway clear.
+    auto plant=[&](int k,float t,float x,float h,float width,int type){
+        V p=side.at(t,x),u=dir(2.39996f*k);
+        Pose tree;
+        tree.p={p,w.ground(p)-.054f};
+        tree.x={u*width,0};tree.y={0,h,0};tree.z={u.left()*(width*.92f),0};
+        tree.shade=.84f+.037f*(k%4);tree.tint=.93f+.03f*(k%5);
+        w.grove.push_back({tree,type});
+    };
+    for(int j=0;j<6;++j){
+        float t=start+2.16f+5.18f*j;
+        plant(j,t,6.10f+.23f*sinf(j*2.3f),8.46f+.62f*cosf(j*4.5f),9.34f+.58f*(j%3),j%3?2:0);
+    }
+    for(int j=0;j<5;++j){
+        float t=start+4.79f+5.5f*j;
+        plant(j+6,t,11.11f+1.41f*cosf(j*1.14f),12.91f+1.28f*sinf(j*1.84f),11.32f+.86f*(j%2),j%2?2:0);
+    }
+}
+
 // The fan of paving on the north side stops at the chamfer of the
 // clothing shop. Follow the actual wall instead of filling the block.
 void northLanding(World& w,const Lane& lane){
@@ -519,7 +599,9 @@ void northLanding(World& w,const Lane& lane){
     TaxiRank rank(lane);
     rank.walk(w,lane);
     WestApron(rank).paint(w);
-    CivicGate(rank).landing(w);
+    CivicGate civic(rank);
+    civic.landing(w);
+    crossingWalk(w,civic);
     auto garage=std::find_if(lane.cuts.begin(),lane.cuts.end(),[](const Cut& c){return c.id==116;});
     if(garage==lane.cuts.end())return;
     V p[]={lane.base.at(12,11.8f),lane.base.at(12,10.10f),

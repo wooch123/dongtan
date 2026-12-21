@@ -66,6 +66,8 @@ void curbs(World& w){
             (a-avenue.edge(avenue.along(a))).len()<.35f&&(b-avenue.edge(avenue.along(b))).len()<.35f;
         bool stationRamp=w.localBuildings&&f.id==1593&&(nearest(south,a,b)-south).len()<4.3f;
         bool back=rear&&f.id==1592&&(rear->pad(a)||rear->pad(b));
+        const bool westCross=westApron&&f.id==1533&&
+            (nearest(westApron->at(42,0),a,b)-westApron->at(42,0)).len()<6.03f;
         bool westDrop=westApron&&f.id==1533&&
             ((nearest(westApron->at(1,2),a,b)-westApron->at(1,2)).len()<4||
              (nearest(westApron->at(22,2),a,b)-westApron->at(22,2)).len()<4);
@@ -85,7 +87,7 @@ void curbs(World& w){
         bool store=w.localBuildings&&f.id==1597&&marketLot.local(a)&&marketLot.local(b);
         bool canopy=white.half&&f.id==1596&&
             (nearest(white.origin,a,b)-white.origin).len()<6;
-        bool portals=westDrop||back||canopy||store||northBlock||terrace||towers||service||stationRamp||arch||row||axis||plaza||passage||std::any_of(drives.begin(),drives.end(),[&](const auto& d){
+        bool portals=westCross||westDrop||back||canopy||store||northBlock||terrace||towers||service||stationRamp||arch||row||axis||plaza||passage||std::any_of(drives.begin(),drives.end(),[&](const auto& d){
             if(d.style==frontage::Style::Blue){
                 V q=d.at(frontage::blueSide,0);
                 if((nearest(q,a,b)-q).len()<5.f)return true;
@@ -115,6 +117,13 @@ void curbs(World& w){
             if(service||stationRamp){hp=min(hp,avenue.lip(p));hq=min(hq,avenue.lip(q));}
             if(back){hp=min(hp,rear->lip(p));hq=min(hq,rear->lip(q));}
             if(westDrop){hp=min(hp,westApron->lip(p));hq=min(hq,westApron->lip(q));}
+            if(westCross){
+                auto edge=[&](V x){
+                    float t=westApron->along(x);
+                    return .016f+.106f*clamp((fabsf(t-42.06f)-4.46f)/1.24f,0.f,1.f);
+                };
+                hp=min(hp,edge(p));hq=min(hq,edge(q));
+            }
             if(plaza){hp=min(hp,northshops::lip(north,p));hq=min(hq,northshops::lip(north,q));}
             if(axis){hp=min(hp,northLot.lip(p,f.id));hq=min(hq,northLot.lip(q,f.id));}
             if(f.id==1582&&pl){
