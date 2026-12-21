@@ -992,15 +992,21 @@ static void glaze(World& w,const Feature& f){
             places::geumjeongLobby({w,q,u,floor},bay,front,*b);
             return;
         }
+        if(apron==79&&lobby&&front.width>0){
+            places::kmEntrance({w,q,u,floor},bay,front,*b);
+            return;
+        }
         if((apron==72||apron==77||apron==79)&&!lobby){
             // Samhyeon's restaurant fronts the street between the two
             // entrances. Across the other driveway only a window is known.
             const bool food=apron==72;
-            places::storefront(w,front,q,u,floor,-1,params,food?0x562d28:0x712734,false,0,false,false);
+            places::storefront(w,front,q,u,floor,-1,params,food?0x562d28:0x712734,false,0,false,false,
+                               {},food?places::Sides::Custom:places::Sides::Room);
             places::mounted(w,q+v*.181f,u,bay-.18f,.32f,floor+3.12f,1.37f,
                             {food?0x4d3732u:0xbba59au,Panels});
             if(food){
                 places::plaque(w,q+v*.365f,u,bay-.52f,floor+3.27f,1.045f,places::Gyeongseong);
+                places::samhyunFrame({w,q,u,floor},bay,front.jamb(-1),front.jamb(1));
                 places::samhyunShop({w,q,u,floor},bay,front.jamb(-1),front.jamb(1));
             }
             else places::mounted(w,q+v*.355f,u,bay-.22f,.56f,floor+3.04f,.21f,{0x90343d,Steel});

@@ -3557,6 +3557,49 @@ void geumjeongCheck(const Feature& f,const places::ApronRow& row,V a,V u,float s
     check(panes==8&&side>.03f&&back==4&&!audit.blocked,"77 glass, rear or pedestrian route");
 }
 
+void jiseongGlazingCheck(int id,V a,V u,float span,places::ApronRow row){
+    const V v=-u.left(),p=a+u*row.centre;
+    const float start=row.edge(1,span),bay=row.edge(2,span)-start;
+    const V q=a+u*(start+bay*.5f);
+    const float floor=world.ground(q)+.036f;
+    int borders=0,sheets=0,stripes=0,bands=0,eave=0,foot=0;
+    float clearance=100;
+    for(auto& [key,b]:world.batches)for(auto& t:b.vert){
+        V pos=t.p.flat(),d=pos-q;
+        float x=dot(d,u),z=dot(d,v),h=t.p.y-floor;
+        if(z<-.05f||z>.61f||h<-.6f||h>3.21f)continue;
+        if(id==72){
+            if(fabsf(x)>bay*.5f)continue;
+            if(t.color==Paint(0x8c2529,Panels).code()){
+                ++bands;
+                clearance=min(clearance,fabsf(x-.15f*bay)-.955f);
+                check(fabsf(z-.183f)<.002f&&fabsf(h-.793f)<.063f,"restaurant band depth or height");
+            }
+            if(t.color==Paint(0x906b55,Steel).code()&&h>3.13f&&z>.54f)++eave;
+            continue;
+        }
+        float garage=dot(pos-p,u);
+        if(fabsf(garage)>span)continue;
+        if(t.color==Paint(0xddd8c5,Plain).code()){
+            ++stripes;
+            check(garage>row.half+.023f&&garage<row.half+.169f,"guard on garage opening");
+        }
+        if(t.color==Paint(0x77777c,Steel).code()&&fabsf(garage+row.half+.42f)<.28f){
+            if(t.p.y<world.ground(pos)+.001f)++foot;
+        }
+        if(fabsf(x)>bay*.5f)continue;
+        bool red=t.color==Paint(0x9d2934,Plain).code(),white=t.color==Paint(0xe2ded9,Plain).code();
+        if(!red&&!white)continue;
+        borders+=red;sheets+=white;
+        clearance=min(clearance,dot(pos-a,u)-(span*.75f+.845f+1.16f));
+        check(fabsf(z-(red?.166f:.178f))<.002f,"clinic notice depth");
+    }
+    if(id==72)check(bands==12&&eave==4&&clearance>.10f,"shop band or eave crosses door");
+    else check(borders==8&&sheets==8&&stripes==32&&foot>=4&&clearance>.063f,"clinic notices, guard or P base");
+    std::cout<<"Glazing "<<id<<" bands "<<bands<<" sheets "<<sheets/4<<" stripes "<<stripes/4
+             <<" foot "<<foot<<" leaf gap "<<clearance<<'\n';
+}
+
 void jiseongFittingsCheck(){
     using namespace places;
     if(!world.localBuildings)return;
@@ -3570,6 +3613,7 @@ void jiseongFittingsCheck(){
             auto row=jiseong(world,f,u,d.len());
             if(row.id!=id)continue;
             ++sides;
+            if(id==72||id==79)jiseongGlazingCheck(id,a,u,d.len(),row);
             V p=a+u*row.centre;
             float y=world.ground(p),head=id==79?2.94f:id==77?3.02f:3.06f;
             float minHead=100;
@@ -3944,6 +3988,13 @@ void suseongCheck(){
 }
 // Aprons along Jiseong-ro end at the facade. Do not add them to the
 // count of matched, simulated entrances. Test both placement and mesh.
+// The clinic keeps the storefront crop on a dark glass leaf. Exclude
+// fixed panes by requiring both the crop and the real bottom edge.
+bool clinicDoorEdge(const Vertex& a,const Vertex& b){
+    return a.color==Paint(0x293744,Glass).code()&&a.color==b.color&&
+        a.uv.z==0&&b.uv.z==0&&a.uv.x>.001f&&a.uv.x<b.uv.x&&b.uv.x<.999f&&
+        fabsf((b.p-a.p).len()-2.32f)<.002f;
+}
 void jiseongCheck(){
     using namespace places;
     int found=0,leaves=0;
@@ -3987,7 +4038,8 @@ void jiseongCheck(){
             int doors=0,modules=0;
             for(auto& [key,batch]:world.batches)for(size_t j=0;j+3<batch.vert.size();j++){
                 const auto& l=batch.vert[j];const auto& r=batch.vert[j+1];
-                if((l.color>>24)!=Shop||l.color!=r.color||l.uv.z||r.uv.z||l.uv.x>=r.uv.x)continue;
+                bool clinic=row.id==79&&clinicDoorEdge(l,r);
+                if((!clinic&&(l.color>>24)!=Shop)||l.color!=r.color||l.uv.z||r.uv.z||l.uv.x>=r.uv.x)continue;
                 const V mid=(l.p.flat()+r.p.flat())*.5f;
                 float x=dot(mid-a,u),width=(r.p.flat()-l.p.flat()).len();
                 if(x<0||x>span||fabsf(dot(mid-a,v))>.35f||dot((r.p.flat()-l.p.flat()).unit(),u)<.99f)continue;
@@ -3995,8 +4047,16 @@ void jiseongCheck(){
                 if(l.uv.x<=.001f||r.uv.x>=.999f)continue;
                 ++doors;
                 for(int k=0;k<row.count();k++)if(x>row.edge(k,span)&&x<row.edge(k+1,span))modules|=1<<k;
-                if(row.id==79)check(fabsf(x-(span*.75f+.845f))<.002f&&fabsf(width-2.32f)<.002f,
+                if(row.id==79)check(clinic&&fabsf(x-(span*.75f+.845f))<.002f&&fabsf(width-2.32f)<.002f,
                                      "hospital entrance moved or narrowed");
+                if((row.id==72||row.id==79)&&x>row.edge(1,span)&&x<row.edge(2,span)){
+                    const float start=row.edge(1,span),bay=row.edge(2,span)-start;
+                    float room=bay-.41f-(clinic?1.52f:0.f),lo=x-.5f*width-start-.29f;
+                    check(fabsf(l.uv.x-lo/room)<.001f&&fabsf(r.uv.x-(lo+width)/room)<.001f&&
+                          fabsf(dot(mid-a,v)-leafOffset)<.002f,"Jiseong door UV or setback");
+                    if(!clinic)check(fabsf(x-start-.65f*bay)<.002f&&fabsf(width-1.91f)<.002f,
+                                     "restaurant entrance moved or narrowed");
+                }
                 check(approach(mid+v*.56f,v,1.f,.61f),"Jiseong entrance width");
                 for(float side:{-.30f,0.f,.30f}){
                     V q=mid+v*1.56f+u*side;
@@ -5687,7 +5747,7 @@ int main(int argc,char** argv){
                 check(approach(p,outward,.6f,.61f),"shelter boarding area");
             }
             bool cropped=(a.color>>24)==Shop&&a.uv.x>.001f&&d.uv.x<.999f;
-            if(!cropped&&!towerDoorEdge(a,d))continue;
+            if(!cropped&&!towerDoorEdge(a,d)&&!clinicDoorEdge(a,d))continue;
             if(p.len()>radius)continue;
             ++allDoors;
             if(p.x>=-31&&p.x<=55&&p.z>=-16&&p.z<=32)++doors;
