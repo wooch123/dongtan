@@ -2595,6 +2595,11 @@ void cityFrontCheck(){
 void pipeCornerCheck(){
     using namespace places;
     if(!world.localBuildings)return;
+#if __has_include("../../src/mobility/plaza_bins.hpp")
+    constexpr int fixedBins=0;
+#else
+    constexpr int fixedBins=2;
+#endif
     const auto& ip=world.find(116);
     const auto& leaders=world.find(108);
     V a=ip.pts[4],in=(ip.pts[0]-a).unit(),across=-in.left();
@@ -2606,8 +2611,21 @@ void pipeCornerCheck(){
     g->localBuildings=true;
     serviceCorner(*g,site);
     float margin=100,drive=100;
+    if(g->barriers.size()!=fixedBins)++errors;
     for(int i:{0,1}){
-        if(world.clear(site.bin(i),.04f))++errors;
+        const V p=site.bin(i);
+        int lines=0,lids=0;
+        for(const auto& b:world.barriers)
+            if((b.a-p+in*.056f).len()<.001f&&(b.b-p-in*.056f).len()<.001f&&
+               fabsf(b.r-.258f)<.0001f)++lines;
+        const auto lid=Paint(i?0xd4474cu:0xc48154u,Plain).code();
+        for(const auto& [key,b]:world.batches){
+            if((b.center-p).len()>80)continue;
+            for(const auto& t:b.vert)
+                if(t.color==lid&&(t.p.flat()-p).len()<.36f)++lids;
+        }
+        if(lines!=(fixedBins?1:0)||(lids>0)!=(fixedBins!=0)||
+           (fixedBins&&world.clear(p,.04f)))++errors;
     }
     int panels=0;
     for(bool rose:{true,false}){
@@ -2630,6 +2648,28 @@ void pipeCornerCheck(){
             ++panels;
         });
     }
+    // Match the front of the shoe to the one segment used by moving bins.
+    const V edge=a-ip.pts[3],u=edge.unit(),v=-u.left();
+    const auto row=apronRow(world,ip,u,edge.len());
+    const V axis=ip.pts[3]+u*row.centre;
+    const V front=ip.pts[3]+u*(edge.len()*.845f+2.50f+.777f)+v*.297f;
+    g->batches.clear();
+    plazaMarker({*g,axis+v*.245f,u,world.ground(axis)},row.half);
+    float loEdge=1,hiEdge=-1,reach=-1;
+    audit.sample(*g,[&](P p){
+        V delta=p.flat()-front;
+        float x=dot(delta,u),z=dot(delta,v);
+        reach=max(reach,z);
+        if(fabsf(x)>.1152f||z>.0002f)++errors;
+        if(fabsf(z)<.0002f){loEdge=min(loEdge,x);hiEdge=max(hiEdge,x);}
+    });
+    int lines=0;
+    for(const auto& b:world.barriers)
+        if((b.a-front+u*.115f).len()<.0002f&&(b.b-front-u*.115f).len()<.0002f&&b.r==0)++lines;
+    check(lines==1&&g->barriers.size()==fixedBins+1&&fabsf(reach)<.0002f&&
+          loEdge<-.1148f&&hiEdge>.1148f,"I Plaza marker collision or footprint");
+    std::cout<<"I Plaza fixed bins "<<fixedBins<<" marker lines "<<lines<<" edges "
+             <<loEdge<<" "<<hiEdge<<" front error "<<reach<<'\n';
     // Both door leaves face the service gap. Derive their actual sills
     // from the two sides, not from the locations of the front shops.
     for(bool rose:{true,false}){
