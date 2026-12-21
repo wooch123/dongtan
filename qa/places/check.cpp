@@ -3187,6 +3187,8 @@ void passageFittingsCheck(){
         V p=a+u*row.centre,face=p+v*.245f;
         float y=world.ground(p);
         float edge=100,depth=0;
+        float neck=100,boxGap=100,packing=100;
+        int cap=0;
         fittingEnvelope(high?"80 pier":"78 pier",260,[&](World& m){
             passagePier(m,face,u,y,row.half,high);
         },[&](P vertex){
@@ -3198,9 +3200,23 @@ void passageFittingsCheck(){
             if(x<=.036f||x>.76f||z<-.022f||z>.22f||h<0)return false;
             // Allow fasteners on the rim only. Do not cover the P glyph
             // at either oblique, or reach the lower edge of the 3F blade.
-            if(!high)return h<1.34f&&z<.134f;
+            if(!high){
+                if(x>.55f&&x<.67f&&h>.95f&&h<1.26f&&z>.10f){
+                    // The exposed neck sits outside the alarm text, under
+                    // the blade. Keep the bin tilt allowance and no shelf.
+                    neck=min(neck,x-.523f);
+                    boxGap=min(boxGap,.949f-(.245f+z)-.395f-.022f);
+                    packing=min(packing,1.25f-x);
+                    if(h>1.18f)++cap;
+                }
+                return h<1.34f&&z<.134f;
+            }
             return h<3.36f&&(z<.196f||h<2.62f||h>3.16f||fabsf(x-.26f)>.198f);
         });
+        if(!high){
+            std::cout<<"Green rim "<<cap<<" alarm "<<neck<<" bin "<<boxGap<<" pack axis "<<packing<<'\n';
+            check(cap>=6&&neck>.041f&&boxGap>.15f&&packing>.57f,"78 warning, bin or packing clearance");
+        }
         FixtureAudit route;
         for(float distance:{.70f,1.06f,1.45f}){
             V q=face+v*distance;
