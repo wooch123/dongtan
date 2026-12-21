@@ -563,7 +563,28 @@ struct Apron {
         // A separate grey edging block on the right and a rubbed lip.
         slab(.239f,.352f,.287f,1.59f,.044f,{0x807e74,Granite});
         slab(.248f,.268f,.291f,1.582f,.046f,{0xb1ab99,Granite});
+        // Two remnants of the dotted paving on the hydrant side of the
+        // garage. The intervening grey infill runs down to the pavement.
+        slab(-2.196f,.35f,1.575f,3.382f,.028f,{0x57595b,Granite});
+        for(int j=0;j<6;++j){
+            float d=1.58f+.30f*j;
+            slab(-.383f,.345f,d,d+.294f,.034f,{j<3?0x77787bu:0x80828au,Granite});
+            slab(-1.588f,-.994f,d,d+.294f,.035f,{j%3?0x6a6d77u:0x70747du,Granite});
+            for(int i:{0,1,4,5}){
+                float x=-2.19f+.30f*i;
+                bool infill=i>1&&j==0;
+                unsigned tint=i<2?0x706659u:0x716d67u;
+                if((i*5+j)%7==1)tint+=0x070603;
+                if((3*i+j)%5==0)tint-=0x080604;
+                slab(x,x+.295f,d,d+.295f,.036f,infill?Paint(0x707173,Granite):Paint(tint,Tactile));
+            }
+        }
+        slab(-1.59f,.35f,1.58f,1.666f,.038f,{0x666b71,Granite});
         w.select(wall[1],2);
+        for(int i=0;i<12;++i){
+            float x=-1.55f+.144f*i,d=1.60f+.011f*(i%4);
+            slab(x,x+.035f+.009f*(i%5),d,d+.012f,.0395f,{i%3?0x535659u:0x91918du,Plain});
+        }
         for(int i=0;i<9;++i){
             float x=-1.88f+.222f*i;
             float d=1.51f+.016f*sinf(i*17.f);
