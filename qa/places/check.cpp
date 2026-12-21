@@ -2048,6 +2048,26 @@ void plazaWestCheck(){
         auto g=std::make_unique<World>();
         g->terrain=world.terrain;
         iplaza::westShop({*g,base,u,world.ground(base)+.036f},door,width,i);
+        if(i==0){
+            // Test triangle spans as well as vertices. A wall-sized quad
+            // with all four corners outside the opening must still fail.
+            int covered=0,hem=0;
+            for(const auto& [key,b]:g->batches)for(size_t k=0;k<b.idx.size();k+=3){
+                float l=100,r=-100,low=100,high=-100,nearZ=100,farZ=-100;
+                for(int j=0;j<3;++j){
+                    P p=b.vert[b.idx[k+j]].p;
+                    float x=dot(p.flat()-base,u)+1.355f,z=dot(p.flat()-base,v);
+                    float h=p.y-world.ground(base)-.036f;
+                    l=min(l,x);r=max(r,x);low=min(low,h);high=max(high,h);
+                    nearZ=min(nearZ,z);farZ=max(farZ,z);
+                }
+                if(nearZ>1.10f||farZ<.98f)continue;
+                if(l<.93f&&r>-.66f&&low<1.65f&&high>1.01f)++covered;
+                if(low<.08f&&high>.58f&&high<.60f)++hem;
+            }
+            std::cout<<"Red screen hem "<<hem<<" covered "<<covered<<'\n';
+            check(!covered&&hem==20,"store screen opening or fabric folds");
+        }
         if(i==1){
             for(const auto& [key,b]:g->batches)for(const auto& t:b.vert){
                 V p=t.p.flat()-base;
@@ -2093,6 +2113,21 @@ void plazaWestCheck(){
     iplaza::beds(*g,rank);
     iplaza::waiting(*g,rank);
     iplaza::endRail(*g,rank);
+    int gap=0,opaque=0,edges=0;
+    float datum=world.ground(rank.at(30,1.04f));
+    for(const auto& [key,b]:g->batches)for(size_t k=0;k<b.idx.size();k+=3){
+        float l=100,r=-100,low=100,high=-100;
+        for(int j=0;j<3;++j){
+            const auto& t=b.vert[b.idx[k+j]];
+            float x=rank.along(t.p.flat()),h=t.p.y-datum;
+            l=min(l,x);r=max(r,x);low=min(low,h);high=max(high,h);
+        }
+        if(l<29.26f&&r>28.11f&&low<2.21f&&high>.08f)++gap;
+        if(low<1.89f&&high>1.18f&&((l<27.87f&&r>26.45f)||(l<31.24f&&r>29.50f)))++opaque;
+        if((b.vert[b.idx[k]].color&0xffffffu)==0x679b98u)++edges;
+    }
+    std::cout<<"Rank edge triangles "<<edges<<" boarding "<<gap<<" opaque "<<opaque<<'\n';
+    check(!gap&&!opaque&&edges>=32,"taxi glass rim, boarding gap or sight line");
     float free=100;
     for(const auto& b:g->barriers){
         float gap=1.86f-max(rank.inset(b.a),rank.inset(b.b))-b.r-.42f;

@@ -68,16 +68,40 @@ inline void screen(const Wall& s){
         s.panel(x,1.011f,-.146f,.045f,.047f,2.266f,iron);
         s.panel(x,.623f,.055f,.041f,.773f,1.91f,red);
     }
-    s.panel(0,1.003f,.036f,2.474f,.042f,1.972f,red);
-    s.panel(0,1.047f,.601f,2.145f,.037f,1.06f,{0x748183,Glass});
+    // Keep the shop visible through the clear section of the curtain.
+    // The existing deck railing remains in front of the folded fabric.
+    for(float x:{-1.127f,1.127f}){
+        s.panel(x,1.003f,.591f,.22f,.042f,1.12f,red);
+        s.panel(x,1.034f,.591f,.017f,.015f,1.12f,{0xb86872,Cloth});
+    }
+    s.panel(0,1.003f,1.711f,2.474f,.042f,.253f,red);
+    constexpr int folds=10;
+    auto hem=[&](int i,bool top){
+        float x=-1.237f+2.474f*i/folds;
+        return s.pt(x,top?1.024f:1.021f+.021f*(i%2),top?.591f:.04f+.025f*sinf(i*.97f));
+    };
+    for(int i=0;i<folds;++i)
+        w.quad(hem(i,false),hem(i+1,false),hem(i+1,true),hem(i,true),
+               {i%2?0x982b46u:0xa63250u,Cloth});
     s.panel(0,1.091f,1.964f,2.66f,.05f,.161f,seam);
-    w.quad(s.pt(-1.33f,.214f,2.435f),s.pt(-1.33f,1.112f,2.125f),
-           s.pt(1.33f,1.112f,2.125f),s.pt(1.33f,.214f,2.435f),red,2.66f,.95f);
+    // Two shallow pitches meet at the crown. The valance follows it.
+    auto roof=[&](int j,bool back){
+        float rise=j==0?.162f:0.f;
+        return s.pt(j*1.33f,back?.214f:1.112f,(back?2.435f:2.125f)+rise);
+    };
+    for(int j=-1;j<1;++j){
+        w.quad(roof(j,true),roof(j,false),roof(j+1,false),roof(j+1,true),
+               {j?0xbd6777u:0xca7b88u,Cloth},1.33f,.95f);
+    }
+    w.tri(roof(-1,false),roof(1,false),roof(0,false),red);
     for(float x:{-1.265f,0.f,1.265f})s.panel(x,1.139f,-.195f,.041f,.041f,1.119f,iron);
     for(float h:{.207f,.52f,.882f})s.panel(0,1.139f,h,2.586f,.038f,.032f,iron);
     w.select(s.base,2);
-    for(float h:{.557f,1.66f})s.plate(0,1.072f,h,2.166f,.044f,seam);
-    for(int i=-6;i<=6;++i)s.plate(i*.191f,1.121f,1.981f,.025f,.104f,seam);
+    for(float h:{.568f,1.687f})s.panel(0,1.03f,h,2.094f,.025f,.043f,seam);
+    for(float x:{-1.017f,1.017f})s.panel(x,1.029f,.611f,.028f,.022f,1.076f,seam);
+    s.plate(-.852f,1.044f,1.383f,.316f,.196f,{0xcac8bf,Panels});
+    for(int i=-6;i<=6;++i)
+        s.plate(i*.191f,1.122f,1.981f,.025f,.104f,{i%2?0x92324du:0xab475eu,Cloth});
     for(float x:{-2.186f,-1.687f}){
         constexpr Paint seat(0xe4dfcd,Panels);
         w.box(s.at(x,.532f),s.along,.407f,.37f,s.level+.464f,.059f,seat);
