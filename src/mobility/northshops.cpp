@@ -506,6 +506,44 @@ static void rankLanding(World& w,const TaxiRank& lane){
     }
 }
 
+// The route between the two small kiosks is paved. Keep the two
+// beds outside the through strip and leave the signal footings bare.
+static void plazaThroat(World& w,const TaxiRank& rank){
+    auto pt=[&](float t,float x,float h){
+        V p=rank.at(t,x);return P{p,w.ground(p)+h};
+    };
+    for(int i=0;i<24;++i)for(int j=0;j<16;++j){
+        float a=35.40f+i*.575f,b=a+.575f,x=3.84f+j*.60f,d=x+.60f;
+        w.select(rank.at(a,x),1);
+        Paint mat{j==0?0x978e85u:j==4||j==11?0xa79285u:
+                  (i+3*j)%7?0xb49786u:0xb19e92u,BrickGrey};
+        w.quad(pt(a,x,.018f),pt(b,x,.018f),pt(b,d,.018f),pt(a,d,.018f),mat,.575f,.60f,a,x);
+    }
+    for(int i:{0,1}){
+        float t=i?47.82f:36.78f;
+        V p=rank.at(t,4.76f),u=rank.line.u;
+        w.select(p,1);
+        float y=w.ground(p);
+        // Only the southern box is inside the walkable map.
+        if(!i)w.solid(p,u,2.56f,1.65f);
+        w.box(p,u,2.55f,1.64f,y-.16f,.63f,{0x836651,Granite});
+        w.box(p,u,2.62f,1.71f,y+.47f,.092f,{0xbfaa99,Granite});
+        w.box(p,u,2.38f,1.47f,y+.562f,.028f,{0x614c37,Granite});
+        for(float s:{-1.f,1.f})for(int j=0;j<5;++j){
+            V a=rank.at(t+.463f*(j-2),4.76f+s*.293f);
+            P crown{a,y+.843f+.056f*sinf(j*1.33f+i+s)};
+            w.oval(crown,.362f,.372f,.369f,{j%2?0x3c5f2du:0x4b692fu,Plain},9,5);
+            for(int k=0;k<11;++k){
+                V out=dir(2.4f*k+j+.22f*s);
+                P tip=crown+P{out*(k<7?.26f:.147f),k<7?.06f:.265f};
+                V v=out.left()*.227f;
+                w.quad(tip-P{v,.22f},tip+P{v,-.22f},tip+P{v,.213f},tip-P{v,-.213f},
+                       {k%2?0x739a45u:0x6d853cu,Sprig},1,1);
+            }
+        }
+    }
+}
+
 // The far kerb turns with the next map link. Leave its bus stop, the
 // pedestrian crossing, and the upper signal heads clear. The first two
 // trees stand in front of the bank of signs, the others beyond the bay.
@@ -779,6 +817,7 @@ void northLanding(World& w,const Lane& lane){
     civicCycles(w,civic);
     if(w.localBuildings){
         rankLanding(w,rank);
+        plazaThroat(w,rank);
         busVerge(w,rank);
     }
     auto garage=std::find_if(lane.cuts.begin(),lane.cuts.end(),[](const Cut& c){return c.id==116;});

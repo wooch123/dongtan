@@ -1208,6 +1208,39 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
              <<" guide "<<guide<<" warning "<<warning<<" blue "<<blue<<" kerb "<<kerb<<" errors "<<errors<<"\n";
     return !errors;
 }
+inline bool inspectPlazaThroat(const World& w,const TaxiRank& lane){
+    int beds=0,paving=0,errors=0;
+    for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-lane.at(42,6)).len()<61)
+        for(auto& v:b.vert){
+            V p=v.p.flat();
+            float t=lane.along(p),x=lane.inset(p);
+            if(t<35.37f||t>49.24f||x<3.82f||x>13.46f)continue;
+            if(v.color==Paint(0xbfaa99,Granite).code()){
+                if(x<3.90f||(t>38.10f&&t<46.49f))++errors;
+                if(t<42){
+                    if(p.len()>radius||w.clear(p,.15f))++errors;
+                }else if(p.len()<=radius||!w.clear(p,.15f))++errors;
+                ++beds;
+            }
+            if(v.color==Paint(0xa79285,BrickGrey).code()){
+                if(fabsf(v.p.y-w.ground(p)-.018f)>.001f)++errors;
+                ++paving;
+            }
+        }
+    if(w.validSpawn(lane.at(36.78f,4.76f)))++errors;
+    for(int j=0;j<=24;++j){
+        float t=35.58f+.10f*j;
+        V p=lane.at(t,2.50f);
+        if(!w.validSpawn(p))++errors;
+        for(int k=0;k<32;++k){
+            p=w.step(p,-lane.line.u.left()*.052f);
+            if(!w.validSpawn(p)||lane.inset(p)>3.66f)++errors;
+        }
+        if(lane.inset(p)<3.49f)++errors;
+    }
+    std::cout<<"Plaza beds "<<beds<<" paving "<<paving<<" errors "<<errors<<"\n";
+    return beds==48&&paving==192&&!errors;
+}
 inline bool inspectRankLanding(const World& w,const TaxiRank& lane){
     int posts=0,pads=0,covers=0,slits=0,lip=0,errors=0;
     float gap=99,peak=0;
@@ -1575,6 +1608,7 @@ inline bool inspect(const World& w){
     if(!inspectCivicCycles(w,rank))++failed;
     if(!inspectBusVerge(w,rank))++failed;
     if(!inspectRankLanding(w,rank))++failed;
+    if(!inspectPlazaThroat(w,rank))++failed;
     int rankWalk=0,taxis=0,grilles=0,badges=0,cards=0;
     float rankGrade=0,crossSlope=0,spare=99,lowestLight=100;
     for(float d:{1.86f,2.50f,3.16f})for(float sign:{-1.f,1.f}){
