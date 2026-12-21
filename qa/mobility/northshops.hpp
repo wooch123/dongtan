@@ -523,7 +523,28 @@ inline bool inspectCityApron(const World& w,const Lane& lane,const Cut& c){
             prev=p;
         }
     }
-    for(float s:{first,first+4*bayHalf})if(!w.clear(at(s,.65f),.1f))++meters;
+    int rails=0,turns=0,invalid=0;
+    for(int k:{0,2,4}){
+        float s=first+k*bayHalf;
+        V u=lane.frame(s).u,post=at(s,.65f);
+        if(!w.clear(post,.10f)&&!w.clear(post-u.left()*.314f,.04f))++meters;
+        if(!k)continue;
+        V rail=post+u.left()*.356f;
+        if(!w.clear(rail,.042f)&&!w.clear(rail-u*.64f,.05f)&&!w.clear(rail+u*.64f,.05f))++rails;
+        for(float side:{-1.f,1.f})for(float inset:{1.66f,2.39f}){
+            Player p;
+            p.p=at(s+1.54f*side,inset);
+            V ray=rail-p.p;
+            p.yaw=atan2f(ray.x,ray.z);
+            for(int frame=0;frame<600;++frame){
+                p.yaw+=side*6.2831853f/600.f;
+                p.move(w,1.f/60.f,1,0,frame>=180&&frame<420);
+                if(!w.validSpawn(p.p))++invalid;
+                ++turns;
+            }
+        }
+    }
+    if(invalid||rails!=2)++errors;
     std::vector<std::pair<float,float>> guide;
     for(auto& [key,b]:w.batches){
         if(b.parked)for(int i=0;i<2;i++)
@@ -560,10 +581,11 @@ inline bool inspectCityApron(const World& w,const Lane& lane,const Cut& c){
     std::sort(guide.begin(),guide.end());
     float end=east+plazaLead,gap=0;
     for(auto [s,t]:guide){gap=max(gap,fabsf(s-end));end=t;}
-    if(end<cityGuideJoint+.49f||gap>.003f||room<.15f||meters!=2||parked!=3||slots!=127||
+    if(end<cityGuideJoint+.49f||gap>.003f||room<.15f||meters!=3||parked!=3||slots!=127||
        ties!=3||dashes!=3||dashGap<.035f||bayGap<.08f||grade>.055f||spare<.04f)++errors;
     std::cout<<"City apron steps "<<steps<<" grade "<<grade<<" spare "<<spare<<" sweep "<<room
-             <<" meters "<<meters<<" bay mask "<<parked<<" slots "<<slots<<" ties "<<ties
+             <<" meters "<<meters<<" rails "<<rails<<" turns "<<turns<<" invalid "<<invalid
+             <<" bay mask "<<parked<<" slots "<<slots<<" ties "<<ties
              <<" dashes "<<dashes<<" gap "<<dashGap<<" bay gap "<<bayGap<<" guide "<<guide.size()<<" joint "<<gap
              <<" end "<<end<<" errors "<<errors<<"\n";
     return !errors;

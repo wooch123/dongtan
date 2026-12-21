@@ -166,23 +166,42 @@ void meter(World& w,const Lane& lane,float s,float side){
     V u=lane.frame(s).u;
     parkingMeter(w,lane.kerb(s,side,.65f),u,u.left()*(-side));
 }
-// The first City Plus post has its guard in front of the cabinet.
+// World::pole builds only the sides. Close the exposed end faces of the
+// reader and anchors with the same angular origin as their tubes.
+void meterCap(World& w,P p,P normal,float radius,Paint paint,int sides){
+    P x=cross(normal,fabsf(normal.y)>.85f?P{0,0,1}:P{0,1,0}).unit()*radius;
+    P y=cross(normal,x),last=x;
+    for(int i=1;i<=sides;++i){
+        float t=i*(2*pi/sides);
+        P next=x*cosf(t)+y*sinf(t);
+        w.tri(p,p+last,p+next,paint);
+        last=next;
+    }
+}
+// The City Plus posts have a guard in front of the cabinet.
 // Its legs are on the pavement, clear of the gutter and the bay stripe.
 void cityPost(World& w,const Lane& lane,float s){
     V u=lane.frame(s).u,v=-u.left(),p=lane.kerb(s,1,.65f);
     float h=w.ground(p);
     w.select(p,1);
-    constexpr Paint enamel{0x2852b6,Metal},black{0x1d2024,Metal},stripe{0xe6ae35,Metal};
-    w.box(p,u,.342f,.35f,h+.008f,.054f,{0x7d8081,Steel});
+    constexpr Paint enamel{0x2852b6,Plain},black{0x1d2024,Metal},stripe{0xe6ae35,Metal};
+    w.box(p,u,.342f,.35f,h-.024f,.086f,{0x7d8081,Steel});
     w.box(p,u,.261f,.261f,h+.062f,1.282f,enamel);
     w.box(p,u,.283f,.282f,h+1.344f,.025f,{0x63778e,Metal});
     for(float sign:{-1.f,1.f}){
         w.box(p+v*(sign*.132f),u,.201f,.006f,h+.206f,.122f,{0xd2d0c8,Plain});
         w.box(p+v*(sign*.132f),u,.187f,.006f,h+.395f,.088f,{0xbbc7cf,Plain});
     }
-    w.box(p+v*.138f,u,.211f,.022f,h+.765f,.423f,{0xaab3be,Steel});
-    w.box(p+v*.154f,u,.155f,.013f,h+1.016f,.121f,black);
-    w.box(p+v*.154f,u,.105f,.013f,h+.87f,.017f,black);
+    // Pale fascia, dark round reader and a recessed horizontal slot.
+    w.box(p+v*.138f,u,.211f,.022f,h+.508f,.754f,{0xc1c6c6,Steel});
+    w.pole({p+v*.148f,h+1.057f},{p+v*.162f,h+1.057f},.086f,{0x777e83,Metal},14);
+    meterCap(w,{p+v*.162f,h+1.057f},{v,0},.086f,{0x777e83,Steel},14);
+    w.pole({p+v*.161f,h+1.057f},{p+v*.168f,h+1.057f},.078f,black,14);
+    meterCap(w,{p+v*.168f,h+1.057f},{v,0},.078f,{0x181f29,Plain},14);
+    w.box(p+v*.155f,u,.156f,.014f,h+.816f,.053f,{0x566171,Steel});
+    w.box(p+v*.163f,u,.119f,.005f,h+.835f,.017f,black);
+    w.box(p+v*.152f,u,.137f,.009f,h+.604f,.092f,{0x5a7a9e,Metal});
+    w.box(p+v*.152f,u,.113f,.009f,h+1.195f,.025f,{0xb75343,Metal});
     w.block(p-u*.06f,p+u*.06f,.157f);
     V q=p+v*.314f;
     auto point=[&](float x,float y){return P{q+u*x,h+y};};
@@ -198,6 +217,47 @@ void cityPost(World& w,const Lane& lane,float s){
     }
     w.pole(point(-.152f,.655f),point(.152f,.655f),.036f,stripe,9);
     w.block(q-u*.237f,q+u*.237f,.052f);
+}
+// The middle and far meters have a second, taller rail on three sides.
+// Its rear tube runs along the footway. The ends turn towards the road.
+void cityFence(World& w,const Lane& lane,float s){
+    cityPost(w,lane,s);
+    V u=lane.frame(s).u,p=lane.kerb(s,1,.65f),v=u.left();
+    float h=w.ground(p);
+    constexpr Paint steel{0xaaa7a4,Steel},foot{0x787167,Metal};
+    constexpr float half=.661f,front=-.156f,rear=.356f;
+    auto rail=[&](V a,V b,int gaps){
+        for(float y:{.154f,1.145f})w.pole({a,h+y},{b,h+y},y<1?.016f:.026f,steel,9);
+        for(int j=1;j<gaps;++j){
+            V x=a+(b-a)*(float(j)/gaps);
+            w.pole({x,h+.154f},{x,h+1.145f},.012f,steel,6);
+        }
+        w.block(a,b,.034f);
+    };
+    for(float side:{-1.f,1.f}){
+        V a=p+u*(side*half);
+        for(float d:{front,rear}){
+            V b=a+v*d;
+            float y=w.ground(b);
+            w.pole({b,y+.029f},{b,h+1.145f},.027f,steel,9);
+            w.pole({b,y-.017f},{b,y+.053f},.064f,foot,10);
+            meterCap(w,{b,y+.053f},{0,1,0},.064f,foot,10);
+            w.pole({b,y+.052f},{b,y+.075f},.036f,{0x8f7762,Metal},8,.72f);
+            w.oval({b,h+1.145f},.029f,.029f,.029f,steel,8,4);
+        }
+        rail(a+v*front,a+v*rear,3);
+    }
+    rail(p+v*rear-u*half,p+v*rear+u*half,9);
+    w.select(p,2);
+    for(float side:{-1.f,1.f})for(float d:{front,rear}){
+        V a=p+u*(side*half)+v*d;
+        float y=w.ground(a);
+        for(float dx:{-.046f,.046f}){
+            V b=a+u*dx;
+            w.pole({b,y+.052f},{b,y+.064f},.009f,steel,6);
+            meterCap(w,{b,y+.064f},{0,1,0},.009f,steel,6);
+        }
+    }
 }
 // The tall rail wraps the shop side. Leave the striped guard facing traffic.
 void guardedMeter(World& w,const Lane& lane,float s,float side){
@@ -595,7 +655,7 @@ void paint(World& w){
     for(float s:{19.16f,25.67f,31.87f,107.45f,140.62f})meter(w,lane,s,1);
     if(city){
         cityPost(w,lane,cityMeter(*city));
-        meter(w,lane,cityMeter(*city)+4*bayHalf,1);
+        for(int k:{2,4})cityFence(w,lane,cityMeter(*city)+k*bayHalf);
     }
     for(float s:{26.335f,38.755f,106.715f,142.825f})meter(w,lane,s,-1);
     for(const auto& c:lane.cuts)if(c.id==85)southParking(w,lane,c);

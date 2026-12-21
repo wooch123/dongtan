@@ -162,6 +162,51 @@ inline bool inspectCityMirror(const World& w,const LooseItems& scene,const north
     return !errors;
 }
 
+// Press a bag, a rolling container and a long broom against the back of
+// each rail. Check the full footprint while the player backs away.
+inline bool inspectCityFences(const World& w,const LooseItems& scene,const northshops::Lane& lane){
+    using Props=LooseItems;
+    int count=0,errors=0;
+    float closest=10,least=10;
+    for(const auto& c:lane.cuts)if(c.id==103)for(int k:{2,4}){
+        float s=cityMeter(c)+k*northshops::bayHalf;
+        V u=lane.frame(s).u,out=u.left(),rear=lane.kerb(s,1,.65f)+out*.356f;
+        for(auto type:{Props::Sack,Props::Bottle,Props::Broom}){
+            auto it=std::find_if(scene.items.begin(),scene.items.end(),[&](const auto& a){return a.type==type;});
+            if(it==scene.items.end())return false;
+            for(int hz:{30,60,120})for(float pace:{1.7f,5.4f}){
+                Props sim;sim.floors=scene.floors;
+                V start=rear+out*.978f,foot=rear+out*1.956f;
+                sim.items.push_back({type,start,u,it->radius,it->halfHeight,it->drag,it->kick,
+                                     sim.support(w,start),it->color});
+                sim.advance(w,0,foot);
+                const auto& item=sim.items.front();
+                float travel=0,gap=10;
+                for(int j=1;j<=hz*6;++j){
+                    float step=clamp(2.f-pace*(j-1)/hz,0.f,pace/hz);
+                    if(j>2*hz&&j<=3*hz)step=-1.32f/hz;
+                    foot=w.step(foot,-out*step);
+                    sim.advance(w,float(j)/hz,foot);
+                    if(!w.validSpawn(foot))++errors;
+                    travel=max(travel,dot(start-item.p,out));
+                    for(int i=-6;i<=6;++i){
+                        V q=item.p+item.axis*(item.reach()*i/6.f);
+                        if(!w.clear(q,item.radius))++errors;
+                        gap=min(gap,dot(q-rear,out)-.034f-item.radius);
+                    }
+                }
+                if(gap<-.001f||gap>.08f||item.active||dot(foot-rear,out)<1.48f)++errors;
+                least=min(least,travel);
+                closest=min(closest,gap);
+                ++count;
+            }
+        }
+    }
+    if(count!=36||least<.58f)++errors;
+    std::cout<<"City fence pushes "<<count<<" travel "<<least<<" gap "<<closest<<" errors "<<errors<<"\n";
+    return !errors;
+}
+
 inline bool inspectCityDeck(const World& w,const LooseItems& scene,const northshops::Lane& lane){
     const auto& deck=w.crowd->city;
     using Props=LooseItems;
@@ -250,6 +295,7 @@ inline bool inspectLoose(World& w){
     northshops::Lane lane(w);
     if(!inspectCityMirror(w,original,lane))++errors;
     if(!inspectCityDeck(w,original,lane))++errors;
+    if(!inspectCityFences(w,original,lane))++errors;
     V u=lane.base.u,n=u.left();
     auto find=[&](Props::Type type)->Props::Item{
         for(auto& a:original.items)if(a.type==type)return a;
