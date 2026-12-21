@@ -1,6 +1,7 @@
 #pragma once
 #include "../../src/mobility/crowd.hpp"
 #include "../../src/mobility/northshops.hpp"
+#include "../../src/mobility/taxi_rank.hpp"
 #include "../../src/mobility/leaders_bins.hpp"
 #include "../../src/mobility/plaza_bins.hpp"
 #include "../../src/mobility/tower_bin.hpp"
@@ -1497,6 +1498,66 @@ inline bool inspectSackContact(const World& w,const LooseItems& scene){
              <<" height "<<shortest<<"/"<<tallest<<" overhang "<<reach<<" errors "<<errors<<"\n";
     return count>=3&&tallest-shortest>.10f&&reach<.035f&&errors==0;
 }
+inline bool inspectRankParcels(const World& w,const LooseItems& scene,const northshops::Lane& lane){
+    using Props=LooseItems;
+    northshops::TaxiRank rank(lane);
+    V u=rank.line.u;
+    Props sim;
+    sim.floors=scene.floors;
+    vector<Props::Item> group;
+    for(V p:{rank.at(14.04f,1.116f),rank.at(14.085f,.493f),rank.at(12.63f,.968f)})
+        for(auto& a:scene.items)if((a.p-p).len()<.02f)group.push_back(a);
+    if(group.size()!=3||group[0].type!=Props::Carton||group[1].type!=Props::Carton||
+       !group[0].open||group[1].open||group[2].type!=Props::Cardboard){
+        std::cout<<"Rank parcels placed "<<group.size()<<" expected 3\n";
+        return false;
+    }
+    int trials=0,errors=0,walking=0,running=0,sheets=0;
+    float access=99,room=99;
+    for(size_t n=0;n<group.size();++n){
+        auto& a=group[n];
+        for(float t:{11.57f,13.35f})
+            access=min(access,fabsf(rank.along(a.p)-t)-.09f-.30f-a.radius);
+        access=min(access,1.86f-.42f-rank.inset(a.p)-a.radius);
+        int moved=0;
+        for(int hz:{30,60,120})for(float speed:{1.72f,5.4f})for(int k=0;k<12;++k){
+            V d=u*cosf(k*pi/6)+u.left()*sinf(k*pi/6);
+            V p=a.p-d*.74f;
+            if(!w.validSpawn(p)||!w.clear(p,.30f))continue;
+            sim.items=group;
+            sim.last=-1;
+            sim.advance(w,0,p);
+            for(int i=1;i<=4*hz;++i){
+                p=w.step(p,d*clamp(1.17f-speed*(i-1)/hz,0.f,speed/hz));
+                sim.advance(w,i/float(hz),p);
+                if(!w.validSpawn(p))++errors;
+                for(size_t j=0;j<sim.items.size();++j){
+                    auto& item=sim.items[j];
+                    if(!w.clear(item.p,item.radius)||!std::isfinite(item.p.x+item.p.z+item.hop))++errors;
+                    if(j<3)for(size_t l=0;l<j;++l)
+                        room=min(room,(item.p-sim.items[l].p).len()-item.radius-sim.items[l].radius);
+                }
+            }
+            for(auto& item:sim.items)if(item.active||item.hop>0||
+                fabsf(item.lift-sim.support(w,item.p,item,item.axis))>.002f)++errors;
+            if((sim.items[n].p-a.p).len()>.065f){
+                ++moved;
+                if(speed<2)++walking;else ++running;
+            }
+            if(sim.items[0].spilled){
+                if(sim.items.size()!=4||sim.items.back().type!=Props::Wrapping)++errors;
+                else ++sheets;
+            }else if(sim.items.size()!=3)++errors;
+            ++trials;
+        }
+        if(moved<9)++errors;
+    }
+    if(access<.025f||room<-.001f||!sheets||!walking||!running)++errors;
+    std::cout<<"Rank parcels "<<trials<<" walking "<<walking<<" running "<<running<<" sheets "<<sheets
+             <<" boarding "<<access<<" gap "<<room<<" errors "<<errors<<"\n";
+    return !errors;
+}
+
 inline bool inspectLoose(World& w){
     using Props=LooseItems;
     auto& live=w.crowd->loose;
@@ -1523,6 +1584,7 @@ inline bool inspectLoose(World& w){
     if(!inspectFallenPost(w,original))++errors;
     if(!inspectLanding(w,original))++errors;
     northshops::Lane lane(w);
+    if(!inspectRankParcels(w,original,lane))++errors;
     if(!inspectCityMirror(w,original,lane))++errors;
     if(!inspectTowerBin(w,original,lane))++errors;
     if(!inspectCityDeck(w,original,lane))++errors;
