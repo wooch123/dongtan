@@ -60,6 +60,67 @@ inline void shopShade(const Wall& s,float left,float right,float height){
 
 // Black and red weather screen on a fixed pane, with a roll-down
 // window, piping, a low perimeter rail and two seats beside it.
+// The June view shows a wire cart, a folding table and two chairs at
+// the north end of the deck. Keep them inside the existing seating bay.
+inline void shopFurniture(const Wall& s){
+    auto& w=s.w;
+    constexpr Paint cage(0x2279aa,Steel),tray(0x135492,Steel),rim(0x4998c1,Steel);
+    constexpr Paint seat(0xe4dfcd,Panels),leg(0xb8bbc2,Steel),rubber(0x242634,Metal);
+    w.select(s.base,1);
+    // Flat colour and the visible ATM mark only, no machine or branding.
+    s.panel(-3.365f,.243f,.128f,.674f,.027f,1.78f,{0x1a4e5f,Panels});
+    s.plate(-3.365f,.266f,1.682f,.674f,.226f,{0xc87742,Panels});
+    w.quad(s.pt(-3.701f,.266f,.974f),s.pt(-3.701f,.266f,1.274f),
+           s.pt(-3.029f,.266f,1.678f),s.pt(-3.029f,.266f,1.378f),{0xae3753,Panels});
+    constexpr float bay=-3.536f;
+    w.box(s.at(bay,.49f),s.along,.39f,.391f,s.level+.095f,.049f,tray);
+    for(float x:{bay-.18f,bay+.18f}){
+        for(float d:{.31f,.672f})s.panel(x,d,.144f,.023f,.022f,1.393f,cage);
+        for(float h:{.51f,1.025f,1.524f})s.panel(x,.491f,h,.019f,.34f,.024f,cage);
+    }
+    s.panel(bay,.31f,1.524f,.342f,.02f,.024f,rim);
+    // The open front faces the walkway. The platform, wheels and table
+    // feet follow the paving independently of the wall's height datum.
+    for(float x:{bay-.137f,bay+.137f})for(float d:{.368f,.608f}){
+        V p=s.at(x,d);
+        float y=w.ground(p)+.047f;
+        w.pole({p-s.along*.024f,y},{p+s.along*.024f,y},.047f,rubber,8);
+        w.box(p,s.along,.025f,.038f,y+.033f,max(.009f,s.level+.065f-y),leg);
+    }
+    constexpr float table=-3.135f;
+    w.box(s.at(table,.568f),s.along,.382f,.379f,s.level+.734f,.046f,{0x1853aa,Panels});
+    for(float d:{.428f,.707f})for(float side:{-1.f,1.f}){
+        V foot=s.at(table+side*.143f,d+side*.016f);
+        w.pole({foot,w.ground(foot)},s.pt(table-side*.143f,d+side*.016f,.734f),.012f,leg,5);
+    }
+    // Turn the existing pair toward the blue top. Leave the door side
+    // of the curtain open and stay behind the old collision envelope.
+    for(float d:{.398f,.689f}){
+        w.box(s.at(-2.852f,d),s.along,.334f,.267f,s.level+.464f,.059f,seat);
+        s.panel(-2.698f,d,.522f,.037f,.253f,.295f,seat);
+        s.panel(-2.698f,d,.817f,.037f,.205f,.042f,seat);
+        for(float x:{-2.979f,-2.733f})for(float side:{-.102f,.102f}){
+            V foot=s.at(x,d+side);
+            w.pole({foot,w.ground(foot)},{foot,s.level+.47f},.016f,silver,5);
+        }
+    }
+    w.select(s.base,2);
+    for(int i=1;i<=4;++i)s.panel(bay,.313f,.144f+.276f*i,.341f,.012f,.013f,rim);
+    for(float x:{bay-.09f,bay,bay+.09f})s.panel(x,.324f,.144f,.012f,.009f,1.383f,rim);
+    for(float x:{bay-.18f,bay+.18f})s.panel(x,.49f,.144f,.012f,.011f,1.38f,rim);
+    auto stroke=[&](float x,float y,float r,float h){
+        s.plate(-3.365f+x,.275f,1.795f+y,r,h,seat);
+    };
+    for(float x:{-.192f,-.11f,.085f,.184f})stroke(x,-.065f,.018f,.13f);
+    stroke(-.151f,.047f,.064f,.018f);stroke(-.151f,-.01f,.064f,.016f);
+    stroke(-.014f,.047f,.117f,.018f);stroke(-.014f,-.065f,.018f,.112f);
+    for(float side:{-1.f,1.f}){
+        float x=-3.23f;
+        w.quad(s.pt(x,.275f,1.778f),s.pt(x+side*.041f,.275f,1.838f),
+               s.pt(x+side*.041f,.275f,1.858f),s.pt(x,.275f,1.804f),seat);
+    }
+}
+
 inline void screen(const Wall& s){
     auto& w=s.w;
     constexpr Paint red(0xa8344f,Cloth),seam(0x702b3b,Sunshade);
@@ -102,15 +163,6 @@ inline void screen(const Wall& s){
     s.plate(-.852f,1.044f,1.383f,.316f,.196f,{0xcac8bf,Panels});
     for(int i=-6;i<=6;++i)
         s.plate(i*.191f,1.122f,1.981f,.025f,.104f,{i%2?0x92324du:0xab475eu,Cloth});
-    for(float x:{-2.186f,-1.687f}){
-        constexpr Paint seat(0xe4dfcd,Panels);
-        w.box(s.at(x,.532f),s.along,.407f,.37f,s.level+.464f,.059f,seat);
-        s.panel(x,.365f,.51f,.382f,.053f,.35f,seat);
-        for(float side:{-.156f,.156f})for(float d:{.394f,.683f}){
-            V foot=s.at(x+side,d);
-            w.pole({foot,w.ground(foot)+.021f},{foot,s.level+.47f},.016f,silver,5);
-        }
-    }
 }
 
 inline void westShop(const Wall& s,const Front& f,float width,int j){
@@ -128,6 +180,7 @@ inline void westShop(const Wall& s,const Front& f,float width,int j){
         shopShade(s,-3.72f,3.13f,2.758f);
         Wall blind{w,s.at(-1.355f,0),s.along,s.level};
         screen(blind);
+        shopFurniture(s);
         w.block(blind.at(-1.067f,.725f),blind.at(1.063f,.725f),.459f);
         w.block(blind.at(-2.19f,.53f),blind.at(-1.69f,.53f),.222f);
         w.select(s.base,1);

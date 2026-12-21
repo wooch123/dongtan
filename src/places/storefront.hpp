@@ -23,7 +23,7 @@ inline Front layout(float bay,int shop,bool display,unsigned variant){
 
 // A fixed display centred on the glazing can replace the lower mullions.
 struct DisplayCase {float width=0,top=0;};
-enum class Sides {Room,Custom};
+enum class Sides {Room,Custom,ShadeLeft};
 void storefront(World&,const Front&,V q,V u,float floor,int shop,unsigned room,uint32_t trim,
                 bool poster,unsigned advert,bool canopy,bool arch,DisplayCase display={},Sides sides=Sides::Room);
 void hangingSign(World&,V anchor,V u,float y,unsigned sign,bool tall);

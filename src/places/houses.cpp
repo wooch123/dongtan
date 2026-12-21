@@ -795,7 +795,8 @@ static void glaze(World& w,const Feature& f){
                 unsigned glass=(params&~255u)|(index==0?10u:9u);
                 if(index==1)glass|=daylight;
                 places::storefront(w,front,q,u,floor,-1,glass,
-                                   0x424748,false,0,false,false);
+                                   0x424748,false,0,false,false,{},
+                                   index==0?places::Sides::ShadeLeft:places::Sides::Room);
                 places::iplaza::westShop({w,q,u,floor},front,bay,index);
                 return;
             }
