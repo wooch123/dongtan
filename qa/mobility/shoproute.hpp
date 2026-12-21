@@ -289,6 +289,24 @@ inline vector<ShopStop> southBaysRoute(const World& w){
         {1049,p(end-1,2.58f),p(b,1.5f)}
     };
 }
+inline vector<ShopStop> westCornerRoute(const World& w){
+    if(!w.localBuildings)return {};
+    northshops::Lane lane(w);
+    northshops::TaxiRank rank(lane);
+    northshops::WestApron side(rank);
+    auto p=[&](float t,float d){return side.at(t,d);};
+    return {
+        {1051,p(1.2f,1.87f),side.scooter()},
+        {1052,p(4.78f,.83f),side.scooter()},
+        {1053,p(5.82f,5.66f),side.scooter()},
+        {1054,p(.4f,3.82f),side.scooter()},
+        {1055,p(.94f,6.78f),p(.924f,4.22f)},
+        {1056,p(-2.26f,2.54f),p(-5.3f,6)},
+        {1057,p(-5.46f,3.41f),p(-5.46f,6)},
+        {1058,p(-7,7),p(-3,9)},
+        {1059,p(4,1),p(0,16)}
+    };
+}
 inline vector<ShopStop> northReturnRoute(const World& w){
     if(!w.localBuildings)return {};
     northshops::Lane lane(w);
