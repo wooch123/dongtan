@@ -18,5 +18,7 @@ struct LeadersBins {
         return corner-along*(i?.18f:1.02f)+out*(i?.92f:1.13f);
     }
     V facing(int i)const{return (out+along*(i?-.084f:.125f)).unit();}
+    V oldCentre(int i)const{return corner-along*(i?.118f:.73f)+out*(i?.72f:.67f);}
+    static constexpr uint32_t lids[2]={0xe58241,0x626466};
 };
 }
