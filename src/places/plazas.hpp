@@ -103,6 +103,7 @@ inline void plazaReveal(World& w,ApronRow row,V a,V u,float span,float bottom,fl
         northLintel(w,p,u,y,head,row.id==93,row.half);
         if(row.id==85){
             lohasReturn(w,a+u*span,u);
+            lohasConnections(w,a+u*span,u);
             lohasPlant(w,a+u*row.edge(2,span),u);
         }
     }
