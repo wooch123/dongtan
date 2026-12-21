@@ -243,6 +243,8 @@ void LooseItems::place(const World& w){
                 put(Cardboard,-c.half-1.42f,2.95f,.49f,0x916e4e);
                 put(Cup,-c.half-.42f,.77f,.32f,0xd8d6c8,true);
             }else if(c.id==103){
+                // Simulation only. Keep the two existing bins clear.
+                put(Wrapping,-1.731f,3.91f,.61f,0xddd6c7);
                 put(Bottle,-c.half-1.79f,1.22f,.28f,0x438c81,true);
                 put(Leaflet,c.half+1.72f,1.15f,-.4f,0xd1c4ae);
             }
