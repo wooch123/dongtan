@@ -112,6 +112,30 @@ inline void noticeCase(const Wall& s,float pier){
     w.block(front-s.along*.172f,front+s.along*.172f);
 }
 
+// The cream strip on the lower glazing is separate from the notice on
+// the pier. Fit it to the fixed pane, behind the blue cases and clear of
+// the leaf. The round shapes describe the layout, not the menu text.
+inline void windowStrip(const Wall& s,float left,float right){
+    const float width=min(1.68f,right-left);
+    if(width<1.2f)return;
+    const float x=right-width*.5f;
+    constexpr Paint rim(0x24232a,Steel),paper(0xd9cfb9,Panels);
+    s.w.select(s.base,1);
+    // The existing mullion ends at .208 and the glass collision at .219.
+    s.panel(x,.210f,.189f,width,.004f,.865f,rim);
+    s.plate(x,.214f,.221f,width-.052f,.772f,paper);
+    s.plate(x,.215f,.196f,width-.032f,.012f,{0x858181,Steel});
+    for(int j=0;j<3;++j)for(float side:{-1.f,1.f}){
+        const float a=x+side*width*.25f,h=.352f+j*.254f;
+        const float bowl=a-width*.123f;
+        services::disc(s,bowl,.216f,h,.098f,{0x373133,Panels},8);
+        s.plate(bowl,.218f,h+.009f,.124f,.041f,
+                {j==1?0xb77956u:0xb79872u,Panels});
+        s.plate(a+width*.072f,.217f,h+.010f,width*.196f,.022f,{0x847568,Panels});
+        s.plate(a+width*.055f,.217f,h-.040f,width*.162f,.013f,{0xb4a694,Panels});
+    }
+}
+
 // The timber shade and pale return share the last model bay. They are
 // finishes only, with no new lease boundary, lettering or second entry.
 inline void shopEnd(const Wall& s,float bay){
@@ -154,6 +178,7 @@ inline void shopEnd(const Wall& s,float bay){
     s.plate(pier+.023f,.284f,2.28f,.082f,.07f,{0xcac4b7,Panels});
     pierCover(s,pier);
     noticeCase(s,pier);
+    windowStrip(s,left+.22f,split-.71f);
     w.select(s.base,1);
     for(float edge:{a,b})
         s.panel(edge,.316f,3.037f,.066f,.111f,.121f,trim);
