@@ -2019,6 +2019,50 @@ void rankCrossingCheck(){
     }
 }
 
+void bankNoticeCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    const auto& f=world.find(116);
+    if(!iplaza::matches(world,f)){check(false,"bank notice link");return;}
+    V edge=f.pts[2]-f.pts[1],u=edge.unit(),v=-u.left(),p=f.pts[1]+edge*.375f;
+    const float width=edge.len()*.25f,y=world.ground(p)+.036f;
+    const Front door=layout(width,-1,false,0);
+    auto g=std::make_unique<World>();
+    g->terrain=world.terrain;
+    iplaza::bankNotices({*g,p,u,y},door);
+    int errors=0,stock=0,triangles=0,steps=0;
+    float gap=100,front=0;
+    for(auto& [key,b]:g->batches){
+        triangles+=int(b.idx.size()/3);
+        auto actual=world.batches.find(key);
+        if(actual==world.batches.end()){++errors;continue;}
+        for(const auto& t:b.vert){
+            V d=t.p.flat()-p;
+            float x=dot(d,u),z=dot(d,v),h=t.p.y-y;
+            gap=min(gap,max(door.jamb(-1)-x,x-door.jamb(1)));
+            front=max(front,z);
+            if(fabsf(x)>width*.5f||h<.09f||h>2.415f||z<.18f||!b.detail)++errors;
+            if(t.color==Paint(0xd7dce2,Panels).code())++stock;
+            const auto& mesh=actual->second.vert;
+            if(!std::any_of(mesh.begin(),mesh.end(),[&](const Vertex& a){
+                return a.color==t.color&&(a.p-t.p).len()<.002f;
+            }))++errors;
+        }
+    }
+    for(int i=-3;i<=3;++i){
+        V start=p+u*(door.centre+i*.181f)+v*.57f,prev=start;
+        for(int k=1;k<=118;++k){
+            V q=start+v*(2.35f*(59-abs(59-k))/59);
+            if(!world.clear(q,.30f)||!world.validSpawn(q)||(world.step(prev,q-prev)-q).len()>.003f)++errors;
+            prev=q;++steps;
+        }
+    }
+    std::cout<<"Bank notices "<<stock<<" triangles "<<triangles<<" gap "<<gap
+             <<" front "<<front<<" steps "<<steps<<" errors "<<errors<<'\n';
+    check(!errors&&stock==12&&triangles<160&&gap>.14f&&front<.33f&&steps==826&&g->barriers.empty(),
+          "bank notices, fixture depth or door access");
+}
+
 void plazaWestCheck(){
     using namespace places;
     if(!world.localBuildings)return;
@@ -6053,6 +6097,7 @@ int main(int argc,char** argv){
     civicStairCheck();
     civicShelterCheck();
     redCornerCheck();
+    bankNoticeCheck();
     plazaWestCheck();
     rankCrossingCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
