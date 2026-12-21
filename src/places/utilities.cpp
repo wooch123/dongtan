@@ -1,4 +1,8 @@
 #include "../world.hpp"
+#if __has_include("../mobility/taxi_rank.hpp")
+#include "../mobility/taxi_rank.hpp"
+#include "plaza_corner.hpp"
+#endif
 #include "station_street.hpp"
 #include "station_west.hpp"
 #include "portals.hpp"
@@ -26,6 +30,98 @@ void lens(World& w,V p,V facing,float y,float r,unsigned phase){
         }
     }
 }
+
+#if __has_include("../mobility/taxi_rank.hpp")
+// June, looking north from the taxi queue. The near west arm shows
+// its back. The walk signals are on separate posts at opposite ends.
+void rankSignals(World& w){
+    if(!w.localBuildings||!places::iplaza::matches(w,w.find(116)))return;
+    const mobility::northshops::Lane lane(w);
+    const mobility::northshops::TaxiRank rank(lane);
+    const V north=rank.line.u,east=-north.left();
+    constexpr Paint zinc(0x9a9e9e,Steel),rim(0xb6b8b1,Steel),boot(0x48403e,Steel);
+    constexpr Paint shell(0x202325,Steel),edge(0x36393b,Steel),ochre(0xe1ae37,Metal);
+
+    // These are background props. Never leave a walk-through post if
+    // a later change brings its foot into the playable area.
+    auto shaft=[&](V p,float height,float r,bool yellow=false){
+        const float y=w.ground(p);
+        const Paint coat=yellow?ochre:zinc;
+        w.select(p,1);
+        w.pole({p,y-.042f},{p,y+.115f},r*1.86f,coat,10,.87f);
+        w.pole({p,y+.115f},{p,y+.31f},r*1.62f,coat,10,.62f);
+        w.pole({p,y+.31f},{p,y+1.68f},r,yellow?ochre:boot,10,.94f);
+        w.pole({p,y+1.68f},{p,y+height},r*.94f,coat,10,.67f);
+        w.pole({p,y+height},{p,y+height+.077f},r*.73f,coat,8,.37f);
+        w.select(p,2);
+        for(float h:{.31f,1.64f,1.73f})
+            w.pole({p,y+h},{p,y+h+.041f},r*1.035f,yellow?boot:rim,10);
+        w.select(p,1);
+        return y;
+    };
+    auto arm=[&](V p,V in,V face,float nearHead,float lastHead){
+        if(p.len()<=radius+.26f)return;
+        const float y=shaft(p,7.68f,.129f),h=y+5.98f;
+        V tip=p+in*(lastHead+.68f);
+        w.pole({p,h},{tip,h},.083f,zinc,10,.70f);
+        w.pole({p,y+7.52f},{tip,h+.056f},.017f,boot,5);
+        w.pole({p,h-.132f},{p,h+.148f},.143f,zinc,10);
+        w.pole({p,y+7.45f},{p,y+7.58f},.105f,rim,8);
+        for(float offset:{nearHead,lastHead}){
+            V c=p+in*offset;
+            w.select(c,1);
+            for(float side:{-1.f,1.f}){
+                V clamp=c+in*(side*.559f);
+                w.pole({clamp,h-.211f},{clamp,h+.075f},.037f,zinc,6);
+                w.pole({clamp-in*.045f,h},{clamp+in*.045f,h},.092f,rim,8);
+            }
+            w.box(c,in,1.364f,.244f,h-.618f,.452f,shell);
+            // Straight-through red, amber and green, with the existing
+            // north/south clock. Never light the back of the housing.
+            for(int i=0;i<3;++i)
+                lens(w,c+face*.118f+face.left()*(.442f*(i-1)),face,h-.392f,.157f,i==2?3u:unsigned(i));
+            w.select(c,2);
+            for(float side:{-1.f,1.f}){
+                w.box(c+in*(side*.672f),in,.043f,.298f,h-.628f,.472f,edge);
+                w.box(c+in*(side*.218f)-face*.134f,in,.018f,.038f,h-.576f,.377f,edge);
+            }
+            w.box(c-face*.132f,in,1.304f,.038f,h-.214f,.027f,edge);
+        }
+    };
+    auto walk=[&](V p,V face){
+        if(p.len()<=radius+.2f)return;
+        const float y=shaft(p,3.55f,.093f);
+        for(float h:{2.38f,3.28f})
+            w.pole({p,y+h},{p+face*.223f,y+h},.035f,zinc,6);
+        V c=p+face*.236f;
+        w.box(c,north,.366f,.25f,y+2.328f,1.007f,shell);
+        for(int k=0;k<2;++k)lens(w,c+face*.12f,face,y+3.068f-.47f*k,.135f,12u+k);
+        w.select(p,2);
+        w.box(c-face*.13f,north,.288f,.038f,y+2.469f,.683f,edge);
+        w.box(p-face*.115f,north,.19f,.105f,y+1.692f,.276f,zinc);
+        w.pole({p-face*.148f,y+1.94f},{p-face*.076f,y+2.365f},.018f,boot,5);
+    };
+    // Behind the civic banner and clear of the hedge. Keep both heads over their lanes.
+    arm(rank.at(32.40f,-20.49f),east,north,3.98f,7.95f);
+    arm(rank.at(49.56f,.53f),-east,-north,3.25f,6.98f);
+    walk(rank.at(47.18f,-20.06f),east);
+    walk(rank.at(37.42f,.45f),-east);
+
+    // Yellow post across the crossing. Only the short bracket, face
+    // of the attached box and pale downward fitting are identifiable.
+    V p=rank.at(47.21f,.66f);
+    if(p.len()<=radius+.24f)return;
+    float y=shaft(p,4.63f,.107f,true);
+    w.box(p,east,.318f,.267f,y+1.95f,.575f,ochre);
+    w.box(p-north*.141f,east,.211f,.034f,y+2.11f,.236f,{0xc89432,Steel});
+    V tip=p+east*.918f;
+    w.box(p+east*.461f,east,.936f,.12f,y+3.18f,.15f,ochre);
+    w.pole({p,y+2.98f},{tip,y+3.178f},.029f,ochre,6);
+    w.pole({tip,y+3.171f},{tip,y+3.06f},.04f,boot,6);
+    w.pole({tip,y+3.06f},{tip,y+2.93f},.112f,rim,8,.55f);
+    w.box(p+east*.244f+north*.094f,east,.23f,.197f,y+1.948f,.66f,zinc);
+}
+#endif
 
 void servicePlate(World& w,V p,V facing,float y,float r){
     w.select(p,2);
@@ -153,6 +249,9 @@ static void corner(World& w){
 #endif
 
 void World::utilities(){
+#if __has_include("../mobility/taxi_rank.hpp")
+    rankSignals(*this);
+#endif
 #if __has_include("../mobility/jiseong.hpp")
     places::station::corner(*this);
 #endif

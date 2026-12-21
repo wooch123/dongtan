@@ -1989,6 +1989,86 @@ void rankCrossingCheck(){
     }
 }
 
+void rankSignalCheck(){
+#if __has_include("../../src/mobility/taxi_rank.hpp")
+    if(!world.localBuildings)return;
+    const mobility::northshops::Lane lane(world);
+    const mobility::northshops::TaxiRank r(lane);
+    const V n=r.line.u,e=-n.left();
+    const V posts[]={r.at(32.40f,-20.49f),r.at(49.56f,.53f),r.at(47.18f,-20.06f),
+                     r.at(37.42f,.45f),r.at(47.21f,.66f)};
+    const V faces[]={n,-n,e,-e};
+    int feet[5]{},pieces[6][3]{},signals=0,errors=0;
+    float spare=100,headroom=100,verge=100;
+    const float base=world.ground(posts[0]);
+    for(const auto& [key,b]:world.batches){
+        if(b.detail<0||(b.center-r.at(41,-9)).len()>65)continue;
+        for(const auto& v:b.vert){
+            V p=v.p.flat();
+            float t=r.along(p),d=r.inset(p);
+            if(t<30||t>51||d< -21||d>2)continue;
+            if(v.color==Paint(0x9a9e9e,Steel).code()||v.color==Paint(0xe1ae37,Metal).code()){
+                for(int i=0;i<5;++i)if((p-posts[i]).len()<.27f&&fabsf(v.p.y-world.ground(posts[i])+.042f)<.002f){
+                    ++feet[i];
+                    spare=min(spare,p.len()-radius);
+                    if((t>=37.87f&&t<=46.25f)||(d<0&&d> -19.4f))++errors;
+                }
+            }
+        }
+        // Check the material and orientation on the assembled lens fans.
+        for(size_t j=0;j<b.idx.size();j+=3){
+            const auto& a=b.vert[b.idx[j]];
+            // The projected banner edge is clear, but stems behind it can
+            // reach into the western pedestal. Check both at their own heights.
+            unsigned mat=a.color>>24;
+            if((mat==Bark||mat==Sprig||mat==Leaf||mat==Cloth)&&
+               (a.p.flat()-posts[0]).len()<3.f){
+                P v[]={a.p,b.vert[b.idx[j+1]].p,b.vert[b.idx[j+2]].p};
+                if(max(v[0].y,max(v[1].y,v[2].y))<base+.07f||
+                   min(v[0].y,min(v[1].y,v[2].y))>base+4.f)continue;
+                float r0=min(v[0].y,min(v[1].y,v[2].y))<base+.31f?.24f:.14f;
+                for(int m=0;m<3;m++){
+                    V q=nearest(posts[0],v[m].flat(),v[(m+1)%3].flat());
+                    verge=min(verge,(q-posts[0]).len()-r0);
+                }
+            }
+            if(mat!=Signal)continue;
+            const V p=a.p.flat();
+            if(r.along(p)<30||r.along(p)>51||r.inset(p)< -21||r.inset(p)>2)continue;
+            ++signals;
+            int found=0;
+            for(int i=0;i<6;++i){
+                const int k=i<4?i/2:i-2;
+                V face=faces[k];
+                float y=world.ground(posts[k]);
+                if(i<4){
+                    const float arm[]={3.98f,7.95f,3.25f,6.98f};
+                    V c=posts[k]+e*(k?-arm[i]:arm[i]);
+                    if((p-c).len()>.9f)continue;
+                    headroom=min(headroom,a.p.y-world.ground(p)-.23f);
+                    int slot=int(roundf(dot(p-c,face.left())/.442f))+1;
+                    if(slot<0||slot>2||a.color!=Paint(slot==2?3u:unsigned(slot),Signal).code()||
+                       dot(p-c,face)<.15f||fabsf(a.p.y-y-5.588f)>.16f){++errors;continue;}
+                    ++pieces[i][slot];
+                }else{
+                    if((p-posts[k]).len()>.6f)continue;
+                    int slot=a.p.y>y+2.833f?0:1;
+                    if(a.color!=Paint(12u+slot,Signal).code()||dot(p-posts[k],face)<.38f){++errors;continue;}
+                    ++pieces[i][slot];
+                }
+                ++found;
+            }
+            if(found!=1||b.detail!=1)++errors;
+        }
+    }
+    for(int i=0;i<5;++i)if(!feet[i])++errors;
+    for(int i=0;i<6;++i)for(int j=0;j<(i<4?3:2);++j)if(pieces[i][j]!=16)++errors;
+    std::cout<<"Rank signal triangles "<<signals<<" foot spare "<<spare<<" headroom "<<headroom<<" verge "<<verge
+             <<" errors "<<errors<<'\n';
+    check(!errors&&signals==256&&spare>.08f&&headroom>5.f&&verge>.06f,"north rank signals or approach");
+#endif
+}
+
 void bankNoticeCheck(){
     using namespace places;
     if(!world.localBuildings)return;
@@ -6049,6 +6129,7 @@ int main(int argc,char** argv){
     bankNoticeCheck();
     plazaWestCheck();
     rankCrossingCheck();
+    rankSignalCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
     stationFurnitureCheck();
     stationCornerCheck();
