@@ -366,6 +366,39 @@ inline bool inspectPlazaControls(const World& w,const Lane& lane,const Cut& c){
     return !errors;
 }
 
+inline bool inspectLohasPaving(const World& w,const Lane& lane,const Cut& drive){
+    const auto& wall=w.find(85).pts;
+    V u=(wall[1]-wall[0]).unit(),out=-u.left();
+    auto at=[&](float x,float d){return wall[1]+u*x+out*d;};
+    int errors=0,walk=0,left=0,right=0;
+    float spare=10;
+    for(auto& [key,b]:w.batches){
+        if(b.detail!=1||(b.center-wall[1]).len()>67)continue;
+        for(auto& v:b.vert)if((v.color>>24)==Tactile){
+            auto p=v.p.flat();
+            float x=dot(p-wall[1],u),d=dot(p-wall[1],out);
+            if(x< -2.3f||x>0||d<1.5f||d>3.5f)continue;
+            if(x< -1.58f)++left;
+            else if(x> -1.f&&d>1.87f)++right;
+            else ++errors;
+            spare=min(spare,fabsf(lane.along(p)-drive.s)-drive.half);
+            if(fabsf(v.p.y-w.ground(p)-.036f)>.001f)++errors;
+        }
+    }
+    for(float d:{1.76f,2.24f,3.29f})for(int sign:{1,-1}){
+        V prev;
+        for(int j=0;j<=96;j++){
+            V p=at(-2.51f+.03f*(sign>0?j:96-j),d);
+            if(!w.validSpawn(p)||(j&&(w.step(prev,p-prev)-p).len()>.003f))++errors;
+            prev=p;
+            ++walk;
+        }
+    }
+    if(left!=48||right!=40||spare<.08f)++errors;
+    std::cout<<"Lohas paving "<<left/4<<" + "<<right/4<<" spare "<<spare<<" walk "<<walk<<" errors "<<errors<<"\n";
+    return !errors;
+}
+
 inline bool inspectSouthParking(const World& w,const Lane& lane,const Cut& drive){
     auto at=[&](float s,float d){return lane.kerb(s,-1,d);};
     float start=drive.s+southApron;
@@ -1320,6 +1353,7 @@ inline bool inspect(const World& w){
         if(c.id==103&&!inspectCityApron(w,lane,c))++failed;
         if(c.id==103&&!inspectDeliveryStop(w,lane,c))++failed;
         if(c.id==85&&!inspectSouthParking(w,lane,c))++failed;
+        if(c.id==85&&!inspectLohasPaving(w,lane,c))++failed;
         if(c.id==78||c.id==80){
             const bool low=c.id==78;
             int grooves=0,rails=0,polished=0;
