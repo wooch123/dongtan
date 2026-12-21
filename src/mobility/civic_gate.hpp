@@ -11,6 +11,7 @@ struct CivicGate : WestApron {
     static constexpr float nearBay=21.47f,pitch=2.56f,step=5.19f;
     static constexpr float bay(int i){return nearBay+(i+.5f)*pitch;}
     static constexpr float accessibleStart=nearBay+3*pitch;
+    static constexpr float cycleEdge=4.56f,coverT=26.59f,coverX=4.85f;
 
     void entrance(World& w)const{
         V u=edge.u;
@@ -174,7 +175,8 @@ struct CivicGate : WestApron {
             }
         }
 
-        // A clipped low border around the curve, with a taller inner row.
+        // Clip the border around the curve. Leave the middle open for
+        // the civic tree and the taller sprays along its street side.
         // Do not advance the generator used by later street furniture.
         const auto previous=w.rng;
         w.rng.seed(148124);
@@ -185,14 +187,46 @@ struct CivicGate : WestApron {
         row(10.32f,6.38f,10.73f,5.89f,.35f);
         row(10.79f,5.87f,11.21f,5.71f,.32f);
         row(11.23f,5.71f,14.02f,5.71f,.34f);
-        row(11.14f,6.36f,13.93f,6.36f,.76f);
-        row(11.42f,6.79f,13.7f,6.79f,.67f);
+        row(11.02f,6.81f,11.38f,6.92f,.48f);
+        row(13.39f,6.92f,13.91f,6.81f,.49f);
         w.rng=previous;
         w.block(at(10.31f,10.6f),at(10.31f,6.39f),.19f);
         w.block(at(10.31f,6.39f),at(10.78f,5.88f),.19f);
         w.block(at(10.78f,5.88f),at(11.23f,5.71f),.19f);
         w.block(at(11.23f,5.71f),at(13.86f,5.71f),.19f);
         w.solid(at(12.455f,6.46f),edge.u,2.936f,1.196f);
+    }
+    // A long, rusted access cover sits between the bicycle symbol and
+    // the empty parking space. Conform the rim and tread to the slope.
+    void serviceCover(World& w)const{
+        auto point=[&](float t,float x,float h){
+            V p=at(coverT+t,coverX+x);
+            return P{p,w.ground(p)+h};
+        };
+        w.select(at(coverT,coverX),1);
+        auto rim=[&](float a,float b,float cut,float h,Paint mat){
+            P center=point(0,0,h);
+            P v[]={point(-a,cut-b,h),point(-a,b-cut,h),point(cut-a,b,h),point(a-cut,b,h),
+                   point(a,b-cut,h),point(a,cut-b,h),point(a-cut,-b,h),point(cut-a,-b,h)};
+            for(int j=0;j<8;++j)w.tri(center,v[j],v[(j+1)%8],mat);
+        };
+        rim(.738f,.253f,.075f,.021f,{0x69605c,Granite});
+        rim(.695f,.224f,.059f,.025f,{0x433933,Steel});
+        rim(.679f,.208f,.052f,.029f,{0x955f43,Metal});
+        rim(.644f,.176f,.041f,.033f,{0x533933,Steel});
+        rim(.627f,.161f,.036f,.036f,{0x815644,Steel});
+        // Stagger the raised diamonds, leaving the lifting slots clear.
+        for(int i=-10;i<=10;++i)for(int j=-2;j<=2;++j){
+            if(abs(i)>=9&&j==0)continue;
+            float a=i*.055f+.026f*(j&1),x=j*.059f;
+            unsigned shade=(i+3*j)%7==0?0x986349u:(i+j)%3?0xb98566u:0xa7795bu;
+            w.quad(point(a-.022f,x,.041f),point(a,x+.014f,.041f),
+                   point(a+.022f,x,.041f),point(a,x-.014f,.041f),{shade,Metal});
+        }
+        for(float s:{-.525f,.525f}){
+            w.quad(point(s-.043f,-.018f,.041f),point(s-.043f,.018f,.041f),
+                   point(s+.043f,.018f,.041f),point(s+.043f,-.018f,.041f),{0x30282a,Steel});
+        }
     }
     void landing(World& w)const{
         entrance(w);
@@ -241,15 +275,17 @@ struct CivicGate : WestApron {
                 strip(x,x+.3f,.016f,{c,BrickGrey});
             }
             strip(3.12f,3.26f,.019f,{0xa29890,Granite});
-            strip(3.26f,4.98f,.018f,{j%12?0xb15e55u:0xa05d52u,Granite});
-            strip(4.98f,5.13f,.016f,{0x9f9184,Granite});
+            strip(3.26f,cycleEdge,.018f,{j%12?0xb15e55u:0xa05d52u,Granite});
+            strip(cycleEdge,cycleEdge+.026f,.016f,{0x76625c,Granite});
+            strip(cycleEdge+.026f,step,.016f,{j%13?0x918983u:0x958e87u,Granite});
             if(t>=22.6f)strip(guide-.15f,guide+.15f,.031f,{0xe5b442,Guide});
         }
         for(int i=0;i<9;++i){
             float x=.63f+.3f*i,a=22.64f-.215f*x+.31f*max(0.f,1.f-x);
             panel(a,a+.60f,x,x+.30f,.036f,{0xe4b24c,Tactile});
         }
-        bicycle(w,at(26.65f,4.1f));
+        serviceCover(w);
+        bicycle(w,at(26.65f,(3.26f+cycleEdge)*.5f));
     }
     // The bays sit beyond the walking radius but are visible from the
     // crossing. Leave both the middle bay and the transfer space free.
