@@ -473,6 +473,36 @@ struct Apron {
     }
     // North-facing pair next to the western crossing. The warning
     // blocks stop before each cut, outside the width used by a car.
+    void lohasApron(){
+        const auto& wall=w.find(85).pts;
+        V u=(wall[1]-wall[0]).unit(),out=-u.left();
+        auto pt=[&](float x,float d,float rise){
+            V p=wall[1]+u*x+out*d;
+            return P{p,w.ground(p)+rise};
+        };
+        auto slab=[&](float x,float r,float inner,float outer,float y,Paint m){
+            w.quad(pt(x,inner,y),pt(r,inner,y),pt(r,outer,y),pt(x,outer,y),m,r-x,outer-inner);
+        };
+        // Narrow patch under the connections, ending at the actual wall
+        // return rather than extending through the gap to the next parcel.
+        w.select(wall[1],1);
+        slab(-1.93f,.29f,.29f,1.57f,.032f,{0x676560,Granite});
+        for(int i=0;i<4;++i){
+            float x=-1.928f+.555f*i;
+            unsigned tint=i==0?0x87817a:i==2?0x96928e:0x908e89;
+            slab(x,x+.549f,.293f,1.563f,.037f,{tint,Granite});
+        }
+        // A separate grey edging block on the right and a rubbed lip.
+        slab(.239f,.352f,.287f,1.59f,.044f,{0x807e74,Granite});
+        slab(.248f,.268f,.291f,1.582f,.046f,{0xb1ab99,Granite});
+        w.select(wall[1],2);
+        for(int i=0;i<9;++i){
+            float x=-1.88f+.222f*i;
+            float d=1.51f+.016f*sinf(i*17.f);
+            slab(x,x+.068f+.015f*(i%4),d,d+.008f,.0385f,{0xbbb5a6,Plain});
+        }
+    }
+
     void northPair(){
         bool glass=c.id==93;
         float side=glass?-1.f:1.f;
@@ -524,6 +554,7 @@ struct Apron {
         for(int i=0;i<2;++i)for(int j=0;j<5;++j)
             pad(margin+.30f*i,margin+.30f*i+.296f,1.33f+j*.3f,1.626f+j*.3f,{0xc8a959,Tactile},.036f);
         if(!glass){
+            lohasApron();
             // Stone at the end of the shop walk, flush with the pavers.
             for(int i=0;i<15;i++){
                 float l=margin+i*.418f;

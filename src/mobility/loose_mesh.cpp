@@ -231,10 +231,24 @@ struct Prop {
             box({0,.007f,-.381f},.023f,.025f,.116f,0x59775a);
             box({0,.003f,.233f},.184f,.039f,.055f,0x558078);
             box({0,.01f,.268f},.193f,.032f,.022f,0xddbc63);
+            if(nearView){
+                // Worn lacquer and a collar below the rubber grip.
+                box({0,.015f,-.263f},.022f,.018f,.015f,0xb79c67);
+                box({0,.015f,-.306f},.021f,.018f,.016f,0x37594a);
+                box({0,.017f,-.104f},.012f,.014f,.074f,0xc2aa7d);
+                box({0,.017f,.191f},.025f,.019f,.04f,0x68725a);
+                for(float x:{-.066f,.066f})box({x,.042f,.232f},.012f,.004f,.011f,0x9a9b8d);
+            }
             for(int i=-6;i<=6;++i){
                 float x=i*.014f;
-                float length=.153f+.008f*sinf(i*4.f);
+                float length=.148f+.012f*sinf(i*4.f);
                 box({x,.002f,.275f+length*.5f},.013f,.025f,length,tone(col,i%3?.97f:.77f));
+                if(nearView){
+                    float z=.275f+length;
+                    quad({x-.006f,.027f,z-.068f},{x+.006f,.027f,z-.068f},
+                        {x*1.19f+.004f,.003f,z+.009f},{x*1.19f-.004f,.003f,z+.009f},
+                        tone(col,i%2?1.13f:.91f));
+                }
             }
             break;
         }

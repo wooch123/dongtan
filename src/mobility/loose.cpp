@@ -289,10 +289,16 @@ void LooseItems::place(const World& w){
                 V u=pad.right,out=-u.left();
                 add(Carton,pad.at(4.542f,1.246f),(out+u*.17f).unit(),0xb98b60);
                 add(Carton,pad.at(5.083f,1.185f),(out-u*.08f).unit(),0x97704e,false,true);
+            }else if(c.id==85){
+                // Summer collection point on the right return of the drive.
+                // Keep winter boxes separate and leave the wheelie bin to B.
+                auto& wall=w.find(85).pts;
+                V u=(wall[1]-wall[0]).unit(),out=-u.left();
+                auto at=[&](float x,float d){return wall[1]+u*x+out*d;};
+                add(Sack,at(-1.44f,1.33f),(out+u*.18f).unit(),0x963348);
+                add(Broom,at(-1.87f,1.924f),(out-u*.32f).unit(),0xe1be5e);
             }else if(c.id==93){
-                // Cleaning items on the narrow verge across the road.
-                put(Sack,c.half+.52f,2.81f,.3f,0x97394a);
-                put(Broom,c.half+.79f,2.06f,-.95f,0xccbb68);
+                // Incidental litter, not the collection point next door.
                 put(Can,c.half+1.39f,2.62f,-1.7f,0xb9673e,true);
                 put(Leaflet,-c.half-2.21f,.92f,.65f,0xd5cebb);
             }else if(c.id==78){
