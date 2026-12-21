@@ -117,7 +117,12 @@ void curbs(World& w){
             if(westDrop){hp=min(hp,westApron->lip(p));hq=min(hq,westApron->lip(q));}
             if(plaza){hp=min(hp,northshops::lip(north,p));hq=min(hq,northshops::lip(north,q));}
             if(axis){hp=min(hp,northLot.lip(p,f.id));hq=min(hq,northLot.lip(q,f.id));}
-            if(f.id==1582&&pl){hp=min(hp,pl->drop(p));hq=min(hq,pl->drop(q));}
+            if(f.id==1582&&pl){
+                // There is bare asphalt through both lanes of the north
+                // drive. Drop the ends of the returns, omit the flat run.
+                if(pl->drop(mid)<.009f)continue;
+                hp=min(hp,pl->drop(p));hq=min(hq,pl->drop(q));
+            }
             if(arch){
                 auto ramp=[&](V point){
                     float d=vault.along(point);
