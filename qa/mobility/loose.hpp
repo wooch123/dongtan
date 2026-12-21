@@ -4,6 +4,104 @@
 #include <iostream>
 
 namespace village::mobility {
+inline bool inspectLanding(const World& w,const LooseItems& scene){
+    using Props=LooseItems;
+    const auto& pad=w.crowd->leaders;
+    V u=pad.right,out=-u.left();
+    int errors=0,steps=0,boxes=0,open=0,drills=0,sheets=0;
+    float high=0,drop=0,flight=0;
+    // Walk onto the shop threshold and back. The guard must catch a
+    // head-on approach but leave both the door and the driveway free.
+    for(float x:{1.32f,3.41f,3.78f,4.04f})for(int direction:{-1,1}){
+        V prev;
+        float last=0;
+        for(int i=0;i<=96;++i){
+            float d=.79f+(direction>0?i:96-i)*.023f;
+            V p=pad.at(x,d);
+            float h=levels::floor(w,levels::Layer::street,p);
+            if(!w.validSpawn(p))++errors;
+            if(i){
+                if((w.step(prev,p-prev)-p).len()>.003f)++errors;
+                high=max(high,fabsf(last-h));
+                ++steps;
+            }
+            if(d<1.41f&&fabsf(h-w.ground(p)-(x>3?.082f:0.f))>.001f)++errors;
+            last=h;prev=p;
+        }
+    }
+    V rail=pad.at(2.23f,.448f),walk=rail+out*.93f;
+    if(w.validSpawn(rail)||!w.validSpawn(walk))++errors;
+    for(int k=0;k<40;++k)walk=w.step(walk,-out*.026f);
+    if(fabsf(dot(walk-rail,out)-.347f)>.004f)++errors;
+    for(int k=0;k<30;++k)walk=w.step(walk,out*.026f);
+    if(!w.validSpawn(walk)||dot(walk-rail,out)<1.11f)++errors;
+    for(auto& b:scene.items)if(b.type==Props::Carton){
+        ++boxes;open+=b.open;
+        if(fabsf(b.lift-.083f)>.004f||!w.clear(b.p,b.radius+.008f))++errors;
+    }
+    // A diagonal push sends the near box down and deflects the far
+    // one towards the display. Also push each box straight off the lip.
+    for(int hz:{30,60,120})for(float pace:{1.7f,5.4f})for(int path=0;path<3;++path){
+        Props sim;sim.floors=scene.floors;
+        for(auto& a:scene.items)if(a.type==Props::Carton)sim.items.push_back(a);
+        if(sim.items.size()!=2)return false;
+        auto before=sim.items;
+        V start=pad.at(3.78f,.752f),dir=(u+out*.641f).unit();
+        if(path){start=sim.items[path-1].p-out*.237f;dir=out;}
+        if(!w.validSpawn(start))++errors;
+        V foot=start;
+        float air=0;
+        sim.advance(w,0,foot);
+        for(int j=1;j<=hz*5;++j){
+            V target=start+dir*min(2.5f,pace*j/hz);
+            foot=w.step(foot,target-foot);
+            sim.advance(w,float(j)/hz,foot);
+            if(!w.validSpawn(foot)||(target-foot).len()>.003f)++errors;
+            for(const auto& a:sim.items){
+                if(a.type==Props::Carton)air=max(air,a.hop);
+                else if(a.type==Props::Wrapping)flight=max(flight,a.hop);
+                if(!w.clear(a.p,a.radius)||fabsf(a.lift-sim.support(w,a.p))>.001f)++errors;
+            }
+        }
+        if(air<.032f)++errors;
+        if(path==2&&pace>5){
+            if(sim.items.size()!=3||!sim.items[1].spilled)++errors;
+            else{
+                const auto& paper=sim.items.back();
+                if(paper.type!=Props::Wrapping||paper.active||paper.hop||
+                   (paper.p-sim.items[1].p).len()<.37f)++errors;
+                ++sheets;
+                // A second touch moves the loose sheet without creating
+                // another one or dragging the empty carton back with it.
+                V rest=paper.p,empty=sim.items[1].p;
+                V from=rest-u*.56f;
+                sim.advance(w,6,from);
+                for(int k=1;k<=hz*3;++k)
+                    sim.advance(w,6+float(k)/hz,from+u*min(1.08f,1.72f*k/hz));
+                if(sim.items.size()!=3||sim.items.back().active||
+                   (sim.items.back().p-rest).len()<.1f||(sim.items[1].p-empty).len()>.001f)++errors;
+            }
+        }
+        if(pace<2&&sim.items.size()!=2)++errors;
+        drop=max(drop,air);
+        for(int i=0;i<2;++i){
+            auto& a=sim.items[i];
+            if(a.active||a.hop)++errors;
+            if(!path&&i==1){
+                if((a.p-before[i].p).len()<.08f||a.lift<.076f)++errors;
+            }else if(!path||i==path-1){
+                if(a.lift>.045f||dot(a.p-pad.origin,out)<pad.front+.18f)++errors;
+            }
+        }
+        ++drills;
+    }
+    if(high>.012f||boxes!=2||open!=1||sheets!=3||flight<.23f)++errors;
+    std::cout<<"Leaders landing "<<steps<<" steps peak "<<high<<" cartons "<<boxes<<" open "<<open
+             <<" pushes "<<drills<<" drop "<<drop<<" sheets "<<sheets<<" flight "<<flight
+             <<" errors "<<errors<<"\n";
+    return !errors;
+}
+
 inline bool inspectLoose(World& w){
     using Props=LooseItems;
     auto& live=w.crowd->loose;
@@ -20,8 +118,10 @@ inline bool inspectLoose(World& w){
     }
     for(bool q:quadrant)areas+=q;
     std::cout<<"Street items "<<original.items.size()<<" kinds "<<types<<" quadrants "<<areas<<" invalid "<<errors<<"\n";
-    if(original.items.empty()||(w.localBuildings&&(types!=255||areas<3)))return false;
+    // Wrapping starts inside a carton, never as a second, overlapping prop.
+    if(original.items.empty()||(w.localBuildings&&(types!=(1u<<Props::Wrapping)-1||areas<3)))return false;
     if(!w.localBuildings)return errors==0;
+    if(!inspectLanding(w,original))++errors;
     northshops::Lane lane(w);
     V u=lane.base.u,n=u.left();
     auto find=[&](Props::Type type)->Props::Item{

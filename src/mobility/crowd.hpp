@@ -2,6 +2,7 @@
 #include "aisle.hpp"
 #include "garage.hpp"
 #include "loose.hpp"
+#include "leaders_landing.hpp"
 #include "../places/doors.hpp"
 
 namespace village::mobility {
@@ -20,6 +21,7 @@ struct Crowd {
     static constexpr size_t count=std::size(walks);
     Aisle aisle,gate{.portal=Portal{}};
     levels::Garage garage;
+    northshops::Landing leaders;
     LooseItems loose;
     bool onRoad(int id)const{return aisle.onRoad(id)&&gate.onRoad(id)&&garage.onRoad(id);}
     std::array<Visit,count> visits;

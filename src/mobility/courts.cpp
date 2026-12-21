@@ -1,5 +1,6 @@
 #include "northshops.hpp"
 #include "mallramp.hpp"
+#include "crowd.hpp"
 
 namespace village::mobility::northshops {
 Lane::Lane(const World& w)
@@ -817,6 +818,75 @@ struct Apron {
         for(int i=0;i<3;++i)
             w.pole({p,y+1.122f+i*.033f},{p,y+1.13f+i*.033f},.078f-i*.002f,{0x77242d,Metal},10);
     }
+    void shopLanding(V mouth,V u){
+        auto& strip=w.crowd->leaders;
+        strip={mouth,u};
+        auto pt=[&](float x,float d,float lift=0.f){
+            V p=strip.at(x,d);
+            return P{p,w.ground(p)+strip.level(x,d)+lift};
+        };
+        w.select(mouth,1);
+        // The stone lip is uninterrupted below the display. Keep the
+        // tactile route and the end of the driveway outside the lip.
+        constexpr float a=Landing::start,b=Landing::end,d=Landing::front;
+        constexpr float rows[]={Landing::back,.47f,.711f,1.165f,1.55f,d};
+        for(int j=0;j<9;++j){
+            float l=a+(b-a)*j/9,r=a+(b-a)*(j+1)/9;
+            for(int k=0;k<5;++k){
+                float t=rows[k],s=rows[k+1];
+                unsigned c=k==4?0x8a7161u:0x735749u+((j*11+k*7)%5)*0x030303u;
+                w.quad(pt(l,s),pt(r,s),pt(r,t),pt(l,t),{c,Granite},r-l,s-t,l,t);
+                if(j)w.quad(pt(l,s,.002f),pt(l+.006f,s,.002f),pt(l+.006f,t,.002f),
+                            pt(l,t,.002f),{0x483b35,Plain});
+            }
+            w.quad(pt(l,d,-.082f),pt(r,d,-.082f),pt(r,d),pt(l,d),{0x584336,Granite});
+            w.quad(pt(l,d+.002f,-.015f),pt(r,d+.002f,-.015f),pt(r,d+.002f,-.005f),
+                   pt(l,d+.002f,-.005f),{j%4?0x957866u:0x735b4au,Plain});
+        }
+        for(float edge:{a,b})for(int i=0;i<5;++i){
+            float l=rows[i],r=rows[i+1];
+            if(edge==b)std::swap(l,r);
+            w.quad(pt(edge,l,-.08f),pt(edge,r,-.08f),pt(edge,r),pt(edge,l),{0x533f34,Granite});
+        }
+        // Worn green mat at the door, behind the winter boxes.
+        for(int i=0;i<2;++i){
+            float l=rows[i],r=rows[i+1];
+            w.quad(pt(3.11f,r,.006f),pt(4.35f,r,.006f),pt(4.35f,l,.006f),pt(3.11f,l,.006f),
+                   {0x364836,Grate},1.24f,r-l,0,l);
+        }
+        // A striped hoop stands just ahead of the existing corner plate.
+        // Two feet and a cross tube leave the entire garage width clear.
+        constexpr Paint yellow{0xe0ab24,Metal},dark{0x29272b,Metal};
+        const float mid=2.23f,half=.175f,bend=.076f;
+        V p=strip.at(mid,.448f);
+        float h=w.ground(p)+.036f;
+        w.block(p-u*half,p+u*half,.057f);
+        auto point=[&](float x,float z){return P{p+u*x,h+z};};
+        for(float side:{-1.f,1.f}){
+            float x=side*half;
+            w.pole(point(x,-.026f),point(x,.022f),.065f,dark,10);
+            for(int j=0;j<4;++j)
+                w.pole(point(x,.022f+j*.103f),point(x,.022f+(j+1)*.103f),.034f,j%2?dark:yellow,9);
+            P last=point(x,.434f);
+            for(int k=1;k<=5;++k){
+                float t=pi*k/10;
+                P q=point(x-side*bend*(1-cosf(t)),.434f+bend*sinf(t));
+                w.pole(last,q,.034f,k<3?dark:yellow,9);
+                last=q;
+            }
+        }
+        w.pole(point(-half+bend,.51f),point(half-bend,.51f),.034f,yellow,9);
+        w.pole(point(-half,.218f),point(half,.218f),.026f,yellow,8);
+        w.select(p,2);
+        for(float x:{-half,half})for(float side:{-1.f,1.f}){
+            w.pole(point(x+side*.048f,.021f),point(x+side*.048f,.032f),.009f,{0x918675,Steel},6);
+        }
+        for(int j=0;j<7;++j){
+            float x=-.089f+.026f*j;
+            V start=point(x,.51f).flat()-u.left()*.035f;
+            w.face(start,u,j%2?.009f:.015f,h+.501f+(j%3)*.005f,.005f,{0x7c6137,Plain});
+        }
+    }
     // Match the skew of the two visible wall returns. These ramps
     // terminate at the existing building boundary for simulation.
     void plazaControls(bool west){
@@ -827,6 +897,7 @@ struct Apron {
         V run=in+u*(west?.0485f:.0462f);
         float y=w.ground(mouth);
         if(west)exitBeacon(face,u);
+        else shopLanding(mouth,u);
         w.select(face,1);
         // Stop the exterior paving at the drain / sill. Shade the
         // concrete and the worn tyre tracks towards the back wall.
