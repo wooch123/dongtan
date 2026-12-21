@@ -130,6 +130,21 @@ struct Letter {
         case L'소':
             for(float x:{.96f,9.04f})line(5,.68f,x,5.19f);
             line(5,5.39f,5,8.83f);line(.55f,8.83f,9.45f,8.83f);break;
+        case L'일':
+            ring(3.5f,2.37f,2.47f,1.81f);line(8.12f,.31f,8.12f,4.96f);
+            line(1.91f,5.88f,8.13f,5.88f);line(8.13f,5.88f,8.13f,7.65f);
+            line(1.91f,7.65f,8.13f,7.65f);line(1.91f,7.65f,1.91f,9.51f);
+            line(1.91f,9.51f,8.44f,9.51f);break;
+        case L'통':
+            line(1.8f,.38f,8.22f,.38f);line(1.8f,1.84f,8.09f,1.84f);
+            line(1.8f,.38f,1.8f,3.23f);line(1.8f,3.23f,8.22f,3.23f);
+            line(5,3.24f,5,5.18f);line(.44f,5.18f,9.56f,5.18f);
+            ring(5,7.89f,3.04f,1.61f);break;
+        case L'행':
+            line(1.78f,.27f,3.57f,.27f);line(.43f,1.6f,4.91f,1.6f);
+            ring(2.66f,3.84f,1.73f,1.38f);line(6.42f,.39f,6.42f,5.55f);
+            line(6.42f,2.91f,8.77f,2.91f);line(8.77f,.32f,8.77f,5.98f);
+            ring(5,7.94f,3.02f,1.58f);break;
         case L'방':
             for(float x:{1.f,5.f})line(x,.7f,x,5.17f);
             for(float y:{2.79f,5.17f})line(1,y,5,y);
