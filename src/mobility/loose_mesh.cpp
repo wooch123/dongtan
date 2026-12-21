@@ -264,6 +264,26 @@ struct Prop {
         }
         for(float side:{-1.f,1.f})
             box({side*.223f,.904f-trim,-.267f},.026f,.083f,.031f,tone(a.color,.78f));
+        if(a.paperLabel){
+            // A large off-white notice on the front and a smaller one
+            // on the side. Keep the marks abstract and follow the taper.
+            for(int face:{0,1}){
+                auto paper=[&](float x,float y,float rise){
+                    float t=(y-.099f)/(.774f-trim);
+                    return face?P{.198f+.057f*t+rise,y,x}:P{x,y,.185f+.065f*t+rise};
+                };
+                float l=face?-.082f:-.137f,r=face?.081f:.143f,b=face?.592f:.546f;
+                float h=face?.115f:.207f;
+                quad(paper(l,b,0),paper(r,b+.008f,0),paper(r,b+h,0),paper(l,b+h-.006f,0),0xdddcd8);
+                for(int i=1;i<=3;++i){
+                    float y=b+i*h*.25f;
+                    quad(paper(l+.023f,y,.002f),paper(r-i*.015f,y+.004f,.002f),
+                         paper(r-i*.015f,y+.012f,.002f),paper(l+.023f,y+.008f,.002f),
+                         i==1?0x8f8585:0x777e87);
+                }
+            }
+            return;
+        }
         // Faded printed bands, no legible labels. Follow the body taper.
         for(float side:{1.f,-1.f}){
             auto mark=[&](float x,float y){return P{x,y,side*(.185f+.065f*(y-.099f)/(.774f-trim))};};
