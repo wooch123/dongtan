@@ -53,6 +53,7 @@ struct PipeCorner {
 
 inline void serviceCorner(World& w,const PipeCorner& site){
     using namespace services;
+#if !__has_include("../mobility/plaza_bins.hpp")
     const BinFinish orange{{0x4f5764,Plain},{0x444855,Plain},{0x454149,Steel},
                            {0xaf6436,Plain},{0xc48154,Plain}};
     const BinFinish red{{0x312e35,Plain},{0x272528,Plain},{0x332f30,Steel},
@@ -81,6 +82,7 @@ inline void serviceCorner(World& w,const PipeCorner& site){
                    {i?0xea695fu:0xd5986du,Plain});
         }
     }
+#endif
     Wall s{w,site.base,site.north,w.ground(site.base)};
     // Sleeves follow the existing pair of pipes. Larger rings bracket
     // the short raised section, with a clear gap to the lower branch.
@@ -132,6 +134,32 @@ inline void pierWear(const services::Wall& s,float half,bool rose){
                s.pt(a+.128f,.019f,1.891f),s.pt(a+.008f,.019f,1.941f),{0xb89e8c,Plain});
     }
     w.select(s.base);
+}
+
+// The yellow strip and low base recur in both views. Keep the base
+// shallow against the jamb. Neither anchors nor lettering are resolved.
+inline void plazaMarker(const services::Wall& s,float half){
+    auto& w=s.w;
+    const float x=half+.777f;
+    const float foot=w.ground(s.at(x,.031f))-s.level;
+    constexpr Paint frame(0x323039,Metal),cap(0x9b978e,Steel);
+    const V front=s.at(x,.052f);
+    w.block(front-s.along*.115f,front+s.along*.115f);
+    w.select(s.base,1);
+    s.panel(x,.025f,foot-.012f,.230f,.054f,.093f,frame);
+    s.panel(x,.026f,foot+.081f,.217f,.050f,.036f,cap);
+    for(float side:{-1.f,1.f})
+        s.panel(x+side*.069f,.026f,foot+.117f,.017f,.024f,.192f,cap);
+    s.panel(x,.022f,foot+.309f,.208f,.036f,1.373f,frame);
+    s.plate(x,.045f,foot+.588f,.191f,1.083f,{0xe5ac41,Panels});
+    w.select(s.base,2);
+    services::disc(s,x,.049f,foot+1.565f,.047f,frame,10);
+    s.plate(x,.046f,foot+.567f,.19f,.008f,{0x897253,Steel});
+    s.plate(x+.011f,.047f,foot+1.655f,.13f,.009f,{0xe9c77e,Panels});
+    for(float side:{-1.f,1.f}){
+        s.plate(x+side*.091f,.048f,foot+.65f,.005f,.21f,{0xc29551,Panels});
+        s.plate(x+side*.075f,.052f,foot+.092f,.033f,.009f,{0x716b62,Steel});
+    }
 }
 
 inline void plazaJambHardware(World& w,V face,V u,float y,float half,bool rose){

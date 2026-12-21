@@ -126,6 +126,7 @@ inline void plazaReveal(World& w,ApronRow row,V a,V u,float span,float bottom,fl
         plazaJambHardware(w,face,u,y,row.half,rose);
         pierWear({w,face,u,y},row.half,rose);
         if(rose){
+            plazaMarker({w,face,u,y},row.half);
             const V corner=a+u*span;
             const V along=(w.find(row.id).pts.front()-corner).unit();
             iPlazaPipes(w,corner,along,w.ground(corner));
