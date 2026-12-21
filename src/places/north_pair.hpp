@@ -161,6 +161,7 @@ inline void einsteinEntry(World& w,V q,V u,float bay,float y,const Front& f,unsi
 #endif
     w.select(q);
     towerFittings(w,a,u,y);
+    towerPlinth(w,a,u);
 }
 
 inline void lohasShop(World& w,V q,V u,float bay,float y){

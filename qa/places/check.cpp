@@ -2825,6 +2825,30 @@ void blackShopCheck(){
         audit.walk(p+v*.59f,p+v*3.9f,110,.29f);
     }
     check(links>=384&&plate==4&&!glass&&marks>=12,"grille missing or phantom shop door");
+    g->batches.clear();
+    towerPlinth(*g,a,u);
+    float frame=10,doorGap=10,stop=10,minRise=10,maxRise=0;
+    int feet=0,cap=0;
+    const V pier=a+v*.54f;
+    const V stopL=pier+u*3.67f,stopR=pier+u*4.34f;
+    const float top=world.ground(a+u*4.02f+v*.939f)+.193f;
+    audit.sample(*g,[&](P pt){
+        V p=pt.flat();
+        float x=dot(p-a,u),z=dot(p-a,v),h=pt.y-world.ground(p);
+        frame=min(frame,x-3.564f);
+        doorGap=min(doorGap,dot(p-door,u)-leaf.width*.5f);
+        stop=min(stop,.143f+.29f-(p-nearest(p,stopL,stopR)).len());
+        if(z<.684f||x>4.475f||h<-.007f||h>.25f)++errors;
+        if(h<.001f){if(fabsf(h+.006f)>.001f)++errors;++feet;}
+        if(fabsf(pt.y-top)<.0002f){
+            ++cap;minRise=min(minRise,h);maxRise=max(maxRise,h);
+        }
+    });
+    check(feet==6&&cap>=10&&minRise>.14f&&maxRise<.23f&&g->barriers.empty(),
+          "tower plinth ground, cap or unexpected barrier");
+    check(frame>.02f&&doorGap>.30f&&stop>.01f,"tower plinth beyond pier or across glass");
+    std::cout<<"Plinth frame "<<frame<<" door "<<doorGap<<" stop "<<stop
+             <<" rise "<<minRise<<"/"<<maxRise<<" feet "<<feet<<'\n';
 #if __has_include("../../src/mobility/northshops.hpp")
     namespace ns=mobility::northshops;
     ns::Lane lane(world);
@@ -2890,6 +2914,28 @@ void blackShopCheck(){
     check(kerb>.26f&&gap>.20f,"grille verge clearance");
     std::cout<<"Black kerb "<<kerb<<" clear "<<gap<<" drive "<<end-lane.along(verge.bin)<<'\n';
 #if __has_include("../../src/mobility/tower_walk.hpp")
+    // Measure the actual red cover and nearest guide edge. The square
+    // border extends 22 percent beyond the radius of the red disc.
+    int red=0;
+    float lid=10,guide=10;
+    for(const auto& [key,b]:world.batches){
+        if((b.center-a).len()>80)continue;
+        for(const auto& t:b.vert){
+            V p=t.p.flat()-a;
+            float x=dot(p,u),z=dot(p,v);
+            if(x<0||x>6||z<0||z>8)continue;
+            if(t.color==Paint{0xb5453f,Cover}.code()){
+                ++red;lid=min(lid,3.588f-x-.22f*.311f);
+            }
+            if((t.color>>24)==Guide||(t.color>>24)==Tactile)guide=min(guide,z-.956f);
+        }
+    }
+    check(red==4&&lid>.10f&&guide>.29f&&guide<10,"tower plinth cover or guide clearance");
+    FixtureAudit passage;
+    passage.walk(a+u*2.64f+v*1.32f,a+u*5.34f+v*1.32f,90,.29f);
+    check(!passage.blocked&&passage.steps==180,"tower plinth frontage walk");
+    std::cout<<"Plinth red "<<red<<" lid "<<lid<<" guide "<<guide
+             <<" walk "<<passage.steps<<" blocked "<<passage.blocked<<'\n';
     for(const auto& c:lane.cuts)if(c.id==93){
         ns::TowerWalk walk(world,lane,c);
         auto at=[&](float s){
