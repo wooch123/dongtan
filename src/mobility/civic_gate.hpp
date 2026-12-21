@@ -125,8 +125,78 @@ struct CivicGate : WestApron {
         for(int i=0;i<32;++i)box(mid-.922f+.059f*i,4.988f,.059f,.018f,2.316f,.064f,i%2?amber:dark);
     }
 
+    // The raised planting bed separates the two garage approaches.
+    // Match the rounded kerb in WestApron::fit and fade back to grass
+    // before the blind end of the drive. Stay clear of the payment sign.
+    void medianSoil(World& w)const{
+        constexpr float front=5.433f;
+        auto southEdge=[](float d){
+            float y=max(0.f,6.52f-d);
+            return 11.09f-sqrtf(max(0.f,1.086f*1.086f-y*y));
+        };
+        auto northEdge=[](float d){
+            return 14.14f-.36f*clamp((d-6.1f)/1.6f,0.f,1.f);
+        };
+        auto bed=[&](float d,float f,float level){
+            float a=southEdge(d),t=a+(northEdge(d)-a)*f;
+            V p=at(t,d);
+            // Keep the dry soil below the coping, sloping down at the
+            // lawn end. The planting rises above the flat terrain mask.
+            float end=12.81f+.43f*sinf(9.f*f)+.19f*cosf(23.f*f);
+            float rise=.082f*clamp((end-d)*.74f,0.f,1.f)-.013f*clamp(d-end+.45f,0.f,1.f);
+            return P{p,w.ground(p)+rise+level};
+        };
+        for(int j=0;j<40;++j){
+            float d=front+j*.207f;
+            for(int k=0;k<14;++k){
+                float f=k/14.f,g=(k+1)/14.f;
+                float y=d+.207f;
+                unsigned hash=(j*31u+k*173u+7u)*2654435761u;
+                unsigned base=k==0||j==0?0x544230u:j>31?0x5d562fu:0x413427u;
+                w.select(at(12,d),1);
+                w.quad(bed(d,f,0),bed(y,f,0),bed(y,g,0),bed(d,g,0),
+                       {base+(hash%17)*0x010101u,Granite},.207f,.26f,d,k*.26f);
+                if(j==0)w.quad(bed(d,f,-.102f),bed(d,g,-.102f),bed(d,g,0),bed(d,f,0),
+                               {0x433224,Granite});
+                if(k==0||k==13)
+                    w.quad(bed(d,k?g:f,-.102f),bed(y,k?g:f,-.102f),
+                           bed(y,k?g:f,0),bed(d,k?g:f,0),{0x433224,Granite});
+                if(k!=0&&j>2&&hash%5)continue;
+                w.select(at(12,d),2);
+                for(int n=0;n<3;++n){
+                    hash=1664525u*hash+1013904223u;
+                    float u=.12f+(hash%768)*.001f,v=.18f+((hash>>10)%624)*.001f;
+                    P p=bed(d+v*.207f,(k+u)/14.f,.013f);
+                    V l=dir(.008f*(hash>>22))*(.019f+(hash%21)*.001f),z=l.left()*.48f;
+                    w.quad(p-P{l,0},p+P{z,.003f},p+P{l,.006f},p-P{z,0},
+                           {hash%4?0x796433u:0x988044u,Granite});
+                }
+            }
+        }
+
+        // A clipped low border around the curve, with a taller inner row.
+        // Do not advance the generator used by later street furniture.
+        const auto previous=w.rng;
+        w.rng.seed(148124);
+        auto row=[&](float t,float d,float a,float x,float h){
+            w.landscaping(at(t,d),at(a,x),.229f,h,true);
+        };
+        row(10.31f,10.62f,10.31f,6.39f,.35f);
+        row(10.32f,6.38f,10.73f,5.89f,.35f);
+        row(10.79f,5.87f,11.21f,5.71f,.32f);
+        row(11.23f,5.71f,14.02f,5.71f,.34f);
+        row(11.14f,6.36f,13.93f,6.36f,.76f);
+        row(11.42f,6.79f,13.7f,6.79f,.67f);
+        w.rng=previous;
+        w.block(at(10.31f,10.6f),at(10.31f,6.39f),.19f);
+        w.block(at(10.31f,6.39f),at(10.78f,5.88f),.19f);
+        w.block(at(10.78f,5.88f),at(11.23f,5.71f),.19f);
+        w.block(at(11.23f,5.71f),at(13.86f,5.71f),.19f);
+        w.solid(at(12.455f,6.46f),edge.u,2.936f,1.196f);
+    }
     void landing(World& w)const{
         entrance(w);
+        medianSoil(w);
         auto point=[&](float t,float x,float h){
             V p=at(t,x);
             return P{p,w.ground(p)+h};

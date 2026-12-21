@@ -691,6 +691,41 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
     auto fail=[&](const char* what,V p){
         if(errors++<7)std::cout<<"Civic "<<what<<" at "<<c.along(p)<<","<<c.depth(p)<<"\n";
     };
+    // Follow both edges of the planting, including the narrow strip
+    // between the two rows of delineators and the curved kerb.
+    int bedSteps=0,foliage=0,bankFaces=0,joints=0;
+    float bedGap=10;
+    auto checkStrip=[&](V a,V b,int n){
+        for(int s:{-1,1})for(int j=0;j<n;++j){
+            V delta=(b-a)*(float(s)/n);
+            V p=(s>0?a:b)+delta*float(j),q=p+delta;
+            if(!w.validSpawn(q)||!w.clear(q,.42f)||(w.step(p,delta)-q).len()>.003f)
+                fail("planted kerb",q);
+            for(auto& bar:w.barriers)
+                bedGap=min(bedGap,(q-nearest(q,bar.a,bar.b)).len()-bar.r-.42f);
+            ++bedSteps;
+        }
+    };
+    checkStrip(c.at(9.42f,4.1f),c.at(9.42f,14.1f),400);
+    checkStrip(c.at(9.42f,5.06f),c.at(13.82f,5.06f),176);
+    for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-c.at(12,7)).len()<86){
+        for(auto& v:b.vert){
+            V p=v.p.flat();
+            float t=c.along(p),d=c.depth(p);
+            if(t>9.76f&&t<15.06f&&d>5.24f&&d<6.68f&&v.color==Paint(0xb2a694,Granite).code())
+                ++joints;
+            if(t<9.9f||t>14.21f||d<5.32f||d>13.8f)continue;
+            if((v.color>>24)==Sprig&&d<7.21f&&t<13.97f)++foliage;
+            if(v.color==Paint(0x433224,Granite).code()){
+                if(v.p.y-w.ground(p)>.09f)fail("soil height",p);
+                ++bankFaces;
+            }
+        }
+    }
+    if(w.validSpawn(c.at(12.4f,6.4f))||w.clear(c.at(10.31f,7.2f),.29f)||
+       bedSteps!=1152||bedGap<.025f||bankFaces!=376||foliage<320||joints!=21)fail("planting",c.at(11,6));
+    std::cout<<"Civic bed steps "<<bedSteps<<" spare "<<bedGap<<" sides "<<bankFaces/4
+             <<" leaf vertices "<<foliage<<" joints "<<joints/3<<"\n";
     // Continue in both directions from the planted island to the
     // bevelled landing, stopping at the actual circular walk limit.
     for(float x:{1.62f,1.98f,2.31f})for(float sign:{-1.f,1.f}){
