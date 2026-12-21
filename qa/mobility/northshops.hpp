@@ -1321,7 +1321,7 @@ inline bool inspectBusVerge(const World& w,const TaxiRank& rank){
     const auto& path=w.find(1407).pts;
     if(path.size()<3)return false;
     auto line=district::line(path[1],path[2]);
-    int front=0,far=0,blue=0,spandrel=0,bed=0,errors=0;
+    int front=0,slopeTrees=0,blue=0,spandrel=0,bed=0,errors=0;
     float clearance=99;
     for(auto& tree:w.grove){
         V p=tree.pose.p.flat();
@@ -1335,7 +1335,7 @@ inline bool inspectBusVerge(const World& w,const TaxiRank& rank){
             if(w.pixel(p).asphalt>127||p.len()<510.f)++errors;
             clearance=min(clearance,10.81f-9.69f-radius0);
         }else if(t>75&&fabsf(x+26.21f)<.27f){
-            ++far;
+            ++slopeTrees;
             if(p.len()<510.f||w.pixel(p).asphalt>127)++errors;
         }
     }
@@ -1347,9 +1347,9 @@ inline bool inspectBusVerge(const World& w,const TaxiRank& rank){
         if(v.color==Paint(0x587387,Cladding).code())++blue;
         if(v.color==Paint(0xf0f0ea,Panels).code())++spandrel;
     }
-    std::cout<<"Rank tree beds "<<bed<<" front "<<front<<" shade "<<far<<" clearance "<<clearance
+    std::cout<<"Rank tree beds "<<bed<<" front "<<front<<" shade "<<slopeTrees<<" clearance "<<clearance
              <<" ribs "<<spandrel<<" blue "<<blue<<" errors "<<errors<<"\n";
-    return !errors&&bed==288&&front==6&&far==5&&clearance>.84f&&blue==192&&spandrel==6456;
+    return !errors&&bed==288&&front==6&&slopeTrees==5&&clearance>.84f&&blue==192&&spandrel==6456;
 }
 inline bool inspectCivicCycles(const World& w,const TaxiRank& rank){
     CivicGate side(rank);

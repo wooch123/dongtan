@@ -575,7 +575,7 @@ static void busVerge(World& w,const TaxiRank& rank){
     // Taller shapes behind the trunks fill the visible slope on the
     // opposite side. End before the low commercial frontage.
     for(int i=0;i<5;++i){
-        V p=rank.at(75.6f+i*5.69f,-26.21f+.25f*sinf(i));
+        V p=rank.at(75.6f+i*5.69f,-26.21f+.25f*sinf(static_cast<float>(i)));
         plant(id++,p,9.7f+.71f*(i%3),8.8f+.73f*(i%2),i%3?0:2);
     }
 }
