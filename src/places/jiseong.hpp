@@ -146,6 +146,54 @@ inline void geumjeongLobby(const services::Wall& s,float bay,const Front& f,cons
     w.select(q);
 }
 
+// At the hospital the two notices occupy the fixed lights to the right.
+// Use the same leaf plane, width and cropped UV interval as storefront().
+inline void kmEntrance(const services::Wall& s,float bay,const Front& f,const Block& block){
+    auto& w=s.w;
+    const V u=s.along;
+    const float y=s.level,l=f.jamb(-1),r=f.jamb(1),span=f.right-f.left;
+    const float end=bay*.5f-.12f,pitch=(end-r)*.5f;
+    const Paint metal(0x8a8076,Steel),black(0x242328,Metal);
+    w.select(s.base);
+    V a=s.at(l,leafOffset),b=s.at(r,leafOffset);
+    w.quad({a,y},{b,y},{b,y+3.14f},{a,y+3.14f},{0x293744,Glass},
+           (r-l)/span,1,(l-f.left)/span);
+    const float start=-bay*.5f;
+    s.panel((start+l)*.5f,.101f,-.18f,l-start,.23f,3.28f,{0xc1bdb9,Granite});
+    s.panel(0,.167f,3.035f,bay,.298f,1.45f,{0x19191f,Panels});
+    s.plate((end+r)*.5f,.147f,0,end-r,3.06f,{0x2e3941,Glass});
+    s.panel((end+r)*.5f,.148f,-.116f,end-r,.083f,.201f,metal);
+    s.panel(f.centre,.091f,.005f,f.width,.137f,.075f,metal);
+    s.panel(f.centre,.099f,2.806f,f.width,.158f,.223f,metal);
+    for(float x:{l,f.centre,r,r+pitch,end})
+        s.panel(x,.11f,-.018f,x==f.centre?.038f:.055f,.166f,3.075f,metal);
+    // Keep the existing title, address and directory atlas entries together
+    // in the fascia, leaving the two framed notices free of copied text.
+    plaque(w,s.at(f.centre,.337f),u,1.98f,y+3.50f,.399f,block.title);
+    float labelX=(end+r)*.5f;
+    plaque(w,s.at(labelX,.338f),u,1.32f,y+3.861f,.169f,block.address);
+    float step=min(.187f,.68f/max(1,int(block.directory.size())));
+    for(size_t j=0;j<block.directory.size();++j)
+        plaque(w,s.at(labelX,.338f),u,1.32f,y+3.824f-(j+1)*step,step-.012f,block.directory[j].label);
+    for(int i=0;i<2;++i){
+        const float x=r+(i+.5f)*pitch;
+        s.plate(x,.166f,1.579f,pitch-.13f,1.102f,{0x9d2934,Plain});
+        s.plate(x,.178f,1.628f,pitch-.225f,1.004f,{0xe2ded9,Plain});
+    }
+    w.select(s.base,1);
+    s.panel(f.centre,.179f,2.878f,.254f,.044f,.053f,black);
+    for(int i=0;i<2;++i){
+        float x=r+(i+.5f)*pitch;
+        s.plate(x,.19f,2.437f,pitch*.55f,.037f,{0x833947,Plain});
+        for(int k=0;k<(i?2:5);++k)
+            s.plate(x,.19f,2.316f-k*.085f,pitch*(k==4?.34f:.58f),.019f,{0x7f8082,Plain});
+        s.plate(x,.162f,1.494f,pitch*.83f,.019f,metal);
+    }
+    // Only the cool patch on the second sheet is distinguishable at distance.
+    s.plate(r+1.5f*pitch,.19f,1.773f,pitch*.53f,.315f,{0xa7bdca,Plain});
+    w.select(s.base);
+}
+
 inline void jiseongReveal(World& w,ApronRow row,V a,V u,float span,float bottom,float top){
     const bool sam=row.id==72,clinic=row.id==79;
     const V v=-u.left(),p=a+u*row.centre;
@@ -195,10 +243,15 @@ inline void jiseongReveal(World& w,ApronRow row,V a,V u,float span,float bottom,
     }else if(clinic){
         mounted(w,mid+v*.064f,u,right-left,.115f,head+.025f,1.10f,{0x141419,Steel});
         plaque(w,front-u*.78f+v*.144f,u,7.62f,head+.116f,.92f,BestHospital);
-        V marker=front-u*(half+.42f)+v*.062f;
-        mounted(w,marker,u,.66f,.078f,y+.15f,1.78f,{0x20222a,Steel});
-        jisCrop(w,marker+v*.063f,u,y+1.07f,.51f,.61f,BestParking,101,22);
-        w.face(front-u*(half+2.74f)+v*.025f,u,2.92f,y+1.84f,.89f,{0x275e98,Panels});
+        V marker=front-u*(half+.42f)+v*.051f;
+        float foot=w.ground(marker);
+        mounted(w,marker,u,.495f,.085f,foot+.082f,1.263f,{0x191d2b,Steel});
+        mounted(w,marker,u,.548f,.121f,foot-.064f,.153f,{0x77777c,Steel});
+        jisCrop(w,marker+v*.063f,u,foot+.695f,.366f,.492f,BestParking,101,22);
+        w.face(marker+v*.058f,u,.326f,foot+.112f,.082f,{0x386b95,Steel});
+        V notice=front-u*(half+2.74f);
+        mounted(w,notice+v*.021f,u,2.68f,.047f,y+1.936f,.785f,{0xbec0be,Steel});
+        w.face(notice+v*.061f,u,2.60f,y+1.978f,.701f,{0x285a97,Panels});
         w.face(front+u*(half-.021f)-v*.69f,v,1.02f,y+.49f,.64f,{0x474748,Grate});
     }else{
         V sign=front-u*(half+.48f)+v*.12f;

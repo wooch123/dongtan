@@ -4,6 +4,32 @@
 
 namespace village::places {
 
+inline float samhyunMullion(float bay,float left){
+    return (-bay*.5f+.36f+left-.94f)*.5f;
+}
+
+// The menus and seasonal banners are omitted. Only the narrow eave,
+// opaque upper infill and dark fixed lights frame the registered shop.
+inline void samhyunFrame(const services::Wall& s,float bay,float left,float right){
+    const Paint black(0x241f20,Steel),edge(0x4c3430,Metal);
+    auto& w=s.w;
+    w.select(s.base);
+    for(auto [lo,hi]:{std::pair{-.5f*bay+.29f,left},std::pair{right,.5f*bay-.12f}}){
+        const float x=(lo+hi)*.5f,width=hi-lo;
+        s.plate(x,.165f,0,width,3.08f,{0x403a38,Glass});
+        s.panel(x,.176f,-.125f,width,.082f,.289f,black);
+        s.panel(x,.182f,2.137f,width,.089f,.862f,black);
+        s.plate(x,.238f,2.208f,width-.148f,.692f,lo<left?Paint(0xbca990,Panels):edge);
+        for(float t:{lo+.069f,hi-.069f})s.panel(t,.19f,.142f,.057f,.089f,2.88f,black);
+    }
+    // Split the pane on the far side of the curved pier.
+    float bar=samhyunMullion(bay,left);
+    s.panel(bar,.19f,.139f,.051f,.092f,1.997f,black);
+    s.panel(0,.419f,3.123f,bay-.29f,.234f,.070f,edge);
+    w.select(s.base,1);
+    s.plate(0,.546f,3.141f,bay-.32f,.018f,{0x906b55,Steel});
+}
+
 // The fixed lights are hardware, not extra light sources. The old tenant
 // in the winter view is not a second sign on this facade.
 inline void samhyunShop(const services::Wall& s,float bay,float leafLeft,float leafRight){
@@ -19,9 +45,10 @@ inline void samhyunShop(const services::Wall& s,float bay,float leafLeft,float l
     }
     // Red safety bands belong on fixed panes only. Leave the column
     // beside the leaf exposed, without seasonal decals or menu boards.
-    for(auto [l,r]:{std::pair{-.5f*bay+.36f,leafLeft-.94f},
-                    std::pair{leafRight+.08f,.5f*bay-.21f}})
-        s.plate(.5f*(l+r),.192f,1.02f,r-l,.137f,{0x8c2529,Panels});
+    float a0=-.5f*bay+.398f,a1=leafLeft-.94f,split=samhyunMullion(bay,leafLeft);
+    for(auto [l,r]:{std::pair{a0,split-.028f},std::pair{split+.028f,a1},
+                    std::pair{leafRight+.103f,.5f*bay-.223f}})
+        s.plate(.5f*(l+r),.183f,.732f,r-l,.122f,{0x8c2529,Panels});
     float drum=leafLeft-.48f;
     for(int i=0;i<10;++i){
         float a=(i-5)*pi/10,b=(i-4)*pi/10;
@@ -108,6 +135,14 @@ inline void kmFittings(const services::Wall& s,float half,float head){
     float x=half+.067f;
     s.panel(x,.248f,1.254f,.092f,.081f,.186f,dark);
     s.plate(x,.298f,1.288f,.065f,.115f,{0xb1493c,Panels});
+    // Striped face on the existing right jamb. No post in the driveway.
+    s.panel(half+.096f,.239f,.056f,.154f,.06f,1.111f,{0x211f23,Metal});
+    for(int i=0;i<8;++i){
+        float h=.076f+.127f*i;
+        w.quad(s.pt(half+.025f,.279f,h),s.pt(half+.167f,.279f,h+.093f),
+               s.pt(half+.167f,.279f,h+.147f),s.pt(half+.025f,.279f,h+.054f),
+               {0xddd8c5,Plain});
+    }
 }
 
 inline void jisHardware(World& w,V p,V u,int id,float half,float head){
