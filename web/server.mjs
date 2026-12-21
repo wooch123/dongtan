@@ -51,7 +51,8 @@ export function createOrigin(feed) {
   return createServer({ requestTimeout: 12000, headersTimeout: 10000 }, (req, res) => {
     const send = (status, type, body) => {
       res.writeHead(status, {
-        'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store',
+        'Content-Type': type + '; charset=utf-8',
+        'Cache-Control': type === 'text/html' ? 'public, no-transform, max-age=0, must-revalidate' : 'no-store',
         'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'",
         'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff',
         'X-Frame-Options': 'DENY', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()'
@@ -63,6 +64,11 @@ export function createOrigin(feed) {
       return send(405, 'text/plain', 'Method not allowed');
     }
     const path = req.url.split('?', 1)[0];
+    // The tunnel supplies the external protocol. Never reflect a Host header in a redirect.
+    if (req.headers['x-forwarded-proto'] === 'http' && (files.has(path) || path === '/status.json')) {
+      res.setHeader('Location', 'https://dongtan.dove9999.com' + req.url);
+      return send(308, 'text/plain', 'Use HTTPS');
+    }
     if (path === '/status.json') return send(200, 'application/json', JSON.stringify(feed.data));
     if (!files.has(path)) return send(404, 'text/plain', 'Not found');
     send(200, ...files.get(path));

@@ -47,7 +47,8 @@ test('origin only serves the dashboard and sanitized data', async t => {
     const res = await fetch(origin + path);
     assert.equal(res.status, 200);
     assert.match(res.headers.get('content-security-policy'), /frame-ancestors 'none'/);
-    assert.equal(res.headers.get('cache-control'), 'no-store');
+    if (path === '/') assert.match(res.headers.get('cache-control'), /no-transform, max-age=0/);
+    else assert.equal(res.headers.get('cache-control'), 'no-store');
     assert.doesNotMatch(await res.text(), /private/);
   }
   for (const path of ['/server.mjs','/.git/config','/assets/dongtan.map','/public/','/..%2Fserver.mjs']) {
@@ -55,6 +56,24 @@ test('origin only serves the dashboard and sanitized data', async t => {
   }
   assert.equal((await fetch(origin + '/', {method:'POST'})).status, 405);
   assert.equal(await (await fetch(origin + '/', {method:'HEAD'})).text(), '');
+});
+
+test('public HTTP requests redirect to the fixed TLS host, HTTPS and local checks do not loop', async t => {
+  const server = createOrigin({data:{}}).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const request = proto => fetch(origin + '/status.json?check=1', {
+    redirect: 'manual', headers: {'x-forwarded-proto': proto, 'x-forwarded-host': 'example.invalid'}
+  });
+  const res = await request('http');
+  assert.equal(res.status, 308);
+  assert.equal(res.headers.get('location'), 'https://dongtan.dove9999.com/status.json?check=1');
+  assert.equal((await request('https')).status, 200);
+  assert.equal((await fetch(origin + '/')).status, 200);
+  assert.equal((await fetch(origin + '//example.invalid', {
+    redirect: 'manual', headers: {'x-forwarded-proto': 'http'}
+  })).status, 404);
 });
 
 test('the measurement series agrees with the published report', () => {
