@@ -170,6 +170,51 @@ inline void dinerRail(World& w,V q,V u){
     w.select(q);
 }
 
+// North face of 80. The red casting stands at the timber end. In the
+// winter oblique the short yellow bend is behind it, not on its crown.
+inline void dinerHydrant(World& w,V q,V u){
+    using namespace services;
+    const V v=-u.left(),foot=q-u*1.815f+v*.550f,back=q-u*1.855f+v*.335f;
+    const Wall h{w,foot,u,w.ground(foot)+.032f};
+    const Wall elbow{w,back,u,w.ground(back)};
+    constexpr Paint red(0xb42b2b,Steel),lip(0x802324,Steel),brass(0xc7a56b,Metal);
+    constexpr Paint worn(0xb4aaa0,Steel),yellow(0xd2a342,Steel);
+    w.select(q);
+    // Carry the foot into the support, leaving the flange above the cap.
+    w.pole(h.pt(0,0,-.067f),h.pt(0,0,.012f),.071f,lip,12);
+    w.pole(h.pt(0,0,.012f),h.pt(0,0,.026f),.071f,red,12,.70f);
+    w.pole(h.pt(0,0,.025f),h.pt(0,0,.520f),.050f,red,12);
+    w.pole(h.pt(0,0,.518f),h.pt(0,0,.564f),.051f,lip,12,.46f);
+    h.panel(0,0,.562f,.042f,.042f,.039f,red);
+    // Opposed short outlets clear the first upright at the rail end.
+    w.pole(h.pt(-.092f,0,.422f),h.pt(.092f,0,.422f),.031f,brass,10);
+    for(float side:{-1.f,1.f})
+        disc({w,foot+u*(side*.092f),v*(-side),h.level},0,0,.422f,.031f,worn,10);
+    pipe(w,{elbow.pt(0,0,-.046f),elbow.pt(0,0,.636f),elbow.pt(0,.006f,.667f),
+            elbow.pt(0,.024f,.694f),elbow.pt(0,.051f,.712f),elbow.pt(0,.082f,.718f),
+            elbow.pt(0,.142f,.718f)},.035f,yellow,9);
+    w.pole(elbow.pt(0,.115f,.718f),elbow.pt(0,.152f,.718f),.043f,lip,10);
+    disc(elbow,0,.152f,.718f,.043f,red,10);
+    w.select(q,1);
+    for(float y:{.061f,.345f,.489f}){
+        w.pole(h.pt(0,0,y-.003f),h.pt(0,0,y),.049f,red,12,.059f/.049f);
+        w.pole(h.pt(0,0,y),h.pt(0,0,y+.023f),.059f,lip,12);
+        w.pole(h.pt(0,0,y+.023f),h.pt(0,0,y+.026f),.059f,red,12,.049f/.059f);
+    }
+    for(float side:{-1.f,1.f})
+        w.pole(h.pt(side*.054f,0,.422f),h.pt(side*.07f,0,.422f),.039f,worn,8);
+    w.select(q,2);
+    for(int i=0;i<6;++i){
+        float a=(i+.5f)*pi/3;
+        h.panel(.060f*cosf(a),.060f*sinf(a),.016f,.010f,.010f,.011f,worn);
+    }
+    h.plate(0,.051f,.165f,.022f,.091f,{0xd3bfa5,Steel});
+    for(float y:{.070f,.355f,.5f})h.plate(-.009f,.060f,y,.012f,.005f,worn);
+    w.block(foot,foot,.105f);
+    w.block(back,back+v*.152f,.058f);
+    w.select(q);
+}
+
 inline void passageShop(World& w,V q,V u,float bay,float y,bool high){
     const V v=-u.left(),mid=q+u*.085f;
     const Paint trim(high?0x343337u:0x52362cu,high?Steel:Wood);
@@ -181,6 +226,7 @@ inline void passageShop(World& w,V q,V u,float bay,float y,bool high){
     const Paint fabric(high?0xe9bd33u:0xb69a88u,Sunshade);
     if(high){
         dinerRail(w,q,u);
+        dinerHydrant(w,q,u);
         w.quad({sill-d,y+3.128f},{lip-d,y+2.835f},{lip+d,y+2.835f},{sill+d,y+3.128f},fabric);
         w.face(lip,u,d.len()*2,y+2.713f,.122f,fabric);
     }else foldedAwning(w,mid,u,d.len(),y);
