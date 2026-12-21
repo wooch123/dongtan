@@ -1,5 +1,6 @@
 #include "loose.hpp"
 #include "northshops.hpp"
+#include "taxi_rank.hpp"
 #include "leaders_bins.hpp"
 #include "plaza_bins.hpp"
 #include "tower_bin.hpp"
@@ -71,15 +72,19 @@ bool move(const World& w,const LooseItems& scene,Item& a,V to){
     // A push from another object can cross a step too. Update the
     // support after every accepted displacement, even on the last tick.
     auto place=[&](V p){
-        // Between the high sill and the mirror either bin can be pinned.
-        // Stop a shove just inside the contact band while the rims are
-        // still separate. The impulse pass then pushes the other bin if
-        // it can move, without relying on an impossible correction later.
-        if(a.type==LooseItems::WheelBin)for(const auto& b:scene.items){
-            if(&a==&b||b.type!=LooseItems::WheelBin)continue;
+        // Bins between a sill and a mirror, or cartons against the
+        // taxi hedge, can be pinned. Stop just inside the contact band
+        // so the impulse transfers before the two shapes overlap.
+        auto packing=[](const Item& x){return x.type==LooseItems::Carton||x.type==LooseItems::Cardboard;};
+        if(a.type==LooseItems::WheelBin||packing(a))for(const auto& b:scene.items){
+            if(&a==&b||(a.type==LooseItems::WheelBin?b.type!=a.type:!packing(b)))continue;
             float limit=a.radius+b.radius+.00025f;
             V end=p-b.p;
             if(dot(end,end)>=limit*limit)continue;
+            // On a raised landing allow deflection as the outer
+            // box falls over the edge. It can leave the contact plane.
+            if(packing(a)&&max(a.lift,b.lift)>.06f&&
+               clear(w,b,p-end.unit()*limit,b.axis,b.reach()))continue;
             V from=a.p-b.p,delta=p-a.p;
             float inward=-dot(delta,from);
             if(inward>0)
@@ -125,6 +130,8 @@ bool contact(const World& w,const LooseItems& scene,Item& a,Item& b,bool impulse
     // than one neighbour in a single step.
     float gap=a.radius+b.radius;
     if(a.type==LooseItems::WheelBin||b.type==LooseItems::WheelBin||
+       ((a.type==LooseItems::Carton||a.type==LooseItems::Cardboard)&&
+        (b.type==LooseItems::Carton||b.type==LooseItems::Cardboard))||
        a.type==LooseItems::Wrapping||b.type==LooseItems::Wrapping||
        a.type==LooseItems::Cover||b.type==LooseItems::Cover||
        a.type==LooseItems::Drum||b.type==LooseItems::Drum||
@@ -620,6 +627,13 @@ void LooseItems::place(const World& w){
             V u=shops.frame(s).u;
             add(Delineator,p,(-u.left()+u*.094f).unit(),0xc1472e,true);
         }
+        // The gap at the south end of the bank hedge contains a few
+        // discarded boxes. Keep the boarding point and guide strip free.
+        northshops::TaxiRank rank(shops);
+        V u=rank.line.u;
+        add(Carton,rank.at(14.04f,1.116f),(u.left()+u*.12f).unit(),0xb58d62,false,true,1.13f);
+        add(Carton,rank.at(14.085f,.493f),(-u.left()+u*.2f).unit(),0x97704e,false,false,1.04f);
+        add(Cardboard,rank.at(12.63f,.968f),(u-u.left()*.41f).unit(),0x9c7853);
     }
     floors=paving(w,items);
     for(auto& a:items)a.lift=support(w,a.p,a,a.axis);
@@ -653,7 +667,8 @@ void LooseItems::advance(const World& w,float now,V player){
                 const auto& s=shape[Wrapping];
                 Item paper{Wrapping,a.p,a.axis,s.radius,s.halfHeight,s.drag,s.kick,a.lift,0xd2d4cf};
                 paper.velocity=a.velocity*.12f+a.axis.left()*.91f;
-                paper.hop=.217f;
+                // Start at the height of the wrapping in the scaled mesh.
+                paper.hop=.217f*(a.halfHeight/shape[Carton].halfHeight);
                 paper.rise=.97f;
                 paper.yawRate=4.7f;
                 paper.active=true;
