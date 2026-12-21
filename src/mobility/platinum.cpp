@@ -252,6 +252,48 @@ struct Base {
         for(float h:{.241f,.537f,.819f})w.pole(at(a,h),at(b,h),.026f,trim,6);
         w.block(a,b,.048f);
     }
+    // The June view shows a pale patch and a dark seam beside the
+    // leading post. These are colours on the road, not a raised island.
+    void islandWear(V sign,V along){
+        auto skin=[&](float x,float d,float h){
+            V p=s.gate(d,x);
+            return P{p,w.ground(p)+h};
+        };
+        w.select(sign,1);
+        // Follow the curve along the rail. Keep the opposite leg short
+        // and the tar-coloured return between it and the rounded nose.
+        auto seam=[&](float x,float d,float r,float e){
+            w.quad(skin(x-.012f,d,.017f),skin(x+.012f,d,.017f),
+                   skin(r+.012f,e,.017f),skin(r-.012f,e,.017f),{0x494643,RoadPaint});
+        };
+        seam(-.41f,1.31f,-.494f,2.59f);
+        seam(-.494f,2.59f,-.612f,3.31f);
+        seam(-.612f,3.31f,-.723f,4.07f);
+        seam(-.723f,4.07f,-.56f,4.54f);
+        constexpr float rims[]={.98f,.89f,1.f,.94f,.97f,.87f,1.f,.94f,.83f,.98f,.91f,.95f,.82f,1.f,.93f,.87f};
+        auto outline=[&](int i,bool inner){
+            i%=16;
+            float r=(inner?.71f:.98f)*rims[i];
+            float a=2*pi*i/16;
+            return skin(.452f+r*.205f*cosf(a),4.411f+r*.448f*sinf(a),.016f);
+        };
+        P centre=skin(.452f,4.411f,.016f);
+        for(int i=0;i<16;i++){
+            auto a=outline(i,true),b=outline(i+1,true);
+            w.tri(centre,a,b,{i%5?0xc8c7c0u:0xbcbcb5u,RoadPaint});
+            w.quad(a,outline(i,false),outline(i+1,false),b,
+                {i%3?0x9e9d97u:0x888984u,RoadPaint});
+        }
+        w.select(sign,2);
+        for(float end:{-1.f,1.f}){
+            V q=sign+along*(.645f*end);
+            float h=w.ground(q);
+            for(float dx:{-.055f,.055f})for(float dz:{-.054f,.054f}){
+                V b=q+u*dx+v*dz;
+                w.box(b,u,.017f,.017f,h+.047f,.016f,{0x9a8164,Steel});
+            }
+        }
+    }
     void portal(){
         float h=y+5.91f;
         auto at=[&](float x,float d){return s.gate(d,x);};
@@ -335,9 +377,14 @@ struct Base {
             V p=at(x,d);
             float g=w.ground(p);
             w.select(p,1);
-            w.box(p,u,.148f,.151f,g+.013f,.031f,{0x9c4736,Plain});
-            w.pole({p,g+.035f},{p,g+.706f},.047f,{0xbb4736,Plain},8,.89f);
-            for(float t:{.37f,.50f,.626f})w.pole({p,g+t},{p,g+t+.042f},.048f,white,8);
+            const bool faded=d>4;
+            Paint rubber{faded?0xac514bu:0xd45038u,Plain};
+            w.pole({p,g+.011f},{p,g+.036f},.089f,rubber,8,.068f/.089f);
+            w.pole({p,g+.036f},{p,g+.118f},.068f,rubber,8,.70f);
+            w.pole({p,g+.118f},{p,g+.706f},.047f,rubber,8,.89f);
+            w.pole({p,g+.706f},{p,g+.714f},.047f*.89f,rubber,8,0);
+            for(float t:{.37f,.50f,.626f})w.pole({p,g+t},{p,g+t+.042f},.048f,
+                faded?Paint{0xb2ada8,Metal}:white,8);
             w.block(p,p,.052f);
         };
         for(float side:{-1.f,1.f}){
@@ -346,6 +393,7 @@ struct Base {
         }
         post(3.48f,2.13f);
         post(3.64f,2.96f);
+        islandWear(sign,postDir);
 
         auto yellow=[&](V a,V b){w.marking(a,b,.103f,district::amber);};
         for(float side:{-1.f,1.f}){
@@ -353,13 +401,18 @@ struct Base {
             for(int i=1;i<=16;i++){
                 float f=i/16.f;
                 V q=at(side*(.317f+.252f*f*f),.36f+f*4.29f);
-                yellow(prior,q);
+                if(side<0){
+                    if(i<=3)yellow(prior,q);
+                }else if(i>=13){
+                    w.marking(prior,q,i==15?.062f:.086f,i%2?0xe1c563:0xdcbf56);
+                }else yellow(prior,q);
                 prior=q;
             }
             for(int i=1;i<=6;i++){
                 float t=pi*i/12.f;
                 V q=at(side*(.359f+.21f*cosf(t)),4.65f+.218f*sinf(t));
-                yellow(prior,q);
+                if(side>0)w.marking(prior,q,.083f,i%3==1?0xb6a269:0xe1c563);
+                else yellow(prior,q);
                 prior=q;
             }
         }

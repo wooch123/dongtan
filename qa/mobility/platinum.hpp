@@ -106,6 +106,37 @@ inline bool inspect(const World& w){
         for(float side:{-1.f,1.f})
             if(!w.clear(s.gate(depth,.67f*side),.18f))fail("board across lane",s.gate(depth));
     }
+    // The worn finish sits between the base asphalt and the remaining
+    // yellow stripe. Probe the generated mesh, including the fixings.
+    int edge=0,pale=0,tar=0,bolts=0,feet=0,stones=0;
+    float low=1,high=-1;
+    for(auto& [id,b]:w.batches){
+        if((b.center-s.gate(3.6f)).len()>50.f)continue;
+        for(auto& a:b.vert){
+            V p=a.p.flat();
+            float d=s.z(p)-s.north,x=s.x(p)-centre-.061f*d;
+            if(d<.3f||d>4.91f||fabsf(x)>3.8f)continue;
+            auto is=[&](uint32_t c,int mat=RoadPaint){return a.color==Paint{c,mat}.code();};
+            float h=a.p.y-w.ground(p);
+            if(fabsf(x)<2.95f&&h>.004f&&h<.012f)
+                for(int i=0;i<4;i++)if(is(0xbcb5a9+i*0x030303,Granite))++stones;
+            if(is(0x9a8164,Steel)&&fabsf(x+.055f)<.1f&&fabsf(h-.063f)<.003f)++bolts;
+            if((is(0xd45038,Plain)||is(0xac514b,Plain))&&fabsf(h-.011f)<.004f)++feet;
+            if(fabsf(x)>.79f)continue;
+            if(is(0x494643))++tar;
+            else if(is(0xb6a269)||is(0xe1c563)||is(0xdcbf56))++edge;
+            else if(is(0xc8c7c0)||is(0xbcbcb5)){
+                ++pale;
+                if(x<.26f||x>.64f||d<4.06f||d>4.79f)fail("pale patch",p);
+            }else continue;
+            low=min(low,h);
+            high=max(high,h);
+        }
+    }
+    if(stones||edge<36||pale!=48||tar!=16||feet<90||bolts!=96||low<.014f||high>.023f)
+        fail("gate finish",s.gate(4.4f));
+    std::cout<<"Platinum edge "<<edge<<" patch "<<pale<<" seam "<<tar<<" feet "<<feet
+             <<" anchors "<<bolts<<" stones "<<stones<<" height "<<low<<"/"<<high<<"\n";
     if(w.clear(s.gate(1.53f,3.90f),.037f))fail("east rail",s.gate(1.53f,3.9f));
     if(!w.clear(s.gate(1.52f,3.58f),.13f))fail("old board",s.gate(1.52f,3.58f));
     if(!w.clear(s.gate(2.27f,-4.16f),.10f))fail("old rail",s.gate(2.27f,-4.16f));
