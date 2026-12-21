@@ -252,6 +252,23 @@ struct Prop {
         int sides=nearView?12:7;
         constexpr uint32_t metal=0xbfc2b9,ivory=0xe2dbbf;
         switch(a.type){
+        case LooseItems::Cover:
+            turned({{.005f,.002f,0x212229},{.001f,.286f,0x202128},
+                    {.004f,.302f,0x25262a},{.019f,.304f,0x23252b},
+                    {.025f,.301f,0x52545c},{.029f,.288f,0x292c34},
+                    {.039f,.276f,0x43464e},{.055f,.187f,col},
+                    {.061f,.064f,0x353840},{.061f,.002f,col}},nearView?36:14);
+            for(float s:{-.052f,.052f})box({s,.058f,0},.019f,.029f,.033f,0x1d1f27);
+            box({0,.084f,0},.121f,.014f,.035f,0x252731);
+            if(nearView){
+                for(int i=0;i<12;i++){
+                    float t=.19f+i*1.41f,dt=.026f+i%3*.027f;
+                    auto rim=[](float t,float r){return P{r*cosf(t),.0258f,r*sinf(t)};};
+                    quad(rim(t,.295f),rim(t,.301f),rim(t+dt,.301f),rim(t+dt,.295f),
+                         i%3?0x68696d:0x999892);
+                }
+            }
+            break;
         case LooseItems::WheelBin:
             wheelBin(nearView);
             break;

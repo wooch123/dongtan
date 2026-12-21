@@ -14,7 +14,8 @@ constexpr Profile shape[]={
     {.037f,.065f,2.9f,1.27f}, {.093f,.008f,5.2f,.93f},
     {.228f,.016f,4.9f,.61f}, {.109f,.027f,4.3f,.72f},
     {.243f,.107f,4.55f,.66f}, {.127f,.053f,3.25f,.96f},
-    {.241f,.119f,6.5f,.31f}, {.395f,.50f,3.45f,.285f}
+    {.241f,.119f,6.5f,.31f}, {.395f,.50f,3.45f,.285f},
+    {.309f,.047f,3.28f,.79f}
 };
 static_assert(std::size(shape)==LooseItems::TypeCount);
 
@@ -93,9 +94,10 @@ bool contact(const World& w,const LooseItems& scene,Item& a,Item& b,bool impulse
     if((a.type==LooseItems::Wrapping&&a.hop>.16f)||
        (b.type==LooseItems::Wrapping&&b.hop>.16f))return false;
     V ab=b.p-a.p;
-    // Keep a sub-millimetre margin when a bin nudges the next loose item.
+    // A broad rim may engage more than one neighbour in a single step.
     float gap=a.radius+b.radius;
-    if(a.type==LooseItems::WheelBin||b.type==LooseItems::WheelBin)gap+=.0008f;
+    if(a.type==LooseItems::WheelBin||b.type==LooseItems::WheelBin||
+       a.type==LooseItems::Cover||b.type==LooseItems::Cover)gap+=.0008f;
     // Leave enough clearance for the parcel between adjacent crate
     // columns while positional corrections settle along the row.
     if((a.type==LooseItems::Carton&&b.type==LooseItems::Crates)||
@@ -141,6 +143,13 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
                     cross(speed,n)*.42f,-6.f,6.f);
                 if(!a.active&&(a.type==LooseItems::Leaflet||a.type==LooseItems::Wrapping))
                     a.rise=.32f*impact;
+                if(a.type==LooseItems::Cover&&!a.fallRate&&impact>.32f){
+                    // A shoe catches the rim. Lift the near side, then
+                    // let gravity and a damped impact settle it flat.
+                    a.roll+=atan2f(cross(n,a.axis),dot(n,a.axis));
+                    a.axis=n;
+                    a.fallRate=min(3.1f,impact*1.42f);
+                }
                 if(a.lean==0&&!a.fallRate&&((a.rolls()&&impact>.49f)||
                     (a.type==LooseItems::Sack&&closing>2.55f))){
                     a.axis=n;
@@ -155,7 +164,14 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
         }
     }
     if(!a.active)return;
-    if(a.fallRate!=0){
+    if(a.type==LooseItems::Cover&&a.fallRate!=0){
+        a.fallRate-=23.f*dt;
+        a.lean+=a.fallRate*dt;
+        if(a.lean<=0){
+            a.lean=0;
+            a.fallRate=a.fallRate<-.72f?-.23f*a.fallRate:0;
+        }
+    }else if(a.fallRate!=0){
         float next=a.lean+a.fallRate*dt;
         a.fallRate+=dt*(a.type==LooseItems::Sack?12.f:34.f)*sinf(a.lean+.24f);
         if(next>=flat){
@@ -263,6 +279,12 @@ float LooseItems::support(const World& w,V p)const{
 
 float LooseItems::support(const World& w,V p,const Item& a,V axis)const{
     float lift=support(w,p);
+    if(a.type==Cover){
+        // A round rim has the same footprint as its grip turns.
+        for(float side:{-1.f,1.f})
+            for(V d:{V{.292f,0},V{.207f,.207f},V{0,.292f},V{-.207f,.207f}})
+                lift=max(lift,support(w,p+d*side));
+    }
     // The shaft spans several paving tiles even if only the brush or
     // handle rests on a raised strip. Recheck on rotation in place too.
     if(a.type==Broom)for(int i=1;i<=6;++i){
@@ -371,6 +393,9 @@ void LooseItems::place(const World& w){
                 else{
                     bin(.451f,.949f,-.16f,0xe08a46);
                     bin(.851f,1.87f,.215f,0xe68b4a);
+                    // The opposite June view shows a loose dark round
+                    // cover with a low central grip beside the cardboard.
+                    add(Cover,edge+u*1.61f+out*2.064f,(out+u*.57f).unit(),0x393c44);
                 }
             }
         }
