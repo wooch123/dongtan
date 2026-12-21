@@ -108,20 +108,39 @@ void CityDeck::build(World& w)const{
     // common entrance mat and retain a dark seam at the paving edge.
     constexpr float middle=(serviceLeft+serviceRight)*.5f;
     w.select(at(middle,.8f),1);
-    board(serviceLeft,serviceRight,back,serviceFront,serviceTop-.006f,{0x51463a,Granite});
-    constexpr float width=(serviceRight-serviceLeft)/6.f;
-    for(int i=0;i<6;++i){
+    // The short grey boards run out from the white wall. The joist
+    // sits behind the chipped ends, above the existing paving.
+    board(serviceLeft+.012f,serviceRight-.012f,back,serviceFront-.024f,serviceTop-.017f,{0x493c34,Wood});
+    // A narrow seam reads dark without dropping the base of an entire
+    // crate to the bearer whenever its centre crosses a board joint.
+    panel(serviceLeft,serviceRight,back,serviceFront-.014f,serviceTop-.0015f,{0x494342,Wood});
+    constexpr int boards=17;
+    constexpr float width=(serviceRight-serviceLeft)/boards;
+    for(int i=0;i<boards;++i){
         float x=serviceLeft+i*width;
-        uint32_t stone=0x908172u+((7*i+3)%5)*0x040404u;
-        panel(x+.002f,x+width-.002f,back,serviceFront-.015f,serviceTop,{stone,Granite});
-        panel(x+.003f,x+width-.003f,serviceFront-.015f,serviceFront,serviceTop-.002f,
-              {i==1?0x918980u:0xb5aa97u,Granite});
+        float face=serviceFront-.002f*((i*5)%7);
+        unsigned wood=0x6a7480u+((7*i+3)%5)*0x040404u;
+        float l=x+.002f,r=x+width-.002f;
+        w.quad(pt(r,face,serviceTop),pt(r,back,serviceTop),
+               pt(l,back,serviceTop),pt(l,face,serviceTop),{wood,Wood},face-back,r-l,0,x);
+        w.quad(pt(x+.002f,face,serviceTop-.019f),pt(x+width-.002f,face,serviceTop-.019f),
+               pt(x+width-.002f,face,serviceTop),pt(x+.002f,face,serviceTop),{0x695449,Wood});
+        for(int side=0;side<2;side++){
+            float sx=side?x+width-.002f:x+.002f;
+            float from=side?face:back,to=side?back:face;
+            w.quad(pt(sx,from,serviceTop-.019f),pt(sx,to,serviceTop-.019f),
+                   pt(sx,to,serviceTop),pt(sx,from,serviceTop),{0x504137,Wood});
+        }
     }
     w.select(at(middle,.8f),2);
-    for(int i=0;i<10;++i){
-        float x=serviceLeft+.052f+(serviceRight-serviceLeft-.21f)*i/9;
-        float d=serviceFront-.034f-.017f*(i%3);
-        panel(x,x+.072f+.017f*(i%4),d,d+.007f,serviceTop+.001f,{0xc7b89e,Plain});
+    for(int i=0;i<boards;++i){
+        float x=serviceLeft+width*i;
+        float end=serviceFront-.016f-.002f*((i*5)%7);
+        panel(x+.013f,x+.066f+.016f*(i%4),end-.008f,end,serviceTop+.001f,{0xbcaa94,Plain});
+        for(float dx:{.025f,width-.025f})
+            panel(x+dx,x+dx+.008f,end-.049f,end-.041f,serviceTop+.001f,{0x413936,Metal});
+        float l=x+.03f+.018f*(i%5),t=back+.036f+.052f*((i*3)%11);
+        panel(l,l+.006f,t,t+.16f+.055f*(i%4),serviceTop+.0008f,{i%2?0x63564cu:0xa29986u,Plain});
     }
 }
 

@@ -96,6 +96,10 @@ bool contact(const World& w,const LooseItems& scene,Item& a,Item& b,bool impulse
     // Keep a sub-millimetre margin when a bin nudges the next loose item.
     float gap=a.radius+b.radius;
     if(a.type==LooseItems::WheelBin||b.type==LooseItems::WheelBin)gap+=.0008f;
+    // Leave enough clearance for the parcel between adjacent crate
+    // columns while positional corrections settle along the row.
+    if((a.type==LooseItems::Carton&&b.type==LooseItems::Crates)||
+       (b.type==LooseItems::Carton&&a.type==LooseItems::Crates))gap+=.0018f;
     float limit=gap+a.reach()+b.reach();
     if(dot(ab,ab)>=limit*limit)return false;
     V u=a.axis*a.reach(),v=b.axis*b.reach();
@@ -277,8 +281,9 @@ float LooseItems::support(const World& w,V p,const Item& a,V axis)const{
 
 void LooseItems::place(const World& w){
     items.clear();last=-1;
-    auto add=[&](Type type,V p,V axis,uint32_t color,bool down=false,bool open=false){
+    auto add=[&](Type type,V p,V axis,uint32_t color,bool down=false,bool open=false,float scale=1.f){
         auto s=shape[type];
+        if(type==Carton){s.radius*=scale;s.halfHeight*=scale;}
         Item a{type,p,axis,s.radius,s.halfHeight,s.drag,s.kick,0,color};
         a.open=open;
         if(down)a.lean=flat;
@@ -341,11 +346,15 @@ void LooseItems::place(const World& w){
                 constexpr uint32_t colors[]={0x2181b9,0x2265ad,0x1d5846,0xb66825};
                 for(int i=0;i<4;i++){
                     size_t count=items.size();
-                    constexpr float column[]={16.62f,16.823f,17.026f,17.432f};
+                    constexpr float column[]={16.62f,16.928f,17.026f,17.432f};
                     V p=deck.at(column[i],i==1?1.117f:.677f);
                     add(Crates,p,-deck.right.left(),colors[i]);
                     if(items.size()>count)items.back().tiers=i==1?3:4;
                 }
+                // Small brown parcel between the left stack and the
+                // front edge. The white service door remains accessible.
+                add(Carton,deck.at(16.50f,1.09f),(-deck.right.left()+deck.right*.08f).unit(),
+                    0xb38b60,false,false,.54f);
             }
             if(c.id==78||c.id==80){
                 // Summer arrangement. Use each jamb as the reference because
