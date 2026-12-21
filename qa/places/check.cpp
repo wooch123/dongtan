@@ -328,14 +328,21 @@ void plazaPairCheck(){
         for(auto c:lane.cuts){
             auto at=[&](float x,float d){return lane.kerb(c.s+x,c.side,d);};
             if(c.id==103){
-                int arms=0,mirrors=0;
-                V pole=at(-1.63f,c.depth-1.71f);
+                int arms=0,oldMirrors=0,newMirrors=0;
+                const V oldPole=at(-1.63f,c.depth-1.71f),newPole=at(-1.736f,4.54f);
                 for(auto& b:world.barriers){
-                    if((b.a-pole).len()<.01f&&(b.b-pole).len()<.01f&&fabsf(b.r-.059f)<.001f)++mirrors;
+                    if((b.a-oldPole).len()<.01f&&(b.b-oldPole).len()<.01f&&fabsf(b.r-.059f)<.001f)++oldMirrors;
+                    if((b.a-newPole).len()<.01f&&(b.b-newPole).len()<.01f&&fabsf(b.r-.057f)<.001f)++newMirrors;
                     if((b.a-at(-1.58f,c.depth-.23f)).len()<.01f&&
                        (b.b-at(1.64f,c.depth-.23f)).len()<.01f&&fabsf(b.r-.091f)<.001f)++arms;
                 }
-                check(arms==1&&mirrors==1,"City Plus arm or mirror duplicated or missing");
+#if __has_include("../../src/mobility/city_entry.hpp")
+                constexpr int expectedNew=1;
+#else
+                constexpr int expectedNew=0;
+#endif
+                check(arms==1&&newMirrors==expectedNew&&oldMirrors==1-expectedNew,
+                      "City Plus arm or mirror duplicated or missing");
                 walk(at(0,1.95f),at(0,c.depth-1.1f));
                 ++matched;
             }
