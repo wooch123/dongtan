@@ -57,7 +57,9 @@ void plate(World& w,V p,V front,float y,unsigned id,bool commercial){
 
 // Use the low step-through frame. Only this parked copy is refinished;
 // keep the source mesh, standard scooters and the animated fleet intact.
-void courierTrim(World& w,size_t start,V p,V u,float h,bool blackCase){
+void courierTrim(World& w,size_t start,V p,V u,float h,ParkingTrim style){
+    const bool blackCase=style==ParkingTrim::BlackCourier,civic=style==ParkingTrim::CivicBike;
+    constexpr Paint wine(0x962736,CarPaint),cream(0xeae2d2,CarPaint);
     V v=u.left();
     auto& verts=w.active->vert;
     for(size_t i=start;i<verts.size();i++){
@@ -72,6 +74,7 @@ void courierTrim(World& w,size_t start,V p,V u,float h,bool blackCase){
         else if((y>.748f&&z<.037f)||(z>.19f&&x>.26f&&y>1))finish={0x25242b,Plain};
         else if(y>1.2f||y<.23f)finish={0x39393d,Steel};
         else if(y<.43f&&z>-.27f&&z<.32f)finish={0x33363e,Plain};
+        else if(civic)finish=z>.06f&&y>.405f?cream:wine;
         a.color=finish.code();
     }
     auto at=[&](float z,float x,float y){return P{p+u*z+v*x,h+y};};
@@ -91,7 +94,8 @@ void courierTrim(World& w,size_t start,V p,V u,float h,bool blackCase){
     w.pole({pipe-u*.85f,h+.349f},{pipe-u*.88f,h+.355f},.034f,{0x171820,Metal},8);
 
     // Raked, curved windscreen with a narrow rim and a small lower cowl.
-    constexpr Paint smoke(0x384756,CarPaint),rim(0x9da6a9,Steel),shell(0x141925,CarPaint);
+    constexpr Paint smoke(0x384756,CarPaint),rim(0x9da6a9,Steel);
+    Paint shell=civic?cream:Paint(0x141925,CarPaint);
     auto screen=[&](int i,int row){
         float t=i*.25f;
         if(row==0)return at(.656f-.124f*t*t,.216f*t,.923f);
@@ -119,8 +123,9 @@ void courierTrim(World& w,size_t start,V p,V u,float h,bool blackCase){
     // The street-side panel has a recessed dark insert and a pale
     // edge on the lid. Keep all case fittings on the axle plane.
     V box=p-u*.73f;
-    const Paint grey(blackCase?0x23232b:0x43454b,Steel),dark(0x222328,Plain),
-                edge(blackCase?0x34323a:0x858589,Steel);
+    const Paint grey(civic?0x97313b:blackCase?0x23232b:0x43454b,Steel),
+                dark(civic?0x822636:0x222328,Plain),
+                edge(civic?0x702334:blackCase?0x34323a:0x858589,Steel);
     w.box(box,u,.63f,.62f,h+.886f,.408f,grey);
     w.box(box,u,.642f,.634f,h+1.292f,.045f,edge);
     w.box(box,u,.615f,.609f,h+1.337f,.012f,grey);
@@ -142,6 +147,23 @@ void courierTrim(World& w,size_t start,V p,V u,float h,bool blackCase){
     }
     w.box(box-u*.318f,u,.015f,.109f,h+1.17f,.122f,dark);
     w.box(box-u*.33f,u,.014f,.079f,h+1.181f,.066f,edge);
+    if(civic){
+        // Pale reflective band and two ties on the red cargo case. Do
+        // not attach the short rear rails to any of the moving models.
+        for(float side:{-1.f,1.f}){
+            V flank=box+v*(side*.321f),end=box+u*(side*.319f);
+            w.box(flank,u,.613f,.008f,h+1.021f,.127f,{0xd7ccc1,Cloth});
+            w.box(end,u,.011f,.631f,h+1.021f,.127f,{0xd7ccc1,Cloth});
+            w.pole({end-v*.3f,h+1.357f},{end+v*.3f,h+1.357f},.013f,rubber,6);
+            w.box(box+u*(side*.182f),u,.029f,.622f,h+1.349f,.012f,rubber);
+            for(float k:{-1.f,1.f})
+                w.box(flank+u*(k*.182f)+v*(side*.006f),u,.029f,.009f,h+.91f,.448f,rubber);
+            w.pole(at(.371f,side*.22f,1.064f),at(.459f,side*.37f,1.325f),.009f,alloy,6);
+            w.oval(at(.46f,side*.38f,1.336f),.065f,.056f,.077f,rim,9,4);
+        }
+        w.pole(at(-.19f,.091f,.249f),at(-.316f,.269f,.023f),.014f,rubber,6);
+        w.box(p-u*.316f+v*.269f,u,.088f,.047f,h+.005f,.019f,rubber);
+    }
     for(int i=0;i<4;i++)
         w.box(box+u*(.11f-i*.073f)-v*.319f,u,.028f+.012f*i,.004f,h+1.30f,.006f,{0xb4afaa,Metal});
     // The squared top case overhangs the rounded tyre collision shape.

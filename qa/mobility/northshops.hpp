@@ -773,6 +773,43 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
             if(!w.clear(a,.45f)||w.pixel(a).asphalt<128)fail("bay",a);
         }
     }
+    // The shelter and stair are outside the movement limit. Sample their
+    // actual contact lines on the source walls, without spawning there.
+    const auto& centre=w.find(148);
+    if(centre.pts.size()!=18)return false;
+    auto wallPoint=[&](int i,float along,float out){
+        V a=centre.pts[i],b=centre.pts[i+1],u=(b-a).unit();
+        return (a+b)*.5f+u*along-u.left()*out;
+    };
+    float firstLow=10,firstHigh=-10,benchLow=10,benchHigh=-10;
+    for(int j=0;j<=32;++j){
+        V p=wallPoint(12,-2.276f+.129f*j,2.856f);
+        float rise=w.ground(wallPoint(12,0,0))+.904f/6+.001f-w.ground(p)-.016f;
+        firstLow=min(firstLow,rise);firstHigh=max(firstHigh,rise);
+        V q=wallPoint(14,-1.978f+2.73f*j/32,3.57f);
+        benchLow=min(benchLow,w.ground(q));benchHigh=max(benchHigh,w.ground(q));
+        if(p.len()<=radius||q.len()<=radius)fail("civic perimeter",p);
+    }
+    if(firstLow<.122f||firstHigh>.205f||firstHigh-firstLow>.045f||benchHigh-benchLow>.03f)
+        fail("forecourt grade",wallPoint(12,0,2.856f));
+    int courier=0,straps=0,course=0,dots=0;
+    float tyre[2]={10,10},spare=10;
+    for(auto& [key,b]:w.batches)if(b.parked&&(b.center-c.at(39.29f,6.35f)).len()<.1f){
+        ++courier;
+        for(auto& v:b.vert){
+            V p=v.p.flat();
+            float t=c.along(p),d=c.depth(p);
+            if(v.color==Paint(0xd7ccc1,Cloth).code())++straps;
+            int axle=t<39.29f?0:1;
+            if(v.color==Paint(0x222429).code())
+                tyre[axle]=min(tyre[axle],v.p.y-w.ground(p)-.016f);
+            spare=min(spare,min(d-5.46f,min(t-37.94f,7.54f-d)));
+        }
+    }
+    for(int i=0;i<=60;++i){
+        V p=c.at(37.29f+.04f*i,5.31f);
+        if(!w.clear(p,.42f))fail("civic scooter aisle",p);
+    }
     int lidEdge=0,grips=0,diamonds=0,bikePaint=0;
     int drainBars=0,drainFrame=0,returnEdge=0,joins=0;
     float firstGuide=99,firstDotEnd=99,lastDotEnd=0,kerbGap=1;
@@ -817,7 +854,12 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
                     if((h>2.19f&&h<2.30f)||(h>3.34f&&h<3.44f))++legend;
                 }
             }
-            if(t<14.8f||t>40.1f||x<.1f||x>10.4f)continue;
+            if(t<14.8f||t>44.6f||x<.1f||x>10.4f)continue;
+            if(v.color==Paint(0xe7b653,Guide).code()||v.color==Paint(0xe7b653,Tactile).code()){
+                if(x<c.cycleEdge-.001f||fabsf(v.p.y-w.ground(p)-.032f)>.001f)
+                    fail("civic spur",p);
+                if((v.color>>24)==Guide)++course;else ++dots;
+            }
             if(fabsf(t-c.mid)<1.f&&fabsf(x-5.02f)<.09f&&
                (v.color==Paint(0xf4c342,Metal).code()||v.color==Paint(0xe2ab3c,Metal).code()))
                 board=min(board,v.p.y);
@@ -908,9 +950,14 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
        guideSpace<.80f||guideSpace>.82f)fail("street verge",c.at(26.5f,.24f));
     std::cout<<"Civic verge lamps "<<lamps<<" caps "<<caps<<" soil "<<soil
              <<" hem "<<hem<<" height "<<hemLow<<" to "<<hemHigh<<" guide gap "<<guideSpace<<"\n";
+    if(courier!=1||straps!=96||course!=36||dots!=48||spare<.19f||
+       fabsf(tyre[0])>.012f||fabsf(tyre[1])>.012f)fail("civic bike contact",c.at(39.29f,6.35f));
+    std::cout<<"Civic stair "<<firstLow<<" to "<<firstHigh<<" bench "<<benchHigh-benchLow
+             <<" guide "<<course<<" dots "<<dots<<" scooter "<<courier<<" case "<<straps
+             <<" spare "<<spare<<" tyres "<<tyre[0]<<"/"<<tyre[1]<<"\n";
     float seam=max(fabsf(firstGuide-firstDotEnd),fabsf(firstGuide-lastDotEnd));
     if(drainBars!=40||drainFrame!=4||kerbGap<.035f||returnEdge!=120||
-       guide!=228||joins!=4||seam>.001f)fail("return and drain",c.at(21.2f,4.6f));
+       guide!=288||joins!=4||seam>.001f)fail("return and drain",c.at(21.2f,4.6f));
     int turns=0;
     for(float x:{.83f,1.38f,1.98f})for(float sign:{1.f,-1.f})for(int j=0;j<120;++j){
         float t=19.90f+(sign>0?j:120-j)*.025f;

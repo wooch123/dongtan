@@ -632,4 +632,12 @@ void bays(World& w){
     deliveryScooter(w,lane);
     WestApron(rank).parkScooter(w);
 }
+void civicBike(World& w){
+    if(!w.localBuildings)return;
+    Lane lane(w);
+    TaxiRank rank(lane);
+    CivicGate gate(rank);
+    V u=gate.edge.u;
+    parkCivicBike(w,gate.at(39.29f,6.35f),(-u+u.left()*.17f).unit());
+}
 }

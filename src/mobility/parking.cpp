@@ -191,5 +191,7 @@ void World::entranceParking(){
     mobility::nojak::cycles(*this);
     mobility::hanbitlot::park(*this);
     mobility::hanbitarch::furnish(*this);
+    // Preserve the plate seeds of all the vehicles already in the lots.
+    mobility::northshops::civicBike(*this);
 }
 }
