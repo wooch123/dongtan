@@ -53,6 +53,26 @@ inline vector<ShopStop> jiseongRoute(const World& w){
     }
     return result;
 }
+// The green building also has a north-side garage. Use the two
+// piers of the southern passage for the Hotel J approach instead.
+inline vector<ShopStop> hotelRoute(const World& w){
+    if(!w.localBuildings)return {};
+    hanbit::Street st(w);
+    const auto& a=st.arms[0];
+    auto p=[&](float x,float d){return a.at(st.hotel+x,1,d);};
+    return {
+        {71,p(-6.11f,-2.45f),p(-3.38f,5.96f)},
+        {78,p(4.82f,-2.76f),p(2.09f,5.34f)},
+        {710,p(.28f,-3.55f),p(.16f,6.73f)},
+        {78,p(5.62f,2.43f),p(1.83f,5.28f)},
+        {710,p(-3.78f,1.93f),p(1.72f,4.35f)},
+        {71,p(-2.6f,2.12f),p(-5.57f,5.45f)},
+        {710,p(.02f,4.1f),p(.35f,-.15f)},
+        {71,p(-6.13f,2.23f),p(-5.55f,5.62f)},
+        {78,p(.77f,2.42f),p(2.22f,4.71f)}
+    };
+}
+
 // Cover each of the five guide pairs plus the two ends of the public
 // walk and the kerb. Changing the markings must not move the QA cameras.
 inline vector<ShopStop> fireRoute(const World& w){

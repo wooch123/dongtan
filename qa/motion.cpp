@@ -134,6 +134,7 @@ int main(int argc,char** argv){
         {"--driveways","driveways",[](const World& w){return mobility::shopRoute(w,true);}},
         {"--east-crossing","east crossing",mobility::eastRoute},
         {"--jiseong","jiseong",mobility::jiseongRoute},
+        {"--hotel-j","Hotel J passage",mobility::hotelRoute,-14.f},
         {"--fire-apron","fire apron",mobility::fireRoute},
         {"--fire-crossing","fire crossing",mobility::fireCrossingRoute},
         {"--fire-west","fire west",mobility::fireWestRoute},
