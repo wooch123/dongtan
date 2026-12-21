@@ -12,7 +12,7 @@
 #include "../../src/places/tower_edge.hpp"
 #include "../../src/places/tower_north.hpp"
 #if __has_include("../../src/mobility/platinum.hpp")
-#include "../../src/mobility/platinum.hpp"
+#include "../../src/places/platinum_trim.hpp"
 #endif
 #if __has_include("../../src/mobility/tower_walk.hpp")
 #include "../../src/mobility/tower_walk.hpp"
@@ -2996,12 +2996,28 @@ void platinumTrimCheck(){
     const V origin=s.gate();
     const float base=world.ground(origin);
     int joints[2]{},lights[2]{},device=0,notice=0,plaque=0;
+    const float head=places::platinumHead(world,world.find(70));
+    constexpr float rows[]={-.97f,-3.5f,-5.81f};
+    int bulbs[2][3]{},panels=0,stones=0,strip=0;
     float lane=10,rail=10,board=10;
     for(const auto& [id,b]:world.batches){
         if((b.center-origin).len()>55.f)continue;
         for(const auto& t:b.vert){
             V p=t.p.flat();
             float x=s.x(p)-pt::centre,d=s.z(p)-s.north,h=t.p.y-base;
+            if(d<0&&d> -6.35f&&fabsf(x)<3.3f){
+                if(t.color==Paint{0xd2d3c6,Bulb}.code()){
+                    for(int i=0;i<3;++i)
+                        if(fabsf(d-rows[i])<.076f&&fabsf(fabsf(x)-1.89f)<.556f&&
+                           t.p.y>head-.197f&&t.p.y<head-.143f)++bulbs[x>0][i];
+                }
+                for(unsigned shade:{0xa69f93u,0x8e897fu,0x706e69u})
+                    if(t.color==Paint{shade,Plain}.code()&&fabsf(t.p.y-head+.183f)<.001f)++panels;
+            }
+            if(fabsf(d-.318f)<.001f&&fabsf(x)<3.6f&&
+               (t.color==Paint{0xaaa59e,Granite}.code()||t.color==Paint{0xb4aea8,Granite}.code()))++stones;
+            if(t.color==Paint{0x336568,Metal}.code()&&x< -3.55f&&x> -3.59f&&
+               d< -3.48f&&d> -3.82f)++strip;
             if(fabsf(x)<3.3f||fabsf(x)>4.6f||d< -1.7f||d>.6f)continue;
             int side=x>0;
             if(t.color==Paint{0xe3e1d0,Bulb}.code()&&h>3.12f&&h<3.56f){
@@ -3029,6 +3045,31 @@ void platinumTrimCheck(){
           "platinum pier courses or existing lights");
     check(device==24&&notice==4&&plaque==4,"platinum fittings missing, mirrored or repeated");
     check(lane>.53f&&rail>.05f&&board>2.2f,"platinum trim intrudes on approach");
+    for(auto& bank:bulbs)for(int n:bank)check(n==24,"platinum ceiling light missing or repeated");
+    check(panels==72*4&&stones==7*4&&strip==4,"platinum ceiling, lintel or west trim missing");
+    FixtureAudit audit;
+    auto trim=std::make_unique<World>();
+    places::platinumSoffit(*trim,s,head,base);
+    float lightGap=10,wallGap=10,noticeGap=10,height=100;
+    audit.sample(*trim,[&](P p){
+        float x=fabsf(s.x(p.flat())-pt::centre),d=s.z(p.flat())-s.north;
+        if(d<0&&x>3.3f){
+            wallGap=min(wallGap,x-1.86f-1.05f);
+            noticeGap=min(noticeGap,-d-1.572f);
+        }else{
+            if(d<0){
+                for(float z:rows)lightGap=min(lightGap,fabsf(d-z)-.075f);
+                if(p.y<head-.184f||p.y>head-.149f)++audit.errors;
+            }
+            height=min(height,p.y-world.ground(p.flat()));
+        }
+    });
+    check(lightGap>.065f&&wallGap>.64f&&noticeGap>.045f&&height>5.f,
+          "platinum liner overlaps a lamp, lane, notice or headroom");
+    check(!audit.errors&&audit.tris<1000&&trim->barriers.empty(),"platinum soffit mesh or barrier");
+    std::cout<<"Platinum ceiling "<<panels/4<<" panels "<<stones/4<<" stones "<<strip/4
+             <<" strip, gaps to lights "<<lightGap<<" lane "<<wallGap<<" notice "<<noticeGap
+             <<" height "<<height<<" tris "<<audit.tris<<" errors "<<audit.errors<<'\n';
     std::cout<<"Platinum trim joints "<<joints[0]+joints[1]<<" lamp vertices "<<lights[0]+lights[1]
              <<" device "<<device<<" notices "<<notice+plaque
              <<" lane "<<lane<<" rail "<<rail<<" board "<<board<<'\n';
