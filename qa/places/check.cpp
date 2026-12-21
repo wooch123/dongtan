@@ -14,6 +14,9 @@
 #if __has_include("../../src/mobility/tower_walk.hpp")
 #include "../../src/mobility/tower_walk.hpp"
 #endif
+#if __has_include("../../src/mobility/tower_bin.hpp")
+#include "../../src/mobility/tower_bin.hpp"
+#endif
 #include "../../src/places/plaza_corner.hpp"
 #include "../../src/places/plaza_west.hpp"
 #include "../../src/places/rank_furniture.hpp"
@@ -2854,11 +2857,51 @@ void blackShopCheck(){
     ns::Lane lane(world);
     tower::GrilleVerge verge(lane);
     g->batches.clear();
-    tower::wheelBin({*g,verge.bin,verge.u,world.ground(verge.bin)});
-    tower::flutedPost({*g,verge.mast,verge.u,world.ground(verge.mast)});
+    tower::vergeFixtures(*g,verge);
     V meter=lane.kerb(38.755f,-1,.65f);
-    for(V p:{verge.bin,verge.mast,verge.tree,meter})
+    for(V p:{verge.mast,verge.tree,meter})
         if(world.clear(p,.08f))++errors;
+    int lines=0,lids=0,heads=0,flange=0,masts=0,trees=0;
+    for(const auto& b:world.barriers){
+        if((b.a-verge.bin+verge.u*.074f).len()<.0002f&&
+           (b.b-verge.bin-verge.u*.074f).len()<.0002f&&b.r==.273f)++lines;
+        if((b.a-verge.mast).len()<.0002f&&(b.b-verge.mast).len()<.0002f&&b.r==.184f)++masts;
+        if((b.a-verge.tree).len()<.0002f&&(b.b-verge.tree).len()<.0002f&&b.r==.162f)++trees;
+    }
+    for(const auto& [key,b]:world.batches){
+        if((b.center-verge.mast).len()>80)continue;
+        for(const auto& t:b.vert){
+            if(t.color==Paint(0xee8f55,Plain).code()&&(t.p.flat()-verge.bin).len()<.49f)++lids;
+            float r=(t.p.flat()-verge.mast).len();
+            if(r>.20f)continue;
+            float h=t.p.y-world.ground(verge.mast);
+            if(t.color==Paint(0x877d74,Steel).code()&&fabsf(h-.151f)<.0002f)++heads;
+            if(t.color==Paint(0x6e6060,Metal).code()&&fabsf(h-.128f)<.0002f)++flange;
+        }
+    }
+    check(masts==1&&trees==1&&heads==36&&flange==64,"grille mast foot or tree duplicated or missing");
+#if __has_include("../../src/mobility/tower_bin.hpp")
+    const ns::TowerBin site(lane);
+    check(!lines&&!lids&&g->barriers.size()==2&&world.clear(site.bin,.423f),
+          "static grille bin left under moving bin");
+    // Probe the former footprint and the strip behind it without the
+    // moving item. A stray static side or end must still fail the walk.
+    int clearSteps=0;
+    for(float side:{-.17f,0.f,.17f}){
+        V prev=verge.bin+verge.u*side;
+        for(int i=0;i<=20;++i){
+            V p=verge.bin+verge.u*side+verge.u.left()*(.045f*(10-abs(i-10)));
+            if(!world.clear(p,.29f)||(world.step(prev,p-prev)-p).len()>.003f)++errors;
+            prev=p;++clearSteps;
+        }
+    }
+    std::cout<<"Grille vacated steps "<<clearSteps<<'\n';
+#else
+    check(lines==1&&lids==24&&g->barriers.size()==3&&!world.clear(verge.bin,.08f),
+          "legacy grille bin or collision missing");
+#endif
+    std::cout<<"Grille static lines "<<lines<<" lid vertices "<<lids<<" mast bolts "<<heads
+             <<" flange "<<flange<<" mast "<<masts<<" tree "<<trees<<'\n';
     check(std::count_if(world.grove.begin(),world.grove.end(),[&](const auto& tree){
         return (tree.pose.p.flat()-verge.tree).len()<.35f;
     })==1,"grille tree count");

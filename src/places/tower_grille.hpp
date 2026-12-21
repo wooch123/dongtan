@@ -75,8 +75,8 @@ inline void grille(const Wall& s,float bay){
 }
 
 #if __has_include("../mobility/northshops.hpp")
-// Ground all three pieces on the south kerb. A supplies the blue meter,
-// its guard, the edge strip and the tactile turn in front of the door.
+// A supplies the blue meter, its guard and the tactile turn. Retain the
+// former bin position as a reference when the wheeled prop takes over.
 struct GrilleVerge {
     V bin,mast,tree,u;
     explicit GrilleVerge(const mobility::northshops::Lane& lane):
@@ -84,9 +84,57 @@ struct GrilleVerge {
         tree(lane.kerb(33.54f,-1,.692f)),u(-lane.frame(38.755f).u){}
 };
 
-inline void wheelBin(const Wall& s){
-    services::wheelBin(s,{{0x565961,Plain},{0x424657,Plain},{0x898f97,Steel},
-                          {0xdf7840,Plain},{0xee8f55,Plain}});
+inline void postFoot(const Wall& s){
+    auto& w=s.w;
+    constexpr Paint iron(0x30282a,Metal),face(0x6e6060,Metal),collar(0x413538,Steel);
+    w.select(s.base,1);
+    w.box(s.base,s.along,.401f,.404f,s.level-.09f,.174f,{0x747065,Granite});
+    // Close the exposed horizontal annuli. The old pair of open tubes
+    // showed the stone through both steps of the flange when seen above.
+    auto band=[&](float outer,float inner,float low,float high,Paint side,Paint top){
+        auto point=[&](int j,float r,float h){
+            float a=j*(2*pi/16);
+            return s.pt(r*cosf(a),r*sinf(a),h);
+        };
+        for(int i=0;i<16;++i){
+            int j=(i+1)%16;
+            P a=point(i,outer,high),b=point(j,outer,high);
+            w.quad(point(i,outer,low),point(j,outer,low),b,a,side);
+            w.quad(a,b,point(j,inner,high),point(i,inner,high),top);
+        }
+    };
+    band(.184f,.121f,.084f,.128f,iron,face);
+    band(.127f,.104f,.128f,.195f,collar,iron);
+    w.select(s.base,2);
+    // Only the two fasteners on the street side can be distinguished.
+    for(float x:{-.109f,.109f}){
+        const P head=s.pt(x,.11f,.151f);
+        for(int i=0;i<6;++i){
+            auto edge=[&](int j){
+                float a=(j%6)*pi/3;
+                return s.pt(x+.018f*cosf(a),.11f+.018f*sinf(a),.151f);
+            };
+            const P a=edge(i),b=edge(i+1),rise{0,.023f,0};
+            w.quad(a-rise,b-rise,b,a,iron);
+            w.tri(head,a,b,{0x877d74,Steel});
+        }
+    }
+    // Uneven light patches on the collar and moss in the slab seam.
+    for(int i:{2,3,5,6}){
+        float a=i*pi/8.f;
+        auto mark=[&](float t,float h){return s.pt(.129f*cosf(t),.129f*sinf(t),h);};
+        w.tri(mark(a-.12f,.153f),mark(a+.111f,.146f),mark(a+.031f,.179f),
+              {0x887e76,Metal});
+    }
+    for(float side:{-1.f,1.f})
+        w.tri(s.pt(.178f*side,.188f,.086f),s.pt(.064f*side,.191f,.086f),
+              s.pt(.168f*side,.118f,.086f),{0x4c5031,Plain});
+    for(int j=0;j<5;++j){
+        const float x=.017f*(j-2),h=j%2?.103f:.078f;
+        P root=s.pt(x,.211f,.014f),tip=s.pt(2*x,.221f+.009f*(j%3),h);
+        P d{s.along*.027f,.008f};
+        w.quad(tip-d,tip+d,root+d,root-d,{j%2?0x86a755u:0x5b813au,Twig},1,1);
+    }
 }
 
 inline void flutedPost(const Wall& s){
@@ -103,9 +151,8 @@ inline void flutedPost(const Wall& s){
     w.box(s.at(0,2.191f),s.along,.275f,.674f,s.level+7.918f,.092f,dark);
     w.box(s.at(0,2.191f),s.along,.226f,.562f,s.level+7.902f,.016f,shaft);
     w.select(s.base,1);
-    w.box(s.base,s.along,.401f,.404f,s.level-.09f,.174f,{0x747065,Granite});
-    rod(.084f,.151f,.171f,dark);
-    rod(.151f,.195f,.139f,cap);
+    postFoot(s);
+    w.select(s.base,1);
     rod(1.937f,1.997f,.145f,dark);
     rod(1.997f,2.043f,.125f,cap);
     rod(3.89f,3.967f,.093f,shaft);
@@ -122,14 +169,22 @@ inline void flutedPost(const Wall& s){
     s.plate(0,.084f,2.107f,.1f,.027f,{0x285477,Steel});
 }
 
+inline void vergeFixtures(World& w,const GrilleVerge& verge){
+#if !__has_include("../mobility/tower_bin.hpp")
+    w.block(verge.bin-verge.u*.074f,verge.bin+verge.u*.074f,.273f);
+    services::wheelBin({w,verge.bin,verge.u,w.ground(verge.bin)},
+                       {{0x565961,Plain},{0x424657,Plain},{0x898f97,Steel},
+                        {0xdf7840,Plain},{0xee8f55,Plain}});
+#endif
+    w.block(verge.mast,verge.mast,.184f);
+    w.block(verge.tree,verge.tree,.162f);
+    flutedPost({w,verge.mast,verge.u,w.ground(verge.mast)});
+}
+
 inline void grilleStreet(World& w){
     mobility::northshops::Lane lane(w);
     GrilleVerge verge(lane);
-    w.block(verge.bin-verge.u*.074f,verge.bin+verge.u*.074f,.273f);
-    w.block(verge.mast,verge.mast,.184f);
-    w.block(verge.tree,verge.tree,.162f);
-    wheelBin({w,verge.bin,verge.u,w.ground(verge.bin)});
-    flutedPost({w,verge.mast,verge.u,w.ground(verge.mast)});
+    vergeFixtures(w,verge);
     Pose m;
     m.x={verge.u*5.7f,0};m.y={0,7.42f,0};m.z={verge.u.left()*5.37f,0};
     m.p={verge.tree,w.ground(verge.tree)-.021f};m.shade=.96f;m.tint=1.035f;
