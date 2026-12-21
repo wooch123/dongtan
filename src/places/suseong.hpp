@@ -1,6 +1,7 @@
 #pragma once
 #include "jiseong.hpp"
 #include "suseong_fittings.hpp"
+#include "suseong_exit.hpp"
 
 namespace village::places {
 // Red lettering flanks a yellow notice. The number on that sign does
@@ -63,6 +64,8 @@ inline void suseongReveal(World& w,ApronRow row,V a,V u,float span,float bottom,
         }
     }
     suseongBoard(w,p,u,head);
+    suseong::shopEdge(w,p+u*half,u);
+    suseong::shopStops(w,p+u*half,u);
     // Drains, centre strip, curb markings and roadside posts belong to A.
 }
 
