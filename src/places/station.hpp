@@ -1,6 +1,9 @@
 #pragma once
 #include "services.hpp"
 #include "portals.hpp"
+#if __has_include("../mobility/station_cabs.hpp")
+#include "../mobility/station_cabs.hpp"
+#endif
 
 namespace village::places::station {
 using services::Wall;
@@ -18,6 +21,8 @@ inline bool matches(const World& w,const Feature& f,size_t k){
 struct Opening {float left,right;};
 inline constexpr Opening bays[]={{.020f,.373f},{.405f,.748f},{.791f,.971f}};
 inline constexpr float entry=.694f;
+// Visual depth shared with the sloping deck. The threshold stays closed.
+inline constexpr float hallDepth=11.35f;
 inline constexpr Paint stone(0xbab6b1,Panels),zinc(0x92989b,Steel),
                        slate(0x3b4753,Steel),seal(0x333539,Metal);
 
@@ -40,20 +45,44 @@ inline void drain(const Wall& s,float x,float top){
     w.select(s.base,1);
 }
 
+// A pale rectangle is visible behind the right lane in June. Keep the
+// opaque wall behind it. Neither rear access nor parked cars are implied.
+inline void rearReflection(const Wall& s,float mid,float width){
+    const float y=foot(s,mid)+.29f,r=width*.368f;
+    constexpr float back=-hallDepth;
+    s.plate(mid,back+.032f,y,r*2,2.53f,{0x232c2a,Plain});
+    s.plate(mid,back+.063f,y+.16f,r*1.88f,1.31f,{0x505b60,Plain});
+    s.plate(mid,back+.063f,y+1.51f,r*1.88f,.76f,{0x414a3e,Plain});
+    s.w.select(s.base,1);
+    s.plate(mid,back+.087f,y+1.18f,r*1.84f,.22f,{0x919a99,Plain});
+    s.plate(mid-r*.22f,back+.093f,y+.37f,r*1.41f,.08f,{0x656e70,Plain});
+    s.plate(mid,back+.087f,y+1.87f,r*1.87f,.067f,{0x31372e,Plain});
+    s.w.select(s.base);
+}
+
 // The closed winter fronts show red sectional doors. Model the summer
 // position: narrow guides at each jamb and sections tucked overhead.
-inline void portal(const Wall& s,float l,float r,float head,bool first){
+inline void portal(const Wall& s,float l,float r,float head,int bay){
     auto& w=s.w;
-    constexpr float rear=-3.42f;
+    constexpr float rear=-hallDepth;
     const float mid=(l+r)*.5f,width=r-l;
     const float low=min(min(foot(s,l),foot(s,r)),min(foot(s,l,rear),foot(s,r,rear)))-.48f;
     w.select(s.base);
     s.plate(mid,rear,low,width,head-low,{0x14171a,Plain});
+    if(bay==2)rearReflection(s,mid,width);
     w.quad(s.pt(l,.061f,head),s.pt(r,.061f,head),s.pt(r,rear,head),s.pt(l,rear,head),seal);
     for(float side:{-1.f,1.f}){
         float x=mid+side*width*.5f;
         V facing=-s.along.left()*side;
-        w.face(s.at(x,(.061f+rear)*.5f),facing,.061f-rear,s.level+low,head-low,{0x646361,Panels});
+        // Keep the reveals brighter than the back of the hall without
+        // adding light sources in front of the windscreens.
+        constexpr float split=-3.85f;
+        w.face(s.at(x,(.061f+split)*.5f),facing,.061f-split,s.level+low,head-low,{0x5c5a55,Panels});
+        w.face(s.at(x,(split+rear)*.5f),facing,split-rear,s.level+low,head-low,{0x333337,Plain});
+        Wall post{w,s.at(x,split),facing,s.level};
+        post.panel(0,.052f,low,.37f,.122f,head-low,{0x55524e,Panels});
+        post.plate(0,.129f,low,.365f,foot(s,x)+.49f-low,{0x373636,Plain});
+        post.plate(0,.13f,head-.239f,.365f,.19f,seal);
         s.panel(x-side*.037f,.014f,low,.075f,.106f,head-low,{0x853832,Steel});
         w.select(s.base,1);
         float a=x-side*.070f;
@@ -65,13 +94,34 @@ inline void portal(const Wall& s,float l,float r,float head,bool first){
         w.select(s.base);
     }
     w.select(s.base,1);
-    if(first){
+    if(bay==0){
         // The paired colour strips are visible on the left reveal.
         Wall side{w,s.at(l,-1.812f),s.along.left(),s.level};
         float h=foot(s,l)+1.05f;
         side.plate(0,.012f,low,3.16f,h-low,{0x847957,Panels});
         side.plate(0,.014f,h,3.16f,.067f,{0x8c3832,Panels});
         side.plate(0,.014f,h+.075f,3.16f,.086f,{0x26465f,Panels});
+        side.plate(0,.023f,low,3.16f,h-.88f-low,{0x363832,Plain});
+        // Only the dark silhouette and small patches above the colour bands
+        // are clear. Do not model a second door into the building.
+        side.plate(.39f,.048f,low,.82f,h+1.11f-low,{0x1d2021,Plain});
+        for(float x:{-1.22f,-.91f,-.54f})
+            side.plate(x,.034f,h+.293f,.212f,.307f,{0x333539,Plain});
+        Wall inner{w,s.at(l,-5.64f),s.along.left(),s.level};
+        inner.plate(0,.017f,low,3.2f,h-low,{0x514c38,Plain});
+        inner.plate(0,.017f,h,3.2f,.067f,{0x582b26,Plain});
+        inner.plate(0,.017f,h+.075f,3.2f,.086f,{0x223242,Plain});
+    }
+    // Recessed cross rails and narrow ceiling lenses, all non-emissive.
+    for(float z:{-3.85f,-7.37f}){
+        s.panel(mid,z,head-.134f,width-.244f,.208f,.134f,{0x26282b,Metal});
+        s.panel(mid,z+.072f,head-.14f,width-.242f,.052f,.022f,{0x504f49,Steel});
+    }
+    for(float z:{-4.92f,-8.58f}){
+        s.panel(mid,z,head-.068f,width*.53f,.143f,.068f,seal);
+        w.quad(s.pt(mid-width*.244f,z+.042f,head-.077f),s.pt(mid+width*.244f,z+.042f,head-.077f),
+               s.pt(mid+width*.244f,z-.042f,head-.077f),s.pt(mid-width*.244f,z-.042f,head-.077f),
+               {0x787b77,Plain});
     }
     for(int i=0;i<4;++i){
         float z=-.30f-i*.378f;
@@ -158,9 +208,14 @@ inline void dispatch(const Wall& s,float span,float roof){
         w.select(s.base,1);
         for(float y=head-.72f;y>bottom;y-=.72f)
             s.plate((end+next)*.5f,.074f,y,next-end,.014f,{0x655f5c,Metal});
+        if(i==1||i==2){
+            const float x=(end+next)*.5f;
+            s.plate(x,.089f,bottom,next-end-.012f,foot(s,x)+.175f-bottom,{0x726f6a,Panels});
+            s.plate(x,.098f,foot(s,x)+.175f,next-end-.012f,.018f,{0x565657,Metal});
+        }
         if(i==3)break;
         end=bays[i].right*span;
-        portal(s,next,end,head,i==0);
+        portal(s,next,end,head,i);
         w.select(s.base);
     }
     w.select(s.base);
@@ -197,6 +252,9 @@ inline void dispatch(const Wall& s,float span,float roof){
     }
     drain(s,span*.3905f,head+.232f*band);
     drain(s,span*.010f,head+.224f*band);
+#if __has_include("../mobility/station_cabs.hpp")
+    mobility::stationCabs::install(w,s.base,s.along,span,hallDepth);
+#endif
 }
 
 // The small entrance is on the return, facing across the yard, not
