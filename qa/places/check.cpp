@@ -3439,6 +3439,85 @@ void stationCheck(){
     check(!masked&&!frames&&!errors&&vehicles==910&&walk==480&&spare>.22f,"station entrance clearance");
 }
 
+void geumjeongCheck(const Feature& f,const places::ApronRow& row,V a,V u,float span){
+    using namespace places;
+    const Block& block=*record(f);
+    const float start=row.edge(1,span),bay=row.edge(2,span)-start;
+    const V v=-u.left(),q=a+u*(start+bay*.5f);
+    const float y=world.ground(q)+.036f;
+    const float centre=-.675f,jamb=centre+1.16f;
+    int digits=0,board=0,leaf=0,vent=0,panes=0,back=0;
+    float gap=10,side=10,free=10;
+    float left=10,right=-10,lower=10,upper=-10,face=0;
+    float textLeft=10,textRight=-10,textLow=10,textHigh=-10,print=10;
+    std::map<int,int> labels;
+    for(const auto& [key,b]:world.batches){
+        if((b.center-q).len()>80)continue;
+        for(const auto& t:b.vert){
+            V p=t.p.flat()-q;
+            float x=dot(p,u),z=dot(p,v),h=t.p.y-y;
+            if(x< -start-bay*.5f-.01f||x>bay*.5f+.01f||z< -3.4f||z>.55f)continue;
+            if(t.color==Paint{0x242831,Glass}.code()){
+                ++panes;
+                side=min(side,x+start+bay*.5f-row.centre-row.half);
+            }
+            if(t.color==Paint{0x272429,Plain}.code()){
+                ++back;
+                check(z< -3.26f,"77 rear panel shortens garage");
+            }
+            if(t.color==Paint{0x17181d,Plain}.code()){
+                ++vent;gap=min(gap,x-jamb);
+                check(h>.40f&&h<1.01f&&z<.25f,"77 low return grille");
+            }
+            if(t.color==Paint{0x173965,Steel}.code()){
+                ++board;
+                left=min(left,x);right=max(right,x);
+                lower=min(lower,h);upper=max(upper,h);face=max(face,z);
+                check(fabsf(x-centre)<.94f&&z>.32f,"77 blue directory above door");
+            }
+            if((t.color>>24)==Shop&&fabsf(z-leafOffset)<.001f&&fabsf(x-centre)<1.17f){
+                ++leaf;
+                check(fabsf(fabsf(x-centre)-1.16f)<.001f&&t.uv.x>.001f&&t.uv.x<.999f,
+                      "77 original leaf position or crop");
+            }
+            if((t.color>>24)!=Sign)continue;
+            auto matches=[&](int label){
+                auto r=labelRect(label);
+                return int(t.color&0xffffff)==r.tile&&fabsf(t.uv.x*896-r.x-112)<111&&
+                       fabsf((1-t.uv.z)*256-r.y-15)<14;
+            };
+            if(matches(No18)){
+                ++digits;free=min(free,.61f-.29f-z);
+                check(x>jamb+.4f&&h>1.79f&&h<2.13f&&fabsf(z-.293f)<.001f,
+                      "77 number belongs on the right pier");
+            }
+            auto text=[&](int label){
+                if(!matches(label))return;
+                ++labels[label];
+                textLeft=min(textLeft,x);textRight=max(textRight,x);
+                textLow=min(textLow,h);textHigh=max(textHigh,h);print=min(print,z);
+                check(fabsf(z-.343f)<.001f,"77 detached directory row");
+            };
+            text(block.address);
+            for(const auto& item:block.directory)text(item.label);
+        }
+    }
+    check(labels[block.address]==4,"77 directory address missing or doubled");
+    for(const auto& item:block.directory)check(labels[item.label]==4,"77 directory row missing or doubled");
+    // Measure the blue face. This lobby keeps the head of the original
+    // 2.59 m layout even though its operator was subsequently enabled.
+    float margin=min(min(textLeft-left,right-textRight),min(textLow-lower,upper-textHigh));
+    check(margin>.025f&&print-face>.015f&&lower>2.70f&&upper<3.56f,"77 directory print clearance");
+    FixtureAudit audit;
+    audit.walk(q+u*(centre-1.16f)+v*.61f,q+u*(bay*.5f-.14f)+v*.61f,90,.29f);
+    std::cout<<"Geumjeong leaf "<<leaf<<" number "<<digits<<" rows "<<labels.size()-1
+             <<" board "<<lower<<"/"<<upper<<" margin "<<margin<<" offset "<<print-face<<" vent spare "<<gap<<" glass setback "<<side
+             <<" approach spare "<<free<<" walk "<<audit.steps<<" blocked "<<audit.blocked<<'\n';
+    check(leaf==4&&board==4&&digits==4&&vent==4&&gap>.12f&&free>.02f,
+          "77 door, plate, vent or directory");
+    check(panes==8&&side>.03f&&back==4&&!audit.blocked,"77 glass, rear or pedestrian route");
+}
+
 void jiseongFittingsCheck(){
     using namespace places;
     if(!world.localBuildings)return;
@@ -3477,6 +3556,7 @@ void jiseongFittingsCheck(){
                 std::cout<<"Fittings 79 overhead clearance "<<minHead<<'\n';
                 check(minHead>2.86f&&minHead<2.88f,"hospital ceiling clearance");
             }
+            if(id==77)geumjeongCheck(f,row,a,u,d.len());
             if(id!=72)continue;
             float l=row.edge(1,d.len()),r=row.edge(2,d.len()),bay=r-l;
             V q=a+u*((l+r)*.5f);
