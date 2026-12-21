@@ -1,5 +1,6 @@
 #pragma once
 #include "west_apron.hpp"
+#include "civic_post.hpp"
 #include "streets.hpp"
 
 namespace village::mobility::northshops {
@@ -231,6 +232,7 @@ struct CivicGate : WestApron {
     void landing(World& w)const{
         entrance(w);
         medianSoil(w);
+        civicPost(w,*this);
         auto point=[&](float t,float x,float h){
             V p=at(t,x);
             return P{p,w.ground(p)+h};
