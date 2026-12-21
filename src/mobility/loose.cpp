@@ -4,6 +4,7 @@
 #include "plaza_bins.hpp"
 #include "tower_bin.hpp"
 #include "jiseong.hpp"
+#include "hanbit.hpp"
 #include "crowd.hpp"
 
 namespace village::mobility {
@@ -591,6 +592,11 @@ void LooseItems::place(const World& w){
         add(Marker,st.edge(hospital,-.21f),along(hospital),0xe54c29);
         add(Cone,st.edge(shop+3.93f,-.29f),along(shop+3.93f),0xb93e2c);
         add(AFrame,st.edge(shop-2.71f,.73f),-along(shop-2.71f),0xefba29);
+        // Small white bag next to the outdoor unit at World Plaza.
+        // Keep the glazed doorway and the lane to Hotel J unobstructed.
+        hanbit::Street lane(w);
+        const auto& side=lane.arms[0];
+        add(Sack,side.at(lane.hotel-5.68f,1,5.43f),side.road.u,0xe0e2df,false,false,.76f);
     }
     floors=paving(w,items);
     for(auto& a:items)a.lift=support(w,a.p,a,a.axis);

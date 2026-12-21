@@ -98,6 +98,30 @@ inline bool inspect(const World& w){
     int slots=0,bars=0,ends=0;
     V curb=approach.at(street.hotel,1);
     Axis in=district::line(curb,approach.at(street.throat(6),1,6));
+    int covers=0,repaired=0,joint=0;
+    for(auto& [key,b]:w.batches)if(b.detail==1||b.detail==2){
+        for(auto& v:b.vert){
+            V p=v.p.flat();
+            if((p-curb).len()>6.3f)continue;
+            float s=approach.along(p)-street.hotel,d=approach.across(p)-approach.half;
+            float h=v.p.y-w.ground(p);
+            if(v.color==Paint(0x786c60,Cover).code()){
+                covers++;
+                if(s<1.64f||s>2.33f||d<4.14f||d>5.06f||fabsf(h-.031f)>.001f)
+                    fail("corner lid",0,p);
+            }else if(v.color==Paint(0x524f4d,Granite).code()){
+                repaired++;
+                if(s>1.90f||d>-.037f||d<-.3f||fabsf(h-.020f)>.001f)
+                    fail("gutter mortar",0,p);
+            }else if(v.color==Paint(0x514d52,Plain).code()){
+                joint++;
+                if(s<1||s>1.45f||d<2.08f||d>3.29f||fabsf(h-.033f)>.001f)
+                    fail("approach crack",0,p);
+            }
+        }
+    }
+    std::cout<<"Hotel lid vertices "<<covers<<" repairs "<<repaired<<" seam "<<joint<<"\n";
+    if(covers!=8||repaired!=76||joint!=28)fail("hotel wear",0,curb);
     for(auto& [key,b]:w.batches){
         if(b.detail!=1)continue;
         for(size_t j=1;j<b.vert.size();++j){

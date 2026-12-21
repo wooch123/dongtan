@@ -5,6 +5,7 @@
 #include "../../src/mobility/plaza_bins.hpp"
 #include "../../src/mobility/tower_bin.hpp"
 #include "../../src/mobility/jiseong.hpp"
+#include "../../src/mobility/hanbit.hpp"
 #include <type_traits>
 #include <iostream>
 
@@ -1276,6 +1277,41 @@ inline bool inspectSigns(const World& w,const LooseItems& scene){
              <<" fallen "<<fell<<" lane gap "<<laneGap<<" errors "<<errors<<"\n";
     return boards==3&&cones==1&&markers==1&&tests>=180&&slid>=45&&fell>=15&&laneGap>0&&errors==0;
 }
+inline bool inspectHotelBag(const World& w,const LooseItems& scene){
+    hanbit::Street street(w);
+    auto& side=street.arms[0];
+    V u=side.road.u,spot=side.at(street.hotel-5.68f,1,5.43f);
+    int tests=0,slides=0,tips=0,errors=0,found=0;
+    for(auto& a:scene.items)if(a.type==LooseItems::Sack&&(a.p-spot).len()<.04f){
+        found++;
+        if(a.lift<.020f||a.lift>.086f)++errors;
+        for(int hz:{30,60,120})for(float speed:{1.72f,5.4f}){
+            for(int k=0;k<12;k++){
+                V d=u*cosf(k*pi/6)+u.left()*sinf(k*pi/6);
+                V p=a.p-d*.67f;
+                if(!w.validSpawn(p)||!w.clear(p,.30f))continue;
+                LooseItems sim;
+                sim.floors=scene.floors;
+                sim.items={a};
+                sim.advance(w,0,p);
+                auto& bag=sim.items[0];
+                for(int i=1;i<=hz*4;i++){
+                    p=w.step(p,d*clamp(1.16f-speed*(i-1)/hz,0.f,speed/hz));
+                    sim.advance(w,i/float(hz),p);
+                    if(!w.clear(bag.p,bag.radius)||!w.validSpawn(p)||
+                       fabsf(bag.lift-sim.support(w,bag.p,bag,bag.axis))>.002f)++errors;
+                }
+                if(bag.active||bag.hop>0||!std::isfinite(bag.lean+bag.p.x+bag.p.z))++errors;
+                if(speed<2&&(bag.p-a.p).len()>.08f)slides++;
+                if(bag.lean>1.56f&&speed>2)tips++;
+                tests++;
+            }
+        }
+    }
+    std::cout<<"Hotel sack "<<found<<" trials "<<tests<<" slid "<<slides
+             <<" fell "<<tips<<" errors "<<errors<<"\n";
+    return found==1&&tests>=18&&slides>=3&&tips>=3&&!errors;
+}
 inline bool inspectSackContact(const World& w,const LooseItems& scene){
     int count=0,samples=0,errors=0;
     float tallest=0,shortest=10,low=10,high=-10,reach=0;
@@ -1332,6 +1368,7 @@ inline bool inspectLoose(World& w){
     if(!w.localBuildings)return errors==0;
     if(!inspectSackContact(w,original))++errors;
     if(!inspectSigns(w,original))++errors;
+    if(!inspectHotelBag(w,original))++errors;
     if(!inspectLanding(w,original))++errors;
     northshops::Lane lane(w);
     if(!inspectCityMirror(w,original,lane))++errors;
