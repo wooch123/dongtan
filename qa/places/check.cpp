@@ -554,6 +554,14 @@ void passageCheck(){
     if(count)std::cout<<"Passage walk failures "<<blocked<<"/"<<samples<<'\n';
 }
 
+// Panoramic shops crop UVs at their door jambs. The recessed tower
+// leaf has its own smoke glass with physical UVs; neither fixed light
+// shares that material. Require the actual 1.26 m bottom edge too.
+bool towerDoorEdge(const Vertex& a,const Vertex& b){
+    return a.color==Paint(0x303d47,Glass).code()&&a.color==b.color&&
+        a.uv.z==0&&b.uv.z==0&&a.uv.x==0&&fabsf(b.uv.x-1.26f)<.002f&&
+        fabsf((b.p-a.p).len()-1.26f)<.002f;
+}
 void northPairCheck(){
     using namespace places;
     int count=0,samples=0,errors=0;
@@ -601,11 +609,12 @@ void northPairCheck(){
                     ++red;
                     check(dot(l.p.flat()-p,u)<-row.half,"red awning crosses the parking sign");
                 }
-                if((l.color>>24)!=Shop||l.color!=r.color||l.uv.z||r.uv.z||l.uv.x>=r.uv.x||
+                bool vestibule=tower&&towerDoorEdge(l,r);
+                if((!vestibule&&(l.color>>24)!=Shop)||l.color!=r.color||l.uv.z||r.uv.z||l.uv.x>=r.uv.x||
                    dot((r.p.flat()-l.p.flat()).unit(),u)<.99f)continue;
                 float x=dot(mid-p,u),width=(r.p.flat()-l.p.flat()).len();
                 if(fabsf(x)<row.half+width*.5f)++panes;
-                if(l.uv.x<=.001f||r.uv.x>=.999f)continue;
+                if(!vestibule&&(l.uv.x<=.001f||r.uv.x>=.999f))continue;
                 if(tower?(x<3.7f||x>6.2f):(x> -3||x< -7.6f))continue;
                 if(tower)towerLeaf=mid;
                 ++doors;
@@ -5597,8 +5606,8 @@ int main(int argc,char** argv){
                 stops.push_back(p-outward*1.002f);
                 check(approach(p,outward,.6f,.61f),"shelter boarding area");
             }
-            // Only the door spans a cropped interval strictly inside the room UVs.
-            if((a.color>>24)!=Shop||a.uv.x<=.001f||d.uv.x>=.999f)continue;
+            bool cropped=(a.color>>24)==Shop&&a.uv.x>.001f&&d.uv.x<.999f;
+            if(!cropped&&!towerDoorEdge(a,d))continue;
             if(p.len()>radius)continue;
             ++allDoors;
             if(p.x>=-31&&p.x<=55&&p.z>=-16&&p.z<=32)++doors;
