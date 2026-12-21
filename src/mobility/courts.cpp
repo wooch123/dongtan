@@ -32,6 +32,80 @@ Lane::Lane(const World& w)
     facade(85,1,.867f,4.29f,-1);
 }
 
+void CityDeck::build(World& w)const{
+    auto pt=[&](float x,float d,float h){
+        V p=at(x,d);
+        return P{p,w.ground(p)+h};
+    };
+    auto panel=[&](float l,float r,float a,float b,float h,Paint mat){
+        // A single long quad bridges the shallow hollow in the terrain.
+        // Keep UVs continuous while following the surface between joists.
+        int count=max(1,int(ceilf((r-l)/.64f)));
+        for(int i=0;i<count;++i){
+            float x=l+(r-l)*i/count,y=l+(r-l)*(i+1)/count;
+            w.quad(pt(x,b,h),pt(y,b,h),pt(y,a,h),pt(x,a,h),mat,y-x,b-a,x,a);
+        }
+    };
+    auto board=[&](float l,float r,float a,float b,float h,Paint mat){
+        panel(l,r,a,b,h,mat);
+        Paint endgrain=mat.kind==Granite?Paint{0x776e65,Granite}:Paint{0x59443a,Wood};
+        int count=max(1,int(ceilf((r-l)/.64f)));
+        for(int i=0;i<count;++i){
+            float x=l+(r-l)*i/count,y=l+(r-l)*(i+1)/count;
+            w.quad(pt(x,b,.016f),pt(y,b,.016f),pt(y,b,h),pt(x,b,h),endgrain);
+        }
+        for(float x:{l,r}){
+            float s=x==l?a:b,t=x==l?b:a;
+            w.quad(pt(x,s,.016f),pt(x,t,.016f),pt(x,t,h),pt(x,s,h),endgrain);
+        }
+    };
+    w.select(at(2.5f,1),1);
+    // The recessed strip is open at the centre, with short sleepers
+    // visible behind a separate low plank. Keep the glass door mat.
+    constexpr Paint base{0x433732,Wood};
+    panel(start,edge,back,lip,.082f,base);
+    panel(start,.91f,lip,front,.082f,base);
+    panel(.91f,edge,lip,slot,.029f,{0x2d2928,Granite});
+    for(int i=0;i<9;++i){
+        float x=.934f+i*.513f;
+        board(x,x+.051f,lip,slot,.049f,{i%3?0x6e5c4au:0x52463du,Wood});
+    }
+    for(int i=0;i<10;++i){
+        float a=i<8?back+(lip-back)*i/8:lip+(slot-lip)*(i-8);
+        float b=i<8?back+(lip-back)*(i+1)/8:a+slot-lip;
+        float r=i<8?edge:.91f;
+        unsigned tone=0x9c8479u+((i*11+2)%7)*0x030303u;
+        board(start,r,a+.003f,b-.003f,.086f,{tone,Wood});
+    }
+    board(.916f,edge,slot+.002f,front,.053f,{0x8b7e70,Wood});
+    // Stone infill starts after the existing rubber mat, which projects
+    // 915 mm from the wall. No second mat over the door or shop frame.
+    for(int i=0;i<4;++i){
+        float l=edge+(end-edge)*i/4,r=edge+(end-edge)*(i+1)/4;
+        board(l+.002f,r-.002f,.919f,front,.058f,{i%2?0xb0a79bu:0xa7a198u,Granite});
+    }
+    w.select(at(2.5f,1),2);
+    // Faded edges, dark countersunk fixings and thin worn grain.
+    for(int i=0;i<8;++i){
+        float a=back+(lip-back)*i/8;
+        for(int j=0;j<5;++j){
+            unsigned key=(i*127u+j*23u)*2654435761u;
+            float l=.085f+j+.002f*(key%141),d=a+.018f+((key>>9)%106)*.001f;
+            float r=l+.155f+((key>>6)%101)*.0049f;
+            w.quad(pt(l,d+.003f,.088f),pt(r,d+.014f,.088f),pt(r,d+.008f,.088f),pt(l,d,.088f),
+                   {(key>>17)%3?0x7f6857u:0xc1aa97u,Plain});
+        }
+        for(int j=0;j<=8;++j){
+            float x=.101f+j*.618f;
+            panel(x-.009f,x+.009f,a+.046f,a+.064f,.088f,{0x493833,Metal});
+        }
+    }
+    for(int i=0;i<7;++i){
+        float x=.124f+.729f*i;
+        panel(x,x+.175f+i*.027f,lip-.022f,lip-.005f,.088f,{0xc4af9a,Wood});
+    }
+}
+
 namespace {
 constexpr Paint cream{0xb4ab9e,Granite},black{0x252629,Metal},yellow{0xe2ae3d,Metal},steel{0x787771,Steel};
 struct Apron {
@@ -117,6 +191,10 @@ struct Apron {
     void cityWalk(){
         float left=c.half,right=lane.along(w.find(103).pts[3])-c.s;
         if(right-left<1.f)return;
+        auto& wall=w.find(103).pts;
+        auto& deck=w.crowd->city;
+        deck={wall[2],(wall[3]-wall[2]).unit()};
+        deck.build(w);
         int cols=int(roundf((right-left)/.30f));
         for(int i=0;i<cols;i++){
             float x=left+(right-left)*i/cols,r=left+(right-left)*(i+1)/cols;
@@ -131,7 +209,7 @@ struct Apron {
                 tile(x+.003f,r-.003f,z,z+.294f,{tone+(k%14)*0x010101u,Granite},.024f);
             }
         }
-        for(int j=0;j<5;j++)for(int i=0;i<2;i++){
+        for(int j=0;j<11;j++)for(int i=0;i<2;i++){
             float x=left+.27f+i*.3f,z=1.31f+j*.3f;
             tile(x-.148f,x+.148f,z,z+.296f,{0xc8a95c,Tactile},.036f);
         }
