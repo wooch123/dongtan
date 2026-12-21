@@ -695,14 +695,15 @@ void pavement(World& w,const Street& st){
             if(d>0&&d<.66f)border=true;
         }
         bool fire=drive&&drive->building==86;
-        auto slab=[&](float left,float right,float y,Paint mat){
+        auto slab=[&](float left,float right,float y,Paint mat,
+                      float l0=0,float l1=0,float r0=.5f,float r1=.5f){
             auto v=[&](float x,float d){
                 V p=st.edge(x,d);
                 return P{p,w.ground(p)+y};
             };
             w.select(st.edge(mid,(left+right)*.5f),1);
-            w.quad(v(s,left),v(s+.5f,left),v(s+.5f,right),v(s,right),
-                   mat,.5f,right-left,s,left);
+            w.quad(v(s+l0,left),v(s+r0,left),v(s+r1,right),v(s+l1,right),
+                   mat,r0-l0,right-left,s+l0,left);
         };
         slab(.095f,.325f,.014f,{0x99948a,Granite});
         float back=drive?drive->back-st.width(mid):min(14.13f-st.width(mid),7.29f);
@@ -722,7 +723,32 @@ void pavement(World& w,const Street& st){
             if(drive&&drive->building==77)paving=joint?0x987158:0xb4917a;
             if(fire){
                 paving=d>3.5f?0x716d70:0x878383;
-                if(d>4.15f&&s>=45&&s<46.5f)paving=0x544f53;
+                // The June view shows two uneven dark strips and a
+                // short cross patch at the long channel. Split the paving
+                // itself so there is no overlay between the yellow guides.
+                if(d>4.15f&&s>=45&&s<46.5f){
+                    unsigned row=unsigned(d*41.f);
+                    unsigned seed=(row+unsigned(2*s)*17u)*2654435761u;
+                    const Paint dark((seed>>25)%3?0x454247:0x4d494b,Granite);
+                    const Paint edge((seed>>21)%3?0x585557:0x625e60,Granite);
+                    auto join=[](float depth){
+                        return .077f+.135f*(.5f+.5f*sinf(2.87f*depth))
+                              +.047f*(.5f+.5f*sinf(8.12f*depth+.72f));
+                    };
+                    float a=join(d),b=join(next);
+                    if(s==45.f){
+                        slab(d,next,.013f,edge,0,0,a,b);
+                        slab(d,next,.013f,dark,a,b);
+                    }else if(s==45.5f){
+                        slab(d,next,.013f,dark,0,0,.47f-a,.47f-b);
+                        slab(d,next,.013f,d<6.f?edge:Paint(paving,Granite),.47f-a,.47f-b);
+                    }else{
+                        slab(d,next,.013f,dark,0,0,.21f+a,.21f+b);
+                        slab(d,next,.013f,edge,.21f+a,.21f+b);
+                    }
+                    continue;
+                }
+                if(d>=3.5f&&d<4.15f&&s>=44&&s<47.5f)paving=0x504e51;
             }
             // Use the matte aggregate on the apron. Chipped paint belongs
             // only on the lettering, outer lines and short bay guides.
