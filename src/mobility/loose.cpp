@@ -594,6 +594,18 @@ void LooseItems::place(const World& w){
         add(Marker,st.edge(hospital,-.21f),along(hospital),0xe54c29);
         add(Cone,st.edge(shop+3.93f,-.29f),along(shop+3.93f),0xb93e2c);
         add(AFrame,st.edge(shop-2.71f,.73f),-along(shop-2.71f),0xefba29);
+        // Two pale sacks straddle the green divider in the June view.
+        // Put the open box against the shop on the east side, outside
+        // the tactile strip and the five marked dispatch axes.
+        add(Sack,st.edge(49.107f,5.31f),(-along(49)+along(49).left()*.27f).unit(),
+            0xd4d6cd,false,false,1.13f);
+        add(Sack,st.edge(50.038f,4.864f),along(50),0xb6c9cf,false,false,.93f);
+        auto& shopWall=w.find(79).pts;
+        if(shopWall.size()==4){
+            V wall=(shopWall[1]-shopWall[0]).unit();
+            add(Carton,shopWall[0]+wall*.72f-wall.left()*.495f,(-wall.left()+wall*.15f).unit(),
+                0xae8148,false,true,1.115f);
+        }
         // Small white bag next to the outdoor unit at World Plaza.
         // Keep the glazed doorway and the lane to Hotel J unobstructed.
         hanbit::Street lane(w);

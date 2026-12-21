@@ -1358,6 +1358,75 @@ inline bool inspectFallenPost(const World& w,const LooseItems& scene){
              <<" lane gap "<<minGap<<" errors "<<errors<<"\n";
     return fixed==4&&found==1&&tests>=24&&moved>=12&&turned>0&&minGap>0&&errors==0;
 }
+inline bool inspectStationVerge(const World& w,const LooseItems& scene){
+    using Props=LooseItems;
+    jiseong::Street road(w);
+    V u=(road.edge(50)-road.edge(49)).unit();
+    const V fence=road.edge(49.59f,4.54f),back=road.edge(49.59f,17.78f);
+    const V lane=road.edge(jiseong::fireLanes[4]),end=road.edge(jiseong::fireLanes[4],18.5f);
+    Props sim;
+    sim.floors=scene.floors;
+    vector<Props::Item> group;
+    int tests=0,errors=0,lost=0,spills=0,slides=0,falls=0;
+    float drive=99,rail=99;
+    auto& wall=w.find(79).pts;
+    if(wall.size()!=4)return false;
+    V dir=(wall[1]-wall[0]).unit();
+    for(V want:{road.edge(49.107f,5.31f),road.edge(50.038f,4.864f),wall[0]+dir*.72f-dir.left()*.495f}){
+        auto before=group.size();
+        for(auto& item:scene.items)if((item.p-want).len()<.034f)group.push_back(item);
+        if(group.size()!=before+1)++lost;
+    }
+    if(lost||group[0].type!=Props::Sack||group[1].type!=Props::Sack||
+       group[2].type!=Props::Carton||!group[2].open){
+        std::cout<<"Station verge missing "<<lost<<" placed "<<group.size()<<"\n";
+        return false;
+    }
+    const auto& carton=group.back();
+    float gap=(carton.p-nearest(carton.p,wall[0],wall[1])).len()-carton.radius;
+    if(gap<.17f||gap>.27f)++errors;
+    for(size_t index=0;index<group.size();++index){
+        auto& a=group[index];
+        int moved=0;
+        for(int hz:{30,60,120})for(float speed:{1.72f,5.4f})for(int k=0;k<12;++k){
+            V d=u*cosf(k*pi/6)+u.left()*sinf(k*pi/6);
+            V p=a.p-d*.69f;
+            if(!w.validSpawn(p)||!w.clear(p,.30f))continue;
+            sim.items=group;
+            sim.last=-1;
+            sim.advance(w,0,p);
+            for(int i=1;i<=4*hz;++i){
+                p=w.step(p,d*clamp(1.17f-speed*(i-1)/hz,0.f,speed/hz));
+                sim.advance(w,i/float(hz),p);
+                if(!w.validSpawn(p))++errors;
+                for(auto& item:sim.items){
+                    auto q=item.p;
+                    if(!w.clear(q,item.radius)||!std::isfinite(q.x+q.z+item.lean+item.hop))++errors;
+                    for(float f:{-1.f,0.f,1.f}){
+                        V tip=q+item.axis*(item.reach()*f);
+                        drive=min(drive,(tip-nearest(tip,lane,end)).len()-item.radius-1.31f);
+                        rail=min(rail,(tip-nearest(tip,fence,back)).len()-item.radius-.155f);
+                    }
+                }
+            }
+            auto& hit=sim.items[index];
+            if(sim.items.size()>4||hit.active||hit.hop>0)++errors;
+            if((hit.p-a.p).len()>.065f){
+                ++moved;
+                if(speed<2)++slides;
+            }
+            if(hit.lean>1.56f&&speed>2&&hit.type==Props::Sack)++falls;
+            if(sim.items.size()==4&&sim.items.back().type==Props::Wrapping&&hit.spilled)++spills;
+            if(fabsf(hit.lift-sim.support(w,hit.p,hit,hit.axis))>.002f)++errors;
+            ++tests;
+        }
+        if(moved<9)++errors;
+    }
+    std::cout<<"Station verge pushes "<<tests<<" walking "<<slides<<" tips "<<falls
+             <<" spills "<<spills<<" drive "<<drive<<" fence "<<rail<<" errors "<<errors<<"\n";
+    return !errors&&tests>=72&&slides>=9&&falls>=6&&spills>=3&&drive>.09f&&rail>-.001f;
+}
+
 inline bool inspectHotelBag(const World& w,const LooseItems& scene){
     hanbit::Street street(w);
     auto& side=street.arms[0];
@@ -1450,6 +1519,7 @@ inline bool inspectLoose(World& w){
     if(!inspectSackContact(w,original))++errors;
     if(!inspectSigns(w,original))++errors;
     if(!inspectHotelBag(w,original))++errors;
+    if(!inspectStationVerge(w,original))++errors;
     if(!inspectFallenPost(w,original))++errors;
     if(!inspectLanding(w,original))++errors;
     northshops::Lane lane(w);
