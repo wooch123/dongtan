@@ -1,6 +1,7 @@
 import { createHash, createPublicKey, verify, randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync, renameSync, existsSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
+import { safeReport } from './effort.mjs';
 
 export const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 export const proof = (name, time, digest) => Buffer.from(['dongtan-v1', name, time, digest].join('\n'));
@@ -71,6 +72,7 @@ export function makeLive(dir, publisher) {
           count:album.length, revision:hash(JSON.stringify(album))});
       }
       if (get && name === 'album') return json(read('album.json', []));
+      if (get && name === 'effort') return json(read('effort.json', null));
       if (get && name.startsWith('photo/') && hex64(name.slice(6))) {
         const blob = name.slice(6);
         if (!read('album.json', []).some(item=>item.blob === blob)) return fail(404);
@@ -98,13 +100,17 @@ export function makeLive(dir, publisher) {
       }
       const image = name.startsWith('photo/') && hex64(name.slice(6));
       const grant = name.startsWith('key/') && codePattern.test(name.slice(4));
-      if (req.method !== 'POST' || !(image || grant || ['a','album'].includes(name))) return fail(404);
+      if (req.method !== 'POST' || !(image || grant || ['a','album','effort'].includes(name))) return fail(404);
       const { 'x-dt-time':time, 'x-dt-digest':digest, 'x-dt-signature':sig } = req.headers;
       if (!/^\d{13}$/.test(time) || Math.abs(Date.now()-Number(time))>120000 || !hex64(digest) ||
           !sig || !verify(null,proof(name,time,digest),key,Buffer.from(sig,'base64url'))) return fail(403);
-      const bytes = await readBody(req, image ? 24*1024*1024 : (name==='album' ? 512*1024 : 8192));
+      const bytes = await readBody(req, image ? 24*1024*1024 : (name==='album' ? 512*1024 : name==='effort' ? 64*1024 : 8192));
       if (hash(bytes)!==digest) return fail(400);
-      if (image) {
+      if (name==='effort') {
+        const value=safeReport(JSON.parse(bytes));
+        if ((read('effort.json',null)?.until||0)>=value.until) return fail(409);
+        replaceFile(path('effort.json'),JSON.stringify(value));
+      } else if (image) {
         if (digest !== name.slice(6) || bytes.length < 32) return fail(400);
         if (!existsSync(path(digest+'.bin'))) replaceFile(path(digest+'.bin'),bytes);
       } else if (grant) {

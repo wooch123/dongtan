@@ -9,13 +9,15 @@
   <link rel="icon" href="/logo.svg" type="image/svg+xml">
   <link href="/style.css" rel="stylesheet">
   <link href="/progress.css" rel="stylesheet">
+  <link href="/effort.css" rel="stylesheet">
   <script type="module" src="/app.js"></script>
   <script type="module" src="/progress.js"></script>
+  <script type="module" src="/effort.js"></script>
 </head>
 <body>
   <header><div class="wrap top">
     <a class="brand" href="/"><img src="/logo.svg" width="33" height="33" alt="">동탄 산책 <b>Plus</b></a>
-    <nav aria-label="바로가기"><a href="#work">진행 상황</a><a href="#photos">비교 사진</a><a href="#performance">성능</a><a href="#activity">변경 기록</a></nav>
+    <nav aria-label="바로가기"><a href="#work">진행 상황</a><a href="#effort">작업 시간</a><a href="#photos">비교 사진</a><a href="#performance">성능</a><a href="#activity">변경 기록</a></nav>
     <div class="sync"><span id="sync" aria-live="polite">연결 확인 중</span><button id="refresh" title="서버에서 최신 상태 읽기" aria-label="서버에서 최신 상태 읽기"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-.4 5M20 4v6h-6"/></svg></button></div>
   </div></header>
   <main class="wrap">
@@ -31,6 +33,19 @@
     <section id="work">
       <div class="row"><h2>지금 하는 일</h2><span id="clock">작업 상태 연결 중</span></div>
       <div id="teams"><article class="card panel" id="team-a">A 작업 조회 중</article><article class="card panel" id="team-b">B 작업 조회 중</article></div>
+    </section>
+    <section id="effort" class="card panel">
+      <div class="row"><h2>작업 시간과 점유율</h2><div id="roles" role="group" aria-label="작업 시간 구분">
+        <button data-role="all" aria-pressed="true">합계</button><button data-role="a" aria-pressed="false">A</button><button data-role="b" aria-pressed="false">B</button>
+      </div></div>
+      <p id="period">기록 불러오는 중</p>
+      <div id="numbers"></div>
+      <div id="distribution"></div>
+      <p id="insight"></p>
+      <details><summary>재사용 근거와 시간대별 내역</summary><p id="reasons"></p><ol id="evidence"></ol>
+        <div id="hourly"></div>
+        <p>각 PC의 단계 보고 사이 시간을 한 번씩 계산합니다. 합계는 두 PC가 동시에 일한 시간을 각각 포함합니다. 15분 이상 보고가 없으면 그 이후는 미확인으로 구분합니다. 별도로 표시한 승인 대기 구간은 기존 작업 유형에서 제외합니다. 재사용은 근거가 기록된 경우에만 셉니다.</p>
+      </details>
     </section>
     <section id="photos" class="card panel">
       <div class="row"><h2>거리뷰 비교 사진 <span id="total"></span></h2><button id="pair" disabled>이 기기 연결</button></div>

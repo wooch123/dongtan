@@ -9,7 +9,8 @@ const branches = { integration: 'codex/integration-materials', a: 'work/mobility
 const types = {
   'index.html': 'text/html', 'style.css': 'text/css', 'app.js': 'text/javascript',
   'street.svg': 'image/svg+xml', 'logo.svg': 'image/svg+xml', 'timings.json': 'application/json',
-  'progress.js':'text/javascript', 'progress.css':'text/css'
+  'progress.js':'text/javascript', 'progress.css':'text/css',
+  'effort.js':'text/javascript', 'effort.css':'text/css'
 };
 const files = new Map(Object.entries(types).map(([name, type]) =>
   ['/' + name, [type, readFileSync(new URL('public/' + name, import.meta.url))]]));

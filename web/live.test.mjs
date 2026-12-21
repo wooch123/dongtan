@@ -54,6 +54,21 @@ test('live state includes updates on both workstations, rejects stale and unsign
   assert.equal(after.a.done,1);
   assert.equal((await req('now',{headers:{'x-forwarded-proto':'http'}})).status,403);
 });
+test('only a signed, newer, consistent set of totals can replace effort',async t=>{
+  const {req,send}=await fixture(t);
+  const {account}=await import('./effort.mjs');
+  const from=Date.parse(sample.updated);
+  const value=account([{role:'a',...sample}],[],from,from+3000);
+  const body=JSON.stringify({...value,private:'discard this'});
+  assert.equal((await req('effort',{method:'POST',body})).status,403);
+  assert.equal((await send('effort',body)).status,200);
+  assert.equal((await send('effort',body)).status,409);
+  value.stations.a.elapsed++;
+  assert.equal((await send('effort',JSON.stringify(value))).status,400);
+  const totals=await (await req('effort')).json();
+  assert.equal(totals.private,undefined);
+  assert.equal(totals.stations.a.elapsed,3000);
+});
 test('gallery exposes only indexed encrypted bytes and excludes local storage paths',async t=>{
   const {req,send}=await fixture(t);
   const data=randomBytes(192), blob=hash(data);
