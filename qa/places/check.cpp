@@ -2443,6 +2443,49 @@ void northExitCheck(){
     }
 }
 
+void pickupFanCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    const auto& f=world.find(103);
+    const V a=f.pts[2],edge=f.pts[3]-a,u=edge.unit(),v=-u.left();
+    const float bay=edge.len()*.5f;
+    const V mid=a+u*(1.5f*bay);
+    auto g=std::make_unique<World>();
+    g->terrain=world.terrain;
+    city::pickupFan({*g,mid,u,world.ground(mid)+.036f},layout(bay,-1,false,1));
+    FixtureAudit audit;
+    float left=100,right=0,outside=0;
+    int hose=0,guard=0,feet=0;
+    audit.sample(*g,[&](P p){
+        V d=p.flat()-a;
+        float x=dot(d,u),z=dot(d,v),h=p.y-world.ground(p.flat())-.071f;
+        left=min(left,x);right=max(right,x);outside=max(outside,z);
+        if(x<17.76f||x>18.20f||z<.134f||z>.511f||h<-.018f||h>.83f)++audit.errors;
+        if(h>.47f&&z<.31f)++hose;
+        if(h>.035f&&z>.484f)++guard;
+        if(h<.009f){
+            if(z<.245f||z>.46f||h>.003f)++audit.errors;
+            ++feet;
+        }
+    });
+    int sides=0;
+    for(const auto& line:g->barriers){
+        int matches=0;
+        for(const auto& b:world.barriers)
+            if((b.a-line.a).len()<.0002f&&(b.b-line.b).len()<.0002f&&b.r==0)++matches;
+        if(matches==1)++sides;
+    }
+    const V p=a+u*17.9795f;
+    bool stop=!world.clear(p+v*.797f,.29f)&&world.validSpawn(p+v*.805f);
+    float orange=left-17.432f-.191f,barrel=18.50f-.21f-right;
+    std::cout<<"Pickup fan left "<<left<<" right "<<right<<" depth "<<outside<<" crate "<<orange
+             <<" barrel "<<barrel<<" feet "<<feet<<" guard "<<guard<<" hose "<<hose<<" stop "<<stop
+             <<" sides "<<sides<<" tris "<<audit.tris<<" errors "<<audit.errors<<'\n';
+    check(!audit.errors&&g->lights.empty()&&g->barriers.size()==4&&sides==4&&stop&&
+          left<17.80f&&right>18.16f&&orange>.136f&&barrel>.09f&&feet>=8&&guard>=32&&hose>=16&&
+          audit.tris<370&&audit.marks>=6,"City Plus June fan envelope or access");
+}
+
 void cityFrontCheck(){
     using namespace places;
     if(!world.localBuildings)return;
@@ -4982,6 +5025,7 @@ int main(int argc,char** argv){
     dinerHydrantCheck();
     passageAlertCheck();
     northExitCheck();
+    pickupFanCheck();
     cityFrontCheck();
     pipeCornerCheck();
     lohasConnectionCheck();
