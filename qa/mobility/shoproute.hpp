@@ -308,6 +308,26 @@ inline vector<ShopStop> civicLandingRoute(const World& w){
         {1069,p(22.65f,-2.9f),p(23.61f,3.52f)}
     };
 }
+inline vector<ShopStop> civicHallRoute(const World& w){
+    if(!w.localBuildings)return {};
+    northshops::Lane lane(w);
+    northshops::TaxiRank rank(lane);
+    northshops::WestApron side(rank);
+    auto p=[&](float t,float d){return side.at(t,d);};
+    // Look toward the skewed stair and shelter without extending
+    // the playable radius. Every starting point is on the avenue.
+    return {
+        {1191,p(25,-4),p(34,6.21f)},
+        {1192,p(26,-5),p(35.4f,6.21f)},
+        {1193,p(27,-7),p(36,8)},
+        {1194,p(28,-12),p(38,6)},
+        {1195,p(29,-13),p(40.30f,4.888f)},
+        {1196,p(30,-14),p(40.6f,8)},
+        {1197,p(31,-13),p(33.8f,6.21f)},
+        {1198,p(33,-15),p(39.29f,6.35f)},
+        {1199,p(36,-21),p(40.30f,4.888f)}
+    };
+}
 inline vector<ShopStop> westCornerRoute(const World& w){
     if(!w.localBuildings)return {};
     northshops::Lane lane(w);

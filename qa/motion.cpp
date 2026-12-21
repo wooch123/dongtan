@@ -153,6 +153,7 @@ int main(int argc,char** argv){
         {"--city-collection","pickup close",mobility::crateRoute,-21.f},
         {"--south-bays","south bays",mobility::southBaysRoute},
         {"--civic-landing","civic landing",mobility::civicLandingRoute},
+        {"--civic-hall","civic forecourt",mobility::civicHallRoute,-4.f},
         {"--west-corner","west corner",mobility::westCornerRoute},
         {"--tower-walk","tower walk",mobility::towerWalkRoute}
     };
