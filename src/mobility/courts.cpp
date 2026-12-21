@@ -353,6 +353,42 @@ struct Apron {
             strip(t,t+.079f+.019f*(i%4),d,d+.009f,.035f,{0xa7a295,Plain});
         }
     }
+    // The last band before each opening has dark impressions in pale
+    // concrete. Keep the small rings in the close mesh, flush with the
+    // landing, and break the pattern at the low entrance's trench.
+    void stampedSill(float edge,float from,float to){
+        const bool low=c.id==78;
+        const int cols=low?19:23,rows=low?3:4;
+        const float pitch=.193f,dy=(to-from)/rows;
+        tile(-edge,edge,from,to,{0x898984,Granite},.031f);
+        for(int i=-cols/2;i<=cols/2;i++){
+            float x=i*pitch;
+            for(int j=0;j<rows;j++){
+                float d=from+dy*(j+.5f);
+                unsigned tone=(i*17+j*23+i*j*5+500)%13;
+                float path=fabsf(fabsf(x)-.78f-.027f*(j-1));
+                float wear=clamp(1.f-path/.34f,0.f,1.f);
+                bool worn=wear>.40f;
+                unsigned base=0xa4a5a2u+tone*0x010101u-unsigned(16*wear)*0x010101u;
+                tile(x-.095f,x+.095f,d-dy*.49f,d+dy*.49f,{base,Granite},.034f);
+                w.select(at(x,d),2);
+                auto rim=[&](int k,float r){
+                    float angle=2*pi*k/10;
+                    V p=at(x+r*cosf(angle),d+r*sinf(angle));
+                    return P{p,w.ground(p)+.036f};
+                };
+                float inside=.041f+.008f*wear;
+                P outer=rim(0,.064f),inner=rim(0,inside);
+                for(int k=0;k<10;k++){
+                    unsigned ink=worn?0x757675u:0x5e6061u;
+                    if((k+tone)%10<3)ink=worn?0x81817fu:0x767876u;
+                    P nextOuter=rim(k+1,.064f),nextInner=rim(k+1,inside);
+                    w.quad(outer,nextOuter,nextInner,inner,{ink,Plain});
+                    outer=nextOuter;inner=nextInner;
+                }
+            }
+        }
+    }
     void passage(){
         // The two neighbouring drives have different depths and brick
         // patterns. Keep the raised separator between them open to view.
@@ -375,10 +411,20 @@ struct Apron {
                 tile(l+.003f,r-.003f,a+.003f,b-.003f,{shade+((k>>16)&15)*0x010101u,Granite},.029f);
             }
         }
-        Paint mix{low?0xa39c91u:0x986e65u,BrickGrey};
-        for(float a=landing;a<c.depth-.044f;a+=.294f)
+        float sill=low?landing:c.depth-.849f;
+        for(float a=landing;a<sill-.004f;a+=.294f)
             for(float x=-edge;x<edge-.003f;x+=.342f)
-                tile(x,min(edge,x+.342f),a,min(c.depth-.04f,a+.294f),mix,.029f);
+                tile(x,min(edge,x+.342f),a,min(sill,a+.294f),{0x986e65u,BrickGrey},.029f);
+        stampedSill(edge,sill,c.depth-(low?.598f:.04f));
+        if(low){
+            // Short pale brick courses continue behind the trench up
+            // to the building line. Leave the stamped strip in front.
+            tile(-edge,edge,c.depth-.598f,c.depth-.337f,{0x696a6b,Granite},.029f);
+            for(int j=0;j<3;j++)for(int i=0;i<16;i++){
+                float x=edge*(i/8.f-1.f),d=c.depth-.337f+j*.099f;
+                tile(x,x+edge/8,d,d+.099f,{0xa39c91,BrickGrey},.029f);
+            }
+        }
         for(float sign:{-1.f,1.f}){
             float x=sign*(c.half-.042f);
             for(float d=.18f;d<c.depth-.044f;d+=.48f)
@@ -412,12 +458,7 @@ struct Apron {
                 tile(x-.128f,x+.128f,d,d+.044f,{i%4?0xa68b60u:0x927e69u,Granite},.036f);
             }
             cover(c.half+1.96f,1.03f,.262f);
-            // Stone landing and the narrow patched island between the
-            // two garages. Only the outer edges have tactile turns.
-            for(int i=0;i<19;++i)for(int j=0;j<3;++j){
-                float x=(i-9)*.193f,d=landing+.018f+j*.187f;
-                tile(x-.094f,x+.094f,d,d+.182f,{(i+j)%3?0x9d9b98u:0x898988u,Granite},.034f);
-            }
+            // Narrow patched island between the two garages.
             for(const auto& high:lane.cuts)if(high.id==80){
                 float l=high.s+high.half-c.s,r=-c.half;
                 for(int j=0;j<15;++j)for(int i=0;i<8;++i){
@@ -1212,6 +1253,20 @@ struct Apron {
     void grate(float start,float end,float d){
         if(d<=.18f)return;
         tile(start,end,d-.119f,d+.119f,black,.041f);
+        if(c.id==78){
+            // Long bars run across the mouth in three sections. The
+            // right plate (negative station) has bright exposed edges.
+            for(int i=0;i<3;i++){
+                float x=start+i*(end-start)/3;
+                float r=x+(end-start)/3;
+                for(int j=-2;j<=2;j++){
+                    float z=d+j*.047f;
+                    tile(x+.008f,r-.008f,z-.011f,z+.011f,{i?0x444548u:0x737779u,Metal},.044f);
+                }
+                tile(x,x+.008f,d-.118f,d+.118f,{0x555659,Metal},.045f);
+            }
+            return;
+        }
         if(c.id==80){
             // Pale transverse strip on the red pavers. The openings
             // themselves are indistinct, so retain the surveyed axis.

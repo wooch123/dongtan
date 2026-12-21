@@ -1320,6 +1320,59 @@ inline bool inspect(const World& w){
         if(c.id==103&&!inspectCityApron(w,lane,c))++failed;
         if(c.id==103&&!inspectDeliveryStop(w,lane,c))++failed;
         if(c.id==85&&!inspectSouthParking(w,lane,c))++failed;
+        if(c.id==78||c.id==80){
+            const bool low=c.id==78;
+            int grooves=0,rails=0,polished=0;
+            auto at=[&](float x,float d){return lane.kerb(c.s+x,c.side,d);};
+            V mouth=at(0,c.depth);
+            for(const auto& [key,b]:w.batches){
+                if((b.center-mouth).len()>50.f)continue;
+                for(const auto& v:b.vert){
+                    bool rub=v.color==Paint(0x757675,Plain).code()||v.color==Paint(0x81817f,Plain).code();
+                    bool ring=rub||v.color==Paint(0x5e6061,Plain).code()||v.color==Paint(0x767876,Plain).code();
+                    bool rail=v.color==Paint(0x737779,Metal).code()||v.color==Paint(0x444548,Metal).code();
+                    if(!(ring||rail))continue;
+                    V p=v.p.flat();
+                    float x=lane.along(p)-c.s;
+                    if(fabsf(x)>c.half||(p-mouth).len()>3.f)continue;
+                    float offset=dot(p-at(x,c.depth),lane.base.u.left());
+                    float height=v.p.y-w.ground(p);
+                    if(ring){
+                        if(b.detail!=2||fabsf(height-.036f)>.001f||
+                           offset<(low?.60f:.04f)||offset>(low?1.29f:.85f))fail("sill impression",p);
+                        ++grooves;
+                        if(rub)++polished;
+                    }else{
+                        if(!low||b.detail!=1||fabsf(offset-.46f)>.119f||
+                           fabsf(height-.044f)>.001f)fail("trench slat",p);
+                        ++rails;
+                    }
+                }
+            }
+            if(grooves!=(low?57:92)*40||rails!=(low?60:0)||!polished||polished>=grooves)
+                fail("garage sill",mouth);
+            // The mobility branch also runs against the older shop
+            // fronts. Only the full-width glazing adds a second wall
+            // here. Allow its measured projection and extra thickness.
+            float standOff=0;
+            for(const auto& wall:w.barriers){
+                if(fabsf(wall.r-.093f)>.001f||(wall.b-wall.a).len()<c.half*2)continue;
+                V nearWall=nearest(mouth,wall.a,wall.b);
+                if((nearWall-mouth).len()>.16f)continue;
+                for(float x:{-.82f,.82f}){
+                    V p=at(x,c.depth);
+                    standOff=max(standOff,(nearest(p,wall.a,wall.b)-p).len()+wall.r-.065f);
+                }
+                if(standOff>.19f)fail("shop front over sill",mouth);
+            }
+            for(float x:{-.82f,0.f,.82f})for(int i=0;i<42;i++){
+                float d=c.depth-1.56f-standOff+i*.028f;
+                V a=at(x,d),b=at(x,d+.028f);
+                walk(a,b);walk(b,a);
+            }
+            std::cout<<"North sill "<<c.id<<" rings "<<grooves/40<<" rubbed "<<polished/40
+                     <<" bars "<<rails/4<<" facade offset "<<standOff<<" steps 252\n";
+        }
         if(c.id==116||c.id==108){
             if(!inspectPlazaControls(w,lane,c))++failed;
             auto at=[&](float x,float d){return lane.kerb(c.s+x,c.side,d);};
