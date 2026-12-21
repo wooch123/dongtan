@@ -1213,14 +1213,35 @@ inline bool inspectTowerBin(const World& w,const LooseItems& scene,const northsh
 inline bool inspectSigns(const World& w,const LooseItems& scene){
     using Props=LooseItems;
     jiseong::Street road(w);
-    int count=0,tests=0,fell=0,slid=0,errors=0;
+    int boards=0,cones=0,markers=0,tests=0,fell=0,slid=0,errors=0;
     float laneGap=10;
-    for(const auto& sign:scene.items)if(sign.type==Props::AFrame){
-        count++;
+    for(const auto& sign:scene.items)if(sign.type==Props::AFrame||sign.tapered()){
+        boards+=sign.type==Props::AFrame;
+        cones+=sign.type==Props::Cone;
+        markers+=sign.type==Props::Marker;
+        int first=tests,down=fell,slow=slid;
         float station=road.along(sign.p);
         float gap=station<78?road.width(station)-7.19f:1.45f;
         laneGap=min(laneGap,(sign.p-road.edge(station,-gap)).len()-sign.radius-.96f);
         if(fabsf(station-75.5f)<2.95f||!w.validSpawn(sign.p)||sign.lift>.054f)++errors;
+        if(sign.tapered()){
+            // The wide base and the narrow end must both reach the ground
+            // after falling. A horizontal centreline leaves the tip floating.
+            Props flat;
+            flat.items.push_back(sign);
+            flat.items.back().lean=pi*.5f;
+            Batch model;
+            flat.draw(w,model,sign.p);
+            float low[2]={10,10};
+            for(auto& v:model.vert){
+                V p=v.p.flat();
+                float along=dot(p-sign.p,sign.axis);
+                if(fabsf(along)<sign.halfHeight*.75f)continue;
+                int end=along>0;
+                low[end]=min(low[end],v.p.y-w.ground(p)-sign.lift);
+            }
+            for(float height:low)if(fabsf(height)>.007f)++errors;
+        }
         for(int hz:{30,60,120})for(float speed:{1.72f,5.4f})for(int k=0;k<12;k++){
             V d=sign.axis*cosf(pi*k/6)+sign.axis.left()*sinf(pi*k/6);
             V p=sign.p-d*.61f;
@@ -1243,14 +1264,17 @@ inline bool inspectSigns(const World& w,const LooseItems& scene){
             auto& a=sim.items.front();
             if(a.lean>1.56f){
                 ++fell;
-                if(speed<2||a.legSpread()>.04f)++errors;
+                if(speed<2||(a.type==Props::AFrame&&a.legSpread()>.04f))++errors;
             }else if(speed<2&&(a.p-sign.p).len()>.08f)++slid;
             tests++;
         }
+        if(tests==first||fell==down||slid==slow)++errors;
+        std::cout<<"Verge sign at "<<station<<" tests "<<tests-first<<" slid "<<slid-slow
+                 <<" fallen "<<fell-down<<" lift "<<sign.lift<<" errors "<<errors<<"\n";
     }
-    std::cout<<"A-frame boards "<<count<<" trials "<<tests<<" slid "<<slid
+    std::cout<<"A-frame boards "<<boards<<" cones "<<cones<<" markers "<<markers<<" trials "<<tests<<" slid "<<slid
              <<" fallen "<<fell<<" lane gap "<<laneGap<<" errors "<<errors<<"\n";
-    return count==2&&tests>=72&&slid>=18&&fell>=6&&laneGap>0&&errors==0;
+    return boards==3&&cones==1&&markers==1&&tests>=180&&slid>=45&&fell>=15&&laneGap>0&&errors==0;
 }
 inline bool inspectSackContact(const World& w,const LooseItems& scene){
     int count=0,samples=0,errors=0;

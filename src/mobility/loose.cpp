@@ -20,7 +20,8 @@ constexpr Profile shape[]={
     {.243f,.107f,4.55f,.66f}, {.127f,.053f,3.25f,.96f},
     {.241f,.119f,6.5f,.31f}, {.395f,.50f,3.45f,.285f},
     {.309f,.047f,3.28f,.79f}, {.234f,.582f,4.35f,.47f},
-    {.210f,.300f,4.85f,.40f}, {.214f,.346f,4.75f,.54f}
+    {.210f,.300f,4.85f,.40f}, {.214f,.346f,4.75f,.54f},
+    {.158f,.297f,4.25f,.61f}, {.173f,.431f,6.05f,.37f}
 };
 static_assert(std::size(shape)==LooseItems::TypeCount);
 
@@ -208,6 +209,11 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
                     a.axis=n;
                     a.fallRate=min(3.1f,impact*1.42f);
                 }
+                if(a.tapered()&&!a.lean&&!a.fallRate&&impact>(a.type==LooseItems::Cone?1.15f:1.33f)){
+                    a.axis=n;
+                    a.fallRate=1.08f+impact;
+                    a.yawRate=0;
+                }
                 if((a.type==LooseItems::Folded||a.type==LooseItems::AFrame)&&
                    !a.lean&&!a.fallRate&&impact>(a.type==LooseItems::AFrame?1.21f:.54f)){
                     float normal=dot(n,a.axis);
@@ -247,7 +253,7 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
             a.lidRate=a.lidRate<-.82f?-.24f*a.lidRate:0;
         }
     }
-    if((a.type==LooseItems::Folded||a.type==LooseItems::Drum||a.type==LooseItems::AFrame)&&a.fallRate!=0){
+    if(a.tipsFromBase()&&a.fallRate!=0){
         tipFromBase(w,scene,a,dt);
     }else if(a.type==LooseItems::Cover&&a.fallRate!=0){
         a.fallRate-=23.f*dt;
@@ -277,7 +283,7 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
         if(clear(w,a,a.p,u,a.reach())&&
            (a.type!=LooseItems::Crates||fitsRow(scene,a,a.p,u))&&
            ((a.type!=LooseItems::Broom&&a.type!=LooseItems::WheelBin&&
-             a.type!=LooseItems::Folded&&a.type!=LooseItems::Drum&&a.type!=LooseItems::AFrame)||
+             !a.tipsFromBase())||
             seat(w,scene,a,a.p,u)))a.axis=u.unit();
         else a.yawRate*=-.21f;
         a.yawRate*=expf(-4.9f*dt);
@@ -378,6 +384,12 @@ float LooseItems::support(const World& w,V p,const Item& a,V axis)const{
             V end=p+axis*(sign*a.reach());
             for(float side:{-1.f,1.f})lift=max(lift,support(w,end+axis.left()*(side*.182f)));
         }
+    }
+    if(a.tapered()){
+        V foot=p-axis*a.reach();
+        for(V d:{axis,axis.left()})for(float sign:{1.f,-1.f})
+            lift=max(lift,support(w,foot+d*(sign*a.radius*.94f)));
+        if(a.lean>1.2f)lift=max(lift,support(w,p+axis*a.reach()));
     }
     if(a.type==Drum){
         // As the drum tips, support changes from the circular foot to
@@ -572,6 +584,13 @@ void LooseItems::place(const World& w){
             V u=(st.edge(t+.2f)-st.edge(t-.2f)).unit();
             add(AFrame,st.edge(t,-.251f),(-u-u.left()*.08f).unit(),0xe4ac2b);
         }
+        // The hospital has a weighted divider at the end of the
+        // ochre line. Samhyeon has a cone beyond the gutter inlet.
+        auto along=[&](float s){return (st.edge(s+.2f)-st.edge(s-.2f)).unit();};
+        float hospital=jiseong::entries[1].center,shop=jiseong::entries[4].center;
+        add(Marker,st.edge(hospital,-.21f),along(hospital),0xe54c29);
+        add(Cone,st.edge(shop+3.93f,-.29f),along(shop+3.93f),0xb93e2c);
+        add(AFrame,st.edge(shop-2.71f,.73f),-along(shop-2.71f),0xefba29);
     }
     floors=paving(w,items);
     for(auto& a:items)a.lift=support(w,a.p,a,a.axis);
@@ -621,8 +640,7 @@ void LooseItems::advance(const World& w,float now,V player){
             for(auto& a:items)if(a.active){
                 for(auto& b:items){
                     if(&a==&b||(b.active && &b<&a))continue;
-                    if(fabsf(a.p.x-b.p.x)<1.f||a.type==Folded||b.type==Folded||
-                       a.type==AFrame||b.type==AFrame)
+                    if(fabsf(a.p.x-b.p.x)<1.f||a.tipsFromBase()||b.tipsFromBase())
                         changed|=contact(w,*this,a,b,pass==0);
                 }
             }
