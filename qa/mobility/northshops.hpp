@@ -221,6 +221,23 @@ inline bool inspectPlazaIsland(const World& w,const Lane& lane,const Cut& west){
     float a=west.s-west.half,b=east->s+east->half;
     int steps=0,errors=0,joints=0,raised=0,rear=0,ties=0,paint=0;
     float peak=0,clearance=99,seam=0;
+    int panel=0,plinth=0,metal=0,crack=0,passage=0;
+    float driveSpace=99,high=0;
+    V base=lane.kerb(right-.417f,1,east->depth-.704f);
+    if(w.clear(base,.28f)||w.validSpawn(base))++errors;
+    // Walk from the cross pavement up the open centre of the passage.
+    for(int sign:{-1,1})for(float x:{1.55f,1.83f,2.11f}){
+        V last;
+        for(int i=0;i<=120;++i){
+            V p=lane.kerb(left+x,1,1.35f+(sign>0?i:120-i)*.035f);
+            if(!w.validSpawn(p)||!w.clear(p,.38f))++errors;
+            if(i){
+                if((w.step(last,p-last)-p).len()>.003f)++errors;
+                ++passage;
+            }
+            last=p;
+        }
+    }
     // Walk across both drive mouths, including the low side of the
     // bevel. The kerb itself is outside the pedestrian through line.
     for(int sign:{-1,1})for(float z:{1.14f,1.85f,2.65f}){
@@ -245,6 +262,21 @@ inline bool inspectPlazaIsland(const World& w,const Lane& lane,const Cut& west){
             if(s<a-.95f||s>b+.6f)continue;
             float z=dot(p-lane.kerb(s,1),lane.base.u.left());
             if(z<-.8f||z>5.6f)continue;
+            if(s>right-.82f&&z>4.54f&&s<right+.05f){
+                if(v.color==Paint(0x252630).code()||v.color==Paint(0xc79537,Granite).code()){
+                    driveSpace=min(driveSpace,right-s);
+                    high=max(high,v.p.y-w.ground(base));
+                    if(v.color==Paint(0x252630).code())++panel;else ++plinth;
+                }
+            }
+            if(v.color==Paint(0x46413e).code()&&s>left&&s<right+.45f&&z>.15f&&z<2.f){
+                if(v.p.y-w.ground(p)<.031f||v.p.y-w.ground(p)>.158f)++errors;
+                ++crack;
+            }
+            if(v.color==Paint(0x554c45,Cover).code()&&s>left&&s<right+.45f&&z>1&&z<3.f){
+                if(fabsf(v.p.y-w.ground(p)-.038f)>.001f)++errors;
+                ++metal;
+            }
             if(v.color==Paint(0x504c48,Metal).code()&&z<0&&fabsf(v.p.y-w.ground(p)-.042f)<.002f)++ties;
             if(v.color==Paint(0x514e49,Plain).code()&&fabsf(z+.442f)<.002f)++joints;
             if(v.color==Paint(district::amber,RoadPaint).code()&&z<0){
@@ -261,6 +293,11 @@ inline bool inspectPlazaIsland(const World& w,const Lane& lane,const Cut& west){
             if(z>1.051f&&fabsf(h-.023f)>.002f)++errors;
         }
     }
+    if(passage!=720||driveSpace<.15f||panel!=24||plinth!=24||high<1.59f||high>1.63f||
+       metal!=8||crack<48)++errors;
+    std::cout<<"Plaza vacancy board "<<panel<<" footing "<<plinth<<" high "<<high
+             <<" drive spare "<<driveSpace<<" passage "<<passage<<" caps "<<metal
+             <<" fractures "<<crack<<" errors "<<errors<<"\n";
     if(steps!=2160||peak>.055f||ties!=24||joints<24||raised<8||rear<20||
        paint<20||clearance<.02f||seam>.003f)++errors;
     std::cout<<"Plaza divider "<<steps<<" grade "<<peak<<" joint edges "<<joints<<" curb "<<raised
