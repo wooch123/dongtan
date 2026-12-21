@@ -3,6 +3,7 @@
 #include "../../src/mobility/northshops.hpp"
 #include "../../src/mobility/leaders_bins.hpp"
 #include "../../src/mobility/plaza_bins.hpp"
+#include "../../src/mobility/tower_bin.hpp"
 #include <type_traits>
 #include <iostream>
 
@@ -691,8 +692,10 @@ inline bool inspectWheelBins(const World& w,const LooseItems& scene){
     Props group;group.floors=scene.floors;
     northshops::LeadersBins corner(w);
     northshops::PlazaBins plaza(w);
+    northshops::TowerBin curb(lane);
     for(auto& a:scene.items)if(a.type==Props::WheelBin&&!a.plainLid&&
-        (a.p-corner.corner).len()>2.f&&(a.p-plaza.corner).len()>2.f)group.items.push_back(a);
+        (a.p-corner.corner).len()>2.f&&(a.p-plaza.corner).len()>2.f&&
+        (a.p-curb.bin).len()>.01f)group.items.push_back(a);
     if(group.items.size()!=3)return false;
     for(auto& a:scene.items)if(a.type!=Props::WheelBin)
         for(size_t i=0;i<3;++i)if((a.p-group.items[i].p).len()<3.8f){
@@ -1091,6 +1094,88 @@ inline bool inspectDrum(const World& w,const LooseItems& scene){
     return errors==0;
 }
 
+// Exercise the east side of the blue meter with the occupied ramp
+// approach and the actual kerb. Use a fresh copy for each direction.
+inline bool inspectTowerBin(const World& w,const LooseItems& scene,const northshops::Lane& lane){
+    using Props=LooseItems;
+    northshops::TowerBin site(lane);
+    Props group;group.floors=scene.floors;
+    for(auto& a:scene.items)if((a.p-site.bin).len()<1.22f)group.items.push_back(a);
+    if(group.items.size()!=4||group.items[0].type!=Props::WheelBin||group.items[0].color!=site.lid||
+       group.items[1].type!=Props::Sack||group.items[2].type!=Props::Wrapping||
+       group.items[3].type!=Props::Leaflet)return false;
+    V places[]={site.bin,site.sack,site.wrap,site.scrap};
+    int errors=0,drills=0,opened=0,fallen=0,flown=0;
+    float spin=0,spare=10,gap=10;
+    int moved[4]{};
+    for(int i=0;i<4;i++){
+        const auto& item=group.items[i];
+        if((item.p-places[i]).len()>.002f)++errors;
+        float s=lane.along(item.p);
+        float depth=dot(lane.kerb(s,-1)-item.p,lane.base.u.left());
+        spare=min(spare,min(depth-.10f,1.50f-depth-.29f)-item.radius);
+    }
+    if(!w.clear(site.bin,.423f)||spare<.06f)++errors;
+    // A leftover static shell can be picked up as the floor even after
+    // removing its collision segment. Check all four contacts at rest.
+    const auto& parked=group.items[0];
+    float air=0;
+    for(float sign:{-1.f,1.f}){
+        V side=parked.axis.left()*sign;
+        auto contact=[&](V p,float h){
+            float delta=parked.lift+h-scene.support(w,p);
+            if(delta<-.001f)++errors;
+            air=max(air,delta);
+        };
+        contact(parked.p+side*.232f-parked.axis*.146f,.003f);
+        contact(parked.p+side*.158f+parked.axis*.144f,.001f);
+    }
+    if(air>.012f||parked.lift>.05f)++errors;
+    for(int k=0;k<4;k++)for(int side=0;side<8;side++){
+        float angle=pi*side*.25f;
+        V d=site.out*cosf(angle)+site.out.left()*sinf(angle);
+        V start=places[k]-d*.97f;
+        if(!w.validSpawn(start))continue;
+        for(int hz:{30,60,120})for(float speed:{1.72f,5.4f}){
+            auto sim=group;
+            sim.advance(w,0,start);
+            V foot=start;
+            float lid=0,lean=0,hop=0,shift=0;
+            for(int i=1;i<=hz*5;i++){
+                float dx=clamp(1.42f-(i-1)*speed/hz,0.f,speed/hz);
+                if(i>hz&&i<=hz*2)dx=-1.12f/hz;
+                foot=w.step(foot,d*dx);
+                sim.advance(w,float(i)/hz,foot);
+                if(!w.validSpawn(foot))++errors;
+                auto& bin=sim.items[0];
+                spin=max(spin,fabsf(bin.roll));
+                lid=max(lid,bin.lid);
+                lean=max(lean,sim.items[1].lean);
+                hop=max(hop,sim.items[2].hop);
+                shift=max(shift,(sim.items[k].p-places[k]).len());
+                for(auto& a:sim.items){
+                    if(!w.clear(a.p,a.radius))++errors;
+                    if(&a==&bin||(a.type==Props::Wrapping&&a.hop>.16f))continue;
+                    V r=a.axis*a.reach();
+                    gap=min(gap,(bin.p-nearest(bin.p,a.p-r,a.p+r)).len()-bin.radius-a.radius);
+                }
+            }
+            for(auto& a:sim.items)if(a.active||a.hop||a.lid||a.lidRate)++errors;
+            if(shift>.08f)++moved[k];
+            if(lid>.001f)++opened;
+            if(lean>1.5f)++fallen;
+            if(hop>.025f)++flown;
+            ++drills;
+        }
+    }
+    for(int count:moved)if(count<3)++errors;
+    if(drills<144||opened<3||fallen<3||flown<3||spin<.5f||gap<0)++errors;
+    std::cout<<"Tower bin drills "<<drills<<" moved "<<moved[0]<<"/"<<moved[1]<<"/"<<moved[2]<<"/"<<moved[3]
+             <<" lid "<<opened<<" sack "<<fallen<<" wrap "<<flown<<" spin "<<spin
+             <<" spare "<<spare<<" gap "<<gap<<" support "<<parked.lift<<" air "<<air<<" errors "<<errors<<"\n";
+    return !errors;
+}
+
 inline bool inspectLoose(World& w){
     using Props=LooseItems;
     auto& live=w.crowd->loose;
@@ -1113,6 +1198,7 @@ inline bool inspectLoose(World& w){
     if(!inspectLanding(w,original))++errors;
     northshops::Lane lane(w);
     if(!inspectCityMirror(w,original,lane))++errors;
+    if(!inspectTowerBin(w,original,lane))++errors;
     if(!inspectCityDeck(w,original,lane))++errors;
     if(!inspectCityFences(w,original,lane))++errors;
     if(!inspectLohasSweep(w,original))++errors;

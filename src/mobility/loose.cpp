@@ -2,6 +2,7 @@
 #include "northshops.hpp"
 #include "leaders_bins.hpp"
 #include "plaza_bins.hpp"
+#include "tower_bin.hpp"
 #include "crowd.hpp"
 
 namespace village::mobility {
@@ -458,7 +459,13 @@ void LooseItems::place(const World& w){
                 add(WheelBin,at(-2.17f,.987f),(out+u*.17f).unit(),0x454c54);
                 if(items.size()>count)items.back().plainLid=true;
             }else if(c.id==93){
-                // Incidental litter, not the collection point next door.
+                northshops::TowerBin curb(lane);
+                V along=-curb.out.left();
+                add(WheelBin,curb.bin,(curb.out+along*.085f).unit(),curb.lid);
+                add(Sack,curb.sack,along,0xd7d9d1);
+                add(Wrapping,curb.wrap,(along+curb.out*.32f).unit(),0xe8ebe5);
+                add(Leaflet,curb.scrap,(along-curb.out*.51f).unit(),0xdcd9cc);
+                // Incidental litter farther along the pavement.
                 put(Can,c.half+1.39f,2.62f,-1.7f,0xb9673e,true);
                 put(Leaflet,-c.half-2.21f,.92f,.65f,0xd5cebb);
             }else if(c.id==78){
