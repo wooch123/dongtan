@@ -1,5 +1,6 @@
 #pragma once
 #include "station.hpp"
+#include "sprays.hpp"
 #if __has_include("../mobility/jiseong.hpp")
 #include "../mobility/jiseong.hpp"
 
@@ -148,6 +149,31 @@ inline void standards(const Wall& slim,const Wall& broad){
 
 inline constexpr float divide=49.59f,first=4.54f,last=17.78f;
 
+// Keep the foliage on the shop side of the mesh. Both loose sacks sit
+// nearer the road, with the walk to the east and the dispatch apron west.
+inline void screenPlanting(World& w,const Street& road,V u){
+    V v=u.left();
+    for(int i=0;i<7;++i){
+        V p=road.edge(divide,6.38f+1.61f*i)-v*.406f;
+        float y=w.ground(p),h=1.76f+.36f*sinf(i*2.1f)+.075f*i;
+        w.select(p,1);
+        for(int j=0;j<12;++j){
+            float phase=1.73f*j+i;
+            V stem=p+u*(.54f*cosf(phase))+v*(.107f*sinf(phase));
+            V crown=stem+u*(.24f*sinf(phase*3));
+            V r=u*(.44f+.17f*cosf(phase*2))+v*(.128f*cosf(phase));
+            float top=y+h+.31f*sinf(phase*4);
+            w.quad({stem-r*.66f,y-.042f},{stem+r*.66f,y-.042f},{crown+r,top},
+                   {crown-r,top-.128f},{j%3==0?0xa5bd78u:0x779654u,Twig});
+        }
+    }
+    for(int i=0;i<6;++i){
+        V p=road.edge(divide,i==0?first-.068f:5.34f+1.56f*i)+v*.181f;
+        w.select(p,2);
+        sprayFan(w,{p,w.ground(p)-.018f},.113f+.049f*(i%3),.073f,9,84+i,false);
+    }
+}
+
 inline void screen(World& w,const Street& road){
     constexpr Paint concrete(0xb6b4aa,Stucco),top(0x87877e,Granite),leaf(0x629145,Steel),
                     wire(0x496f3f,Metal),frame(0x81a55b,Steel);
@@ -155,12 +181,19 @@ inline void screen(World& w,const Street& road){
     constexpr int spans=7;
     auto pos=[&](int i){return road.edge(divide,first+(last-first)*i/spans);};
     V u=(pos(spans)-pos(0)).unit(),v=u.left();
+    screenPlanting(w,road,u);
     for(int i=0;i<=spans;++i){
         V p=pos(i);
         float y=w.ground(p)+.34f;
         w.select(p,1);
         w.box(p,u,.079f,.085f,y,.927f,frame);
         w.box(p,u,.099f,.102f,y+.927f,.036f,leaf);
+        w.select(p,2);
+        for(float h:{.132f,.857f}){
+            w.box(p,u,.109f,.103f,y+h-.026f,.052f,{0x627c54,Steel});
+            w.face(p+v*.059f,-u,.026f,y+h-.012f,.024f,{0xadb09a,Metal});
+        }
+        w.select(p,1);
         if(i==spans)break;
         V q=pos(i+1);
         float rise=w.ground(q)+.34f-y;
@@ -186,6 +219,9 @@ inline void screen(World& w,const Street& road){
         for(float h:{.132f,.857f})w.pole(at(0,0,h),at(1,0,h),.023f,leaf,5);
         w.select(p,2);
         // Narrow double-sided strips keep the gap behind the green mesh open.
+        if(i<3)
+            w.quad(at(.025f,.158f,-.272f),at(.96f,.158f,-.236f),at(.96f,.158f,-.365f),
+                   at(.025f,.158f,-.365f),{0x777b68,Stucco});
         for(int j=1;j<16;++j){
             float t=j/16.f;
             w.quad(at(t-.003f,0,.132f),at(t+.003f,0,.132f),at(t+.003f,0,.857f),at(t-.003f,0,.857f),wire);
