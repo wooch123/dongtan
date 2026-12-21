@@ -5,9 +5,10 @@ set "entry=src\main.cpp"
 set "out=DongtanPlus.exe"
 set "subsystem=WINDOWS"
 if "%~1"=="" goto tools
+if /i "%~1"=="suite" goto tools
 if /i "%~1"=="verify" goto qa
 if /i "%~1"=="motion" goto qa
-echo Usage: build.cmd [verify ^| motion]
+echo Usage: build.cmd [verify ^| motion ^| suite]
 exit /b 2
 
 :qa
@@ -40,4 +41,12 @@ cl %flags% /Fo:build\ /Fe:%out% %entry% !objects! /link /SUBSYSTEM:%subsystem% %
 if errorlevel 1 exit /b 1
 if /i "%subsystem%"=="CONSOLE" exit /b 0
 start "" /wait /b DongtanPlus.exe --pack-shaders
-exit /b %errorlevel%
+if errorlevel 1 exit /b 1
+if /i not "%~1"=="suite" exit /b 0
+rem Link the two QA entry points against the same fresh engine objects.
+rem Do not read cached objects or wildcard files from an earlier build.
+for %%G in (verify motion) do (
+    cl %flags% /Fo:build\ /Fe:build\%%G.exe qa\%%G.cpp !objects! /link /SUBSYSTEM:CONSOLE %libs%
+    if errorlevel 1 exit /b 1
+)
+exit /b 0
