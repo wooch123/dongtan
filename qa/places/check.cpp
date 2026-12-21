@@ -2111,6 +2111,32 @@ void leadersRowCheck(){
             if(x>bay*.5f+.21f||x<-.5f*bay||out>1.37f)++errors;
         });
         if(j==3){
+            // At the east end the notice case is the only new blocker.
+            // Resolve the clearance against the constructed leaf, not
+            // the nominal centre of the shop.
+            const V p=f.pts[3]-u*.852f+v*.364f;
+            const float caseGap=bay*.5f-1.024f-hi;
+            auto notice=std::make_unique<World>();
+            notice->terrain=world.terrain;
+            leaders::noticeCase({*notice,q,u,world.ground(q)+.036f},bay*.5f-.459f);
+            int stops=0,vents=0,menu=0;
+            for(const auto& b:world.barriers)
+                if((b.a-p+u*.172f).len()<.0002f&&(b.b-p-u*.172f).len()<.0002f&&b.r==0)++stops;
+            float loCase=1,hiCase=-1,front=-1;
+            for(const auto& [key,b]:notice->batches)for(const auto& t:b.vert){
+                V delta=t.p.flat()-p;
+                float a=dot(delta,u),z=dot(delta,v);
+                if(t.color==Paint(0x494f50,Metal).code())++vents;
+                if(t.color==Paint(0xbc8a76,Panels).code())++menu;
+                if(t.p.y-world.ground(p)<1.39f&&fabsf(a)>.1722f)++errors;
+                front=max(front,z);
+                if(fabsf(z)<.0002f){loCase=min(loCase,a);hiCase=max(hiCase,a);}
+            }
+            if(stops!=1||caseGap<.09f||vents!=24||menu!=4||fabsf(front)>.0002f||
+               fabsf(loCase+.172f)>.0002f||fabsf(hiCase-.172f)>.0002f||
+               world.clear(p+v*.289f,.29f)||!world.clear(p+v*.291f,.29f))++errors;
+            std::cout<<"Leaders notice gap "<<caseGap<<" front error "<<front<<" lines "<<stops
+                     <<" vent vertices "<<vents<<" menu "<<menu<<'\n';
             for(int i:{0,1}){
                 V p=f.pts[3]-u*(i?.118f:.73f)+v*(i?.72f:.67f);
                 int lines=0,lids=0;
@@ -2148,7 +2174,7 @@ void leadersRowCheck(){
     for(const auto& b:g->barriers)if(world.clear((b.a+b.b)*.5f,.05f))++errors;
     std::cout<<"Leaders fixed bins "<<fixedBins<<" cover ends "<<coverEnds<<" depth "<<coverDepth<<'\n';
     check(coverEnds==3&&fabsf(coverDepth-.374f)<.001f,"Leaders pier cover lost or moved");
-    check(count==3&&g->barriers.size()==2+fixedBins&&g->lights.empty()&&steps==1800,"Leaders leaf count or cases");
+    check(count==3&&g->barriers.size()==3+fixedBins&&g->lights.empty()&&steps==1800,"Leaders leaf count or cases");
 #if __has_include("../../src/mobility/northshops.hpp")
     mobility::northshops::Lane lane(world);
     leaders::streetTrees(*g,lane);
