@@ -36,9 +36,11 @@ struct TaxiRank {
         // grade beyond it. Leave even the outer playable grid ring alone.
         gradeLand(w,at(106,-9),132,[&](V p,float& h){
             float t=along(p),d=inset(p);
-            if(t<39||t>216||d< -58||d>58||p.len()<503)return;
+            // Stop before the first plaza paving grid ring. The
+            // east return has its own grade anchored at the shopfront.
+            if(t<39||t>216||d< -58||d>31||p.len()<503)return;
             float blend=smooth((p.len()-503)/6)*smooth((t-39)/6)*smooth((216-t)/86)*
-                        smooth((d+58)/36)*smooth((58-d)/45);
+                        smooth((d+58)/36)*smooth((31-d)/23);
             float crown=clamp(-d,0.f,10.f)*.011f+max(d,0.f)*.012f;
             float rise=clamp(t-54.f,0.f,16.f);
             float recovery=.045f*(rise*rise/32+max(t-70,0.f));
