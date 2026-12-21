@@ -1,6 +1,7 @@
 #include "platinum.hpp"
 #include "northshops.hpp"
 #include "parking_sign.hpp"
+#include "crowd.hpp"
 
 namespace village::mobility::platinum {
 V Site::gate(float d,float side)const{
@@ -13,7 +14,7 @@ float Site::drop(V p)const{
 namespace {
 constexpr Paint granite{0x484c53,Granite},charcoal{0x2d3038,Granite},sand{0xaba195,Granite},
         tile{0xa89e97,BrickGrey},trim{0x88878a,Steel},black{0x24262b,Metal},white{0xf4f0ea,Metal},
-        red{0xd14731,Metal},gold{0xe7b542,Metal},glass{0x41545b,Glass},dark{0x15161a,Plain};
+        gold{0xe7b542,Metal},glass{0x41545b,Glass},dark{0x15161a,Plain};
 constexpr float chamfer=4.37f,curve=9.37f;
 // The north-west landing, the one-way street and the tower share a
 // grade. The coarse land grid rises several metres between the crossing
@@ -294,6 +295,41 @@ struct Base {
             }
         }
     }
+    void shopSteps(){
+        ShopStairs stairs(s);
+        w.crowd->shopStairs=stairs;
+        constexpr float l=ShopStairs::left,r=ShopStairs::right;
+        constexpr float mid=(l+r)*.5f,front=ShopStairs::nose;
+        auto at=[&](float x,float d){return stairs.at(x,d);};
+        float h=w.ground(at(mid,front))+.019f;
+        w.select(at(mid,1),1);
+        for(int i=0;i<ShopStairs::count;i++){
+            float d=front-i*ShopStairs::run,back=i==ShopStairs::count-1?.165f:d-ShopStairs::run;
+            float top=h+(i+1)*ShopStairs::rise;
+            V p=at(mid,(back+d)*.5f);
+            w.box(p,u,r-l,d-back,h-.08f,top-h+.08f,{i%2?0xaaa6a2u:0xb7b5b2u,Granite});
+            w.box(at(mid,d),u,r-l,.025f,top-.032f,.033f,{0xbdbcb5,Stone});
+            for(int j=1;j<3;j++){
+                float x=l+(r-l)*j/3.f;
+                w.box(at(x,(d+back)*.5f),u,.009f,d-back,top,.002f,{0x6c6864,Plain});
+            }
+        }
+        // The side cheeks prevent stepping sideways off the landing.
+        for(float x:{l,r}){
+            V a=at(x,.18f),b=at(x,front);
+            w.block(a,b,.046f);
+            P a0{a,h-.06f},b0{b,h-.06f};
+            P a1{a,h+.64f},b1{b,h+.094f};
+            P t{u*.044f,0};
+            w.quad(a1-t,a1+t,b1+t,b1-t,granite);
+            for(float sign:{1.f,-1.f}){
+                P k=t*sign;
+                w.quad(a0+k,b0+k,b1+k,a1+k,{0x888686,Granite});
+            }
+            w.quad(b0-t,b0+t,b1+t,b1-t,granite);
+            if(x==r)w.pole(a1+P{0,.044f,0},b1+P{0,.044f,0},.023f,trim,7);
+        }
+    }
     void portal(){
         float h=y+5.91f;
         auto at=[&](float x,float d){return s.gate(d,x);};
@@ -322,9 +358,21 @@ struct Base {
             w.box(basePost,u,.356f,.481f,base+.041f,1.187f,white);
             w.box(basePost,u,.374f,.526f,base+1.196f,.107f,black);
             w.box(basePost+v*.249f,u,.229f,.032f,base+.786f,.26f,black);
-            for(int i=0;i<11;i++){
-                V p=at(side*(.498f+.268f*(i+.5f)),d);
-                w.box(p,u,.268f,.079f,base+.91f,.102f,i%2==1?red:white);
+            // White beam with a narrow red reflective strip. The exit
+            // board hangs from the left arm, away from the reader.
+            V arm=at(side*1.966f,d);
+            w.box(arm,u,2.976f,.070f,base+.923f,.088f,white);
+            w.box(arm+v*.038f,u,2.845f,.009f,base+.951f,.032f,{0xbd272c,CarPaint});
+            w.box(basePost+v*.250f,u,.219f,.028f,base+.55f,.107f,{0x8498a2,Plain});
+            if(side>0){
+                V panel=at(1.18f,d)+v*.057f;
+                w.box(panel,u,.31f,.027f,base+.685f,.31f,white);
+                P c{panel+v*.0155f,base+.84f};
+                auto rim=[&](int j){
+                    return c+P{u*(.124f*cosf(j*pi/8)),.124f*sinf(j*pi/8)};
+                };
+                for(int j=0;j<16;j++)w.tri(c,rim(j),rim(j+1),{0xc62b30,Plain});
+                w.box(panel+v*.019f,u,.177f,.004f,base+.82f,.04f,{0xe9e6df,Plain});
             }
             w.box(at(side*.66f,-2.72f),u,.093f,.117f,base+.126f,1.65f,trim);
             w.box(at(side*.66f,-2.72f),u,.176f,.279f,base+1.752f,.154f,black);
@@ -474,6 +522,7 @@ struct Base {
         wall(p(east-3.13f,back),p(centre+half+.84f,back));
         portal();
         wall(p(centre-half-.84f,back),p(west+2.52f,back));
+        shopSteps();
         wall(p(west+2.52f,back),p(west,back-2.52f));
         floor(s.axis,west-3.51f,west+1.15f,south+chamfer,back+.52f,tile,.015f);
         floor(s.axis,-33.44f,32.59f,-35.64f,south+.93f,tile,.016f);
