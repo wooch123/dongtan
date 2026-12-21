@@ -17,7 +17,7 @@ inline void island(World& w,const CivicGate& r){
     for(int i=0;i<12;++i){
         V b=r.at(11.24f+.23f*i,6.216f+.071f*cosf(i*2.f));
         w.select(b,1);
-        station::sprayFan(w,{b,w.ground(b)-.016f},.71f+.11f*sinf(i),.428f,18,i+9,false);
+        station::sprayFan(w,{b,w.ground(b)-.016f},.71f+.11f*sinf(float(i)),.428f,18,i+9,false);
     }
 }
 

@@ -1,6 +1,6 @@
 #pragma once
 #include "portals.hpp"
-#include "services.hpp"
+#include "rolling_bin.hpp"
 #if __has_include("../mobility/northshops.hpp")
 #include "../mobility/northshops.hpp"
 #endif
@@ -85,42 +85,8 @@ struct GrilleVerge {
 };
 
 inline void wheelBin(const Wall& s){
-    auto& w=s.w;
-    constexpr Paint body(0x565961,Plain),shadow(0x424657,Plain),lip(0x898f97,Steel),
-                    lid(0xdf7840,Plain),rubber(0x25252a,Plain);
-    w.select(s.base,1);
-    auto corner=[&](int i,bool top){
-        return s.pt((i==0||i==3?-1:1)*(top?.267f:.202f),
-                    (i<2?1:-1)*(top?.26f:.197f),top?.91f:.124f);
-    };
-    for(int i=0;i<4;++i){
-        int j=(i+1)%4;
-        w.quad(corner(i,false),corner(j,false),corner(j,true),corner(i,true),i%2?shadow:body);
-    }
-    auto box=[&](float h,float span,float depth,float height,Paint m){
-        w.box(s.base,s.along,span,depth,s.level+h,height,m);
-    };
-    box(.896f,.576f,.579f,.067f,lip);
-    box(.963f,.551f,.56f,.052f,lid);
-    box(1.015f,.477f,.486f,.026f,{0xee8f55,Plain});
-    for(float sign:{-1.f,1.f}){
-        V wheel=s.at(sign*.229f,.141f);
-        float h=w.ground(wheel)+.128f;
-        V axis=s.along*sign;
-        w.pole({wheel-axis*.034f,h},{wheel+axis*.034f,h},.108f,rubber,10);
-        Wall hub{w,wheel,axis.left(),h};
-        services::disc(hub,0,.034f,0,.108f,rubber,10);
-        services::disc(hub,0,.036f,0,.044f,lip,8);
-    }
-    w.select(s.base,2);
-    s.panel(0,.294f,.933f,.447f,.03f,.048f,shadow);
-    for(float side:{-1.f,1.f}){
-        s.panel(.172f*side,.286f,.94f,.049f,.069f,.064f,lid);
-        s.plate(.17f*side,.325f,.941f,.019f,.009f,lip);
-    }
-    // A worn sticker, without the small address or any identifying text.
-    w.quad(s.pt(-.141f,.242f,.651f),s.pt(.103f,.242f,.651f),
-           s.pt(.103f,.256f,.815f),s.pt(-.141f,.256f,.815f),{0xb9bab8,Panels});
+    services::wheelBin(s,{{0x565961,Plain},{0x424657,Plain},{0x898f97,Steel},
+                          {0xdf7840,Plain},{0xee8f55,Plain}});
 }
 
 inline void flutedPost(const Wall& s){

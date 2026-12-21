@@ -108,10 +108,12 @@ inline void plazaReveal(World& w,ApronRow row,V a,V u,float span,float bottom,fl
     else{
         plazaDirectory(w,p,u,head,rose);
         plazaJambHardware(w,face,u,y,row.half,rose);
+        pierWear({w,face,u,y},row.half,rose);
         if(rose){
             const V corner=a+u*span;
             const V along=(w.find(row.id).pts.front()-corner).unit();
             iPlazaPipes(w,corner,along,w.ground(corner));
+            serviceCorner(w,{corner,along});
         }
     }
 }

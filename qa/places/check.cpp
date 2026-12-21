@@ -1962,6 +1962,72 @@ void plazaRackCheck(){
     check(!errors&&marks>40&&tris<2300,"I Plaza display geometry");
 }
 
+void pipeCornerCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    const auto& ip=world.find(116);
+    const auto& leaders=world.find(108);
+    V a=ip.pts[4],in=(ip.pts[0]-a).unit(),across=-in.left();
+    PipeCorner site{a,in};
+    FixtureAudit audit;
+    auto& [errors,blocked,steps,tris,marks]=audit;
+    auto g=std::make_unique<World>();
+    g->terrain=world.terrain;
+    g->localBuildings=true;
+    serviceCorner(*g,site);
+    float margin=100,drive=100;
+    for(int i:{0,1}){
+        if(world.clear(site.bin(i),.04f))++errors;
+    }
+    int panels=0;
+    for(bool rose:{true,false}){
+        const auto& f=rose?ip:leaders;
+        int k=rose?3:2;
+        V edge=f.pts[k+1]-f.pts[k],u=edge.unit(),v=-u.left();
+        auto row=apronRow(world,f,u,edge.len());
+        V axis=f.pts[k]+u*row.centre,face=axis+v*.245f;
+        if(rose)audit.sample(*g,[&](P p){
+            V t=p.flat()-a;
+            if(p.y-world.ground(p.flat())<2.4f)
+                margin=min(margin,.77f-.29f-dot(t,across));
+            drive=min(drive,dot(p.flat()-axis,u)-row.half);
+        });
+        g->batches.clear();
+        pierWear({*g,face,u,world.ground(axis)},row.half,rose);
+        audit.sample(*g,[&](P p){
+            float x=dot(p.flat()-axis,u)*(rose?1.f:-1.f);
+            if(x<row.half+.07f||x>(rose?edge.len()-row.centre:row.centre))++errors;
+            ++panels;
+        });
+    }
+    // Both door leaves face the service gap. Derive their actual sills
+    // from the two sides, not from the locations of the front shops.
+    for(bool rose:{true,false}){
+        V corner=rose?a:leaders.pts[2],u=rose?in:(leaders.pts[1]-corner).unit();
+        V n=u.left()*(rose?-1.f:1.f);
+        float lo=100,hi=-100;
+        int endpoints=0;
+        for(auto& [key,b]:world.batches){
+            if((b.center-corner).len()>80)continue;
+            for(auto& t:b.vert){
+                if((t.color>>24)!=Shop)continue;
+                V d=t.p.flat()-corner;
+                float x=dot(d,u);
+                if(x<.3f||x>6||fabsf(dot(d,n)-leafOffset)>.002f)continue;
+                ++endpoints;lo=min(lo,x);hi=max(hi,x);
+            }
+        }
+        if(endpoints!=4||fabsf(hi-lo-1.91f)>.006f){++errors;continue;}
+        V sill=corner+u*((lo+hi)*.5f)+n*leafOffset;
+        for(float x:{-.4f,0.f,.4f})audit.walk(sill+n*.56f+u*x,sill+n*1.43f+u*x,36,.29f);
+    }
+    for(float d:{.77f,1.2f,1.65f})audit.walk(a+across*d-in*2.1f,a+across*d+in*5.56f,200,.29f);
+    std::cout<<"Between gap "<<margin<<" drive "<<drive<<" walk "<<steps<<" blocked "<<blocked
+             <<" panels "<<panels<<" markers "<<marks<<" triangles "<<tris<<" errors "<<errors<<'\n';
+    check(margin>.058f&&drive>.55f&&steps==1632&&!blocked&&!errors&&marks>=12&&panels>=96&&tris<1250,
+          "paired garage service bins, side doors or trim");
+}
+
 void blackShopCheck(){
     using namespace places;
     if(!world.localBuildings)return;
@@ -4295,6 +4361,7 @@ int main(int argc,char** argv){
     towerRiceCheck();
     towerNorthCheck();
     blackShopCheck();
+    pipeCornerCheck();
     plazaRackCheck();
     civicCheck();
     redCornerCheck();
