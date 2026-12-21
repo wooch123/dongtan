@@ -289,6 +289,25 @@ inline vector<ShopStop> southBaysRoute(const World& w){
         {1049,p(end-1,2.58f),p(b,1.5f)}
     };
 }
+inline vector<ShopStop> civicLandingRoute(const World& w){
+    if(!w.localBuildings)return {};
+    northshops::Lane lane(w);
+    northshops::TaxiRank rank(lane);
+    northshops::WestApron side(rank);
+    auto p=[&](float t,float d){return side.at(t,d);};
+    // Look across the grate, the warning course and the bordering cycle strip.
+    return {
+        {1061,p(18.1f,1.1f),p(21.08f,4.57f)},
+        {1062,p(19.95f,2.97f),p(21.08f,4.57f)},
+        {1063,p(21.63f,2.95f),p(21.08f,4.57f)},
+        {1064,p(20.6f,.28f),p(22.97f,2.12f)},
+        {1065,p(22.15f,-.90f),p(22.47f,2.31f)},
+        {1066,p(22.65f,1.35f),p(25.23f,2.05f)},
+        {1067,p(23.42f,.51f),p(21.74f,2.8f)},
+        {1068,p(22.85f,.66f),p(21.08f,4.57f)},
+        {1069,p(22.65f,-2.9f),p(23.61f,3.52f)}
+    };
+}
 inline vector<ShopStop> westCornerRoute(const World& w){
     if(!w.localBuildings)return {};
     northshops::Lane lane(w);
