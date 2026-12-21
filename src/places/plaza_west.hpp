@@ -7,23 +7,39 @@ namespace village::places::iplaza {
 // frontage, not a second door into the bank.
 inline void curvedShade(const Wall& s,float a,float b){
     auto& w=s.w;
-    constexpr int bands=13,steps=6;
-    w.select(s.base,1);
+    constexpr int panels=10,steps=6;
+    constexpr Paint shadow(0x211e25,Steel);
+    w.select(s.base);
     auto edge=[&](float x,int j){
         float t=(pi*.5f/steps)*j;
-        return s.pt(x,.237f+sinf(t)*1.02f,2.556f+cosf(t)*.68f);
+        return s.pt(x,.294f+sinf(t)*.963f,2.556f+cosf(t)*.68f);
     };
-    for(int k=0;k<bands;++k){
-        float x=a+(b-a)*k/bands,y=a+(b-a)*(k+1)/bands;
-        Paint cloth(k%2?0x9f492eu:0xd37445u,Sunshade);
+    // Narrow dark ribs replace part of the canvas, never a second
+    // coplanar sheet. The skirt shares the arc's last edge.
+    auto strip=[&](float x,float y,Paint cloth){
         for(int j=0;j<steps;++j)
             w.quad(edge(x,j),edge(x,j+1),edge(y,j+1),edge(y,j),cloth,y-x,.214f);
-        s.panel((x+y)*.5f,1.252f,2.463f,y-x-.002f,.035f,.095f,cloth);
+        w.quad(edge(x,steps),s.pt(x,1.257f,2.463f),s.pt(y,1.257f,2.463f),edge(y,steps),cloth);
+    };
+    float pitch=(b-a)/panels;
+    for(int k=0;k<panels;++k){
+        float x=a+k*pitch,y=a+(k+1)*pitch;
+        float join=k+1==panels?y:y-pitch*.155f;
+        strip(x,join,{k%3?0xc36946u:0xb85b3du,Sunshade});
+        if(join<y)strip(join,y,{0x492c31,Sunshade});
     }
+    s.panel((a+b)*.5f,.242f,2.681f,b-a,.086f,.437f,shadow);
+    w.select(s.base,1);
+    s.panel((a+b)*.5f,1.221f,2.443f,b-a,.051f,.042f,shadow);
+    for(int j=0;j<steps;++j)
+        w.tri(s.pt(b,.294f,2.556f),edge(b,j+1),edge(b,j),{0x723c32,Sunshade});
+    // Recessed edge of the neighbouring display behind the rounded hood.
+    s.panel(a+.237f,.184f,.126f,.115f,.109f,2.565f,shadow);
+    s.plate((a+b)*.5f,.244f,2.376f,b-a-.034f,.237f,shadow);
     w.select(s.base,2);
     for(float x:{a,b}){
         for(int j=0;j<steps;++j)w.pole(edge(x,j),edge(x,j+1),.017f,iron,5);
-        w.pole(s.pt(x,.242f,2.276f),edge(x,steps),.021f,iron,6);
+        w.pole(s.pt(x,.262f,2.32f),edge(x,steps),.021f,iron,6);
     }
 }
 
@@ -107,17 +123,40 @@ inline void westShop(const Wall& s,const Front& f,float width,int j){
         s.panel(x+1.235f,.365f,3.224f,5.483f,.133f,1.013f,blue);
         plaque(w,s.at(x+1.235f,.465f),s.along,5.19f,s.level+3.372f,.737f,IpCash);
         s.panel(x+1.236f,.411f,3.18f,5.49f,.074f,.053f,cool);
-        w.select(s.base,1);
-        for(float dx:{-1.f,1.f})s.panel(x+dx*1.143f,.184f,-.226f,.217f,.182f,3.353f,pale);
-        s.panel(x,.278f,2.988f,2.173f,.366f,.087f,iron);
-        for(int k=0;k<2;++k){
-            float m=x+2.026f+1.449f*k;
-            s.panel(m,.176f,.085f,1.413f,.092f,2.96f,{k?0x2761b4u:0x22519cu,Panels});
-            for(int h=0;h<3;++h)
-                s.plate(m-.22f,.235f,2.376f-.113f*h,.703f-.12f*h,.044f,cool);
+        constexpr Paint black(0x19212e,Steel),sheet(0x153a86,Panels);
+        for(float dx:{-1.f,1.f}){
+            s.panel(x+dx*1.143f,.184f,-.226f,.217f,.182f,3.353f,pale);
+            s.panel(x+dx*1.073f,.269f,-.14f,.112f,.067f,3.118f,black);
         }
-        s.panel(x+2.746f,.227f,.014f,.045f,.059f,3.122f,iron);
+        s.panel(x,.24f,2.676f,2.032f,.076f,.308f,black);
+        s.panel(x,.278f,2.988f,2.173f,.366f,.087f,black);
+        // Two unequal fixed panes south of the working door. The blue
+        // film has a continuous darker band near the foot of the window.
+        constexpr float seam=3.072f;
+        for(int k=0;k<2;++k){
+            float a=k?seam+.026f:1.318f,b=k?4.181f:seam-.026f;
+            float m=x+(a+b)*.5f;
+            s.panel(m,.176f,.085f,b-a,.092f,2.96f,{k?0x2658b2u:0x214eaeu,Panels});
+            s.plate(m,.231f,.478f,b-a,.239f,sheet);
+            s.plate(m,.232f,.088f,b-a,.053f,black);
+            s.plate(m,.232f,2.983f,b-a,.058f,black);
+        }
+        s.panel(x+seam,.214f,.014f,.052f,.092f,3.101f,black);
         s.panel(3.659f,.158f,-.266f,.584f,.201f,3.39f,pale);
+        w.select(s.base,1);
+        s.plate(x,.468f,3.02f,2.146f,.022f,cool);
+        for(int k=0;k<3;++k)
+            s.plate(x+1.692f,.238f,2.816f-.108f*k,.461f+.066f*k,.054f,cool);
+        s.plate(x+3.693f,.238f,2.79f,.662f,.086f,cool);
+        s.plate(x+3.811f,.239f,2.648f,.413f,.079f,{0xb3c6d3,Panels});
+        // Only the colour and framing of the printed areas. No copy,
+        // mascots or free-standing boards on the entrance approach.
+        s.plate(x+2.461f,.241f,1.006f,.622f,.447f,black);
+        s.plate(x+2.461f,.248f,1.049f,.531f,.359f,{0x819cbc,Panels});
+        s.plate(x+2.51f,.255f,1.078f,.379f,.166f,{0x575c98,Panels});
+        s.plate(x+1.192f,.287f,1.511f,.106f,.162f,{0xd5d6d2,Panels});
+        s.plate(x+1.192f,.288f,1.294f,.106f,.179f,cool);
+        s.plate(x+1.192f,.297f,1.381f,.081f,.025f,black);
         // Keep the wooden edge below the shade clear of the existing leaf.
         s.panel(-3.053f,.593f,-.285f,1.361f,.745f,.41f,wood);
         w.block(s.at(-3.47f,.651f),s.at(-2.72f,.651f),.328f);
