@@ -15,7 +15,7 @@ struct LeadersBins {
     V centre(int i)const{
         // Leave room for the lid corners to turn beside the mirror post.
         // Set the orange bin just beyond the raised shop threshold.
-        return corner-along*(i?.18f:1.02f)+out*(i?.92f:1.13f);
+        return corner+along*(i?.061f:-.77f)+out*(i?.78f:1.115f);
     }
     V facing(int i)const{return (out+along*(i?-.084f:.125f)).unit();}
     V oldCentre(int i)const{return corner-along*(i?.118f:.73f)+out*(i?.72f:.67f);}

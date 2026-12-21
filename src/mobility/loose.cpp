@@ -467,7 +467,7 @@ void LooseItems::place(const World& w){
                 put(Cup,-c.half-.42f,.77f,.32f,0xd8d6c8,true);
             }else if(c.id==103){
                 // Simulation only. Keep the two existing bins clear.
-                put(Wrapping,-1.731f,3.91f,.61f,0xddd6c7);
+                put(Wrapping,-1.731f,northshops::cityMirrorDepth-.63f,.61f,0xddd6c7);
                 put(Bottle,-c.half-1.79f,1.22f,.28f,0x438c81,true);
                 const auto& deck=w.crowd->city;
                 add(Leaflet,deck.at(3.25f,1.103f),(deck.right+deck.right.left()*.29f).unit(),0xd1c4ae);

@@ -113,10 +113,10 @@ inline bool inspectCityMirror(const World& w,const LooseItems& scene,const north
     auto it=std::find_if(lane.cuts.begin(),lane.cuts.end(),[](const auto& c){return c.id==103;});
     if(it==lane.cuts.end())return false;
     auto at=[&](float x,float z){return lane.kerb(it->s+x,1,z);};
-    V post=at(-1.736f,4.54f),in=lane.base.u.left();
+    V post=at(-1.736f,northshops::cityMirrorDepth),in=lane.base.u.left();
     int errors=0,drills=0,steps=0;
     auto paper=std::find_if(scene.items.begin(),scene.items.end(),[&](const auto& a){
-        return a.type==Props::Wrapping&&(a.p-at(-1.731f,3.91f)).len()<.02f;
+        return a.type==Props::Wrapping&&(a.p-(post-in*.63f)).len()<.02f;
     });
     if(paper==scene.items.end()||w.validSpawn(post)||w.validSpawn(at(-1.922f,5.72f)))return false;
     float minimum=10.f,moved=10.f;
@@ -553,7 +553,7 @@ inline bool inspectCornerBins(const World& w,const LooseItems& scene,const Site&
     for(const auto& a:scene.items)
         if(a.type!=Props::WheelBin&&(a.p-site.corner).len()<4)base.items.push_back(a);
     V sign{},along{};
-    float signGap=10.f;
+    float signGap=10.f,signHalf=.115f;
     bool posted=false;
     if constexpr(std::is_same_v<Site,northshops::PlazaBins>){
         // Only the combined map has the board mounted on this jamb.
@@ -573,6 +573,16 @@ inline bool inspectCornerBins(const World& w,const LooseItems& scene,const Site&
         for(int i=0;i<2;i++){
             V p=base.items[i].p-site.corner;
             if(.77f-dot(p,site.out)-base.items[i].radius-.29f<.035f)++errors;
+        }
+    }else if constexpr(std::is_same_v<Site,northshops::LeadersBins>){
+        // Preserve the clear strip between the ramp mirror and the
+        // cabinets. The wall-mounted notice is absent in the A-only map.
+        along=site.along;
+        sign=site.corner-along*.852f+site.out*.364f;
+        signHalf=.172f;
+        posted=!w.clear(sign,.002f);
+        for(const auto& a:base.items)if(a.type==Props::WheelBin){
+            if(a.lift>.06f||!w.clear(a.p,a.radius+.018f))++errors;
         }
     }
     for(int k:{0,1})for(int j=0;j<16;j++){
@@ -597,7 +607,7 @@ inline bool inspectCornerBins(const World& w,const LooseItems& scene,const Site&
                     spin[i]=max(spin[i],fabsf(a.roll));
                     if(k==i)tilt=max(tilt,a.lid);
                     if(posted){
-                        V edge=nearest(a.p,sign-along*.115f,sign+along*.115f);
+                        V edge=nearest(a.p,sign-along*signHalf,sign+along*signHalf);
                         signGap=min(signGap,(a.p-edge).len()-a.radius);
                     }
                     if(!w.clear(a.p,a.radius)||fabsf(a.lift-sim.support(w,a.p,a,a.axis))>.0011f)++errors;
@@ -619,7 +629,7 @@ inline bool inspectCornerBins(const World& w,const LooseItems& scene,const Site&
     for(int i:{0,1})if(shifted[i]<3||opened[i]<3||spin[i]<.5f)++errors;
     if(trials<36||trials+blocked*6!=192||gap<0)++errors;
     if(posted){
-        std::cout<<"I Plaza moving bin to sign "<<signGap<<" m\n";
+        std::cout<<name<<" moving bin to sign "<<signGap<<" m\n";
         if(signGap<.006f||signGap>.15f)++errors;
     }
     std::cout<<name<<" bins "<<trials<<" blocked starts "<<blocked<<" shifted "<<shifted[0]<<"/"<<shifted[1]

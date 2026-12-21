@@ -17,7 +17,7 @@ struct CityEntry {
     void mirror(){
         // June shows the pressed back and the oblique bracket. The
         // glass faces the vehicle climbing out.
-        V p=at(-1.736f,4.54f);
+        V p=at(-1.736f,cityMirrorDepth);
         float h=w.ground(p)+.025f;
         w.select(p,1);
         auto post=[&](float a,float b,float r,Paint m){w.pole({p,h+a},{p,h+b},r,m,10);};
@@ -28,7 +28,7 @@ struct CityEntry {
         post(1.85f,1.967f,.039f,{0xe1dbcf,Plain});
         post(1.156f,1.246f,.047f,alloy);
         w.block(p,p,.057f);
-        V n=u*.59f+in*.8074f,t=u*.8074f-in*.59f;
+        V n=u*.69f+in*.72381f,t=u*.72381f-in*.69f;
         V centre=p+n*.133f;
         auto pt=[&](float x,float y,float z){return P{centre+t*x+n*z,h+1.2f+y};};
         w.pole({p,h+1.2f},pt(0,0,-.034f),.043f,alloy,9);
@@ -82,22 +82,41 @@ struct CityEntry {
                 w.box(q+u*.255f,u,.014f,.481f,y+.046f+.458f*j,.45f,
                       {(i+j)%3?0x916b5du:0x8a6157u,Granite});
         }
-        w.box(p-in*1.47f,u,.478f,.016f,y+.156f,1.055f,{0xac8373,Granite});
-        w.box(p-in*1.47f,u,.479f,.017f,y+1.22f,.184f,{0xbca390,Stone});
+        V toe=p-in*1.47f;
+        w.box(toe,u,.478f,.016f,y+.156f,1.055f,{0xac8373,Granite});
+        for(float side:{-1.f,1.f}){
+            w.box(toe+u*(side*.122f),u,.236f,.017f,y+1.22f,.184f,{0xbca390,Stone});
+            w.box(toe+u*(side*.207f)-in*.009f,u,.064f,.008f,y+.152f,1.056f,{0xb59484,Granite});
+        }
+        w.box(toe-in*.009f,u,.497f,.016f,y+.027f,.116f,{0x493a33,Granite});
+        w.box(toe-in*.009f,u,.506f,.022f,y+1.412f,.039f,{0x5a423b,Granite});
         w.box(p,u,.571f,3.006f,y+1.449f,.091f,{0xa18d7f,Granite});
+        for(int i=0;i<9;i++){
+            float x=.034f*sinf(i*1.63f);
+            w.box(p+u*(.061f*(i-4))-in*1.504f,u,.013f+.007f*(i%3),.003f,
+                  y+1.484f+x,.017f+fabsf(x)*.54f,{i%3?0x786b58u:0xc6ad97u,Granite});
+        }
         w.box(p,u,.426f,2.888f,y+1.537f,.023f,{0x3f382b,Plain});
         for(int j=0;j<7;j++){
-            V q=p+in*(.358f*(j-3));
+            // The front bush overhangs the coping on the shop side.
+            // Keep the beacon face clear and reuse the existing leaf budget.
+            V q=p+in*(.39f*j-1.297f)-u*(j==0?.127f:0);
             w.pole({q,y+1.54f},{q+u*.053f,y+2.27f},.022f,{0x645447,Bark},5,.38f);
             for(int k=0;k<9;k++){
                 float f=j*2.9f+k*2.4f;
                 V a=q+u*(-.082f+.154f*sinf(f))+in*(.28f*cosf(f));
                 float h=y+1.75f+.081f*k+.063f*sinf(j*5.f)+.16f*cosf(f);
+                if(j<2){
+                    float spread=k*.042f;
+                    a=a-u*(spread*(1.13f+.49f*sinf(f)))-in*(spread*.68f);
+                    h+=spread*.73f;
+                    if(k%2==0)w.pole({q,y+1.63f+.035f*k},{a,h},.014f,{0x71624a,Bark},5,.32f);
+                }
                 unsigned col=k>6?0x667c38u:k>2?0x475e2du:0x31452bu;
                 w.oval({a,h},.176f+.019f*(k%4),.179f,.204f,{col,Plain},7,4);
                 for(int l=0;l<12;l++){
                     V d=u*cosf(f+l*2.4f)+in*sinf(f+l*2.4f);
-                    V b=a+d*.144f,r=d.left()*.029f;
+                    V b=a+d*.144f,r=d.left()*(j<2?.044f:.029f);
                     float tip=h+.04f+.021f*l;
                     P high{b+d*(.142f+.018f*(l%5)),tip};
                     w.tri({b-r,h+.048f},high,{b+r,h+.052f},{col+0x192106u,Plain});

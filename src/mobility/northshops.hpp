@@ -57,6 +57,8 @@ inline constexpr float leadersBay=55.40f,bayHalf=3.105f;
 inline constexpr float deliveryStop=leadersBay+bayHalf+1.86f,deliveryInset=-.566f;
 // Start the two City Plus spaces beyond the eastern kerb return.
 inline float cityMeter(const Cut& c){return c.s+c.half+.98f;}
+// Street side of the Leaders bins, before the City Plus ramp return.
+inline constexpr float cityMirrorDepth=3.95f;
 inline constexpr float cityGuideJoint=70.5f;
 // Two pairs across the street from City Plus share a meter per pair.
 inline constexpr float southApron=13.84f,southRow=64.165f,southHalf=2.915f;
