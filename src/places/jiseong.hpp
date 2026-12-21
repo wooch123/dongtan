@@ -249,9 +249,24 @@ inline void jiseongReveal(World& w,ApronRow row,V a,V u,float span,float bottom,
         mounted(w,marker,u,.548f,.121f,foot-.064f,.153f,{0x77777c,Steel});
         jisCrop(w,marker+v*.063f,u,foot+.695f,.366f,.492f,BestParking,101,22);
         w.face(marker+v*.058f,u,.326f,foot+.112f,.082f,{0x386b95,Steel});
-        V notice=front-u*(half+2.74f);
-        mounted(w,notice+v*.021f,u,2.68f,.047f,y+1.936f,.785f,{0xbec0be,Steel});
-        w.face(notice+v*.061f,u,2.60f,y+1.978f,.701f,{0x285a97,Panels});
+        // The blue field extends across most of the stone return. Use only
+        // the light and dark bands, without reconstructing any lettering.
+        V notice=front-u*(half+3.08f);
+        mounted(w,notice+v*.021f,u,4.39f,.047f,y+1.936f,.785f,{0xbec0be,Steel});
+        w.face(notice+v*.061f,u,4.31f,y+1.978f,.701f,{0x235491,Panels});
+        w.select(notice,1);
+        for(int i=0;i<5;++i){
+            V mark=notice+u*(.79f*i-1.58f)+v*.071f;
+            w.face(mark,u,.673f,y+2.358f,.117f,{0xced9de,Plain});
+            w.face(mark-u*.067f,u,.539f,y+2.175f,.055f,{0x92acc4,Plain});
+        }
+        // Break the plinth clear of the open carton at the west end.
+        for(float x=1.38f;x<5.31f;x+=.94f){
+            V joint=a+u*x+v*.239f;
+            w.face(joint,u,.017f,y+.226f,1.68f,{0x918d86,Plain});
+            w.face(joint+u*.47f,u,.922f,y-.168f,.388f,{0x85837b,Granite});
+        }
+        w.select(p);
         w.face(front+u*(half-.021f)-v*.69f,v,1.02f,y+.49f,.64f,{0x474748,Grate});
     }else{
         V sign=front-u*(half+.48f)+v*.12f;

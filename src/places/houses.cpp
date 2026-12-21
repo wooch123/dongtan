@@ -1095,6 +1095,23 @@ static void glaze(World& w,const Feature& f){
         const bool service=cityFront&&index==1&&lobby;
         places::storefront(w,front,glazing,u,floor,label,params,trim,false,0,awning,recessed,{},
                            service?places::Sides::Custom:places::Sides::Room);
+        // Only the two anonymous west bays seen through the station fence.
+        // Leave the door glass, active leaves and registered shop UVs intact.
+        if(w.localBuildings&&f.id==79&&f.name=="91-10"&&f.pts.size()==4&&places::record(f)&&
+           label<0&&!lobby&&index>=count-2&&dot(u,(f.pts[0]-f.pts[3]).unit())>.999f){
+            const places::services::Wall side{w,glazing,u,floor};
+            auto fixed=[&](float l,float r){
+                float width=r-l-.112f,x=(l+r)*.5f;
+                if(width<.15f)return;
+                side.plate(x,.183f,.084f,width,.583f,{0x696864,Granite});
+                side.plate(x,.183f,.667f,width,2.34f,{0x293333,Plain});
+                side.plate(x,.194f,.646f,width,.053f,{0x484c49,Steel});
+            };
+            if(front.width){
+                fixed(front.left,front.jamb(-1));
+                fixed(front.jamb(1),front.right);
+            }else fixed(front.left,front.right);
+        }
         if(service){
             const places::services::Wall wall{w,q,u,floor};
             places::city::serviceWall(wall,front);

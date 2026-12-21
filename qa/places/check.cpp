@@ -1485,12 +1485,14 @@ void stationFurnitureCheck(){
     using namespace places;
     const station::Street road(world);
     float margin=100,lane=100;
+    float east=100;
     fittingEnvelope("86 verge",4400,[&](World& m){station::fittings(m,road);},[&](P p){
         float s=road.along(p.flat());
         V n=road.at(s,1)-road.at(s);
         float d=dot(n,p.flat()-road.edge(s))/dot(n,n);
         if(s>=48.9f&&s<=50.4f){
             lane=min(lane,s-48.53f);
+            east=min(east,(p.flat()-road.edge(51.33f,d)).len()-.29f);
             return d>4.f&&d<18.6f;
         }
         margin=min(margin,1.48f-d-.29f);
@@ -1515,6 +1517,21 @@ void stationFurnitureCheck(){
         for(auto& b:world.barriers)found+=(nearest(q,b.a,b.b)-q).len()<b.r;
         supports+=found==1;
     }
+    V start=road.edge(station::divide,station::first),end=road.edge(station::divide,station::last+.62f);
+    int spine=0,clips=0,leaves=0,board=0,panes=0;
+    for(const auto& line:world.barriers)
+        spine+=(line.a-start).len()<.001f&&(line.b-end).len()<.001f&&fabsf(line.r-.155f)<.001f;
+    for(const auto& [key,b]:world.batches)for(const auto& t:b.vert){
+        if((t.p.flat()-start).len()>17.f)continue;
+        clips+=t.color==Paint(0xadb09a,Metal).code();
+        leaves+=t.color==Paint(0x779654,Twig).code();
+        board+=t.color==Paint(0x235491,Panels).code();
+        panes+=t.color==Paint(0x293333,Plain).code();
+    }
+    std::cout<<"Station east spine "<<spine<<" walk gap "<<east<<" clips "<<clips
+             <<" foliage "<<leaves<<" blue "<<board<<" fixed "<<panes<<'\n';
+    check(spine==1&&east>.64f&&clips==64&&leaves==224&&board==4&&panes>=8,
+          "86 fence, east walk or 79 side finish changed");
     std::cout<<"Station verge "<<steps<<" blocked "<<blocked<<" supports "<<supports
              <<" spare "<<margin<<" apron "<<lane<<" curb "<<road.width(23.26f)<<'\n';
     check(steps==6640&&!blocked&&supports==5&&margin>.04f&&lane>.36f,
