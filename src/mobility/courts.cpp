@@ -1568,6 +1568,20 @@ struct Apron {
             grate(-c.half+.07f,-.23f,3.14f);
             grate(.23f,c.half-.07f,3.14f);
             tile(-.125f,.125f,3.25f,c.depth-.21f,cream,.038f);
+            // A single red post separates the two tracks below the OUT
+            // and IN signs. No gate or basement is inferred behind it.
+            V base=at(0,c.depth-.82f);
+            float h=w.ground(base)+.038f;
+            auto ring=[&](float low,float high,float radius,Paint surface){
+                w.pole({base,h+low},{base,h+high},radius,surface,12);
+            };
+            w.select(base,1);
+            ring(-.009f,.041f,.120f,{0x59272a,Plain});
+            ring(.041f,.101f,.102f,{0x8a2724,Metal});
+            ring(.101f,.683f,.078f,{0xa82726,Panels});
+            ring(.683f,.736f,.082f,{0x802527,Metal});
+            for(float y:{.448f,.581f})ring(y,y+.051f,.080f,{0xdecac2,Steel});
+            w.block(base,base,.120f);
             for(int i=0;i<12;i++){
                 float d=c.depth-.25f-i*.296f;
                 for(float side:{-1.f,1.f}){
