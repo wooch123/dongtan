@@ -94,6 +94,40 @@ struct TaxiRank {
             }
         }
     }
+    void medianPlants(World& w,V a,V b,int span)const{
+        for(int j=0;j<5;++j){
+            int id=span*5+j;
+            V p=a+(b-a)*((j+.5f)*.2f)+line.u.left()*(.029f*sinf(id*2.3f));
+            float y=w.ground(p);
+            bool bare=span==5||span==8||id%19==3;
+            bool thin=span==9||span>=16||id%13==0;
+            float top=.79f+.12f*cosf(id*.63f)+.042f*sinf(id*2.8f)-(thin?.17f:0.f);
+            w.select(p,1);
+            P fork{p,y+.286f};
+            w.pole({p,y+.015f},fork,.025f,{0x544132,Bark},5,.61f);
+            for(int side:{-1,1}){
+                V offset=line.u*(.107f*side)+line.u.left()*(.062f*cosf(id+side*1.7f));
+                P tip{p+offset,y+top-.061f+.059f*sinf(id*1.4f+side)};
+                w.pole(fork,tip,.012f,{0x655037,Bark},4,.41f);
+                if(!bare){
+                    unsigned color=thin?0x8b9b56u:(id+side)%4?0x668642u:0x7b953eu;
+                    w.oval(tip,thin?.18f:.264f,thin?.19f:.27f,thin?.177f:.248f,{color,Sprig},6,3);
+                }
+                w.select(p,2);
+                for(int k=0;k<4;++k){
+                    V r=dir(id*1.9f+side*2.38f+k*1.41f);
+                    P shoot=tip+P{r*.115f,.093f+.038f*cosf(id+k*1.9f)};
+                    w.pole(tip-P{0,.056f,0},shoot,.005f,{0x624f3d,Bark},3,.42f);
+                    if(bare&&k!=1)continue;
+                    V tangent=r.left()*.095f;
+                    P cap=shoot+P{r*.051f,.086f};
+                    w.quad(shoot-P{tangent,.064f},shoot+P{tangent,-.064f},cap+P{tangent,0},cap-P{tangent,0},
+                           {k%2?0x798548u:0x627037u,Sprig},1,1);
+                }
+                w.select(p,1);
+            }
+        }
+    }
     void queue(World& w)const{
         auto stripe=[&](float a,float d,float b,float e,float width){
             w.marking(at(a,d),at(b,e),width,district::ivory);
