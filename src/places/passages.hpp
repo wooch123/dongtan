@@ -1,8 +1,78 @@
 #pragma once
 #include "jiseong.hpp"
 #include "passage_fittings.hpp"
+#include "exit_alert.hpp"
 
 namespace village::places {
+// Two wall-mounted units, not the post-mounted pair at 85/93.
+// Both faces read downwards. The side face looks into its own passage.
+inline void passageAlert(World& w,V face,V u,float y,float half,bool high){
+    using services::Wall;
+    const float side=high?-1.f:1.f;
+    const V v=-u.left(),jamb=face+u*(side*half);
+    const float x=high?-.26f:.416f,depth=high?.271f:.093f;
+    const float h=high?1.239f:.382f;
+    const V p=jamb+u*x+v*depth;
+    const Paint frame(high?0xc9c5bcu:0xa29c92u,Steel),trim(0x443e3d,Steel);
+    const float base=y+h;
+    w.select(face,1);
+    w.box(p,u,.19f,.156f,base,.768f,frame);
+    w.box(p,u,.157f,.134f,base+.766f,.027f,trim);
+    w.pole({p,base+.793f},{p,base+.863f},.058f,{0x931f29,CarPaint},9);
+    w.pole({p,base+.862f},{p,base+.881f},.054f,{0xb04037,Steel},9);
+    for(V axis:{u,v*side}){
+        const bool front=dot(axis,u)>.5f;
+        Wall panel{w,p-axis.left()*(front?.083f:.100f),axis,base};
+        panel.plate(0,0,.019f,front?.16f:.147f,.732f,{high?0x222e75u:0x262345u,Plain});
+        w.select(face,2);
+        departure::warningText({w,panel.at(0,.007f),axis,base},.731f);
+        w.select(face,1);
+    }
+    // Exposed tail along the mounting edge and a few rubbed patches.
+    // Do not extend the conduit through the bin space to the ground.
+    w.select(face,2);
+    Wall s{w,p,u,base};
+    services::pipe(w,{s.pt(side*.069f,-.043f,.029f),s.pt(side*.087f,-.051f,-.029f),
+                      s.pt(side*.117f,-.065f,-.083f),s.pt(side*.121f,-.073f,-.142f)},.009f,trim,6);
+    s.plate(side*.079f,.084f,.061f,.009f,.039f,{0x716d68,Steel});
+    Wall pier{w,jamb,u,y};
+    for(int i=0;i<4;++i)
+        pier.plate(side*(.026f+.014f*(i%2)),.017f,.25f+i*.091f,.026f,.04f+.009f*i,
+                   {i%2?0x807976u:0x625c5du,Granite});
+    w.select(face);
+}
+
+// Only the visible first wall panel. Leave the existing splay and paint
+// line in place. The recess ends before the cooler on the high side.
+inline void passageLining(World& w,V jamb,V run,float y,float bottom,float head,bool high){
+    const float len=run.len()*.25f;
+    const V dir=run.unit()*(high?1.f:-1.f),mid=jamb+run*.125f;
+    const float cut=high?2.18f:1.92f;
+    const Paint seam(0x343438,Panels);
+    services::Wall s{w,mid,dir,y};
+    s.plate(0,0,cut,len,head-y-cut,{0x9c9284,Panels});
+    s.plate(0,0,bottom-y,len,y+.235f-bottom,seam);
+    s.plate(0,-.038f,.235f,len,cut-.235f,seam);
+    for(float side:{-1.f,1.f})
+        w.face(s.at(side*len*.5f,-.019f),dir.left()*side,.038f,y+.235f,cut-.235f,seam);
+    for(float h:{.235f,cut})
+        w.quad(s.pt(-len*.5f,0,h),s.pt(len*.5f,0,h),s.pt(len*.5f,-.038f,h),s.pt(-len*.5f,-.038f,h),seam);
+    if(high){
+        for(int i=0;i<3;++i)
+            s.plate(0,-.027f,.239f+.647f*i,len-.006f,.638f,{i==2?0x56555cu:0x64646au,Granite});
+    }else{
+        s.plate(.309f,-.027f,.239f,len-.618f,1.676f,{0x6c6969,Granite});
+        s.plate(-.14f,-.023f,.395f,.602f,1.067f,{0x777977,Steel});
+        s.plate(-.14f,-.018f,1.479f,.602f,.23f,{0x193637,Steel});
+        w.select(jamb,2);
+        s.plate(-.15f,-.012f,.398f,.009f,1.06f,seam);
+        s.plate(.062f,-.012f,1.316f,.07f,.076f,{0xcfb45f,Steel});
+        s.plate(.12f,-.009f,1.276f,.029f,.08f,seam);
+    }
+    w.select(jamb,2);
+    s.plate(high?-.353f:.395f,-.013f,.264f,.055f,.082f,{0x716b6c,Granite});
+}
+
 // Looking south from the street. The numeric panels are transcribed
 // markings, not a floor or tenant assignment. Nothing spans the gap.
 inline void passageTrim(World& w,V face,V u,V run,float y,float head,float cap,const ApronRow& row){
@@ -47,6 +117,7 @@ inline void passageTrim(World& w,V face,V u,V run,float y,float head,float cap,c
     }
     passageWiring(w,face,u,y,row.half,high);
     passagePier(w,face,u,y,row.half,high);
+    passageAlert(w,face,u,y,row.half,high);
     // Alternating edge paint stays on the INSIDE of the returns. Never
     // place a kerb across the apron, duplicate its grille, or infer a ramp.
     for(float side:{-1.f,1.f}){

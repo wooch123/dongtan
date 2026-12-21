@@ -95,7 +95,13 @@ inline void passagePier(World& w,V face,V u,float y,float half,bool high){
     }else{
         // Short dark return below the 3F sign. Retain the light edging
         // and the two small worn areas seen from across the drive.
-        s.panel(.416f,.033f,.04f,.625f,.083f,1.294f,{0x292832,Steel});
+        // The low alarm seats between the rails. A solid pad behind the
+        // whole case would push the sign into the nearest rolling bin.
+        const Paint black(0x292832,Steel);
+        s.panel(.416f,.033f,.04f,.625f,.083f,.335f,black);
+        for(float side:{-1.f,1.f})
+            s.panel(.416f+side*.224f,.033f,.375f,.177f,.083f,.959f,black);
+        s.plate(.416f,.019f,.375f,.271f,.959f,black);
         for(float a:{.139f,.691f})
             s.panel(a,.08f,.055f,.027f,.039f,1.258f,edge);
         s.plate(.319f,.087f,.256f,.245f,.114f,dust);

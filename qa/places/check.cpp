@@ -454,7 +454,7 @@ void plazaPairCheck(){
 // panes and leaves, not just the intended opening in the layout table.
 void passageCheck(){
     using namespace places;
-    int count=0,samples=0,blocked=0;
+    int count=0,samples=0,blocked=0,alarms=0;
     for(const auto& f:world.data)if(f.type=='B'&&(f.id==78||f.id==80)){
         const bool high=f.id==80;
         for(size_t i=0;i<f.pts.size();++i){
@@ -466,12 +466,38 @@ void passageCheck(){
             const V p=a+u*row.centre,out=(v-u*(high?.0512f:.0594f)).unit();
             check(i==(high?4:1)&&v.z>.9f&&!mouth(world,f,u,d.len()).width&&
                   fabsf(row.half-(high?2.13f:1.59f))<.001f&&!world.clear(p,.08f),"passage edge or routing");
+            // A56 adds exactly one four-sided housing to each passage.
+            // Match undirected edges, not a zone around the pillar.
+            const V alarm=p+u*(high?-2.390f:2.006f)+v*(high?.516f:.338f);
+            const V dx=u*.162f,dz=v*.112f;
+            const V corner[]={alarm-dx-dz,alarm+dx-dz,alarm+dx+dz,alarm-dx+dz};
+            int edges=0;
+            float rim=99;
             float spare=99;
             for(const auto& wall:world.barriers){
                 V q=nearest(p,wall.a,wall.b)-p;
-                if(fabsf(dot(q,v))>1.f||fabsf(wall.r-.065f)<.001f)continue;
+                if(fabsf(dot(q,v))>1.f)continue;
+                int mask=0;
+                for(int k=0;k<4;++k){
+                    V l=corner[k],r=corner[(k+1)%4];
+                    auto same=[](V x,V y){return (x-y).len()<.0002f;};
+                    if((same(wall.a,l)&&same(wall.b,r))||(same(wall.a,r)&&same(wall.b,l)))
+                        mask=1<<k;
+                }
+                if(mask){
+                    check(wall.r==0&&!(edges&mask),"invalid or duplicate passage alarm edge");
+                    edges|=mask;
+                    float side=high?-1.f:1.f;
+                    for(V t:{wall.a,wall.b})
+                        rim=min(rim,side*dot(t-p,u)-row.half-wall.r);
+                    continue;
+                }
+                if(fabsf(wall.r-.065f)<.001f)continue;
                 spare=min(spare,fabsf(dot(q,u))-wall.r-row.half);
             }
+            check((edges==0||edges==15)&&rim>=.09f,"incomplete or intruding passage alarm");
+            if(edges==15)++alarms;
+            std::cout<<"Passage alarm "<<f.id<<" mask "<<edges<<" rim "<<rim<<" glass "<<spare<<'\n';
             check(spare>.29f,"glass or post intrudes on passage");
             const float eye=world.ground(p)+1.55f;
             for(float side:{-1.f,1.f}){
@@ -515,6 +541,7 @@ void passageCheck(){
             check(!panes&&leaves==3&&found==7,"passage door or storefront order");
         }
     }
+    check(alarms==0||alarms==count,"one passage alarm missing");
     check(count==(world.localBuildings?2:0)&&!blocked,"passage isolation or return walk");
     if(count)std::cout<<"Passage walk failures "<<blocked<<"/"<<samples<<'\n';
 }
@@ -2226,6 +2253,59 @@ void lohasConnectionCheck(){
              <<" blocked "<<blocked<<" marks "<<marks<<" tris "<<tris<<" errors "<<errors<<'\n';
     check(drive>.91f&&spare>.21f&&steps==1952&&!errors&&!blocked&&marks>12&&tris<1100,
           "paired garage outlets, side doors and through paths");
+}
+
+void passageAlertCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    for(int id:{78,80}){
+        const bool high=id==80;
+        const auto& f=world.find(id);
+        int i=high?4:1;
+        V a=f.pts[i],edge=f.pts[(i+1)%f.pts.size()]-a,u=edge.unit(),v=-u.left();
+        auto row=apronRow(world,f,u,edge.len());
+        float side=high?-1.f:1.f;
+        V p=a+u*row.centre,face=p+v*.245f,jamb=face+u*(side*row.half);
+        float y=world.ground(p);
+        auto g=std::make_unique<World>();
+        g->terrain=world.terrain;
+        passageAlert(*g,face,u,y,row.half,high);
+        FixtureAudit audit;
+        auto& [errors,blocked,steps,tris,marks]=audit;
+        float projection=0,nearest=10;
+        int front=0,flank=0,red=0,lining=0;
+        audit.sample(*g,[&](P vertex){
+            V d=vertex.flat()-jamb;
+            float x=dot(d,u)*side,z=dot(d,v),h=vertex.y-y;
+            if(x<.009f||x>.61f||z<0||h<.20f||h>(high?2.15f:1.27f))++errors;
+            if(z>.122f)nearest=min(nearest,x);
+            projection=max(projection,z);
+        });
+        for(auto& [key,b]:g->batches)for(const auto& t:b.vert){
+            if(t.color==Paint(0xf5f1df,Plain).code()){
+                if(dot(t.n.flat(),-v)>.999f)++front;
+                if(dot(t.n.flat(),u*side)>.999f)++flank;
+            }
+            if(t.color==Paint(0x931f29,CarPaint).code())++red;
+        }
+        V run=(u.left()+u*(high?.0512f:.0594f)).unit();
+        for(auto& [key,b]:world.batches){
+            if((b.center-p).len()>80)continue;
+            for(const auto& t:b.vert){
+                if(t.color!=Paint(0x716b6c,Granite).code())continue;
+                V d=t.p.flat()-jamb;
+                if(dot(d,run)<0||dot(d,run)>.91f||fabsf(dot(d,run.left()))>.1f)continue;
+                if(fabsf(dot(d,run.left())*side+.013f)>.001f)++errors;
+                ++lining;
+            }
+        }
+        std::cout<<"Alert "<<id<<" text "<<front<<"/"<<flank<<" red "<<red<<" lining "<<lining
+                 <<" rim "<<nearest<<" depth "<<projection<<" tris "<<tris
+                 <<" marks "<<marks<<" errors "<<errors<<'\n';
+        check(!errors&&front>=130&&flank==front&&red>=18&&lining==4&&nearest>(high?.149f:.305f)
+              &&fabsf(projection-(high?.361f:.183f))<.001f&&marks>8&&tris<490
+              &&g->lights.empty()&&g->barriers.empty(),"paired exit sign, projection or inner lining");
+    }
 }
 
 void northExitCheck(){
@@ -4780,6 +4860,7 @@ int main(int argc,char** argv){
     towerRiceCheck();
     towerNorthCheck();
     blackShopCheck();
+    passageAlertCheck();
     northExitCheck();
     cityFrontCheck();
     pipeCornerCheck();
