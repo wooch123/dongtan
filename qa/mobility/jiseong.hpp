@@ -1,6 +1,7 @@
 #pragma once
 #include "../../src/mobility/jiseong.hpp"
 #include "../../src/mobility/station_drive.hpp"
+#include "../../src/mobility/bank_cycle.hpp"
 #include "../../src/mobility/station_corner.hpp"
 #include "../../src/mobility/station_cabs.hpp"
 #include <iostream>
@@ -69,6 +70,74 @@ inline bool inspectCabs(const World& w){
     return !errors;
 }
 
+inline bool inspectBankCycle(const World& w,const RearDrive& road){
+    if(!BankCycle::fits(w,road))return false;
+    BankCycle bike(w,road);
+    auto model=std::make_unique<World>();
+    model->terrain=w.terrain;
+    bike.draw(*model);
+    int errors=0,tris=0,contacts=0,guards=0,markers=0;
+    const auto& wall=w.find(93).pts;
+    V edge=wall[4]-wall[3];
+    // The clear opening starts half a door width before the 34% point
+    // of the first of five equal bays on this return.
+    float limit=.34f*edge.len()/5-.955f;
+    float lane=99,fence=99,warning=99,door=99;
+    for(auto& barrier:model->barriers){
+        auto found=std::find_if(w.barriers.begin(),w.barriers.end(),[&](const auto& other){
+            return (other.a-barrier.a).len()+(other.b-barrier.b).len()<.001f&&
+                   fabsf(other.r-barrier.r)<.001f;
+        });
+        if(found!=w.barriers.end())++guards;
+    }
+    vector<Barrier> rails;
+    for(auto& b:w.barriers)if(road.offset(b.a)>=4.29f&&
+        (bike.front-nearest(bike.front,b.a,b.b)).len()<2.f)rails.push_back(b);
+    if(rails.empty())return false;
+    for(auto& [key,part]:model->batches){
+        tris+=int(part.idx.size()/3);
+        auto actual=w.batches.find(key);
+        if(actual==w.batches.end())return false;
+        int index=0;
+        for(auto& v:part.vert){
+            V p=v.p.flat();
+            lane=min(lane,road.offset(p)-road.farEdge);
+            warning=min(warning,road.along(p)+3.11f);
+            door=min(door,limit-dot(p-wall[3],edge.unit()));
+            for(auto& b:rails)fence=min(fence,(p-nearest(p,b.a,b.b)).len()-b.r);
+            if(index++%41==0){
+                auto& vertices=actual->second.vert;
+                if(std::any_of(vertices.begin(),vertices.end(),[&](auto& t){
+                    return v.color==t.color&&(v.p-t.p).len()<.001f;
+                }))++markers;
+                else ++errors;
+            }
+        }
+    }
+    for(float x:{0.f,bike.base}){
+        P foot=bike.at(x,0,0);
+        if(fabsf(foot.y-w.ground(foot.flat()))<.002f&&!w.clear(foot.flat(),.01f))++contacts;
+    }
+    for(int i=0;i<19;++i){
+        float x=(bike.base+2*bike.r)*i/18-bike.r;
+        V p=bike.at(x,-.61f,0).flat();
+        bool struck=false;
+        for(int j=0;j<24;++j){
+            V next=p+bike.u.left()*.04f;
+            p=w.step(p,next-p);
+            if((p-next).len()>.001f&&road.offset(p)<4)struck=true;
+            if(!w.validSpawn(p)){++errors;break;}
+        }
+        // On continued input the player can slide around either wheel.
+        if(!struck){std::cout<<"Cycle missed at "<<i<<"\n";++errors;}
+    }
+    std::cout<<"Bank cycle triangles "<<tris<<" contacts "<<contacts<<" guards "<<guards
+             <<" lane "<<lane<<" fence "<<fence<<" warning "<<warning
+             <<" door "<<door<<" markers "<<markers<<" errors "<<errors<<"\n";
+    return !errors&&contacts==2&&guards==2&&markers>45&&tris<1450&&
+           lane>.024f&&fence>.02f&&warning>.20f&&door>.045f;
+}
+
 inline bool inspect(const World& w){
     if(!w.localBuildings)return true;
     if(!inspectCabs(w))return false;
@@ -82,6 +151,7 @@ inline bool inspect(const World& w){
     auto& line=w.find(1592);
     if(!RearDrive::available(w))return false;
     RearDrive rear(w);
+    if(!inspectBankCycle(w,rear))fail("bank cycle",rear.bank(4,3));
     int gateSteps=0,approaches=0,gatePads[2]={},slots=0;
     if((line.pts.back()-line.pts.front()).len()>.01f)fail("open curb",line.pts.front());
     float curbSpace=99;

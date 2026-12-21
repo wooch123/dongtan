@@ -3,6 +3,7 @@
 #include "streets.hpp"
 #include "parking_sign.hpp"
 #include "station_drive.hpp"
+#include "bank_cycle.hpp"
 
 namespace village::mobility::jiseong {
 namespace {
@@ -683,7 +684,9 @@ void pavement(World& w,const Street& st){
     west.pave(w);
     if(RearDrive::available(w)&&west.valid()){
         float tie=west.last.z-.5f;
-        RearDrive(w).paint(w,west.at(tie,1.95f),west.at(tie,2.25f));
+        RearDrive rear(w);
+        rear.paint(w,west.at(tie,1.95f),west.at(tie,2.25f));
+        if(BankCycle::fits(w,rear))BankCycle(w,rear).draw(w);
     }
     for(float s=start;s<end;s+=.5f){
         const float mid=s+.25f;
