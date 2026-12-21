@@ -842,6 +842,56 @@ inline bool inspectCrates(const World& w,const LooseItems& scene){
     return !errors;
 }
 
+inline bool inspectFolded(const World& w,const LooseItems& scene){
+    using Props=LooseItems;
+    auto found=std::find_if(scene.items.begin(),scene.items.end(),
+        [](const auto& a){return a.type==Props::Folded;});
+    if(found==scene.items.end())return false;
+    int errors=0,trials=0,fallen=0,arrested=0,moved=0;
+    float gap=10.f;
+    Props local;
+    local.floors=scene.floors;
+    local.items.push_back(*found);
+    for(const auto& b:scene.items)if(&b!=&*found&&(b.p-found->p).len()<4.f)local.items.push_back(b);
+    for(int hz:{30,60,120})for(float speed:{1.72f,5.4f})for(int j=0;j<32;j++){
+        float angle=pi*j/16;
+        V d=found->axis*cosf(angle)+found->axis.left()*sinf(angle);
+        V start=found->p-d*.67f;
+        bool valid=true;
+        for(int k=0;k<=56;k++){
+            V p=start+d*(k*.02f);
+            if(!w.validSpawn(p)||!w.clear(p,.29f)){valid=false;break;}
+        }
+        if(!valid)continue;
+        Props sim=local;
+        float peak=0;
+        for(int frame=0;frame<=3*hz;frame++){
+            float t=frame/float(hz);
+            sim.advance(w,t,start+d*min(speed*t,1.12f));
+            const auto& a=sim.items.front();
+            peak=max(peak,a.lean);
+            V span=a.axis*a.reach();
+            for(int k=-4;k<=4;k++)if(!w.clear(a.p+span*(k*.25f),a.radius))++errors;
+            for(size_t i=1;i<sim.items.size();i++){
+                const auto& b=sim.items[i];
+                V p=nearest(b.p,a.p-span,a.p+span);
+                gap=min(gap,(b.p-p).len()-b.radius-a.radius);
+            }
+        }
+        const auto& a=sim.items.front();
+        if(a.active||a.hop||a.fallRate||fabsf(a.lift-sim.support(w,a.p,a,a.axis))>.0011f)++errors;
+        if(a.lean==pi*.5f)++fallen;
+        else if(a.lean!=0)++errors;
+        else if(peak>.04f)++arrested;
+        if((a.p-found->p).len()>.05f)++moved;
+        ++trials;
+    }
+    if(trials<36||fallen<6||moved<30||gap<0)++errors;
+    std::cout<<"Folded packing "<<trials<<" moved "<<moved<<" fallen "<<fallen
+             <<" stopped "<<arrested<<" gap "<<gap<<" errors "<<errors<<"\n";
+    return errors==0;
+}
+
 inline bool inspectLoose(World& w){
     using Props=LooseItems;
     auto& live=w.crowd->loose;
@@ -869,6 +919,7 @@ inline bool inspectLoose(World& w){
     if(!inspectLohasSweep(w,original))++errors;
     if(!inspectServiceBin(w,original))++errors;
     if(!inspectWheelBins(w,original))++errors;
+    if(!inspectFolded(w,original))++errors;
     if(!inspectCover(w,original))++errors;
     if(!inspectWrapping(w,original))++errors;
     if(!inspectCrates(w,original))++errors;

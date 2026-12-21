@@ -28,7 +28,10 @@ struct Prop {
         x=right*cosf(body)+back*sinf(body);
         y=up*c+front*s;
         z=back*cosf(body)-right*sinf(body);
-        origin=P(a.p,w.ground(a.p)+a.lift+a.hop)+up*(a.halfHeight*c+a.radius*s)-y*a.halfHeight;
+        // The collision capsule includes the corners of the packing.
+        // When flat it rests on its thin face, not that larger radius.
+        float edge=a.type==LooseItems::Folded?.077f:a.radius;
+        origin=P(a.p,w.ground(a.p)+a.lift+a.hop)+up*(a.halfHeight*c+edge*s)-y*a.halfHeight;
     }
     P at(P p)const{return origin+x*p.x+y*p.y+z*p.z;}
     void quad(P l,P r,P t,P h,uint32_t col){
@@ -281,6 +284,38 @@ struct Prop {
         int sides=nearView?12:7;
         constexpr uint32_t metal=0xbfc2b9,ivory=0xe2dbbf;
         switch(a.type){
+        case LooseItems::Folded:{
+            // Several scuffed double-wall sheets folded into a narrow fan.
+            // Stagger the top cuts, the score lines and the tape remnants.
+            for(int i=0;i<5;i++){
+                float d=(i-2)*.032f,h=1.164f-.042f*((i*3+2)%5);
+                float x=.008f*(i-2),width=.358f+.009f*(i%3);
+                auto liner=tone(col,.89f+.073f*((i*3)%5));
+                box({x,0,d},width,h,.025f,liner);
+                if(!nearView)continue;
+                box({x,h-.005f,d},width,.006f,.026f,tone(liner,.60f));
+                box({x,h+.001f,d},width,.002f,.017f,tone(liner,1.27f));
+                if(i==0||i==4){
+                    float z=d+(i?.0132f:-.0132f);
+                    for(float side:{-1.f,1.f}){
+                        box({x+side*.09f,.02f,z},.003f,h-.034f,.002f,tone(liner,.70f));
+                        box({x,.36f+side*.27f,z},width,.006f,.002f,tone(liner,.71f));
+                    }
+                    box({x-.039f,h-.203f,z},.043f,.201f,.002f,0xc7a175);
+                    box({x+.083f,h-.32f,z},.092f,.056f,.002f,0xd9ccaf);
+                    for(int k=0;k<9;k++)box({x+.054f+k*.0062f,h-.313f,z+(i?.002f:-.002f)},
+                        k%2?.004f:.002f,.023f,.002f,0x615246);
+                }
+            }
+            // Worn binding around the short axis holds the pack together.
+            for(float h:{.323f,.826f}){
+                for(float sign:{-1.f,1.f}){
+                    box({0,h,.0745f*sign},.394f,.013f,.004f,0xd8c6a7);
+                    box({.196f*sign,h,0},.004f,.013f,.15f,0xb29a79);
+                }
+            }
+            break;
+        }
         case LooseItems::Cover:
             turned({{.005f,.002f,0x212229},{.001f,.286f,0x202128},
                     {.004f,.302f,0x25262a},{.019f,.304f,0x23252b},
