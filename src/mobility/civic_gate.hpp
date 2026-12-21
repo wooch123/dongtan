@@ -415,7 +415,9 @@ struct CivicGate : WestApron {
             float c=i==3?accessibleStart+2.49f:bay(i);
             for(float d:{-.738f,.738f})wheelStop(w,at(c+d,step+4.19f),u);
         }
-        accessible(w,at(accessibleStart+2.49f,step+2.52f),-u,into);
+        float centre=accessibleStart+2.49f;
+        accessible(w,at(centre,step+2.52f),-u,into,3.762f,0x5883a2);
+        civicBaySigns(w,at(centre-.738f,step+5.12f),at(centre,step-.08f),u);
         stripe(end,step,end,step+5.04f);
         for(int i:{0,2}){
             int model=i?0:3;
