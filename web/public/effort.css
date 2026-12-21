@@ -29,6 +29,8 @@
 #distribution :is([data-kind=test],[data-kind=build],[data-kind=tools]) progress{--color:var(--blue)}
 #insight:not(:empty){padding:12px 15px;background:#eff8f6;color:#15594f;border-radius:8px;font-size:14px}
 #effort summary{cursor:pointer;font-weight:650;color:var(--ink)}
+#validation:not([hidden]){display:flex;gap:4px 14px;flex-wrap:wrap;font-size:14px;line-height:1.65;word-break:keep-all}
+#validation b{color:var(--ink)}
 #evidence{padding-left:20px;max-height:190px;overflow:auto;overflow-wrap:anywhere}
 #hourly{border-top:1px solid var(--line);padding-top:10px}
 @media(max-width:660px){

@@ -40,13 +40,26 @@ function draw(){
     return item;
   }));
   const main=sorted.find(([k])=>!['unknown','wait'].includes(k));
-  const advice=lost>elapsed*.1?'미확인 구간의 보고 누락 여부부터 확인합니다.':
-    repeat?'같은 자료와 코드에서 이미 통과한 작업을 찾아 다음 실행에서 제외합니다.':
-    idle>elapsed*.1?'대기 비중이 10%를 넘었습니다. 관련 검사를 한 번에 요청하고 대기 중에는 독립 작업을 진행합니다.':
-    retry>elapsed*.05?'수정 후에는 실패했던 구간을 먼저 확인한 뒤 통합 검사를 진행합니다.':
+  const focus=[
+    [lost,'미확인','단계 보고가 누락된 구간부터 확인합니다.'],
+    [idle,'대기','관련 검사를 묶어 요청하고 승인 중에는 독립 작업을 진행합니다.'],
+    [retry,'실패 후 재시도','실패한 구간을 먼저 수정하고 통합본에서 전체 검사를 진행합니다.'],
+    [repeat,'중복','같은 자료와 코드에서 통과한 검사를 찾아 다음 실행에서 제외합니다.']
+  ].sort((a,b)=>b[0]-a[0])[0];
+  const advice=focus[0]>elapsed*.05 ?
+    focus[1]+' 비중이 '+percent(focus[0],elapsed)+'입니다. '+focus[2]:
     main&&['test','build'].includes(main[0])?'변경된 구역을 먼저 검사하고 전체 검사는 두 작업을 합친 뒤 진행합니다.':
     '이미 확인한 거리뷰와 기준 화면을 먼저 사용하고 달라진 지점만 다시 촬영합니다.';
   el('insight').textContent=(main?'작업 중 '+main[1]+' 비중이 '+percent(main[2],elapsed)+'로 가장 큽니다. ':'')+advice;
+  const audit=el('validation'),v=data.validation;
+  if(audit){
+    audit.hidden=role==='b'||!v;
+    if(!audit.hidden){
+      audit.replaceChildren(node('b','A 통합 검사 기록'),node('span',
+        '실행 '+v.executed+'건 중 실패 '+v.failed+'건 · 통과 후 동일 조건 재실행 후보 '+v.repeatCandidates+
+        '건 · 근거 확인 후 재사용 '+v.reused+'건 · 근거 미확인 '+v.unverified+'건'));
+    }
+  }
   const trend=el('trend');
   trend.hidden=true;
   if(selected.every(s=>s.prior&&s.recent)){

@@ -80,7 +80,8 @@ test('only a signed, newer, consistent set of totals can replace effort',async t
   const {account}=await import('./effort.mjs');
   const from=Date.parse(sample.updated);
   const value=account([{role:'a',...sample}],[],from,from+3000);
-  const body=JSON.stringify({...value,private:'discard this'});
+  const validation={executed:7,failed:0,repeatCandidates:0,repeatMs:0,reused:1,referenceMs:123,unverified:0};
+  const body=JSON.stringify({...value,validation:{...validation,path:'omit'},private:'discard this'});
   assert.equal((await req('effort',{method:'POST',body})).status,403);
   assert.equal((await send('effort',body)).status,200);
   assert.equal((await send('effort',body)).status,409);
@@ -88,6 +89,7 @@ test('only a signed, newer, consistent set of totals can replace effort',async t
   assert.equal((await send('effort',JSON.stringify(value))).status,400);
   const totals=await (await req('effort')).json();
   assert.equal(totals.private,undefined);
+  assert.deepEqual(totals.validation,validation);
   assert.equal(totals.stations.a.elapsed,3000);
 });
 test('signed verification must identify a passing build, its report and valid frame measurements',async t=>{

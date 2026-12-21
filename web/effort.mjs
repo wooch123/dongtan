@@ -120,5 +120,15 @@ export function safeReport(data) {
     ids.add(id);
     return {role:item.role,kind:item.kind,name:item.name,at:ms(item.at)};
   });
-  return {from,until,stations,hours,reuse};
+  const report={from,until,stations,hours,reuse};
+  if(data.validation!==undefined){
+    // Collect aggregate counts only. Never pass through commands or log paths.
+    const row=bag(data.validation,['executed','failed','repeatCandidates','repeatMs',
+      'reused','referenceMs','unverified']);
+    if(row.failed>row.executed||row.repeatCandidates>row.executed||
+       (!row.repeatCandidates&&row.repeatMs)||(!row.reused&&row.referenceMs)||
+       row.repeatMs<row.repeatCandidates||row.referenceMs<row.reused)throw Error('Validation counts');
+    report.validation=row;
+  }
+  return report;
 }

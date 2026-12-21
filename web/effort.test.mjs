@@ -3,6 +3,15 @@ import assert from 'node:assert/strict';
 import {account,safeReport,classify} from './effort.mjs';
 const from=Date.parse('2026-12-21T23:59:00+09:00'),at=minute=>from+minute*60000;
 const event=(role,t,kind,reason,state='running')=>({role,updated:new Date(at(t)).toISOString(),kind,reason,state});
+test('validation audit is optional and publishes only consistent counters',()=>{
+  const base=account([],[],from,at(25));
+  const validation={executed:7,failed:1,repeatCandidates:2,repeatMs:34,reused:3,referenceMs:19,unverified:0};
+  assert.equal(safeReport(base).validation,undefined);
+  assert.deepEqual(safeReport({...base,validation:{...validation,cmd:'local',path:'private'}}).validation,validation);
+  for(const bad of [{failed:8},{repeatCandidates:8},{referenceMs:1},{repeatMs:0},{reused:0},{unverified:-1}]){
+    assert.throws(()=>safeReport({...base,validation:{...validation,...bad}}));
+  }
+});
 test('two 15-minute windows split a wait and count repeated delivery once',()=>{
   const done=t=>({...event('b',t,null,null,'done'),photo:'20261222-103-35'});
   const events=[event('a',0,'build'),event('a',12,'test','retry'),event('a',19,'design'),
