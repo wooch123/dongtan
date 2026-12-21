@@ -15,7 +15,7 @@ constexpr Profile shape[]={
     {.228f,.016f,4.9f,.61f}, {.109f,.027f,4.3f,.72f},
     {.243f,.107f,4.55f,.66f}, {.127f,.053f,3.25f,.96f},
     {.241f,.119f,6.5f,.31f}, {.395f,.50f,3.45f,.285f},
-    {.309f,.047f,3.28f,.79f}
+    {.309f,.047f,3.28f,.79f}, {.234f,.582f,4.35f,.47f}
 };
 static_assert(std::size(shape)==LooseItems::TypeCount);
 
@@ -99,7 +99,8 @@ bool contact(const World& w,const LooseItems& scene,Item& a,Item& b,bool impulse
     float gap=a.radius+b.radius;
     if(a.type==LooseItems::WheelBin||b.type==LooseItems::WheelBin||
        a.type==LooseItems::Wrapping||b.type==LooseItems::Wrapping||
-       a.type==LooseItems::Cover||b.type==LooseItems::Cover)gap+=.0008f;
+       a.type==LooseItems::Cover||b.type==LooseItems::Cover||
+       a.type==LooseItems::Folded||b.type==LooseItems::Folded)gap+=.0008f;
     // Leave enough clearance for the parcel between adjacent crate
     // columns while positional corrections settle along the row.
     if((a.type==LooseItems::Carton&&b.type==LooseItems::Crates)||
@@ -126,6 +127,30 @@ bool contact(const World& w,const LooseItems& scene,Item& a,Item& b,bool impulse
     if(!move(w,scene,b,b.p+n*(depth*(first?1-share:1)))&&first)
         move(w,scene,a,a.p-n*(depth*(1-share)));
     return true;
+}
+
+// Rotate a bundle about its bottom crease. Sweep the growing footprint
+// before moving the centre. If a wall or another bin arrests the fall,
+// return to the upright folds without driving the top through the wall.
+void tipBundle(const World& w,const LooseItems& scene,Item& a,float dt){
+    if(a.fallRate>0)a.fallRate+=12.64f*sinf(a.lean+.04f)*dt;
+    float old=a.lean,span=a.reach();
+    a.lean=clamp(old+a.fallRate*dt,0.f,flat);
+    float reach=a.reach();
+    V centre=a.p+a.axis*(reach-span);
+    bool free=clear(w,a,centre,a.axis,reach);
+    if(a.fallRate>0)for(const auto& b:scene.items){
+        if(&b==&a||(b.p-centre).len()>reach+a.radius+b.radius+b.reach())continue;
+        V near=nearest(b.p,centre-a.axis*reach,centre+a.axis*reach);
+        if((b.p-near).len()<a.radius+b.radius){free=false;break;}
+    }
+    if(free&&seat(w,scene,a,centre,a.axis)){
+        a.p=centre;
+        if(a.lean==flat||a.lean==0)a.fallRate=0;
+    }else{
+        a.lean=old;
+        a.fallRate=-2.8f;
+    }
 }
 
 void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt){
@@ -158,6 +183,14 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
                     a.axis=n;
                     a.fallRate=min(3.1f,impact*1.42f);
                 }
+                if(a.type==LooseItems::Folded&&!a.lean&&!a.fallRate&&impact>.54f){
+                    float normal=dot(n,a.axis);
+                    if(fabsf(normal)>.45f){
+                        if(normal<0){a.axis=-a.axis;a.roll+=pi;}
+                        a.fallRate=1.2f+impact;
+                        a.yawRate=0;
+                    }
+                }
                 if(a.lean==0&&!a.fallRate&&((a.rolls()&&impact>.49f)||
                     (a.type==LooseItems::Sack&&closing>2.55f))){
                     a.axis=n;
@@ -182,7 +215,9 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
             a.lidRate=a.lidRate<-.82f?-.24f*a.lidRate:0;
         }
     }
-    if(a.type==LooseItems::Cover&&a.fallRate!=0){
+    if(a.type==LooseItems::Folded&&a.fallRate!=0){
+        tipBundle(w,scene,a,dt);
+    }else if(a.type==LooseItems::Cover&&a.fallRate!=0){
         a.fallRate-=23.f*dt;
         a.lean+=a.fallRate*dt;
         if(a.lean<=0){
@@ -209,7 +244,8 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
         V u=a.axis*cosf(t)+a.axis.left()*sinf(t);
         if(clear(w,a,a.p,u,a.reach())&&
            (a.type!=LooseItems::Crates||fitsRow(scene,a,a.p,u))&&
-           ((a.type!=LooseItems::Broom&&a.type!=LooseItems::WheelBin)||seat(w,scene,a,a.p,u)))a.axis=u.unit();
+           ((a.type!=LooseItems::Broom&&a.type!=LooseItems::WheelBin&&a.type!=LooseItems::Folded)||
+            seat(w,scene,a,a.p,u)))a.axis=u.unit();
         else a.yawRate*=-.21f;
         a.yawRate*=expf(-4.9f*dt);
     }else a.yawRate=0;
@@ -297,6 +333,12 @@ float LooseItems::support(const World& w,V p)const{
 
 float LooseItems::support(const World& w,V p,const Item& a,V axis)const{
     float lift=support(w,p);
+    if(a.type==Folded){
+        for(float sign:{-1.f,1.f}){
+            V end=p+axis*(sign*a.reach());
+            for(float side:{-1.f,1.f})lift=max(lift,support(w,end+axis.left()*(side*.182f)));
+        }
+    }
     if(a.type==Cover){
         // A round rim has the same footprint as its grip turns.
         for(float side:{-1.f,1.f})
@@ -411,6 +453,10 @@ void LooseItems::place(const World& w){
                 else{
                     bin(.451f,.949f,-.16f,0xe08a46);
                     bin(.851f,1.87f,.215f,0xe68b4a);
+                    // Folded packing behind both bins in the June obliques.
+                    // The concealed support is unknown. Let the folds stand
+                    // directly on the pad, independently of either lid.
+                    add(Folded,edge+u*1.25f+out*.48f,(out-u*.055f).unit(),0xab7751);
                     // The opposite June view shows a loose dark round
                     // cover with a low central grip beside the cardboard.
                     add(Cover,edge+u*1.61f+out*2.064f,(out+u*.57f).unit(),0x393c44);
@@ -493,7 +539,8 @@ void LooseItems::advance(const World& w,float now,V player){
             for(auto& a:items)if(a.active){
                 for(auto& b:items){
                     if(&a==&b||(b.active && &b<&a))continue;
-                    if(fabsf(a.p.x-b.p.x)<1.f)changed|=contact(w,*this,a,b,pass==0);
+                    if(fabsf(a.p.x-b.p.x)<1.f||a.type==Folded||b.type==Folded)
+                        changed|=contact(w,*this,a,b,pass==0);
                 }
             }
             if(!changed)break;
