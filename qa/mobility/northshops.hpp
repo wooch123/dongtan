@@ -394,8 +394,17 @@ inline bool inspectLohasPaving(const World& w,const Lane& lane,const Cut& drive)
             ++walk;
         }
     }
+    for(int j=0;j<12;j++){
+        V p=at(.296f,.33f+.086f*j);
+        if(w.clear(p,.025f)||!w.validSpawn(p+u*.54f))++errors;
+    }
+    V toe=at(.296f,2.14f);
+    for(int i=0;i<30;i++)toe=w.step(toe,-out*.026f);
+    float stop=dot(toe-wall[1],out);
+    if(stop<1.61f||stop>1.65f||!w.validSpawn(toe))++errors;
     if(left!=48||right!=40||spare<.08f)++errors;
-    std::cout<<"Lohas paving "<<left/4<<" + "<<right/4<<" spare "<<spare<<" walk "<<walk<<" errors "<<errors<<"\n";
+    std::cout<<"Lohas paving "<<left/4<<" + "<<right/4<<" spare "<<spare<<" walk "<<walk
+             <<" stop "<<stop<<" errors "<<errors<<"\n";
     return !errors;
 }
 

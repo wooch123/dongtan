@@ -560,9 +560,23 @@ struct Apron {
             unsigned tint=i==0?0x87817a:i==2?0x96928e:0x908e89;
             slab(x,x+.549f,.293f,1.563f,.037f,{tint,Granite});
         }
-        // A separate grey edging block on the right and a rubbed lip.
-        slab(.239f,.352f,.287f,1.59f,.044f,{0x807e74,Granite});
-        slab(.248f,.268f,.291f,1.582f,.046f,{0xb1ab99,Granite});
+        // The end of the short granite upstand is exposed next to
+        // the hydrants. Its bed follows the slope back to the pillar.
+        constexpr float l=.239f,r=.352f,a=.287f,b=1.335f,top=.218f;
+        auto rim=[&](float x,float d,float x1,float d1){
+            auto course=[&](float lo,float hi,Paint paint){
+                w.quad(pt(x,d,lo),pt(x1,d1,lo),pt(x1,d1,hi),pt(x,d,hi),paint);
+            };
+            course(-.008f,.066f,{0x4d4b48,Granite});
+            course(.066f,top-.009f,{0x696966,Granite});
+            course(top-.009f,top,{0x898781,Granite});
+        };
+        rim(l,b,l,a);rim(l,a,r,a);rim(r,a,r,b);rim(r,b,l,b);
+        slab(l,r,a,b,top,{0x94918a,Granite});
+        slab(l,r,b,1.572f,.044f,{0x807e74,Granite});
+        slab(l+.007f,l+.025f,a+.003f,b-.012f,top+.0015f,{0xb4ada3,Granite});
+        constexpr float radius=(r-l)*.5f;
+        w.block(pt(l+radius,a+radius,0).flat(),pt(l+radius,b-radius,0).flat(),radius+.005f);
         // Two remnants of the dotted paving on the hydrant side of the
         // garage. The intervening grey infill runs down to the pavement.
         slab(-2.196f,.35f,1.575f,3.382f,.028f,{0x57595b,Granite});
