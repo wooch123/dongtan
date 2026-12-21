@@ -2344,7 +2344,7 @@ void cityFrontCheck(){
     FixtureAudit audit;
     auto& [errors,blocked,steps,tris,marks]=audit;
     int glass=0,hatch=0;
-    float crateMargin=10;
+    float crateMargin=10,sillLeft=99,sillRight=0,newGap=10;
     for(int j=0;j<2;++j){
         auto g=std::make_unique<World>();
         g->terrain=world.terrain;
@@ -2364,10 +2364,25 @@ void cityFrontCheck(){
         audit.sample(*g,[&](P p){
             float x=dot(p.flat()-a,u),z=dot(p.flat()-a,v),h=p.y-wall.level;
             if(x<.28f||x>edge.len()-.11f||z>.321f||h>3.111f||h<-.094f)++errors;
-            if(x>11.62f&&x<13.36f)crateMargin=min(crateMargin,.815f-.136f-z);
+            if(j&&x>16.4f&&z>.218f&&h>.99f&&h<1.94f){
+                sillLeft=min(sillLeft,x);
+                sillRight=max(sillRight,x);
+            }
             if(x>16.31f&&fabsf(z-.23f)<.001f)++hatch;
             if(x<9.4f&&fabsf(z-.165f)<.001f)++glass;
         });
+        // A long panel can span a whole stack without any vertex inside
+        // its footprint. Include every overlapping triangle at full depth.
+        for(auto& [key,b]:g->batches)for(size_t k=0;k+2<b.idx.size();k+=3){
+            float l=99,r=-99,depth=-99;
+            for(int n=0;n<3;++n){
+                V d=b.vert[b.idx[k+n]].p.flat()-a;
+                l=min(l,dot(d,u));r=max(r,dot(d,u));
+                depth=max(depth,dot(d,v));
+            }
+            if(l<13.36f&&r>11.62f)crateMargin=min(crateMargin,.815f-.136f-depth);
+            if(l<17.64f&&r>16.40f)newGap=min(newGap,.677f-.136f-depth);
+        }
         int leaf=0;
         for(auto& [key,b]:world.batches)for(const auto& t:b.vert){
             if(t.color>>24!=Shop)continue;
@@ -2379,13 +2394,20 @@ void cityFrontCheck(){
         }
         if(leaf!=4)++errors;
         V door=mid+u*front.centre;
+        if(j)check(fabsf(dot(door-a,u)-15.070f)<.01f&&fabsf(front.width-2.32f)<.001f,
+                   "City Plus lobby alignment");
         for(float x:{-.54f,0.f,.54f})
             audit.walk(door+u*x+v*.62f,door+u*x+v*2.72f,70,.29f);
     }
     audit.walk(a+u*10.55f+v*1.86f,a+u*16.92f+v*1.86f,160,.29f);
+    audit.walk(a+u*16.92f+v*1.86f,a+u*18.78f+v*1.86f,64,.29f);
+    std::cout<<"City pickup "<<sillLeft<<" to "<<sillRight<<" wall "<<newGap<<'\n';
+    check(sillLeft>=17.69f&&sillRight<=18.77f&&sillRight-sillLeft>1.03f&&
+          sillLeft-17.432f-.191f>.066f&&newGap>.30f&&newGap<1.f&&crateMargin<1.f,
+          "City Plus pickup frame and stacks");
     std::cout<<"City front smoked "<<glass<<" hatch "<<hatch<<" crate gap "<<crateMargin
              <<" steps "<<steps<<" blocked "<<blocked<<" tris "<<tris<<" marks "<<marks<<" errors "<<errors<<'\n';
-    check(glass>=8&&hatch==4&&crateMargin>.45f&&!errors&&!blocked&&steps==1160&&marks>=8&&
+    check(glass>=8&&hatch==4&&crateMargin>.45f&&!errors&&!blocked&&steps==1288&&marks>=8&&
           tris<530,"City Plus fixed glazing, parcel window or door clearance");
 }
 

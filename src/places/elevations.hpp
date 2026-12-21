@@ -13,6 +13,6 @@ struct Elevation {
 };
 Elevation elevation(const Feature& f,bool shops);
 void upperWalls(World& w,const Feature& f,const Elevation& levels,V centre,float y,uint32_t color);
-void lobby(World& w,V q,V u,float floor,const Front& front,const Block& block,bool valley=false,bool rightPier=false);
+void lobby(World& w,V q,V u,float floor,const Front& front,const Block& block,bool valley=false,bool rightPier=false,bool compact=false);
 size_t frontage(const World& w,const Feature& f,V normal={});
 }

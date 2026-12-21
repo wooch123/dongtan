@@ -1075,7 +1075,7 @@ static void glaze(World& w,const Feature& f){
         if(service)places::city::serviceWall({w,q,u,floor},front);
         if(lobby){
             places::lobby(w,q,u,floor,front,*b,south&&f.name=="107-2"&&front.width,
-                          apron==77||apron==79||apron==108||apron==80);
+                          apron==77||apron==79||apron==108||apron==80,service);
             if(south)places::streetLobby(w,f,q,u,floor,front);
         }
         else if(study)places::arcade(w,front,q,u,floor,label,variant,b->form==places::Form::Mixed);

@@ -214,7 +214,7 @@ void upperWalls(World& w,const Feature& f,const Elevation& e,V centre,float y,ui
     }else if(buildings::role(f)!=buildings::Role::Mixed)roofPlant(w,f,centre,ledge);
 }
 
-void lobby(World& w,V q,V u,float floor,const Front& front,const Block& b,bool valley,bool rightPier){
+void lobby(World& w,V q,V u,float floor,const Front& front,const Block& b,bool valley,bool rightPier,bool compact){
     V v=-u.left();
     const Paint brass(b.form==Form::Office?0x96a9b1u:0xb59870u,Steel);
     const Paint ink(b.form==Form::Hotel?0x433a36u:0x242a30u,Steel);
@@ -222,9 +222,16 @@ void lobby(World& w,V q,V u,float floor,const Front& front,const Block& b,bool v
     float span=front.right-front.left;
     // The directory owns a solid pier outside the glazing and door sweep.
     V pier=q+u*(rightPier?front.right+.78f:front.left-.78f);
+    // City Plus has a narrow recessed entrance, not a full-width metal
+    // marquee across the white service frontage. Keep all directory IDs.
+    const float board=compact?.79f:1.f;
+    if(compact){
+        span=front.width+.44f;
+        centre=q+u*front.centre;
+    }
     w.select(q);
-    w.box(pier+v*.105f,u,1.50f,.24f,floor-.12f,3.25f,{0x575047,Granite});
-    w.box(pier+v*.24f,u,1.40f,.08f,floor+.54f,1.94f,ink);
+    w.box(pier+v*.105f,u,1.50f,.24f,floor-.12f,3.25f,compact?Paint(0x65504a,Granite):Paint(0x575047,Granite));
+    w.box(pier+v*.24f,u,1.40f*board,.08f,floor+.54f,1.94f,ink);
     w.box(centre+v*.57f,u,span,.94f,floor+3.05f,.13f,ink);
     w.box(centre+v*1.04f,u,span,.038f,floor+3.05f,.125f,brass);
     // Water Valley's gold fascia in streetLobby replaces this title.
@@ -234,14 +241,14 @@ void lobby(World& w,V q,V u,float floor,const Front& front,const Block& b,bool v
     }
     w.select(q,1);
     for(float side:{-1.f,1.f}){
-        w.box(pier+v*.28f+u*(side*.697f),u,.027f,.052f,floor+.54f,1.94f,brass);
+        w.box(pier+v*.28f+u*(side*.697f*board),u,.027f,.052f,floor+.54f,1.94f,brass);
         V strip=centre+u*(side*span*.29f);
         w.box(strip+v*.67f,u,span*.24f,.11f,floor+3.023f,.028f,{0xffd590,Illuminated});
     }
     // A recessed address strip below the directory and bronze jamb caps. The projecting lettering stays above the door head.
-    w.box(pier+v*.244f,u,1.37f,.095f,floor+.23f,.26f,ink);
-    plaque(w,pier+v*.298f,u,1.27f,floor+.252f,.213f,b.address);
-    for(float side:{-1.f,1.f}){
+    w.box(pier+v*.244f,u,1.37f*board,.095f,floor+.23f,.26f,ink);
+    plaque(w,pier+v*.298f,u,1.27f*board,floor+.252f,.213f,b.address);
+    if(!compact)for(float side:{-1.f,1.f}){
         V end=centre+u*(side*(span*.5f-.075f));
         w.box(end+v*.226f,u,.086f,.088f,floor,3.05f,brass);
         w.box(end+v*.264f,u,.035f,.025f,floor+2.55f,.33f,{0xf8dbab,Illuminated});
@@ -250,10 +257,10 @@ void lobby(World& w,V q,V u,float floor,const Front& front,const Block& b,bool v
     float h=min(.235f,1.81f/b.directory.size());
     for(size_t j=0;j<b.directory.size();++j){
         float y=floor+2.41f-(j+1)*h;
-        plaque(w,pier+v*.288f,u,1.32f,y,h-.011f,b.directory[j].label);
-        w.box(pier+v*.288f,u,1.32f,.012f,y-.009f,.008f,brass);
+        plaque(w,pier+v*.288f,u,1.32f*board,y,h-.011f,b.directory[j].label);
+        w.box(pier+v*.288f,u,1.32f*board,.012f,y-.009f,.008f,brass);
     }
-    w.box(pier+v*.29f,u,1.32f,.03f,floor+2.404f,.021f,{0xffca88,Illuminated});
+    w.box(pier+v*.29f,u,1.32f*board,.03f,floor+2.404f,.021f,{0xffca88,Illuminated});
     // A two-sided building marker, not a claim about a tenant's sign position.
     V blade=pier+v*1.03f;
     if(valley)w.select(q);
