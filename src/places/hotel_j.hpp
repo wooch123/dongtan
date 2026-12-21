@@ -97,10 +97,10 @@ inline void hotelRestaurant(World& w,V q,V u,float bay,float y,const Front& f,
     }
     // The corner blade is on the shop side. The opposite side of the
     // passage has its own finish. No lettering attributed to other shops.
-    const V panel=q+u*(f.left+.44f)+v*.414f;
-    mounted(w,panel,u,.56f,.30f,y+.41f,2.11f,red);
+    const V corner=q-u*(bay*.5f),panel=corner+u*eelBladeX+v*.951f;
+    mounted(w,panel,u,.56f,.142f,y+.887f,1.671f,red);
     for(int i=0;i<4;i++)
-        jisCrop(w,panel+v*.175f,u,y+1.97f-.48f*i,.47f,.47f,EelTown,51+32*i,26);
+        jisCrop(w,panel+v*.095f,u,y+2.11f-.388f*i,.439f,.369f,EelTown,51+32*i,26);
     V face=mid-u*.62f;
     mounted(w,face+v*.205f,u,4.38f,.30f,y+2.435f,.752f,red);
     plaque(w,face+v*.379f,u,4.29f,y+2.502f,.634f,EelTown);
@@ -114,6 +114,8 @@ inline void hotelRestaurant(World& w,V q,V u,float bay,float y,const Front& f,
         V dx=wing*(i/18.f);
         w.pole({ridge+dx,y+4.55f},{lip+dx,y+3.25f},.051f,tile,6);
     }
-    greenPlazaFittings(w,q-u*(bay*.5f),u,y,span);
+    greenPlazaFittings(w,corner,u,y,span);
+    eelForecourt(w,corner,u,y);
+    eelObstacles(w,corner,u);
 }
 }
