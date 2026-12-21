@@ -69,6 +69,20 @@ test('only a signed, newer, consistent set of totals can replace effort',async t
   assert.equal(totals.private,undefined);
   assert.equal(totals.stations.a.elapsed,3000);
 });
+test('signed verification must identify a passing build, its report and valid frame measurements',async t=>{
+  const {req,send}=await fixture(t);
+  const value={code:'b'.repeat(40),report:'c'.repeat(40),at:sample.updated,board:'20261222-80-33',
+    doors:1035,drives:50,objects:308,failures:0,
+    routes:[{name:'식당 근접',frames:5400,fps:60,p99:16.7,max:17.1,over25:0}]};
+  const body=JSON.stringify(value);
+  assert.equal(await (await req('verified')).json(),null);
+  assert.equal((await req('verified',{method:'POST',body})).status,403);
+  assert.equal((await send('verified',JSON.stringify({...value,failures:1}))).status,400);
+  assert.equal((await send('verified',JSON.stringify({...value,routes:value.routes.concat(value.routes)}))).status,400);
+  assert.equal((await send('verified',body)).status,200);
+  assert.equal((await send('verified',body)).status,409);
+  assert.equal((await (await req('verified')).json()).code,value.code);
+});
 test('gallery exposes only indexed encrypted bytes and excludes local storage paths',async t=>{
   const {req,send}=await fixture(t);
   const data=randomBytes(192), blob=hash(data);

@@ -26,7 +26,7 @@
         <div class="eyebrow"><span></span> METAPOLIS-RO &nbsp; / &nbsp; DONGTAN</div>
         <h1>개발 현황</h1>
         <div class="release"><span>최신 통합본</span><a id="head">조회 중</a><span id="match">확인 중</span></div>
-        <p>마지막 검증 보고서 &nbsp; <a href="https://github.com/wooch123/dongtan/blob/544d9c7/docs/mobility/INTEGRATION-1221.md">544d9c7 ↗</a> &nbsp;·&nbsp; 2026.12.21 18:55 KST</p>
+        <p id="reportLink">검증 기록 &nbsp; <a href="https://github.com/wooch123/dongtan/blob/544d9c7/docs/mobility/INTEGRATION-1221.md">544d9c7 ↗</a> &nbsp;·&nbsp; 2026.12.21 18:55 KST</p>
       </div>
     </section>
     <noscript>최신 개발 기록과 경로별 차트를 보려면 자바스크립트를 켜 주세요.</noscript>
@@ -65,7 +65,16 @@
         </figure>
       </div>
     </section>
-    <h2 class="report-title">최근 검증 결과 <small>544d9c7</small></h2>
+    <section class="card panel" id="verified" hidden>
+      <div class="row"><h2>원본 지도 최신 검사</h2><a id="codeLink"></a></div>
+      <p id="collision"></p>
+      <div class="timing-scroll"><table>
+        <thead><tr><th>경로</th><th>프레임</th><th>평균 fps</th><th>99백분위</th><th>최대</th><th>25ms 초과</th></tr></thead>
+        <tbody id="passes"></tbody>
+      </table></div>
+      <p>첫 입력부터 1920×1080 숨김 창에서 측정했습니다. 모니터에 실제로 표시된 간격은 포함하지 않습니다.</p>
+    </section>
+    <h2 class="report-title">이전 7개 경로 기준 기록 <small>544d9c7</small></h2>
     <div id="alert" role="status" hidden></div>
     <section class="metrics card" aria-label="검증 보고서 요약">
       <div><h3><svg><path d="M2 13h4l4-10 4 18 4-11 2 3h2"/></svg>평균 프레임</h3><strong>60.00</strong> fps<p>숨김 창 · 37,800프레임</p></div>
@@ -89,7 +98,7 @@
       </section>
     </div>
     <section id="scope">
-      <h2>검증본 구현 내역</h2>
+      <h2>기준 기록에 포함된 작업 · 544d9c7</h2>
       <div class="columns">
         <article class="card panel"><h3><b>A</b>보도와 이동</h3>
           <p>두 차고의 배수로와 문턱을 보도에 연결했습니다. 플레이어가 수거함을 밀면 바퀴 움직임에 따라 뚜껑이 흔들립니다.</p>
@@ -99,13 +108,13 @@
           <p>씨엘호텔 옆 식당 앞에 세로 메뉴판 3장과 짧은 목재 난간을 배치하고 차고 입구와 실외기 사이의 간격을 조정했습니다.</p>
           <ul><li>출입문 1,035곳 통과</li><li>차량 진입부 50곳 통과</li><li>난간 양끝과 중앙 충돌 검사 234회</li></ul>
         </article>
-        <article class="card panel todo"><h3><svg><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>다음 확인 사항</h3>
-          <p>계절별 거리뷰에서 위치나 형태가 달라 보이는 시설을 다시 대조할 예정입니다.</p>
+        <article class="card panel todo"><h3><svg><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>당시 남은 확인 사항</h3>
+          <p>12월 21일 기준입니다. 이후 조사 결과는 위의 비교 사진과 최신 보고서에서 확인할 수 있습니다.</p>
           <ul><li>식당 앞 소화전과 점자블록 간격</li><li>수거함 위 골판지의 받침과 낙하</li><li>씨티플러스 외함과 호스의 고정 여부</li></ul>
         </article>
       </div>
     </section>
-    <footer>동탄 산책 Plus &nbsp; / &nbsp; 메타폴리스로 <span>실행 코드 83dd272 · 검증 보고서 544d9c7</span></footer>
+    <footer>동탄 산책 Plus &nbsp; / &nbsp; 메타폴리스로 <span>기준 기록 544d9c7</span></footer>
   </main>
   <dialog id="viewer"><div class="row"><strong id="viewer-title"></strong><button id="fit">화면에 맞추기</button><button id="close">닫기 ✕</button></div>
     <div id="scroll"><img alt="네이버 거리뷰와 구현 화면 원본 크기 대조"></div>

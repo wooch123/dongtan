@@ -1,4 +1,14 @@
 #effort{margin:20px 0}
+#verified{margin:20px 0}
+#verified .row{flex-wrap:wrap;gap:8px}
+#verified p{font-size:14px;color:var(--muted)}
+#verified p:last-child{margin-bottom:0}
+.timing-scroll{max-width:100%;overflow-x:auto}
+#verified table{border-collapse:collapse;width:100%;white-space:nowrap}
+#verified :is(th,td){padding:9px 12px;border-bottom:1px solid var(--line);text-align:right;font-size:14px}
+#verified :is(th,td):first-child{text-align:left;padding-left:0}
+#verified th{font-weight:600;color:var(--muted)}
+#verified td:nth-child(3){font-weight:bold;color:var(--sea)}
 #effort .row{flex-wrap:wrap;gap:10px}
 #roles{display:flex;gap:5px}
 #roles button{padding:5px 13px;font-size:13px;font-weight:650}

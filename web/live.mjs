@@ -13,6 +13,23 @@ export function replaceFile(path, bytes) {
 const text = (v, max) => typeof v === 'string' && v.trim().length > 0 && v.length <= max &&
   !/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/.test(v);
 const iso = val => typeof val === 'string' && Number.isFinite(Date.parse(val));
+export function verification(input) {
+  const {code,report,at,board,doors,drives,objects,routes}=input;
+  const count=n=>Number.isSafeInteger(n)&&n>0&&n<=10000000;
+  const measurement=n=>Number.isFinite(n)&&n>0&&n<60000;
+  if(![code,report].every(s=>typeof s==='string'&&/^[a-f0-9]{40}$/.test(s))||
+     !iso(at)||!validId(board)||input.failures!==0||![doors,drives,objects].every(count)||
+     !Array.isArray(routes)||!routes.length||routes.length>16)throw Error('Report');
+  const seen=new Set();
+  const checks=routes.map(({name,frames,fps,p99,max,over25})=>{
+    if(!text(name,36)||!/^[가-힣a-zA-Z0-9 ·()-]+$/.test(name)||seen.has(name)||!count(frames)||
+       ![fps,p99,max].every(measurement)||p99>max||!Number.isSafeInteger(over25)||over25<0||over25>frames||
+       (over25===0)!==(max<=25))throw Error('Timing');
+    seen.add(name);
+    return {name,frames,fps,p99,max,over25};
+  });
+  return {code,report,at:new Date(at).toISOString(),board,doors,drives,objects,failures:0,routes:checks};
+}
 export function task(input) {
   const { title, stages, done, state, updated, photo } = input;
   if (!text(title, 84) || !Array.isArray(stages) || !stages.length || stages.length > 20 ||
@@ -73,6 +90,7 @@ export function makeLive(dir, publisher) {
       }
       if (get && name === 'album') return json(read('album.json', []));
       if (get && name === 'effort') return json(read('effort.json', null));
+      if (get && name === 'verified') return json(read('verified.json', null));
       if (get && name.startsWith('photo/') && hex64(name.slice(6))) {
         const blob = name.slice(6);
         if (!read('album.json', []).some(item=>item.blob === blob)) return fail(404);
@@ -100,13 +118,18 @@ export function makeLive(dir, publisher) {
       }
       const image = name.startsWith('photo/') && hex64(name.slice(6));
       const grant = name.startsWith('key/') && codePattern.test(name.slice(4));
-      if (req.method !== 'POST' || !(image || grant || ['a','album','effort'].includes(name))) return fail(404);
+      if (req.method !== 'POST' || !(image || grant || ['a','album','effort','verified'].includes(name))) return fail(404);
       const { 'x-dt-time':time, 'x-dt-digest':digest, 'x-dt-signature':sig } = req.headers;
       if (!/^\d{13}$/.test(time) || Math.abs(Date.now()-Number(time))>120000 || !hex64(digest) ||
           !sig || !verify(null,proof(name,time,digest),key,Buffer.from(sig,'base64url'))) return fail(403);
       const bytes = await readBody(req, image ? 24*1024*1024 : (name==='album' ? 512*1024 : name==='effort' ? 64*1024 : 8192));
       if (hash(bytes)!==digest) return fail(400);
-      if (name==='effort') {
+      if (name==='verified') {
+        const value=verification(JSON.parse(bytes));
+        const prev=read('verified.json',null);
+        if (prev && Date.parse(prev.at)>=Date.parse(value.at))return fail(409);
+        replaceFile(path('verified.json'),JSON.stringify(value));
+      } else if (name==='effort') {
         const value=safeReport(JSON.parse(bytes));
         if ((read('effort.json',null)?.until||0)>=value.until) return fail(409);
         replaceFile(path('effort.json'),JSON.stringify(value));

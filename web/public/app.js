@@ -1,6 +1,27 @@
 const $ = selector => document.querySelector(selector);
 const repo = 'https://github.com/wooch123/dongtan/commit/';
-const version = '544d9c7c32940946bd5cab29278a1168d0f0426d';
+let version = '544d9c7c32940946bd5cab29278a1168d0f0426d';
+function showVerified(v) {
+  if(!v || version===v.report)return;
+  const link=document.createElement('a');
+  link.href='https://github.com/wooch123/dongtan/blob/'+v.report+'/docs/mobility/INTEGRATION-1222.md';
+  link.textContent=v.report.slice(0,7)+' ↗';
+  const time=new Date(v.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hourCycle:'h23'});
+  $('#reportLink').replaceChildren('검증 보고서  ',link,' · '+time+' KST');
+  $('#codeLink').textContent='검사한 코드 '+v.code.slice(0,7)+' ↗';
+  $('#codeLink').href=repo+v.code;
+  $('#collision').textContent='출입문 '+v.doors.toLocaleString('ko-KR')+'곳 · 진입부 '+v.drives+
+    '곳 · 상호작용 물건 '+v.objects+'개 · 검사 범위 내 충돌 오류 0건';
+  $('#passes').replaceChildren(...v.routes.map(row=>{
+    const tr=document.createElement('tr');
+    for(const n of [row.name,row.frames.toLocaleString('ko-KR'),row.fps.toFixed(4),row.p99+' ms',row.max+' ms',row.over25+'회']){
+      const td=document.createElement('td');td.textContent=n;tr.append(td);
+    }
+    return tr;
+  }));
+  version=v.report;
+  $('#verified').hidden=false;
+}
 const labels = {
   '544d9c7': '씨엘호텔 난간과 원본 지도 7개 경로 측정 결과 기록',
   'be98f36': '건물 설비와 계절별 현장 대조 자료 통합',
@@ -58,7 +79,10 @@ async function update() {
   if (button.disabled) return;
   button.disabled = true;
   let connected = true;
-  try { status = await readJSON('/status.json'); } catch { connected = false; }
+  const [feed,checked]=await Promise.allSettled([readJSON('/status.json'),readJSON('/live/verified')]);
+  if(feed.status==='fulfilled')status=feed.value;
+  else connected=false;
+  if(checked.status==='fulfilled')showVerified(checked.value);
   const current = key => connected && status[key]?.ok &&
     Date.now() - Date.parse(status[key].checked) < 7 * 60000;
   const online = ['integration', 'a', 'b'].every(current);
@@ -71,7 +95,7 @@ async function update() {
   $('#head').textContent = sha?.slice(0, 7) || '미확인';
   if (sha) $('#head').href = repo + sha;
   else $('#head').removeAttribute('href');
-  $('#match').textContent = !current('integration') ? '조회 대기' : verified ? '검증본과 일치' : '새 검증 필요';
+  $('#match').textContent = !current('integration') ? '조회 대기' : verified ? '검증본과 일치' : '보고서와 버전 다름';
   $('#match').classList.toggle('pending', !verified);
   renderHistory();
   button.disabled = false;
