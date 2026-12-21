@@ -410,6 +410,75 @@ inline bool inspectServiceBin(const World& w,const LooseItems& scene){
     return !errors;
 }
 
+inline bool inspectWrapping(const World& w,const LooseItems& scene){
+    using Props=LooseItems;
+    Props group;group.floors=scene.floors;
+    for(auto& a:scene.items)if(a.type==Props::Cover)
+        for(auto& b:scene.items)if(b.type==Props::Wrapping&&(b.p-a.p).len()<1.25f)
+            group.items.push_back(b);
+    if(group.items.size()!=1)return false;
+    const V centre=group.items.front().p;
+    for(auto& a:scene.items)if(a.type!=Props::Wrapping&&(a.p-centre).len()<3.25f)
+        group.items.push_back(a);
+    int trials=0,moved=0,lifted=0,errors=0;
+    float height=0,gap=10;
+    for(int deg=0;deg<360;deg+=15){
+        V dir{cosf(deg*rad),sinf(deg*rad)};
+        V from=centre-dir*.87f;
+        if(!w.validSpawn(from))continue;
+        for(int hz:{30,60,120})for(float pace:{1.72f,5.36f}){
+            Props sim=group;
+            V foot=from;
+            sim.advance(w,0,foot);
+            float travel=0,peak=0;
+            for(int i=1;i<=5*hz;i++){
+                float step=clamp(1.44f-pace*(i-1)/hz,0.f,pace/hz);
+                if(i>hz&&i<=2*hz)step=-1.21f/hz;
+                foot=w.step(foot,dir*step);
+                sim.advance(w,float(i)/hz,foot);
+                const auto& sheet=sim.items.front();
+                if(!w.validSpawn(foot)||!w.clear(sheet.p,sheet.radius)||sheet.hop<0||
+                   fabsf(sheet.lift-sim.support(w,sheet.p))>.001f)++errors;
+                peak=max(peak,sheet.hop);
+                travel=max(travel,(sheet.p-centre).len());
+                for(size_t j=1;j<sim.items.size();j++){
+                    const auto& b=sim.items[j];
+                    V span=b.axis*b.reach();
+                    gap=min(gap,(sheet.p-nearest(sheet.p,b.p-span,b.p+span)).len()-sheet.radius-b.radius);
+                }
+            }
+            for(auto& a:sim.items)if(a.active||a.rise||a.hop)++errors;
+            if(travel>.15f)++moved;
+            if(peak>.005f)++lifted;
+            height=max(height,peak);
+            ++trials;
+        }
+    }
+    // The 1.472 m/s kick lofts the sheet by at most 111 mm. Its air
+    // gap can also increase as it clears the sill and drops to paving.
+    // An adjacent bin can also move the wrapping along the ground
+    // before the shoe arrives. A direct strike must always lift it.
+    if(trials<108||moved!=trials||lifted<trials*9/10||height<.085f||height>.15f||gap<0)++errors;
+    for(int hz:{30,60,120})for(float pace:{1.72f,5.36f}){
+        Props sim=group;
+        sim.items.resize(1);
+        const V dir=sim.items.front().axis;
+        const V from=centre-dir*.39f;
+        V foot=from;
+        sim.advance(w,0,foot);
+        float peak=0;
+        for(int i=1;i<=3*hz;i++){
+            foot=w.step(foot,dir*clamp(.58f-pace*(i-1)/hz,0.f,pace/hz));
+            sim.advance(w,i/float(hz),foot);
+            peak=max(peak,sim.items.front().hop);
+        }
+        if(!w.validSpawn(from)||peak<(pace>3?.08f:.005f)||sim.items.front().active)++errors;
+    }
+    std::cout<<"Passage sheet "<<trials<<" moved "<<moved<<" lifted "<<lifted<<" peak "<<height
+             <<" gap "<<gap<<" errors "<<errors<<"\n";
+    return !errors;
+}
+
 inline bool inspectCover(const World& w,const LooseItems& scene){
     using Props=LooseItems;
     Props group;group.floors=scene.floors;
@@ -777,6 +846,7 @@ inline bool inspectLoose(World& w){
     if(!inspectServiceBin(w,original))++errors;
     if(!inspectWheelBins(w,original))++errors;
     if(!inspectCover(w,original))++errors;
+    if(!inspectWrapping(w,original))++errors;
     if(!inspectCrates(w,original))++errors;
     if(!inspectServiceParcel(w,original))++errors;
     V u=lane.base.u,n=u.left();

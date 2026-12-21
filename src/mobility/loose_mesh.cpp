@@ -68,9 +68,15 @@ struct Prop {
     }
     void wrapping(float h,bool nearView){
         int count=nearView?10:5;
+        // An airborne sheet curls back along its creases. Displacement
+        // goes to zero at touchdown and stays smaller than the air gap.
+        float bend=a.type==LooseItems::Wrapping?min(.043f,a.hop*.74f):0;
+        float flex=bend>0?bend*sinf(a.rise*4.2f):0;
         auto fold=[&](int i,float rim){
             float t=2*pi*(i%count)/count;
-            return P{.127f*rim*cosf(t),h+.109f-.088f*rim+.021f*sinf(3*t+rim),.083f*rim*sinf(t)};
+            float height=h+.109f-.088f*rim+.021f*sinf(3*t+rim);
+            if(bend>0)height+=rim*(flex*cosf(t)+.28f*bend*sinf(2*t));
+            return P{.127f*rim*cosf(t),height,.083f*rim*sinf(t)};
         };
         for(int i=0;i<count;++i){
             P p=fold(i,1),q=fold(i+1,1);
@@ -328,6 +334,19 @@ struct Prop {
             bool paper=a.type==LooseItems::Leaflet;
             float u=paper?.064f:.169f,v=paper?.042f:.133f;
             float h=paper?.006f:.013f;
+            if(!paper&&nearView){
+                // A collapsed box has two offset liners and an exposed
+                // corrugated edge. Keep them inside the contact circle.
+                box({-.004f,.001f,.004f},.321f,.004f,.252f,tone(col,.69f));
+                box({.003f,.009f,0},.322f,.004f,.254f,tone(col,1.17f));
+                for(int i=0;i<24;i++){
+                    float l=-.152f+i*.0125f,r=l+.0125f;
+                    float y0=i%2?.005f:.009f,y1=.014f-y0;
+                    quad({l,y0,-.121f},{r,y1,-.121f},{r,y1,-.105f},{l,y0,-.105f},
+                         tone(col,i%2?1.26f:.82f));
+                }
+                box({0,.005f,.01f},.315f,.004f,.225f,tone(col,.52f));
+            }else box({0,.001f,0},u*1.89f,h*.92f,v*1.93f,tone(col,.78f));
             // Bent flap and exposed fibre along the torn edge.
             for(int i=-2;i<2;++i){
                 float r=i*.5f*v,t=r+.5f*v;
@@ -336,7 +355,6 @@ struct Prop {
                 quad({left,h,r},{u,h,r},{u*.94f,high,t},{-u,high,t},tone(col,1+.035f*i));
                 quad({-u,high,t},{u*.94f,high,t},{u,h,r},{left,h,r},tone(col,.67f));
             }
-            box({0,.001f,0},u*1.89f,h*.92f,v*1.93f,tone(col,.78f));
             if(nearView)for(int i=0;i<4;++i)
                 box({u*.13f,h+.0005f,v*(-.76f+i*.17f)},u*(i==2?.57f:1.1f),.001f,.003f,
                     paper?0x746d67:0x755139);

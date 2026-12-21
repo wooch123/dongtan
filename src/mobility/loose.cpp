@@ -94,9 +94,11 @@ bool contact(const World& w,const LooseItems& scene,Item& a,Item& b,bool impulse
     if((a.type==LooseItems::Wrapping&&a.hop>.16f)||
        (b.type==LooseItems::Wrapping&&b.hop>.16f))return false;
     V ab=b.p-a.p;
-    // A broad rim may engage more than one neighbour in a single step.
+    // A broad rim or a sheet landing in a narrow gap may engage more
+    // than one neighbour in a single step.
     float gap=a.radius+b.radius;
     if(a.type==LooseItems::WheelBin||b.type==LooseItems::WheelBin||
+       a.type==LooseItems::Wrapping||b.type==LooseItems::Wrapping||
        a.type==LooseItems::Cover||b.type==LooseItems::Cover)gap+=.0008f;
     // Leave enough clearance for the parcel between adjacent crate
     // columns while positional corrections settle along the row.
@@ -396,6 +398,9 @@ void LooseItems::place(const World& w){
                     // The opposite June view shows a loose dark round
                     // cover with a low central grip beside the cardboard.
                     add(Cover,edge+u*1.61f+out*2.064f,(out+u*.57f).unit(),0x393c44);
+                    // Pale loose wrapping below the stack, between the
+                    // sack and the flattened carton. Keep the rack clear.
+                    add(Wrapping,edge+u*1.39f+out*1.056f,(out-u*.61f).unit(),0xece9e1);
                 }
             }
         }
