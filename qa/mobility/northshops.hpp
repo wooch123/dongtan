@@ -1342,6 +1342,47 @@ inline bool inspectRankExit(const World& w,const TaxiRank& rank){
              <<" stripes "<<first<<"/"<<second<<" west "<<westA<<"/"<<westB<<" errors "<<errors<<"\n";
     return samples==1520&&grade<.072f&&crossfall<.034f&&!errors&&first==132&&second==132&&westA==132&&westB==132;
 }
+inline bool inspectRankContinuation(const World& w,const TaxiRank& rank){
+    const auto& link=w.find(1407).pts;
+    if(link.size()<3)return false;
+    auto road=district::line(link[1],link[2]);
+    int flex[2]{},bands=0,shoes=0,bay=0,diamonds[2]{},errors=0;
+    float margin=99;
+    for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-road.at(21)).len()<88)
+        for(auto& v:b.vert){
+            V p=v.p.flat();
+            float t=dot(p-road.p,road.u),x=dot(p-road.p,road.u.left());
+            if(t< -10||t>51.5f||fabsf(x)>9.55f)continue;
+            float h=v.p.y-w.ground(p);
+            if(t<-2.4f&&fabsf(x)<.91f){
+                if(v.color==Paint(0xd57a39,CarPaint).code()){
+                    int i=rank.along(p)>42;
+                    if(fabsf(rank.inset(p)+9.69f)>.051f||fabsf(rank.along(p)-(i?44.14f:40.27f))>.052f||
+                       h<.041f||h>.782f)++errors;
+                    ++flex[i];
+                }
+                if(v.color==Paint(0xf0e6cf,CarPaint).code())++bands;
+            }
+            if(t>=-2.3f&&fabsf(x)<.45f&&v.color==Paint(0x68625c,Steel).code()){
+                if(h<-.005f||h>.062f)++errors;
+                ++shoes;
+            }
+            if(v.color==Paint(0xe3dfd0,RoadPaint).code()){
+                if(x> -6.5f||x< -9.26f||t<6.68f||t>32.45f||fabsf(h-.023f)>.001f)++errors;
+                ++bay;
+            }
+            if(t>8.3f&&t<12.8f&&v.color==Paint(district::ivory,RoadPaint).code())
+                for(int k:{0,1})if(fabsf(x+(k?5.05f:2.04f))<.8f)++diamonds[k];
+            if(v.color==Paint(0xe3dfd0,RoadPaint).code()||fabsf(x)<.59f){
+                if(w.pixel(p).asphalt<128)++errors;
+                margin=min(margin,p.len()-radius);
+            }
+        }
+    std::cout<<"Rank far divider feet "<<shoes<<" flex "<<flex[0]<<"/"<<flex[1]<<" bands "<<bands
+             <<" bay "<<bay<<" diamonds "<<diamonds[0]<<"/"<<diamonds[1]<<" spare "<<margin<<" errors "<<errors<<"\n";
+    return !errors&&margin>6.f&&shoes==46*24&&flex[0]==32&&flex[1]==32&&bands==192&&
+           bay>=240&&diamonds[0]==32&&diamonds[1]==32;
+}
 inline bool inspectRankMedian(const World& w,const TaxiRank& rank){
     int runs=0,shoes=0,foliage=0,samples=0,errors=0;
     constexpr float median=-9.69f;
@@ -1406,6 +1447,7 @@ inline bool inspect(const World& w){
     };
     TaxiRank rank(lane);
     if(!inspectRankMedian(w,rank))++failed;
+    if(!inspectRankContinuation(w,rank))++failed;
     if(!inspectRankExit(w,rank))++failed;
     if(!inspectRankCycle(w,rank))++failed;
     if(!inspectWestApron(w,rank))++failed;

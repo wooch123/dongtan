@@ -255,6 +255,53 @@ void banseok(World& w,const vector<frontage::Drive>& sites){
         prev=p;
     }
 }
+void rankDivider(World& w,const northshops::TaxiRank& rank,Axis axis,
+                 float first,float last,int spans,bool nearRank){
+    auto at=[&](float t,float d){return axis.at(t,-d);};
+    // The low double rail has yellow inset strips on the traffic side.
+    Paint black{0x34383a,Steel},amberBand{0xe4ac39,CarPaint};
+    constexpr float center=0;
+    surface(w,at(first,center),at(last,center),.72f,0x615e4b,.015f);
+    for(float side:{-1.f,1.f})
+        surface(w,at(first,center+.35f*side),at(last,center+.35f*side),.13f,0xa09b8e,.024f);
+    for(float side:{-1.f,1.f})
+        w.marking(at(first,center+.52f*side),at(last,center+.52f*side),.116f,amber);
+    // The rank side has a planted strip between two low rails. Keep
+    // the two open ends bare and split the foliage at the thin patches.
+    V previous{};
+    for(int i=0;i<=spans;++i){
+        float t=first+i*((last-first)/spans);
+        V p=at(t,center);
+        w.select(p,1);
+        for(float side:{-1.f,1.f}){
+            V offset=-axis.u.left()*(side*.314f);
+            V foot=p+offset;
+            float y=w.ground(foot);
+            w.box(foot,axis.u,.206f,.154f,y+.01f,.036f,{0x68625c,Steel});
+            w.pole({foot,y+.041f},{foot,y+.831f},.052f,black,8);
+            w.oval({foot,y+.828f},.054f,.023f,.054f,{0x49484a,Metal},8,2);
+            for(float h:{.192f,.62f,.765f})
+                w.pole({foot,y+h},{foot,y+h+.047f},.055f,amberBand,8);
+            if(!i)continue;
+            V a=previous+offset;
+            float low=w.ground(a);
+            for(float h:{.198f,.58f}){
+                w.pole({a,low+h},{foot,y+h},.032f,black,6);
+                V face=offset*.097f;
+                w.pole({a+face,low+h},{foot+face,y+h},.012f,amberBand,5);
+            }
+        }
+        if(i){
+            // One envelope for both posts and the bed. Two independent
+            // lines would leave a gap down the centre for small objects.
+            if(nearRank)w.block(previous,p,.367f);
+            if(nearRank){
+                if(i>=3&&i<=19)rank.medianPlants(w,previous,p,i);
+            }else if(i<spans)rank.medianPlants(w,previous,p,1+(i+12)%18);
+        }
+        previous=p;
+    }
+}
 // On this side of the junction the curb lane becomes a taxi queue.
 // Continue two lanes along the full row, across the short map links.
 void rankApproach(World& w){
@@ -276,46 +323,48 @@ void rankApproach(World& w){
         surface(w,at(37.87f,d),at(41.82f,d),.435f,0xe6e2d6,.025f);
         surface(w,at(43.07f,d),at(46.25f,d),.435f,0xe6e2d6,.025f);
     }
-    // The low double rail has yellow inset strips on the traffic side.
-    Paint black{0x34383a,Steel},amberBand{0xe4ac39,CarPaint};
     constexpr float center=-9.69f;
-    surface(w,at(first,center),at(last,center),.72f,0x615e4b,.015f);
-    for(float side:{-1.f,1.f})
-        surface(w,at(first,center+.35f*side),at(last,center+.35f*side),.13f,0xa09b8e,.024f);
-    for(float side:{-1.f,1.f})
-        w.marking(at(first,center+.52f*side),at(last,center+.52f*side),.116f,amber);
-    // The rank side has a planted strip between two low rails. Keep
-    // the two open ends bare and split the foliage at the thin patches.
-    V previous{};
-    for(int i=0;i<=20;++i){
-        float t=first+i*((last-first)/20);
+    rankDivider(w,rank,{at(0,center),rank.line.u},first,last,20,true);
+    // Two flexible striped posts leave an opening between the two
+    // banks of zebra bars. The whole far approach is outside the walk.
+    for(float t:{40.27f,44.14f}){
         V p=at(t,center);
+        float h=w.ground(p);
         w.select(p,1);
-        for(float side:{-1.f,1.f}){
-            V offset=-rank.line.u.left()*(side*.314f);
-            V foot=p+offset;
-            float y=w.ground(foot);
-            w.box(foot,rank.line.u,.206f,.154f,y+.01f,.036f,{0x68625c,Steel});
-            w.pole({foot,y+.041f},{foot,y+.831f},.052f,black,8);
-            w.oval({foot,y+.828f},.054f,.023f,.054f,{0x49484a,Metal},8,2);
-            for(float h:{.192f,.62f,.765f})
-                w.pole({foot,y+h},{foot,y+h+.047f},.055f,amberBand,8);
-            if(!i)continue;
-            V a=previous+offset;
-            float low=w.ground(a);
-            for(float h:{.198f,.58f}){
-                w.pole({a,low+h},{foot,y+h},.032f,black,6);
-                V face=offset*.097f;
-                w.pole({a+face,low+h},{foot+face,y+h},.012f,amberBand,5);
-            }
-        }
-        if(i){
-            // One envelope for both posts and the bed. Two independent
-            // lines would leave a gap down the centre for small objects.
-            w.block(previous,p,.367f);
-            if(i>=3&&i<=19)rank.medianPlants(w,previous,p,i);
-        }
-        previous=p;
+        w.pole({p,h+.009f},{p,h+.061f},.124f,{0x514745,Steel},10,.81f);
+        w.pole({p,h+.047f},{p,h+.776f},.049f,{0xd57a39,CarPaint},8,.91f);
+        for(float y:{.21f,.44f,.63f})
+            w.pole({p,h+y},{p,h+y+.082f},.051f,{0xf0e6cf,CarPaint},8);
+    }
+    const auto& link=w.find(1407).pts;
+    if(link.size()<3)return;
+    auto road=line(link[1],link[2]);
+    rankDivider(w,rank,road,-2.06f,50.38f,22,false);
+    for(float x:{-3.52f,-6.6f,3.53f,6.57f}){
+        float end=x==-6.6f?6.4f:51.1f;
+        w.marking(road.at(.44f,x),road.at(end,x),.123f,ivory,5.73f);
+    }
+    surface(w,road.at(-1.48f,.66f),road.at(-1.48f,9.12f),.38f,ivory,.024f);
+    for(float x:{-2.04f,-5.05f}){
+        arrow(w,road.at(.35f,x),road.u,x>-3?-1:0,true,.73f);
+        diamond(w,{road.at(10.57f,x),road.u});
+        arrow(w,road.at(27.2f,x),road.u,x>-3?0:1,true,.84f);
+    }
+    // The kerbside bay has a solid taper and two pairs of elongated
+    // Hangul characters. Paint the strokes on the same grid as the bay.
+    auto pen=[&](float t,float d,float s,float e,float width=.119f){
+        surface(w,road.at(t,-d),road.at(s,-e),width,0xe3dfd0,.023f);
+    };
+    pen(6.8f,9.16f,9.72f,6.6f);
+    pen(9.72f,6.6f,29.42f,6.6f);
+    pen(29.42f,6.6f,32.31f,9.16f);
+    pen(6.8f,9.16f,32.31f,9.16f);
+    for(float s:{10.84f,22.93f}){
+        for(float x:{7.25f,7.94f,8.54f})pen(s+3.17f,x,s+5.51f,x);
+        for(float t:{3.23f,4.31f})pen(s+t,7.25f,s+t,7.94f);
+        pen(s+4.36f,7.94f,s+4.36f,8.54f);
+        pen(s,7.17f,s,8.6f);
+        for(float x:{7.26f,8.52f})pen(s+.49f,x,s+2.35f,7.89f,.145f);
     }
 }
 void stripeRoad(World& w,int id,bool divided,const vector<frontage::Drive>& sites){
