@@ -42,8 +42,8 @@ inline void darkWindows(const services::Wall& s,const Front& f){
     w.select(s.base);
 }
 
-// The existing door occupies the middle of this bay. The crate backing
-// and the hatch therefore stop at opposite jambs, never over the opening.
+// Keep the existing threshold and leaf. On the street side the sequence
+// is the stone number pier, the dark entry, stock, then the pickup sash.
 inline void serviceWall(const services::Wall& s,const Front& f){
     using namespace services;
     auto& w=s.w;
@@ -52,7 +52,13 @@ inline void serviceWall(const services::Wall& s,const Front& f){
         float l=side<0?f.left:f.jamb(1),r=side<0?f.jamb(-1):f.right;
         float width=r-l,x=(l+r)*.5f;
         w.select(s.base);
-        s.panel(x,.095f,-.093f,width,.129f,3.19f,ivory);
+        s.panel(x,.095f,-.093f,width,.129f,3.19f,side>0?ivory:Paint(0x73544b,Granite));
+        if(side<0){
+            s.plate(x,.169f,2.001f,width,1.09f,{0x202028,Steel});
+            for(float h:{.52f,1.024f,1.514f,1.99f})
+                s.plate(x,.168f,h,width,.009f,{0x493832,Plain});
+            continue;
+        }
         s.plate(x,.169f,-.05f,width,.175f,{0xc1bcb4,Plain});
         w.select(s.base,2);
         for(int i=0;i<9;i++){
@@ -62,23 +68,33 @@ inline void serviceWall(const services::Wall& s,const Front& f){
         }
     }
     w.select(s.base);
-    const float hatch=(f.jamb(1)+f.right)*.5f;
-    s.panel(hatch,.18f,1.042f,1.39f,.079f,.89f,edge);
-    s.plate(hatch,.23f,1.101f,1.284f,.77f,{0x493633,Glass});
-    s.panel(hatch,.223f,1.001f,1.48f,.131f,.057f,rail);
+    // Shade the reveal without putting another leaf or bar on the walk line.
+    const Paint shadow(0x17191f,Steel),tint(0x151b27,Glass);
+    s.plate(f.centre,.094f,2.66f,f.width-.112f,.365f,shadow);
+    for(float side:{-1.f,1.f}){
+        float x=f.centre+side*f.width*.25f,span=f.width*.5f-.09f;
+        s.plate(x,.055f,.13f,span,.979f,tint);
+        s.plate(x,.055f,1.24f,span,1.24f,tint);
+        s.panel(f.jamb(side)+side*.082f,.198f,.048f,.062f,.205f,2.992f,
+                side<0?shadow:Paint(0xbcbab6,Plain));
+    }
+    const float hatch=f.right-.625f;
+    s.panel(hatch,.18f,1.042f,.992f,.079f,.89f,edge);
+    s.plate(hatch,.23f,1.101f,.91f,.77f,{0x493633,Glass});
+    s.panel(hatch,.223f,1.001f,1.04f,.131f,.057f,rail);
     w.select(s.base,1);
     for(float side:{-1.f,1.f})
-        s.panel(hatch+side*.217f,.237f,1.09f,.044f,.044f,.807f,edge);
-    s.panel(hatch,.233f,1.452f,1.325f,.037f,.04f,edge);
-    s.plate(hatch,.263f,1.845f,1.28f,.012f,{0x9d8271,Steel});
-    // Short inspection cover on the left. A owns the plank deck and stacks.
-    const float cap=f.left+.495f;
-    s.plate(cap,.17f,.208f,.801f,1.85f,{0x948f8a,Steel});
-    s.plate(cap,.18f,.22f,.774f,1.825f,{0xebe9e2,Plain});
-    s.panel(cap+.345f,.196f,.923f,.033f,.04f,.128f,rail);
+        s.panel(hatch+side*.153f,.237f,1.09f,.032f,.044f,.807f,edge);
+    s.panel(hatch,.233f,1.452f,.937f,.037f,.04f,edge);
+    s.plate(hatch,.263f,1.845f,.91f,.012f,{0x9d8271,Steel});
+    // Flush cover on the white side, without a new interactive door.
+    const float cap=f.jamb(1)+.392f;
+    s.plate(cap,.17f,.208f,.502f,1.85f,{0x948f8a,Steel});
+    s.plate(cap,.18f,.22f,.481f,1.825f,{0xebe9e2,Plain});
+    s.panel(cap+.199f,.196f,.923f,.025f,.04f,.128f,rail);
     // Number 7 on the narrow stone edge, clear of all directory tiles.
-    float pier=f.left-1.681f;
-    s.panel(pier,.135f,-.05f,.26f,.237f,3.143f,{0x795956,Granite});
+    float pier=f.jamb(-1)-.345f;
+    s.panel(pier,.135f,-.05f,.322f,.237f,2.046f,{0x795956,Granite});
     s.panel(pier,.27f,1.643f,.244f,.05f,.18f,{0xd4cebb,Steel});
     s.plate(pier,.304f,1.655f,.223f,.156f,{0x224c90,Plain});
     w.select(s.base,2);
