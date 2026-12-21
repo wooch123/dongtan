@@ -46,12 +46,19 @@ struct WestApron {
         // a shallow landing instead of climbing the hill at the map edge.
         float base=w.ground(at(5,0));
         auto ease=[](float a){a=clamp(a,0.f,1.f);return a*a*(3-2*a);};
-        gradeLand(w,at(4,13),58,[&](V p,float& h){
+        gradeLand(w,at(4,13),78,[&](V p,float& h){
             float t=along(p),x=depth(p);
             float blend=ease((t+35)/17)*ease((55-t)/19)*ease((x+8)/7)*ease((49-x)/24);
+            // Keep the two-metre terrain samples under both ends of the
+            // shelter on one grade. Taper beyond the steps, not under them.
+            float apron=ease((t-32)/4)*ease((68-t)/22)*ease((x+17)/12)*ease((32-x)/18);
+            blend=max(blend,apron);
             if(blend<=0)return;
             float rise=.017f*max(0.f,t-6)+.004f*max(0.f,2-t);
             float target=base+rise+.014f*fabsf(x)-.025f*max(0.f,x-7.1f)*ease((21-t)/5);
+            // Shed water away from the steps while keeping the length of
+            // the first riser and both bench feet nearly level.
+            target-=apron*(.011f*max(0.f,t-33)+.005f*max(0.f,x-4));
             // Grade the short covered threshold without pulling down the
             // crossing, adjoining parking pads or the centre's entrance.
             target-=.57f*ease((x-5.12f)/3.66f)*ease((13-x)/3.7f)*
@@ -63,12 +70,12 @@ struct WestApron {
         // The cycle strip resumes on the diagonal return to the north.
         constexpr float scale=maskN/1280.f;
         V mid=at(8,12);
-        int cx=int((mid.x+640)*scale),cz=int((mid.z+640)*scale),n=int(41*scale);
+        int cx=int((mid.x+640)*scale),cz=int((mid.z+640)*scale),n=int(44*scale);
         if(cx<n||cz<n||cx+n>=maskN||cz+n>=maskN)return;
         for(int j=cz-n;j<=cz+n;++j)for(int i=cx-n;i<=cx+n;++i){
             V p{(i+.5f)/scale-640,(j+.5f)/scale-640};
             float t=along(p),x=depth(p);
-            if(t< -22.9f||t>40.5f||x<-.38f||x>25)continue;
+            if(t< -22.9f||t>44.8f||x<-.38f||x>25)continue;
             if(t>=14.9f&&x>=0){
                 if(x>10.58f)continue;
                 auto& m=w.mask[j*maskN+i];

@@ -72,4 +72,5 @@ void fit(World&);
 void paint(World&);
 void thresholds(World&,const Lane&);
 void bays(World&);
+void civicBike(World&);
 }

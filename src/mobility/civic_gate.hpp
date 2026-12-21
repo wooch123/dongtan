@@ -230,11 +230,67 @@ struct CivicGate : WestApron {
                    point(s+.043f,.018f,.041f),point(s+.043f,-.018f,.041f),{0x30282a,Steel});
         }
     }
+    // Between the blue bay, entry stairs and covered bench. The wall
+    // turns back into the building just past the right cheek of the steps.
+    void forecourt(World& w)const{
+        auto pt=[&](float t,float x,float h){
+            V p=at(t,x);
+            return P{p,w.ground(p)+h};
+        };
+        auto slab=[&](float a,float b,float x,float z,Paint m){
+            w.select(at(a,x),1);
+            w.quad(pt(a,x,.016f),pt(a,z,.016f),pt(b,z,.016f),pt(b,x,.016f),
+                   m,z-x,b-a,x,a);
+        };
+        float line=accessibleStart+3.762f+.046f;
+        // A pale border on the paved side, just clear of the parking line.
+        for(int i=0;i<12;++i){
+            float x=step+i*.42f;
+            slab(line,33.10f,x,x+.42f,{i%5?0xbcb5a8u:0xafa99fu,Granite});
+        }
+        for(int j=0;j<38;++j){
+            float t=33.10f+j*.30f;
+            float depth=t<33.48f?10.23f:t<39.1f?9.07f:11.17f;
+            for(int i=0;i<20;++i){
+                float x=step+i*.30f;
+                if(x>=depth)break;
+                unsigned tone=(17*j+i*31)%29==3?0x817b74u:(3*j+i)%13?0x9e9286u:0xb1a699u;
+                slab(t,t+.30f,x,min(depth,x+.30f),{tone,BrickGrey});
+            }
+        }
+        // The short course from the cycle lane turns to meet the
+        // warning tiles. Follow the slight skew of the stair nosing.
+        auto stair=[&](float t,float d){
+            return pt(t,5.955f-(t-35.84f)*.077f-d,.032f);
+        };
+        for(int j=0;j<10;++j){
+            float a=34.44f+.30f*j,b=a+.30f;
+            w.select(at(a,5.74f),1);
+            w.quad(stair(a,.30f),stair(a,0),stair(b,0),stair(b,.30f),
+                   {0xe7b653,Tactile},.30f,.30f);
+        }
+        w.select(at(37.29f,5.38f),1);
+        w.quad(pt(37.14f,5.16f,.032f),stair(37.14f,.30f),
+               stair(37.44f,.30f),pt(37.44f,5.16f,.032f),{0xe7b653,Tactile},.30f,.30f);
+        for(int j=0;j<8;++j){
+            float a=37.44f+j*.30f;
+            w.quad(pt(a,5.46f,.032f),pt(a+.30f,5.46f,.032f),
+                   pt(a+.30f,5.16f,.032f),pt(a,5.16f,.032f),
+                   {0xe7b653,j==7?Tactile:Guide},.30f,.30f);
+        }
+        for(int j=0;j<2;++j){
+            float x=cycleEdge+.30f*j;
+            w.quad(pt(39.54f,x,.032f),pt(39.54f,x+.30f,.032f),
+                   pt(39.84f,x+.30f,.032f),pt(39.84f,x,.032f),
+                   {0xe7b653,Guide},.30f,.30f);
+        }
+    }
     void landing(World& w)const{
         entrance(w);
         medianSoil(w);
         civicPost(w,*this);
         CivicVerge::build(w,*this);
+        forecourt(w);
         auto point=[&](float t,float x,float h){
             V p=at(t,x);
             return P{p,w.ground(p)+h};
@@ -281,7 +337,7 @@ struct CivicGate : WestApron {
             if(x<4.90f)return 21.46f+(4.90f-x)*(.42f/1.93f);
             return 21.46f-(x-4.90f)*(.47f/.41f);
         };
-        for(int j=0;j<62;++j){
+        for(int j=0;j<77;++j){
             float t=21.40f+j*.30f;
             auto strip=[&](float x,float y,float h,Paint mat){
                 float a=start(x)+.127f,b=start(y)+.127f;
