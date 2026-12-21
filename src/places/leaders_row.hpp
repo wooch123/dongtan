@@ -72,6 +72,46 @@ inline void pierCover(const Wall& s,float x){
     }
 }
 
+// Two June views show the notice case in front of the jamb. Keep it
+// against the shop here, separate from the kerb meter and the pipe cover.
+inline void noticeCase(const Wall& s,float pier){
+    auto& w=s.w;
+    const float x=pier-.393f;
+    const V front=s.at(x,.364f);
+    const float foot=w.ground(front)-s.level;
+    constexpr Paint enamel(0xd8dad6,Steel),edge(0x939899,Metal),paper(0xe9e7dd,Panels);
+    w.select(s.base,1);
+    w.box(s.at(x,.232f),s.along,.331f,.224f,s.level+foot-.021f,1.365f,enamel);
+    s.panel(x,.279f,foot+1.344f,.344f,.170f,.026f,paper);
+    s.panel(x,.301f,foot-.017f,.344f,.126f,.080f,edge);
+    s.panel(x,.346f,foot+.286f,.295f,.012f,.899f,{0xc9cdca,Steel});
+    s.plate(x,.356f,foot+.661f,.266f,.286f,paper);
+    s.plate(x,.359f,foot+.662f,.266f,.026f,{0x49765b,Panels});
+    // The menu is represented only by the frame, colour fields and
+    // broad plate shapes. No text, brand or photographs.
+    const float m=pier-.022f;
+    s.panel(m,.284f,1.516f,.520f,.046f,.682f,{0xd4cebf,Steel});
+    s.plate(m,.312f,1.542f,.485f,.628f,{0xbc8a76,Panels});
+    s.plate(m,.316f,2.101f,.485f,.069f,paper);
+    for(float side:{-1.f,1.f}){
+        const float a=m+side*.114f,h=1.808f+side*.052f;
+        services::disc(s,a,.317f,h,.118f,{0xd5c4b2,Panels},12);
+        services::disc(s,a,.320f,h,.093f,{side<0?0x745348u:0x955943u,Panels},12);
+    }
+    w.select(s.base,2);
+    for(float side:{-1.f,1.f})for(int j=0;j<3;++j){
+        const float a=x+side*.083f,h=foot+.969f+j*.053f;
+        s.plate(a,.355f,h,.061f,.018f,{0x494f50,Metal});
+        s.panel(a,.357f,h+.016f,.067f,.014f,.009f,enamel);
+    }
+    for(int i=0;i<3;++i)
+        s.plate(x,.360f,foot+.719f+i*.074f,i==1?.214f:.176f,.020f,
+                {i==0?0x9c5047u:0x575355u,Panels});
+    s.plate(x-.133f,.356f,foot+.329f,.007f,.238f,edge);
+    s.plate(x+.133f,.356f,foot+.436f,.006f,.114f,edge);
+    w.block(front-s.along*.172f,front+s.along*.172f);
+}
+
 // The timber shade and pale return share the last model bay. They are
 // finishes only, with no new lease boundary, lettering or second entry.
 inline void shopEnd(const Wall& s,float bay){
@@ -113,6 +153,7 @@ inline void shopEnd(const Wall& s,float bay){
     s.plate(pier,.284f,2.35f,.166f,.141f,{0xbfb8a8,Panels});
     s.plate(pier+.023f,.284f,2.28f,.082f,.07f,{0xcac4b7,Panels});
     pierCover(s,pier);
+    noticeCase(s,pier);
     w.select(s.base,1);
     for(float edge:{a,b})
         s.panel(edge,.316f,3.037f,.066f,.111f,.121f,trim);
