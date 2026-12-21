@@ -1,6 +1,7 @@
 #include "loose.hpp"
 #include "northshops.hpp"
 #include "leaders_bins.hpp"
+#include "plaza_bins.hpp"
 #include "crowd.hpp"
 
 namespace village::mobility {
@@ -419,11 +420,19 @@ void LooseItems::place(const World& w){
                 add(type,lane.kerb(c.s+x,c.side,z),u*cosf(angle)+u.left()*sinf(angle),col,down);
             };
             if(c.id==116){
-                // Seasonal refuse beside the fixed pair of wheelie bins.
-                put(Sack,c.half+1.54f,3.53f,.44f,0xc4d3ca);
-                put(Box,c.half+2.26f,4.33f,.16f,0xdcdace);
-                put(Cardboard,c.half+2.35f,3.27f,-.26f,0xb48254);
-                put(Bottle,c.half+1.17f,3.93f,.85f,0x487aaa);
+                // The shorter red bin stands in front of the faded orange
+                // one. The blue flat parcel and white sack lie to the side.
+                northshops::PlazaBins bins(w);
+                for(int i:{0,1}){
+                    auto count=items.size();
+                    add(WheelBin,bins.centre(i),bins.facing(i),bins.lids[i]);
+                    if(i&&items.size()>count)items.back().halfHeight=.4365f;
+                }
+                add(Sack,bins.at(-2.11f,.81f),(bins.out+bins.along*.19f).unit(),0xc4d3ca);
+                add(Box,bins.at(-.92f,1.39f),bins.out,0xdcdace);
+                add(Cardboard,bins.at(-1.50f,.86f),(bins.out+bins.along*.22f).unit(),0x315ca9);
+                // The bottle is incidental litter, out of the wheel path.
+                add(Bottle,bins.at(-2.26f,.37f),bins.along,0x487aaa,true);
                 put(Leaflet,c.half+1.88f,3.73f,.28f,0xc6b798);
                 put(Cup,-c.half-.95f,1.22f,.12f,0x956542);
             }else if(c.id==108){
@@ -435,7 +444,7 @@ void LooseItems::place(const World& w){
                 // Only the first pair can be distinguished at the east
                 // corner in June. Leave the obscured space behind empty.
                 northshops::LeadersBins bins(w);
-                for(int i:{0,1})add(WheelBin,bins.centre(i),bins.facing(i),i?0x626466:0xe58241);
+                for(int i:{0,1})add(WheelBin,bins.centre(i),bins.facing(i),bins.lids[i]);
             }else if(c.id==85){
                 // Summer collection point on the right return of the drive.
                 // The east view shows a tyre below the grey tub. Keep

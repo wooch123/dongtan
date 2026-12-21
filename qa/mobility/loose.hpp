@@ -2,6 +2,7 @@
 #include "../../src/mobility/crowd.hpp"
 #include "../../src/mobility/northshops.hpp"
 #include "../../src/mobility/leaders_bins.hpp"
+#include "../../src/mobility/plaza_bins.hpp"
 #include <iostream>
 
 namespace village::mobility {
@@ -530,9 +531,9 @@ inline bool inspectCover(const World& w,const LooseItems& scene){
     return !errors;
 }
 
-inline bool inspectLeadersBins(const World& w,const LooseItems& scene){
+template<class Site>
+inline bool inspectCornerBins(const World& w,const LooseItems& scene,const Site& site,const char* name,float frontHeight){
     using Props=LooseItems;
-    northshops::LeadersBins site(w);
     Props base;
     base.floors=scene.floors;
     for(const auto& a:scene.items)if(a.type==Props::WheelBin&&(a.p-site.corner).len()<2)base.items.push_back(a);
@@ -542,13 +543,27 @@ inline bool inspectLeadersBins(const World& w,const LooseItems& scene){
     float gap=10,spin[2]{};
     for(int k:{0,1}){
         const auto& a=base.items[k];
-        if((a.p-site.centre(k)).len()>.002f||a.plainLid||a.color!=(k?0x626466:0xe58241))++errors;
+        if((a.p-site.centre(k)).len()>.002f||a.plainLid||a.color!=site.lids[k]||
+           fabsf(2*a.halfHeight-(k?frontHeight:1.f))>.001f)++errors;
         // Do not leave the old static bin in the player's path.
-        V old=site.corner-site.along*(k?.118f:.73f)+site.out*(k?.72f:.67f);
+        V old=site.oldCentre(k);
         if(!w.clear(old,.04f))++errors;
     }
     for(const auto& a:scene.items)
         if(a.type!=Props::WheelBin&&(a.p-site.corner).len()<4)base.items.push_back(a);
+    if constexpr(std::is_same_v<Site,northshops::PlazaBins>){
+        auto placed=[&](Props::Type t,V p){
+            return std::count_if(base.items.begin(),base.items.end(),[&](const auto& a){
+                return a.type==t&&(a.p-p).len()<.002f;
+            })==1;
+        };
+        if(!placed(Props::Sack,site.at(-2.11f,.81f))||!placed(Props::Box,site.at(-.92f,1.39f))||
+           !placed(Props::Cardboard,site.at(-1.50f,.86f)))++errors;
+        for(int i=0;i<2;i++){
+            V p=base.items[i].p-site.corner;
+            if(.77f-dot(p,site.out)-base.items[i].radius-.29f<.035f)++errors;
+        }
+    }
     for(int k:{0,1})for(int j=0;j<16;j++){
         float angle=j*(pi/8);
         V d=site.out*cosf(angle)+site.along*sinf(angle);
@@ -588,7 +603,7 @@ inline bool inspectLeadersBins(const World& w,const LooseItems& scene){
     }
     for(int i:{0,1})if(shifted[i]<3||opened[i]<3||spin[i]<.5f)++errors;
     if(trials<36||trials+blocked*6!=192||gap<0)++errors;
-    std::cout<<"Leaders bins "<<trials<<" blocked starts "<<blocked<<" shifted "<<shifted[0]<<"/"<<shifted[1]
+    std::cout<<name<<" bins "<<trials<<" blocked starts "<<blocked<<" shifted "<<shifted[0]<<"/"<<shifted[1]
              <<" linked "<<linked<<" lids "<<opened[0]<<"/"<<opened[1]<<" spin "<<spin[0]<<"/"<<spin[1]
              <<" gap "<<gap<<" errors "<<errors<<"\n";
     return errors==0;
@@ -646,8 +661,9 @@ inline bool inspectWheelBins(const World& w,const LooseItems& scene){
     };
     Props group;group.floors=scene.floors;
     northshops::LeadersBins corner(w);
+    northshops::PlazaBins plaza(w);
     for(auto& a:scene.items)if(a.type==Props::WheelBin&&!a.plainLid&&
-        (a.p-corner.corner).len()>2.f)group.items.push_back(a);
+        (a.p-corner.corner).len()>2.f&&(a.p-plaza.corner).len()>2.f)group.items.push_back(a);
     if(group.items.size()!=3)return false;
     for(auto& a:scene.items)if(a.type!=Props::WheelBin)
         for(size_t i=0;i<3;++i)if((a.p-group.items[i].p).len()<3.8f){
@@ -1073,7 +1089,8 @@ inline bool inspectLoose(World& w){
     if(!inspectLohasSweep(w,original))++errors;
     if(!inspectServiceBin(w,original))++errors;
     if(!inspectWheelBins(w,original))++errors;
-    if(!inspectLeadersBins(w,original))++errors;
+    if(!inspectCornerBins(w,original,northshops::LeadersBins(w),"Leaders",1.f))++errors;
+    if(!inspectCornerBins(w,original,northshops::PlazaBins(w),"I Plaza",.873f))++errors;
     if(!inspectFolded(w,original))++errors;
     if(!inspectDrum(w,original))++errors;
     if(!inspectCover(w,original))++errors;

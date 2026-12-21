@@ -199,25 +199,30 @@ struct Prop {
     }
     void wheelBin(bool detail){
         constexpr uint32_t ash=0x5b6168,rubber=0x292931,rim=0x676e74,steel=0x979d9a;
-        auto p=[](int i,bool high){
-            return P{(i==0||i==3?-1.f:1.f)*(high?.253f:.196f),high?.873f:.099f,
+        // Shorten just the tapered tub. Preserve the wheel diameter,
+        // skids, grip, lid thickness and pivot relative to the rim.
+        float trim=1-2*a.halfHeight;
+        auto p=[trim](int i,bool high){
+            return P{(i==0||i==3?-1.f:1.f)*(high?.253f:.196f),high?.873f-trim:.099f,
                      (i<2?-1.f:1.f)*(high?.248f:.183f)};
         };
         for(int i=0;i<4;++i){
             int j=(i+1)&3;
-            quad(p(i,false),p(j,false),p(j,true),p(i,true),i%2?ash:0x505660);
+            uint32_t paint=trim>0?(i%2?0x38353a:0x2c2b30):(i%2?ash:0x505660);
+            quad(p(i,false),p(j,false),p(j,true),p(i,true),paint);
         }
-        box({0,.863f,0},.547f,.065f,.538f,a.plainLid?0x838991:rim);
+        box({0,.863f-trim,0},.547f,.065f,.538f,a.plainLid?0x838991:rim);
         // Rotate a copy of the local frame, leaving body and axle fixed.
         Prop moving=*this;
+        moving.origin=moving.origin-y*trim;
         moving.binLid(detail);
         if(!a.plainLid&&a.lid>0)
-            quad({-.214f,.9286f,-.211f},{.214f,.9286f,-.211f},
-                 {.214f,.9286f,.211f},{-.214f,.9286f,.211f},0x282b32);
+            quad({-.214f,.9286f-trim,-.211f},{.214f,.9286f-trim,-.211f},
+                 {.214f,.9286f-trim,.211f},{-.214f,.9286f-trim,.211f},0x282b32);
         box({0,.084f,-.146f},.437f,.038f,.038f,0x3d4043);
         for(float side:{-1.f,1.f}){
             box({side*.158f,.001f,.144f},.053f,.116f,.062f,ash);
-            box({side*.164f,.894f,-.268f},.063f,.063f,.047f,rim);
+            box({side*.164f,.894f-trim,-.268f},.063f,.063f,.047f,rim);
             float outer=side*.257f,inner=side*.206f;
             int n=detail?12:7;
             auto wheel=[&](int i,float x,float r){
@@ -237,7 +242,7 @@ struct Prop {
             }
         }
         if(!detail)return;
-        box({0,.923f,-.277f},.364f,.028f,.037f,0x404449);
+        box({0,.923f-trim,-.277f},.364f,.028f,.037f,0x404449);
         if(a.plainLid){
             // Light grey perimeter and a recessed, dull centre. Keep
             // the side bare except for rubs near the bottom corners.
@@ -258,12 +263,12 @@ struct Prop {
             return;
         }
         for(float side:{-1.f,1.f})
-            box({side*.223f,.904f,-.267f},.026f,.083f,.031f,tone(a.color,.78f));
+            box({side*.223f,.904f-trim,-.267f},.026f,.083f,.031f,tone(a.color,.78f));
         // Faded printed bands, no legible labels. Follow the body taper.
         for(float side:{1.f,-1.f}){
-            auto mark=[&](float x,float y){return P{x,y,side*(.185f+.084f*(y-.099f))};};
+            auto mark=[&](float x,float y){return P{x,y,side*(.185f+.065f*(y-.099f)/(.774f-trim))};};
             for(int row=0;row<2;++row)for(int i=0;i<5;++i){
-                float l=-.154f+i*.065f,h=.505f+.176f*row;
+                float l=-.154f+i*.065f,h=.505f+.176f*row-trim;
                 auto stroke=[&](float t,float y,float w,float b){
                     auto ink=(i+row)%3?0x303341:0x393b4a;
                     quad(mark(t,y),mark(t+w,y),mark(t+w,y+b),mark(t,y+b),ink);
