@@ -228,6 +228,23 @@ void towerWheelStop(World& w,const Lane& lane){
         V q=p+u*x+v*d;
         return P{q,w.ground(q)+h};
     };
+    // The pale repair under this stop has a ragged asphalt edge. Keep
+    // the thin patch below the bay paint and clear of the tactile route.
+    auto band=[&](float a,float b,float l,float r,float m,float n,float h,Paint mat){
+        w.quad(pt(a,l,h),pt(b,r,h),pt(b,n,h),pt(a,m,h),mat,b-a,m-l,a,l);
+    };
+    constexpr float rim[]={.16f,.18f,.24f,.238f,.215f,.204f,.207f,.219f,.212f,
+                           .227f,.268f,.261f,.192f,.183f,.216f,.222f,.17f};
+    for(int i=0;i<16;i++){
+        float a=-1.21f+.15f*i,b=a+.15f;
+        band(a,b,-.171f,-.171f,rim[i],rim[i+1],.009f,{0x9d9893,Granite});
+        band(a,b,-.171f,-.171f,-.14f,-.14f,.012f,{0x655d56,Stone});
+        band(a,b,rim[i]-.017f,rim[i+1]-.017f,rim[i],rim[i+1],.012f,{0x787471,Stone});
+        if(i>=5&&i<=11)continue;
+        float offset=-.086f+.047f*(i*11%5);
+        band(a+.011f,b-.019f,offset,offset+.014f,offset+.028f,offset+.022f,
+             .013f,{i%3?0x888581u:0xbab1a6u,Granite});
+    }
     constexpr Paint rubber{0x242630,Plain};
     for(float side:{-1.f,1.f}){
         w.quad(pt(-.442f,.091f*side,.004f),pt(.442f,.091f*side,.004f),
