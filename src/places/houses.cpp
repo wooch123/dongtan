@@ -815,7 +815,7 @@ static void glaze(World& w,const Feature& f){
         }
         if(!lobby&&label<0&&places::tower::tower93(w,f)){
             if(count==2&&!index&&v.x<-.89f){
-                places::storefront(w,front,q,u,floor,-1,(params&~255u)|1u,0x73584d,false,0,false,false);
+                places::storefront(w,front,q,u,floor,-1,(params&~255u)|1u|daylight,0x73584d,false,0,false,false);
                 places::tower::riceCorner({w,q,u,floor});
                 return;
             }

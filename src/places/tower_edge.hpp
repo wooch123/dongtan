@@ -225,6 +225,16 @@ inline void riceDisplay(const Wall& s){
     for(float x:{-1.704f,-1.1f})s.panel(x,.224f,.07f,.081f,.031f,.094f,silver);
     s.panel(-.409f,.219f,.709f,.879f,.079f,.044f,silver);
     s.panel(-.396f,.224f,.753f,.364f,.06f,.321f,paper);
+    s.plate(-.409f,.264f,.712f,.876f,.018f,{0x4b5157,Metal});
+    s.plate(-.396f,.258f,.755f,.351f,.308f,{0xe6e5dc,Plain});
+    // Folded carton corner and rolled rim. The contents aren't identifiable.
+    w.quad(s.pt(-.57f,.263f,.756f),s.pt(-.493f,.263f,.756f),
+           s.pt(-.525f,.263f,1.065f),s.pt(-.57f,.263f,1.065f),{0xbec4c9,Panels});
+    s.plate(-.396f,.265f,1.047f,.361f,.027f,paper);
+    // Bent cover edge and the two returns around the dark condenser grille.
+    s.panel(-1.407f,.202f,.878f,.82f,.067f,.029f,{0x868e98,Steel});
+    for(float x:{-1.714f,-1.039f})
+        s.plate(x,.237f,.184f,.021f,.688f,{0x737e86,Metal});
     w.select(s.base,2);
     services::disc(s,-1.376f,.235f,.524f,.284f,{0x30353e,Steel},18);
     services::disc(s,-1.376f,.239f,.524f,.067f,{0x434751,Steel},10);
@@ -235,13 +245,51 @@ inline void riceDisplay(const Wall& s){
     services::pipe(w,{s.pt(-1.753f,.237f,.485f),s.pt(-1.753f,.237f,.32f),
                       s.pt(-1.674f,.239f,.194f),s.pt(-1.47f,.241f,.135f),
                       s.pt(-1.075f,.238f,.134f),s.pt(-.959f,.214f,.204f)},.018f,dark,6);
-    for(float h:{.902f,1.014f})s.plate(-.396f,.259f,h,.362f,.009f,{0xd9d8d6,Steel});
+    w.pole(s.pt(-1.679f,.239f,.197f),s.pt(-1.596f,.24f,.174f),.025f,{0xc6c4bb,Steel},7);
+    s.plate(-1.762f,.232f,.756f,.056f,.024f,dark);
+    s.plate(-.456f,.266f,.731f,.084f,.018f,dark);
     for(float side:{-1.f,1.f}){
         float x=-.409f+side*.385f;
         services::pipe(w,{s.pt(x,.188f,.716f),s.pt(x,.188f,.105f),s.pt(x,.199f,.082f),
                           s.pt(x,.237f,.082f),s.pt(x,.248f,.105f),s.pt(x,.248f,.716f)},.012f,silver,6);
+        w.pole(s.pt(x,.243f,.486f),s.pt(x-side*.152f,.243f,.705f),.008f,silver,5);
+        services::disc(s,x,.263f,.688f,.019f,{0x62656b,Steel},8);
     }
     pot(s,-.916f,.069f,{0xc7ccc2,Steel});
+}
+
+inline void riceWindows(const Wall& s){
+    auto& w=s.w;
+    w.select(s.base,1);
+    // Thin metal grid under the phone shop canopy. Show the colour blocks
+    // of the notices without carrying across the advertising or its text.
+    for(float x:{-3.553f,-2.765f,-1.97f}){
+        s.plate(x,.223f,.105f,.041f,2.50f,{0x33383d,Metal});
+        s.plate(x-.012f,.232f,.105f,.009f,2.50f,{0x989998,Steel});
+    }
+    for(float h:{.101f,2.58f})s.plate(-2.76f,.23f,h,1.62f,.067f,dark);
+    s.plate(-3.151f,.202f,1.375f,.611f,.605f,{0x354058,Panels});
+    s.plate(-3.151f,.214f,1.408f,.555f,.271f,{0x99b0b6,Panels});
+    s.plate(-3.151f,.215f,1.71f,.555f,.073f,{0xc4bea3,Panels});
+    s.plate(-3.151f,.206f,.943f,.637f,.407f,{0xcfc9bf,Panels});
+    s.plate(-2.365f,.201f,1.037f,.679f,.646f,{0xd9d7cf,Panels});
+    s.plate(-2.365f,.212f,1.292f,.66f,.056f,{0x985562,Plain});
+    s.plate(-2.38f,.215f,1.475f,.484f,.067f,{0x464353,Plain});
+    // Frosted lower pane and warm header on the fixed display, ending
+    // before the active leaf. No new light sources behind the glass.
+    s.plate(-.594f,.19f,.153f,1.366f,.544f,{0x91a4ae,Panels});
+    s.plate(-.594f,.192f,2.137f,1.366f,.437f,{0xc9b6aa,Panels});
+    for(float h:{.692f,2.082f,2.566f})
+        s.plate(-.594f,.222f,h,1.366f,.044f,{0x887255,Metal});
+    for(float x:{-1.258f,.070f})
+        s.plate(x,.222f,.11f,.038f,2.504f,{0x594232,Metal});
+    s.plate(-.167f,.206f,1.374f,.333f,.434f,{0xc8c5b8,Panels});
+    s.plate(-.524f,.209f,1.282f,.273f,.174f,{0xc7d0cd,Panels});
+    w.select(s.base,2);
+    for(float x:{-.44f,-.154f})
+        services::disc(s,x,.212f,1.91f,.05f,{0xe7dfc6,Plain},10);
+    s.plate(-.167f,.215f,1.742f,.303f,.04f,{0x808f97,Plain});
+    s.plate(-.594f,.215f,2.148f,1.366f,.022f,{0x695246,Plain});
 }
 
 inline void riceCorner(const Wall& s){
@@ -256,7 +304,7 @@ inline void riceCorner(const Wall& s){
     plaque(w,s.at(2.936f,.32f),s.along,1.39f,s.level+3.266f,.32f,TowerHall);
     // Screen the unbroken stock display beyond the door. This marks
     // the return in shadow, without introducing a second doorway.
-    s.panel(2.935f,.201f,-.29f,1.44f,.066f,3.43f,{0x27242b,Panels});
+    s.panel(2.935f,.201f,-.29f,1.44f,.066f,3.43f,{0x14141b,Plain});
     w.select(s.base,1);
     for(float x:{2.338f,3.542f}){
         s.panel(x,.22f,-.269f,.215f,.07f,3.389f,tile);
@@ -265,21 +313,15 @@ inline void riceCorner(const Wall& s){
     s.panel(2.939f,.218f,2.83f,1.078f,.062f,.283f,{0x55515a,Granite});
     // Preserve the near edge of the dark reveal at a grazing angle.
     for(float x:{2.483f,3.376f})s.plate(x,.243f,-.246f,.068f,3.073f,{0x3c3740,Granite});
-    s.plate(2.906f,.245f,2.412f,.801f,.126f,{0x403947,Panels});
+    s.plate(2.938f,.246f,2.319f,.845f,.511f,{0x1c1c26,Plain});
+    s.plate(2.938f,.255f,2.305f,.845f,.026f,{0x433b3a,Metal});
+    w.quad(s.pt(2.523f,.245f,-.182f),s.pt(2.709f,.245f,.185f),
+           s.pt(2.709f,.245f,2.127f),s.pt(2.523f,.245f,2.305f),{0x26242c,Plain});
     s.panel(-1.653f,.197f,.08f,.53f,.061f,3.047f,cream);
-    s.plate(-.594f,.182f,.187f,1.366f,.484f,{0xb1c0c2,Panels});
-    s.plate(-.594f,.188f,2.137f,1.366f,.394f,cream);
-    for(float x:{-3.137f,-2.368f}){
-        s.plate(x,.182f,1.233f,.566f,.316f,{0xe1dada,Panels});
-        s.plate(x,.185f,.3f,.58f,.64f,{0x989699,Steel});
-    }
+    riceWindows(s);
     shopShade(s,-3.67f,-1.49f,1.129f,{0x555666,Sunshade});
     shopShade(s,-1.45f,2.137f,.978f,coffee);
-    for(float x:{-3.137f,-2.368f}){
-        s.plate(x,.19f,1.447f,.492f,.059f,{0xa98588,Panels});
-        for(int j=0;j<3;++j)s.plate(x-.042f*(j==0),.19f,1.265f+.05f*j,
-                                       j?.461f:.377f,.017f,{0x555362,Steel});
-    }
+    s.plate(-2.58f,1.157f,2.733f,2.166f,.016f,{0x93959a,Metal});
     // Two small abrasions on the folded edge, no repeated decal.
     for(float x:{-.235f,-.096f})s.plate(x,1.006f,2.725f,.049f,.019f,{0xbfa897,Sunshade});
     Wall display{s.w,s.base,s.along,w.ground(s.at(-.83f,.22f))+.03f};
