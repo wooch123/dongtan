@@ -320,7 +320,7 @@ void LooseItems::place(const World& w){
                 add(Sack,at(-1.44f,1.33f),(out+u*.18f).unit(),0x963348);
                 add(Broom,at(-1.87f,1.924f),(out-u*.32f).unit(),0xe1be5e);
                 auto count=items.size();
-                add(WheelBin,at(-2.17f,.84f),(out+u*.17f).unit(),0x454c54);
+                add(WheelBin,at(-2.17f,.987f),(out+u*.17f).unit(),0x454c54);
                 if(items.size()>count)items.back().plainLid=true;
             }else if(c.id==93){
                 // Incidental litter, not the collection point next door.

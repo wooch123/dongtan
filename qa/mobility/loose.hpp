@@ -348,7 +348,14 @@ inline bool inspectServiceBin(const World& w,const LooseItems& scene){
     using Props=LooseItems;
     const auto& wall=w.find(85).pts;
     V u=(wall[1]-wall[0]).unit(),out=-u.left();
-    V target=wall[1]-u*2.17f+out*.84f;
+    V target=wall[1]-u*2.17f+out*.987f;
+    V alarm=wall[0]+(wall[1]-wall[0])*.867f+u*2.135f+out*.391f;
+    const auto& tower=w.find(93).pts;
+    V t=(tower[1]-tower[0]).unit();
+    V low=tower[0]+(tower[1]-tower[0])*.139f-t*3.305f-t.left()*.391f;
+    if(w.validSpawn(alarm)||w.validSpawn(low))return false;
+    // Check the rotating lid independently of the static collision grid.
+    float signGap=10;
     Props group;group.floors=scene.floors;
     for(auto type:{Props::WheelBin,Props::Sack,Props::Broom})
         for(auto& a:scene.items)if(a.type==type&&(a.p-target).len()<1.46f)group.items.push_back(a);
@@ -373,6 +380,13 @@ inline bool inspectServiceBin(const World& w,const LooseItems& scene){
                 sim.advance(w,float(frame)/hz,foot);
                 if(!w.validSpawn(foot))++errors;
                 const auto& bin=sim.items[0];
+                float separation=-10;
+                for(V n:{u,out,bin.axis,bin.axis.left()}){
+                    float housing=.141f*fabsf(dot(n,out))+.145f*fabsf(dot(n,u));
+                    float lid=.274f*fabsf(dot(n,bin.axis))+.274f*fabsf(cross(n,bin.axis));
+                    separation=max(separation,fabsf(dot(n,alarm-bin.p))-housing-lid);
+                }
+                signGap=min(signGap,separation);
                 roll=max(roll,fabsf(bin.roll));
                 if((bin.p-target).len()>.07f)moved=true;
                 displaced=max(displaced,(bin.p-target).len());
@@ -389,9 +403,9 @@ inline bool inspectServiceBin(const World& w,const LooseItems& scene){
             ++drills;
         }
     }
-    if(drills<120||gap<0||roll<.5f||changed<20||displaced<.32f)++errors;
+    if(drills<120||gap<0||signGap<0||roll<.5f||changed<20||displaced<.32f)++errors;
     std::cout<<"Service bin "<<drills<<" blocked starts "<<blocked<<" shifted "<<changed
-             <<" travel "<<displaced<<" roll "<<roll<<" gap "<<gap<<" errors "<<errors<<"\n";
+             <<" travel "<<displaced<<" roll "<<roll<<" gap "<<gap<<" sign "<<signGap<<" errors "<<errors<<"\n";
     return !errors;
 }
 
