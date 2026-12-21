@@ -3,6 +3,7 @@
 #include "../../src/mobility/northshops.hpp"
 #include "../../src/mobility/leaders_bins.hpp"
 #include "../../src/mobility/plaza_bins.hpp"
+#include <type_traits>
 #include <iostream>
 
 namespace village::mobility {
@@ -551,7 +552,17 @@ inline bool inspectCornerBins(const World& w,const LooseItems& scene,const Site&
     }
     for(const auto& a:scene.items)
         if(a.type!=Props::WheelBin&&(a.p-site.corner).len()<4)base.items.push_back(a);
+    V sign{},along{};
+    float signGap=10.f;
+    bool posted=false;
     if constexpr(std::is_same_v<Site,northshops::PlazaBins>){
+        // Only the combined map has the board mounted on this jamb.
+        // Check the whole segment even when a bin rolls past an end.
+        const auto& wall=w.find(116).pts;
+        V edge=wall[4]-wall[3];
+        along=edge.unit();
+        sign=wall[3]+along*(edge.len()*.845f+2.50f+.777f)-along.left()*.297f;
+        posted=!w.clear(sign,.002f);
         auto placed=[&](Props::Type t,V p){
             return std::count_if(base.items.begin(),base.items.end(),[&](const auto& a){
                 return a.type==t&&(a.p-p).len()<.002f;
@@ -585,6 +596,10 @@ inline bool inspectCornerBins(const World& w,const LooseItems& scene,const Site&
                     moved[i]=max(moved[i],(a.p-site.centre(i)).len());
                     spin[i]=max(spin[i],fabsf(a.roll));
                     if(k==i)tilt=max(tilt,a.lid);
+                    if(posted){
+                        V edge=nearest(a.p,sign-along*.115f,sign+along*.115f);
+                        signGap=min(signGap,(a.p-edge).len()-a.radius);
+                    }
                     if(!w.clear(a.p,a.radius)||fabsf(a.lift-sim.support(w,a.p,a,a.axis))>.0011f)++errors;
                     for(size_t m=i+1;m<sim.items.size();m++){
                         const auto& b=sim.items[m];
@@ -603,6 +618,10 @@ inline bool inspectCornerBins(const World& w,const LooseItems& scene,const Site&
     }
     for(int i:{0,1})if(shifted[i]<3||opened[i]<3||spin[i]<.5f)++errors;
     if(trials<36||trials+blocked*6!=192||gap<0)++errors;
+    if(posted){
+        std::cout<<"I Plaza moving bin to sign "<<signGap<<" m\n";
+        if(signGap<.006f||signGap>.15f)++errors;
+    }
     std::cout<<name<<" bins "<<trials<<" blocked starts "<<blocked<<" shifted "<<shifted[0]<<"/"<<shifted[1]
              <<" linked "<<linked<<" lids "<<opened[0]<<"/"<<opened[1]<<" spin "<<spin[0]<<"/"<<spin[1]
              <<" gap "<<gap<<" errors "<<errors<<"\n";
