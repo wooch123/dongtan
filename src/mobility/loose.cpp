@@ -171,7 +171,7 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
         V u=a.axis*cosf(t)+a.axis.left()*sinf(t);
         if(clear(w,a,a.p,u,a.reach())&&
            (a.type!=LooseItems::Crates||fitsRow(scene,a,a.p,u))&&
-           (a.type!=LooseItems::Broom||seat(w,scene,a,a.p,u)))a.axis=u.unit();
+           ((a.type!=LooseItems::Broom&&a.type!=LooseItems::WheelBin)||seat(w,scene,a,a.p,u)))a.axis=u.unit();
         else a.yawRate*=-.21f;
         a.yawRate*=expf(-4.9f*dt);
     }else a.yawRate=0;
@@ -265,6 +265,13 @@ float LooseItems::support(const World& w,V p,const Item& a,V axis)const{
         V d=axis*(.07f*i);
         lift=max({lift,support(w,p+d),support(w,p-d)});
     }
+    // Rear tyres and the two smaller front feet straddle the slab
+    // edge at the service return. Vertical offsets follow the grade.
+    if(a.type==WheelBin)for(float side:{-1.f,1.f}){
+        V across=axis.left()*side;
+        lift=max({lift,support(w,p+across*.232f-axis*.146f)-.003f,
+                       support(w,p+across*.158f+axis*.144f)-.001f});
+    }
     return lift;
 }
 
@@ -305,12 +312,16 @@ void LooseItems::place(const World& w){
                 add(Carton,pad.at(5.083f,1.185f),(out-u*.08f).unit(),0x97704e,false,true);
             }else if(c.id==85){
                 // Summer collection point on the right return of the drive.
-                // Keep winter boxes separate and leave the wheelie bin to B.
+                // The east view shows a tyre below the grey tub. Keep
+                // it behind the sack, just off the raised utility apron.
                 auto& wall=w.find(85).pts;
                 V u=(wall[1]-wall[0]).unit(),out=-u.left();
                 auto at=[&](float x,float d){return wall[1]+u*x+out*d;};
                 add(Sack,at(-1.44f,1.33f),(out+u*.18f).unit(),0x963348);
                 add(Broom,at(-1.87f,1.924f),(out-u*.32f).unit(),0xe1be5e);
+                auto count=items.size();
+                add(WheelBin,at(-2.17f,.84f),(out+u*.17f).unit(),0x454c54);
+                if(items.size()>count)items.back().plainLid=true;
             }else if(c.id==93){
                 // Incidental litter, not the collection point next door.
                 put(Can,c.half+1.39f,2.62f,-1.7f,0xb9673e,true);

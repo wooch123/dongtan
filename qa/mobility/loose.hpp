@@ -344,10 +344,61 @@ inline bool inspectLohasSweep(const World& w,const LooseItems& scene){
     return !errors;
 }
 
+inline bool inspectServiceBin(const World& w,const LooseItems& scene){
+    using Props=LooseItems;
+    const auto& wall=w.find(85).pts;
+    V u=(wall[1]-wall[0]).unit(),out=-u.left();
+    V target=wall[1]-u*2.17f+out*.84f;
+    Props group;group.floors=scene.floors;
+    for(auto type:{Props::WheelBin,Props::Sack,Props::Broom})
+        for(auto& a:scene.items)if(a.type==type&&(a.p-target).len()<1.46f)group.items.push_back(a);
+    if(group.items.size()!=3||group.items[0].type!=Props::WheelBin||!group.items[0].plainLid||
+       (group.items[0].p-target).len()>.005f||group.items[1].type!=Props::Sack||
+       group.items[2].type!=Props::Broom)return false;
+    int errors=0,drills=0,changed=0,blocked=0;
+    float gap=10,roll=0,displaced=0;
+    for(int k=0;k<3;k++)for(int angle=0;angle<360;angle+=30){
+        V dir=u*cosf(angle*rad)+out*sinf(angle*rad);
+        V start=group.items[k].p-dir*1.02f;
+        if(!w.validSpawn(start)){++blocked;continue;}
+        for(int hz:{30,60,120})for(float pace:{1.7f,5.4f}){
+            Props sim=group;
+            V foot=start;
+            sim.advance(w,0,foot);
+            bool moved=false;
+            for(int frame=1;frame<=hz*6;frame++){
+                float delta=clamp(1.68f-pace*(frame-1)/hz,0.f,pace/hz);
+                if(frame>hz&&frame<=2*hz)delta=-1.28f/hz;
+                foot=w.step(foot,dir*delta);
+                sim.advance(w,float(frame)/hz,foot);
+                if(!w.validSpawn(foot))++errors;
+                const auto& bin=sim.items[0];
+                roll=max(roll,fabsf(bin.roll));
+                if((bin.p-target).len()>.07f)moved=true;
+                displaced=max(displaced,(bin.p-target).len());
+                for(int j=0;j<3;j++){
+                    const auto& a=sim.items[j];
+                    V span=a.axis*a.reach();
+                    if(fabsf(a.lift-sim.support(w,a.p,a,a.axis))>.001f)++errors;
+                    for(int i=-3;i<=3;i++)if(!w.clear(a.p+span*(i/3.f),a.radius))++errors;
+                    if(j)gap=min(gap,(bin.p-nearest(bin.p,a.p-span,a.p+span)).len()-bin.radius-a.radius);
+                }
+            }
+            for(auto& a:sim.items)if(a.active||a.hop)++errors;
+            if(moved)++changed;
+            ++drills;
+        }
+    }
+    if(drills<120||gap<0||roll<.5f||changed<20||displaced<.32f)++errors;
+    std::cout<<"Service bin "<<drills<<" blocked starts "<<blocked<<" shifted "<<changed
+             <<" travel "<<displaced<<" roll "<<roll<<" gap "<<gap<<" errors "<<errors<<"\n";
+    return !errors;
+}
+
 inline bool inspectWheelBins(const World& w,const LooseItems& scene){
     using Props=LooseItems;
     Props group;group.floors=scene.floors;
-    for(auto& a:scene.items)if(a.type==Props::WheelBin)group.items.push_back(a);
+    for(auto& a:scene.items)if(a.type==Props::WheelBin&&!a.plainLid)group.items.push_back(a);
     if(group.items.size()!=3)return false;
     for(auto& a:scene.items)if(a.type!=Props::WheelBin)
         for(size_t i=0;i<3;++i)if((a.p-group.items[i].p).len()<3.8f){
@@ -561,6 +612,7 @@ inline bool inspectLoose(World& w){
     if(!inspectCityDeck(w,original,lane))++errors;
     if(!inspectCityFences(w,original,lane))++errors;
     if(!inspectLohasSweep(w,original))++errors;
+    if(!inspectServiceBin(w,original))++errors;
     if(!inspectWheelBins(w,original))++errors;
     if(!inspectCrates(w,original))++errors;
     V u=lane.base.u,n=u.left();

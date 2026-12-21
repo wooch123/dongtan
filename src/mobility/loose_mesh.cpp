@@ -162,7 +162,7 @@ struct Prop {
             int j=(i+1)&3;
             quad(p(i,false),p(j,false),p(j,true),p(i,true),i%2?ash:0x505660);
         }
-        box({0,.863f,0},.547f,.065f,.538f,rim);
+        box({0,.863f,0},.547f,.065f,.538f,a.plainLid?0x838991:rim);
         box({0,.928f,0},.533f,.047f,.532f,tone(a.color,.86f));
         // Sloping faded shoulder of the lid and its inset top.
         auto lid=[](int i,bool top){
@@ -198,6 +198,25 @@ struct Prop {
         }
         if(!detail)return;
         box({0,.923f,-.277f},.364f,.028f,.037f,0x404449);
+        if(a.plainLid){
+            // Light grey perimeter and a recessed, dull centre. Keep
+            // the side bare except for rubs near the bottom corners.
+            for(float side:{-1.f,1.f}){
+                box({side*.214f,.994f,0},.026f,.012f,.415f,0xa4a6aa);
+                box({0,.994f,side*.202f},.406f,.012f,.022f,0x96999e);
+                box({side*.16f,.94f,-.266f},.048f,.052f,.039f,0x919598);
+                for(int i=0;i<5;i++){
+                    float h=.137f+.029f*i,d=-.137f+.047f*i;
+                    auto scratch=[&](float z,float y){
+                        return P{side*(.198f+.074f*(y-.099f)),y,z};
+                    };
+                    quad(scratch(d,h),scratch(d+.042f,h+.007f),scratch(d+.041f,h+.012f),
+                         scratch(d,h+.005f),i%2?0x696d74:0x414752);
+                }
+            }
+            box({0,.97f,-.265f},.277f,.024f,.034f,0x999b9f);
+            return;
+        }
         box({0,.933f,.266f},.203f,.018f,.032f,tone(a.color,.85f));
         for(float side:{-1.f,1.f}){
             box({side*.19f,.998f,0},.013f,.005f,.363f,tone(a.color,1.16f));
