@@ -2,11 +2,76 @@
 #include "../../src/mobility/jiseong.hpp"
 #include "../../src/mobility/station_drive.hpp"
 #include "../../src/mobility/station_corner.hpp"
+#include "../../src/mobility/station_cabs.hpp"
 #include <iostream>
 
 namespace village::mobility::jiseong {
+// The geometry behind the dispatch wall is visible from the footway.
+// Test it independently of the station's trim and collision perimeter.
+inline bool inspectCabs(const World& w){
+    using namespace stationCabs;
+    const auto& wall=w.find(86).pts;
+    if(wall.size()!=9)return false;
+    V west=wall[7],side=wall[8]-west,u=side.unit(),n=u.left();
+    const float span=side.len(),y=w.ground(west);
+    constexpr float depth=11.35f;
+    Hall hall{west,u,span,y+.089f,(w.ground(wall[8])-y)/span};
+    auto sample=std::make_unique<World>();
+    sample->terrain=w.terrain;
+    install(*sample,west,u,span,depth);
+    if(!sample->batches.empty())return false;
+    sample->localBuildings=true;
+    install(*sample,west,u,span,3.42f);
+    if(!sample->batches.empty())return false;
+    int errors=0,tris=0,contacts=0,points=0;
+    float jamb=99,ceiling=99,minDeck=99,spare=99;
+    float head=y;
+    for(int i=1;i<=20;++i)head=max(head,w.ground(west+side*(i*.05f)));
+    const float guide[]={.28f,.49f,.66f};
+    for(int i=0;i<3;++i){
+        auto cab=parked[i];
+        if(fabsf(cab.station-guide[i])>.0001f)++errors;
+        const float x=cab.station*span;
+        const float l=span*(i?.405f:.020f),r=span*(i?.748f:.373f);
+        sample->batches.clear();
+        draw(*sample,hall,cab);
+        float wheel[4]={99,99,99,99},lo=99,hi=-99;
+        int shell=0;
+        for(auto& [key,b]:sample->batches){
+            tris+=int(b.idx.size()/3);
+            for(auto& t:b.vert){
+                const V diff=t.p.flat()-west;
+                float a=dot(diff,u),d=dot(diff,n),h=t.p.y-hall.floor(a);
+                if(d<3.3f||d>depth-.26f||h<-.005f)++errors;
+                jamb=min(jamb,min(a-l,r-a));
+                ceiling=min(ceiling,head+3.92f-t.p.y);
+                lo=min(lo,a);hi=max(hi,a);
+                if(t.color==Paint(cab.body,CarPaint).code())++shell;
+                int k=(a>x)+2*(d>cab.nose+cab.length*.5f);
+                wheel[k]=min(wheel[k],h);
+            }
+        }
+        if(!shell||hi-lo<cab.width)++errors;
+        if(i==1)spare=-hi;
+        if(i==2)spare+=lo;
+        for(float gap:wheel)if(fabsf(gap)<.005f)++contacts;
+        for(float dx:{-1.25f,0.f,1.25f})for(int k=0;k<=92;++k){
+            float a=x+dx,d=1.8f+.1f*k;
+            minDeck=min(minDeck,hall.floor(a)-w.ground(hall.at(a,d)));
+            ++points;
+        }
+    }
+    if(!sample->barriers.empty()||!sample->lights.empty()||tris>3200||tris<500||
+       contacts!=12||jamb<.27f||ceiling<.4f||spare<.56f||minDeck<.025f)++errors;
+    std::cout<<"Dispatch cabs tires "<<contacts<<" deck "<<minDeck<<" samples "<<points
+             <<" jamb "<<jamb<<" head "<<ceiling<<" mirrors "<<spare<<" triangles "<<tris
+             <<" errors "<<errors<<"\n";
+    return !errors;
+}
+
 inline bool inspect(const World& w){
     if(!w.localBuildings)return true;
+    if(!inspectCabs(w))return false;
     Street st(w);
     int errors=0,walk=0,kerb=0,access=0,lanes=0;
     auto fail=[&](const char* why,V p){
