@@ -145,6 +145,12 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
                     cross(speed,n)*.42f,-6.f,6.f);
                 if(!a.active&&(a.type==LooseItems::Leaflet||a.type==LooseItems::Wrapping))
                     a.rise=.32f*impact;
+                // A sudden shove along the wheels jolts the hinged lid.
+                // Sustained walking and sideways skidding do not pump it.
+                if(a.type==LooseItems::WheelBin&&!a.plainLid&&!a.lidRate&&!a.lid){
+                    float hitAlong=gain*fabsf(dot(n,a.axis));
+                    if(hitAlong>.33f)a.lidRate=min(1.98f,1.57f*hitAlong);
+                }
                 if(a.type==LooseItems::Cover&&!a.fallRate&&impact>.32f){
                     // A shoe catches the rim. Lift the near side, then
                     // let gravity and a damped impact settle it flat.
@@ -166,6 +172,16 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
         }
     }
     if(!a.active)return;
+    if(a.lidRate||a.lid){
+        // Gravity about the edge of a 53 cm panel. The moulded lip
+        // takes most of the energy when it lands back on the rim.
+        a.lidRate-=27.76f*cosf(a.lid)*dt;
+        a.lid+=a.lidRate*dt;
+        if(a.lid<=0){
+            a.lid=0;
+            a.lidRate=a.lidRate<-.82f?-.24f*a.lidRate:0;
+        }
+    }
     if(a.type==LooseItems::Cover&&a.fallRate!=0){
         a.fallRate-=23.f*dt;
         a.lean+=a.fallRate*dt;
@@ -218,7 +234,7 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
         if(rolling)a.roll+=dot(a.p-before,a.axis.left())/a.radius;
         a.velocity=a.velocity*max(0.f,1-dt*(friction/v+1.04f));
     }
-    a.active=dot(a.velocity,a.velocity)>.00001f||a.yawRate||a.fallRate||a.hop>0;
+    a.active=dot(a.velocity,a.velocity)>.00001f||a.yawRate||a.fallRate||a.hop>0||a.lid||a.lidRate;
     if(!a.active)a.velocity={};
 }
 }
