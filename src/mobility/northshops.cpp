@@ -458,6 +458,93 @@ void plaza(World& w,const Lane& lane){
 // Continue the existing civic footway on the west side of the crossing.
 // The walk limit cuts the street before the trees. Reuse the same two
 // canopy meshes as the closer island and leave the collision grid alone.
+// West of the crossing the rack sits in the grey strip between the
+// kerb and the continuous guidance line. The camera can see past the
+// walk radius, so these parked vehicles don't create extra blockers.
+static void civicCycles(World& w,const CivicGate& side){
+    const Paint rack{0x397957,Steel},rail{0x779080,Steel},rim{0xb5b8b1,Steel};
+    const Paint rubber{0x22242b},stem{0x36373d,Metal},blue{0x235590,CarPaint};
+    auto at=[&](float t,float x,float h){
+        auto p=side.at(t,x);
+        return P{p,w.ground(p)+.016f+h};
+    };
+    for(int i=0;i<=3;i++){
+        float t=53.17f+i*1.58f;
+        w.select(side.at(t,.35f),1);
+        w.box(side.at(t,.28f),side.edge.u,.154f,.206f,at(t,.28f,.001f).y,.033f,rail);
+        w.pole(at(t,.28f,.026f),at(t,.28f,.83f),.039f,rack,7);
+        if(i){
+            w.pole(at(t-1.58f,.28f,.77f),at(t,.28f,.77f),.058f,rack,7);
+            w.pole(at(t-1.58f,.28f,.70f),at(t,.28f,.70f),.022f,rail,5);
+        }
+    }
+    // Leave two loops empty and turn the blue hires away from the rack.
+    for(int i=-2;i<6;i++){
+        float t=i<0?52.01f+.81f*(i+2):53.336f+.79f*i;
+        w.select(side.at(t,1),1);
+        if(i>=0)for(float a:{-.105f,.105f}){
+            w.pole(at(t+a+.301f,.28f,.70f),at(t+a+.227f,.56f,.033f),.017f,rail,5);
+            w.pole(at(t+a+.227f,.56f,.033f),at(t+a+.174f,.76f,.033f),.017f,rail,5);
+        }
+        if(i>=0){
+            w.pole(at(t+.069f,.76f,.033f),at(t+.279f,.76f,.033f),.017f,rail,5);
+            for(float a:{-.105f,.105f})
+                w.pole(at(t+a+.174f,.76f,.004f),at(t+a+.174f,.76f,.034f),.031f,rail,5);
+        }
+        if(i==1||i==3)continue;
+        V u=(side.edge.u*(i<0?.41f:.263f)-side.edge.u.left()).unit();
+        const V front=side.at(t,1.42f);
+        constexpr float base=.90f,r=.259f;
+        float ground=w.ground(front)+.016f;
+        float slope=(w.ground(front+u*base)+.016f-ground)/base;
+        auto p=[&](float x,float d,float h){return P{front+u*x+u.left()*d,ground+slope*x+h};};
+        Paint enamel=i<0?blue:Paint(i%2?0xc4c5bc:0x518475,CarPaint);
+        for(float x:{0.f,base}){
+            parkedWheel(w,p,x,r,stem,rim);
+            for(int k=0;k<8;++k){
+                float a=(k+.13f*i)*pi/4;
+                w.pole(p(x,k%2?.038f:-.038f,r),p(x+.213f*sinf(a),0,r+.213f*cosf(a)),
+                       .004f,{0x879395,Steel},3);
+            }
+        }
+        for(float s:{-1.f,1.f}){
+            w.pole(p(.547f,s*.072f,.29f),p(.547f+s*.065f,s*.074f,.29f+s*.107f),.013f,rim,5);
+            w.pole(p(.547f+s*.065f,s*.074f,.29f+s*.107f),p(.547f+s*.065f,s*.142f,.29f+s*.107f),.021f,rubber,5);
+            w.pole(p(0,s*.046f,r),p(.103f,0,.599f),.019f,stem,6);
+            w.pole(p(base,s*.048f,r),p(.547f,0,.29f),.016f,enamel,5);
+            w.pole(p(base,s*.048f,r),p(.606f,0,.711f),.014f,stem,5);
+            w.pole(p(.142f,0,.94f),p(.18f,s*.245f,.992f),.017f,rim,5);
+            w.pole(p(.169f,s*.155f,.973f),p(.18f,s*.249f,.994f),.023f,rubber,6);
+        }
+        w.pole(p(.103f,0,.58f),p(.142f,0,.95f),.031f,stem,6);
+        w.pole(p(.113f,0,.665f),p(.547f,0,.29f),i<0?.06f:.037f,enamel,6);
+        w.pole(p(.547f,0,.29f),p(.633f,0,.797f),.029f,enamel,6);
+        w.oval(p(.63f,0,.803f),.11f,.044f,.113f,rubber,6,3);
+        w.pole(p(.547f,-.068f,.29f),p(.547f,.068f,.29f),.089f,stem,7);
+        if(i<0){
+            w.box(p(-.013f,0,0).flat(),u,.182f,.30f,ground+.621f,.17f,blue);
+            w.box(p(-.013f,0,0).flat(),u,.192f,.312f,ground+.785f,.042f,rubber);
+            w.pole(p(.474f,0,.39f),p(.224f,0,.64f),.073f,blue,6);
+        }
+    }
+    // Purple kick scooters at either end. Align both wheels to grade.
+    const Paint purple{0x75539b,CarPaint};
+    for(float t:{49.53f,58.87f}){
+        w.select(side.at(t,1),1);
+        auto q=[&](float x,float z,float h){return at(t+x,1.03f+z+.21f*x,h);};
+        for(float x:{-.427f,.427f}){
+            w.pole(q(x,-.034f,.105f),q(x,.034f,.105f),.105f,rubber,12);
+            w.pole(q(x,-.041f,.105f),q(x,.041f,.105f),.062f,rim,8);
+        }
+        w.pole(q(-.402f,0,.124f),q(.31f,0,.124f),.055f,purple,6);
+        w.pole(q(.264f,0,.119f),q(.424f,0,.274f),.041f,purple,5);
+        w.pole(q(.428f,0,.11f),q(.313f,0,1.116f),.029f,stem,6);
+        w.pole(q(.411f,0,.287f),q(.348f,0,.82f),.035f,purple,6);
+        w.pole(q(.313f,-.23f,1.102f),q(.313f,.23f,1.102f),.024f,rubber,6);
+        w.pole(q(-.218f,0,.115f),q(-.24f,.093f,.009f),.012f,stem,4);
+    }
+}
+
 static void crossingWalk(World& w,const CivicGate& side){
     constexpr float start=21.40f+77*.30f;
     auto point=[&](float t,float x,float y){
@@ -602,6 +689,7 @@ void northLanding(World& w,const Lane& lane){
     CivicGate civic(rank);
     civic.landing(w);
     crossingWalk(w,civic);
+    civicCycles(w,civic);
     auto garage=std::find_if(lane.cuts.begin(),lane.cuts.end(),[](const Cut& c){return c.id==116;});
     if(garage==lane.cuts.end())return;
     V p[]={lane.base.at(12,11.8f),lane.base.at(12,10.10f),
