@@ -30,16 +30,29 @@ async function approve(code) {
   console.log('Browser approved');
 }
 
+// An item queued behind the other workstation may have independent
+// follow-up work. Keep the milestone and the public completion count.
+const focusSeparator=' · 병행 ';
+const plan=stages=>stages.map(s=>s.split(focusSeparator,1)[0]);
 export function transition(prev, action, args) {
   const updated = new Date().toISOString();
   if (action === 'start') {
     const [title,...stages] = args;
-    if(prev&&prev.state!=='done'&&title===prev.title&&JSON.stringify(prev.stages)===JSON.stringify(stages))
+    if(prev&&prev.state!=='done'&&title===prev.title&&JSON.stringify(plan(prev.stages))===JSON.stringify(stages))
       return prev;
     return task({title,stages,done:0,state:'running',updated});
   }
   if (!prev) throw Error('Start a task first');
   const data = {...prev,updated};
+  if (action==='focus') {
+    if(prev.state!=='running'||args.length>1||args.length && (!args[0].trim()||args[0].includes(focusSeparator)))
+      throw Error('Give one activity during a running task, or omit to clear');
+    data.stages=plan(prev.stages);
+    if(args.length)data.stages[prev.done]+=focusSeparator+args[0];
+    if(data.stages[prev.done]===prev.stages[prev.done])return prev;
+    return task(data);
+  }
+  if(action==='finish'||action==='step'&&Number(args[0])>prev.done)data.stages=plan(prev.stages);
   if (action === 'step') {
     const n=Number(args[0]);
     if (!Number.isInteger(n) || n<prev.done || n>=prev.stages.length) throw Error('Use finish for the final step');
@@ -51,7 +64,7 @@ export function transition(prev, action, args) {
     data.done=data.stages.length;
     data.state='done';
     data.photo=args[0];
-  } else if (action!=='touch') throw Error('Use start, step, pause, touch or finish');
+  } else if (action!=='touch') throw Error('Use start, focus, step, pause, touch or finish');
   return task(data);
 }
 async function main([role,action,...args]) {

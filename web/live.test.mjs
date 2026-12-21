@@ -25,6 +25,24 @@ async function fixture(t) {
   };
   return {dir,req,send};
 }
+test('parallel work keeps the original milestone, title and completion fraction',()=>{
+  const args=['차고','조사','구현','검증'];
+  const step=transition(transition(null,'start',args),'step',['1']);
+  const note=transition(step,'focus',['71번 포장']);
+  assert.deepEqual(note.stages,['조사','구현 · 병행 71번 포장','검증']);
+  assert.equal(note.done,1);
+  assert.equal(transition(note,'start',args),note);
+  assert.equal(transition(note,'focus',['71번 포장']),note);
+  assert.deepEqual(transition(note,'focus',[]).stages,step.stages);
+  assert.deepEqual(transition(note,'step',['2']).stages,step.stages);
+  assert.deepEqual(transition(note,'focus',['78번 이동']).stages,['조사','구현 · 병행 78번 이동','검증']);
+  assert.throws(()=>transition(note,'focus',[' ']));
+  assert.throws(()=>transition(note,'focus',['가'.repeat(52)]));
+  assert.throws(()=>transition(transition(note,'pause',[]),'focus',['새 일']));
+  const done=transition(note,'finish',['20261222-77-46']);
+  assert.deepEqual(done.stages,step.stages);
+  assert.throws(()=>transition(done,'focus',['새 일']));
+});
 test('task percentage comes only from completed milestones',()=>{
   const v=transition(null,'start',['차고','조사','구현','검증']);
   assert.equal(v.done,0);
