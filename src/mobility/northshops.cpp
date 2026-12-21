@@ -455,9 +455,42 @@ void plaza(World& w,const Lane& lane){
         }
     }
 }
-// Continue the existing civic footway on the west side of the crossing.
-// The walk limit cuts the street before the trees. Reuse the same two
-// canopy meshes as the closer island and leave the collision grid alone.
+// The far kerb turns with the next map link. Leave its bus stop, the
+// pedestrian crossing, and the upper signal heads clear. The first two
+// trees stand in front of the bank of signs, the others beyond the bay.
+static void busVerge(World& w,const TaxiRank& rank){
+    auto& path=w.find(1407).pts;
+    if(path.size()<3)return;
+    district::Axis road=district::line(path[1],path[2]);
+    auto plant=[&](int id,V p,float h,float breadth,int species){
+        V u=dir(2.39996f*id+.7f);
+        Pose m;
+        m.p={p,w.ground(p)-.044f};
+        m.x={u*breadth,0};m.z={u.left()*(breadth*.94f),0};m.y={0,h,0};
+        m.shade=.811f+.042f*(id%4);m.tint=.94f+.022f*(id%3);
+        w.grove.push_back({m,species});
+    };
+    int id=0;
+    for(float z:{5.85f,12.05f,27.5f,34.80f,42.15f,49.84f}){
+        V p=road.at(z,-10.81f);
+        w.select(p,1);
+        for(float side:{-1.f,1.f}){
+            V a=p+road.u*(side*.36f);
+            w.box(a,road.u,.718f,1.21f,w.ground(a)-.033f,.072f,{0x564c40,Granite});
+            V rail=p-road.u.left()*(side*.623f);
+            w.box(rail,road.u,1.52f,.055f,w.ground(rail)-.039f,.102f,{0x817d72,Granite});
+        }
+        plant(id,p,9.57f+.45f*(id%3),id==0?7.62f:8.29f+.6f*(id%2),id%3==1?2:0);
+        ++id;
+    }
+    // Taller shapes behind the trunks fill the visible slope on the
+    // opposite side. End before the low commercial frontage.
+    for(int i=0;i<5;++i){
+        V p=rank.at(75.6f+i*5.69f,-26.21f+.25f*sinf(i));
+        plant(id++,p,9.7f+.71f*(i%3),8.8f+.73f*(i%2),i%3?0:2);
+    }
+}
+
 // West of the crossing the rack sits in the grey strip between the
 // kerb and the continuous guidance line. The camera can see past the
 // walk radius, so these parked vehicles don't create extra blockers.
@@ -545,6 +578,9 @@ static void civicCycles(World& w,const CivicGate& side){
     }
 }
 
+// Continue the existing civic footway on the west side of the crossing.
+// The walk limit cuts the street before the trees. Reuse the same two
+// canopy meshes as the closer island and leave the collision grid alone.
 static void crossingWalk(World& w,const CivicGate& side){
     constexpr float start=21.40f+77*.30f;
     auto point=[&](float t,float x,float y){
@@ -690,6 +726,7 @@ void northLanding(World& w,const Lane& lane){
     civic.landing(w);
     crossingWalk(w,civic);
     civicCycles(w,civic);
+    if(w.localBuildings)busVerge(w,rank);
     auto garage=std::find_if(lane.cuts.begin(),lane.cuts.end(),[](const Cut& c){return c.id==116;});
     if(garage==lane.cuts.end())return;
     V p[]={lane.base.at(12,11.8f),lane.base.at(12,10.10f),

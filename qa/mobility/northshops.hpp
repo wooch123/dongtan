@@ -1208,6 +1208,40 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
              <<" guide "<<guide<<" warning "<<warning<<" blue "<<blue<<" kerb "<<kerb<<" errors "<<errors<<"\n";
     return !errors;
 }
+inline bool inspectBusVerge(const World& w,const TaxiRank& rank){
+    const auto& path=w.find(1407).pts;
+    if(path.size()<3)return false;
+    auto line=district::line(path[1],path[2]);
+    int front=0,far=0,blue=0,spandrel=0,bed=0,errors=0;
+    float clearance=99;
+    for(auto& tree:w.grove){
+        V p=tree.pose.p.flat();
+        float t=rank.along(p),x=rank.inset(p);
+        if(t<53||t>101||fabsf(tree.pose.p.y-w.ground(p)+.044f)>.002f)continue;
+        float radius0=tree.pose.y.y*.024f;
+        if(fabsf(dot(p-line.p,line.u.left())+10.81f)<.1f){
+            ++front;
+            float z=dot(p-line.p,line.u);
+            if(z>12.07f&&z<27.48f)++errors;
+            if(w.pixel(p).asphalt>127||p.len()<510.f)++errors;
+            clearance=min(clearance,10.81f-9.69f-radius0);
+        }else if(t>75&&fabsf(x+26.21f)<.27f){
+            ++far;
+            if(p.len()<510.f||w.pixel(p).asphalt>127)++errors;
+        }
+    }
+    for(auto& [key,b]:w.batches)for(auto& v:b.vert){
+        if(v.color==Paint(0x564c40,Granite).code()){
+            if(w.pixel(v.p.flat()).asphalt>127)++errors;
+            ++bed;
+        }
+        if(v.color==Paint(0x587387,Cladding).code())++blue;
+        if(v.color==Paint(0xf0f0ea,Panels).code())++spandrel;
+    }
+    std::cout<<"Rank tree beds "<<bed<<" front "<<front<<" shade "<<far<<" clearance "<<clearance
+             <<" ribs "<<spandrel<<" blue "<<blue<<" errors "<<errors<<"\n";
+    return !errors&&bed==288&&front==6&&far==5&&clearance>.84f&&blue==192&&spandrel==6456;
+}
 inline bool inspectCivicCycles(const World& w,const TaxiRank& rank){
     CivicGate side(rank);
     int rail=0,tyres=0,baskets=0,scooters=0,errors=0;
@@ -1503,6 +1537,7 @@ inline bool inspect(const World& w){
     if(!inspectCivicGate(w,rank))++failed;
     if(!inspectCrossingWalk(w,rank))++failed;
     if(!inspectCivicCycles(w,rank))++failed;
+    if(!inspectBusVerge(w,rank))++failed;
     int rankWalk=0,taxis=0,grilles=0,badges=0,cards=0;
     float rankGrade=0,crossSlope=0,spare=99,lowestLight=100;
     for(float d:{1.86f,2.50f,3.16f})for(float sign:{-1.f,1.f}){
