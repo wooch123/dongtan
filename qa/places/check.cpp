@@ -6,6 +6,9 @@
 #include "../../src/places/plaza_fittings.hpp"
 #include "../../src/places/leaders_row.hpp"
 #include "../../src/places/north_pair.hpp"
+#if __has_include("../../src/shop_light.hpp")
+#include "../../src/shop_light.hpp"
+#endif
 #include "../../src/places/hotel_fittings.hpp"
 #include "../../src/places/station.hpp"
 #include "../../src/places/station_street.hpp"
@@ -4104,6 +4107,53 @@ bool clinicDoorEdge(const Vertex& a,const Vertex& b){
         a.uv.z==0&&b.uv.z==0&&a.uv.x>.001f&&a.uv.x<b.uv.x&&b.uv.x<.999f&&
         fabsf((b.p-a.p).len()-2.32f)<.002f;
 }
+#if __has_include("../../src/shop_light.hpp")
+// Count by actual glass span on the surveyed frontage. The Hotel J leaves
+// share their panorama with two fixed panes. The other two have custom sides.
+void shopDaylightCheck(){
+    if(!world.localBuildings)return;
+    static_assert(shopDaylightShade==0x80u);
+    int marked=0;
+    for(const auto& [key,b]:world.batches)for(const auto& t:b.vert)
+        if((t.color>>24)==Shop&&(t.color&shopDaylightShade))++marked;
+    check(marked==32,"unexpected daylight vertex count");
+    for(int id:{71,78,77,72}){
+        const auto& f=world.find(id);
+        const bool hotel=id==71||id==78;
+        int panels=0,doors=0;
+        for(size_t k=0;k<f.pts.size();++k){
+            V a=f.pts[k],d=f.pts[(k+1)%f.pts.size()]-a;
+            float span=d.len();
+            if(span<1)continue;
+            V u=d.unit();
+            float lo=0,hi=span;
+            if(hotel){
+                if(k!=(id==71?3u:4u))continue;
+            }else{
+                auto row=places::jiseong(world,f,u,span);
+                if(row.id!=id)continue;
+                lo=row.edge(1,span);hi=row.edge(2,span);
+            }
+            for(const auto& [key,b]:world.batches)for(size_t j=0;j+3<b.vert.size();++j){
+                const auto& l=b.vert[j];const auto& r=b.vert[j+1];
+                if((l.color>>24)!=Shop||!(l.color&shopDaylightShade)||l.uv.z||r.uv.z||l.uv.x>=r.uv.x)continue;
+                V mid=(l.p.flat()+r.p.flat())*.5f-a;
+                if(dot(mid,u)<lo||dot(mid,u)>hi||fabsf(dot(mid,u.left()))>.42f||
+                   dot((r.p.flat()-l.p.flat()).unit(),u)<.999f)continue;
+                unsigned room=l.color&127u;
+                check(room<=10&&(!hotel||room==2)&&(id!=77||room==9),"daylight panorama index");
+                check(r.color==l.color&&b.vert[j+2].color==l.color&&b.vert[j+3].color==l.color,
+                      "partial daylight quad");
+                ++panels;
+                doors+=l.uv.x>.001f&&r.uv.x<.999f;
+            }
+        }
+        std::cout<<"Daylight "<<id<<" panes "<<panels<<" doors "<<doors<<'\n';
+        check(panels==(hotel?3:1)&&doors==1,"daylight applied outside surveyed shop");
+    }
+}
+#endif
+
 void jiseongCheck(){
     using namespace places;
     int found=0,leaves=0;
@@ -5676,6 +5726,9 @@ int main(int argc,char** argv){
     world.build();
     portalCheck();
     jiseongCheck();
+#if __has_include("../../src/shop_light.hpp")
+    shopDaylightCheck();
+#endif
     jiseongFittingsCheck();
     stationCheck();
     stationWindowCheck();

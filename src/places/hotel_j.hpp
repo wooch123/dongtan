@@ -73,7 +73,8 @@ inline void hotelRestaurant(World& w,V q,V u,float bay,float y,const Front& f,
     const V v=-u.left(),mid=q+u*((f.left+f.right)*.5f);
     const float span=f.right-f.left;
     const Paint ink(0x28272a,Steel),red(0x97222b,Panels),paper(0xe6dcd4,Panels);
-    storefront(w,f,q,u,y,-1,(room&~255u)|2u,0x292629,false,0,false,false);
+    // Replace only the panorama index, preserving the daylight flag.
+    storefront(w,f,q,u,y,-1,(room&~127u)|2u,0x292629,false,0,false,false);
     // Split both bands at the real leaf; neither strip crosses the doorway.
     for(float s:{-1.f,1.f}){
         float start=s<0?f.left:f.jamb(1),end=s<0?f.jamb(-1):f.right;

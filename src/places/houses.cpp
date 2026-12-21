@@ -8,6 +8,9 @@
 #include "plazas.hpp"
 #include "ramps.hpp"
 #include "hotel_j.hpp"
+#if __has_include("../shop_light.hpp")
+#include "../shop_light.hpp"
+#endif
 #include "strike.hpp"
 #include "plaza_walk.hpp"
 #include "terrace.hpp"
@@ -780,6 +783,11 @@ static void glaze(World& w,const Feature& f){
             label==0||label==21||market?10u:label==54?2u:
             interiors[(variant^(variant>>5))%std::size(interiors)];
         unsigned params=room|(min(255u,unsigned(span*16))<<8)|((variant%255u)<<16);
+#if __has_include("../shop_light.hpp")
+        constexpr unsigned daylight=shopDaylightShade;
+#else
+        constexpr unsigned daylight=0u;
+#endif
         w.select(q);
         if(!lobby&&label<0&&places::iplaza::matches(w,f)){
             const bool west=count==4&&dot(u,(f.pts[2]-f.pts[1]).unit())>.999f;
@@ -906,7 +914,7 @@ static void glaze(World& w,const Feature& f){
                 return;
             }
             if((q+half-corner).len()<.01f){
-                places::hotelRestaurant(w,q,u,bay,floor,front,params,*b,left);
+                places::hotelRestaurant(w,q,u,bay,floor,front,params|daylight,*b,left);
                 return;
             }
         }
@@ -988,7 +996,7 @@ static void glaze(World& w,const Feature& f){
             return;
         }
         if(apron==77&&lobby){
-            places::storefront(w,front,q,u,floor,-1,params,trim,false,0,false,true,{},places::Sides::Custom);
+            places::storefront(w,front,q,u,floor,-1,params|daylight,trim,false,0,false,true,{},places::Sides::Custom);
             places::geumjeongLobby({w,q,u,floor},bay,front,*b);
             return;
         }
@@ -1000,6 +1008,7 @@ static void glaze(World& w,const Feature& f){
             // Samhyeon's restaurant fronts the street between the two
             // entrances. Across the other driveway only a window is known.
             const bool food=apron==72;
+            if(food)params|=daylight;
             places::storefront(w,front,q,u,floor,-1,params,food?0x562d28:0x712734,false,0,false,false,
                                {},food?places::Sides::Custom:places::Sides::Room);
             places::mounted(w,q+v*.181f,u,bay-.18f,.32f,floor+3.12f,1.37f,
