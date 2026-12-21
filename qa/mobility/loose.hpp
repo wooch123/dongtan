@@ -542,6 +542,8 @@ inline bool inspectWheelBins(const World& w,const LooseItems& scene){
         signs.push_back({face+u*(c.id==78?2.006f:-2.39f)-u.left()*(c.id==78?.338f:.516f),u});
     }
     if(signs.size()!=2)return false;
+    float lift=0;
+    int raised=0;
     auto checkLids=[&](const Props& sim){
         for(auto& sign:signs)for(int j=0;j<3;++j){
             const auto& bin=sim.items[j];
@@ -552,9 +554,10 @@ inline bool inspectWheelBins(const World& w,const LooseItems& scene){
             auto slope=[&](V d){return (w.ground(bin.p+d*.13f)-w.ground(bin.p-d*.13f))/.26f;};
             V f=bin.axis,r=-f.left();
             P x=P(r,slope(r)).unit(),y=cross(P(f,slope(f)),x).unit(),z=cross(x,y);
+            V pin{};
             auto part=[&](float h,float offset,float width,float depth,float height){
                 float gap=-10;
-                V centre=bin.p+y.flat()*h+z.flat()*offset;
+                V centre=bin.p+pin+y.flat()*h+z.flat()*offset;
                 for(V n:{sign.u,v,f,r}){
                     float box=.14f*fabsf(dot(n,sign.u))+.09f*fabsf(dot(n,v));
                     float extent=width*fabsf(dot(n,x.flat()))+depth*fabsf(dot(n,z.flat()))+
@@ -565,6 +568,14 @@ inline bool inspectWheelBins(const World& w,const LooseItems& scene){
             };
             part(.932f,0,.274f,.269f,.070f);
             part(.937f,-.277f,.236f,.019f,.044f);
+            // Pivot the moving panel and handle about the rear hinge.
+            pin=y.flat()*.928f-z.flat()*.266f;
+            float s=sinf(bin.lid),c=cosf(bin.lid);
+            P up=y;
+            y=up*c-z*s;
+            z=z*c+up*s;
+            pin=pin-y.flat()*.928f+z.flat()*.266f;
+            part(.966f,0,.267f,.266f,.038f);
             part(.942f,.266f,.102f,.016f,.009f);
         }
     };
@@ -586,7 +597,8 @@ inline bool inspectWheelBins(const World& w,const LooseItems& scene){
             V foot=bin.p-toward*1.08f;
             if(!w.validSpawn(foot))++errors;
             sim.advance(w,0,foot);
-            float shift=0,roll=0;
+            float shift=0,roll=0,peak=0;
+            int first=-1,last=-1;
             for(int i=1;i<=hz*6;++i){
                 float advance=clamp(1.36f-pace*(i-1)/hz,0.f,pace/hz);
                 if(i>hz&&i<=2*hz)advance=-1.05f/hz;
@@ -596,6 +608,12 @@ inline bool inspectWheelBins(const World& w,const LooseItems& scene){
                 checkLids(sim);
                 const auto& target=sim.items[k];
                 shift=max(shift,(target.p-bin.p).len());
+                peak=max(peak,target.lid);
+                if(target.lid>0){
+                    if(first<0)first=i;
+                    last=i;
+                }
+                if(target.lid<0||target.lid>.075f)++errors;
                 roll=max(roll,fabsf(target.roll));
                 for(size_t j=0;j<sim.items.size();j++){
                     auto& a=sim.items[j];
@@ -608,12 +626,18 @@ inline bool inspectWheelBins(const World& w,const LooseItems& scene){
                 }
             }
             for(auto& a:sim.items)if(a.active||a.hop)++errors;
+            if(sim.items[k].lid||sim.items[k].lidRate)++errors;
+            if(!side&&peak>.001f)++raised;
+            if(!side&&pace>5&&peak<.025f)++errors;
+            if(!side&&pace>5&&(last-first<.06f*hz||last-first>.35f*hz))++errors;
+            lift=max(lift,peak);
             ++drills;
             least=min(least,shift);
             if(!side)spin=min(spin,roll);
         }
     }
-    if(least<.07f||nearestGap<0||spin<.20f||drills!=54)++errors;
+    if(least<.07f||nearestGap<0||spin<.20f||drills!=54||raised!=18)++errors;
+    std::cout<<"Hinged lids "<<raised<<" peak "<<lift<<" rad\n";
     // Two glancing pushes can wedge a sack between the two bins even
     // when the first stroke has already come to rest. Sweep the full
     // circle, omitting starts inside a facade or other fixed obstacle.

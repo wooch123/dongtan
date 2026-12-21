@@ -16,6 +16,7 @@ struct LooseItems {
         bool active=false,open=false,spilled=false;
         uint8_t tiers=0;
         bool plainLid=false;
+        float lid=0,lidRate=0;
         bool rolls()const{return type==Bottle||type==Cup||type==Can;}
         float reach()const{
             if(type==Broom)return .364f;

@@ -160,17 +160,14 @@ struct Prop {
             }
         }
     }
-    void wheelBin(bool detail){
-        constexpr uint32_t ash=0x5b6168,rubber=0x292931,rim=0x676e74,steel=0x979d9a;
-        auto p=[](int i,bool high){
-            return P{(i==0||i==3?-1.f:1.f)*(high?.253f:.196f),high?.873f:.099f,
-                     (i<2?-1.f:1.f)*(high?.248f:.183f)};
-        };
-        for(int i=0;i<4;++i){
-            int j=(i+1)&3;
-            quad(p(i,false),p(j,false),p(j,true),p(i,true),i%2?ash:0x505660);
+    void binLid(bool detail){
+        if(a.lid){
+            P pin=at({0,.928f,-.266f}),up=y;
+            float c=cosf(a.lid),s=sinf(a.lid);
+            y=up*c-z*s;
+            z=z*c+up*s;
+            origin=pin-y*.928f+z*.266f;
         }
-        box({0,.863f,0},.547f,.065f,.538f,a.plainLid?0x838991:rim);
         box({0,.928f,0},.533f,.047f,.532f,tone(a.color,.86f));
         // Sloping faded shoulder of the lid and its inset top.
         auto lid=[](int i,bool top){
@@ -182,6 +179,38 @@ struct Prop {
             quad(lid(i,false),lid(j,false),lid(j,true),lid(i,true),tone(a.color,i%2?1.03f:.94f));
         }
         quad(lid(0,true),lid(1,true),lid(2,true),lid(3,true),tone(a.color,1.08f));
+        if(!detail||a.plainLid)return;
+        box({0,.933f,.266f},.203f,.018f,.032f,tone(a.color,.85f));
+        for(float side:{-1.f,1.f})
+            box({side*.19f,.998f,0},.013f,.005f,.363f,tone(a.color,1.16f));
+        box({.008f,1.f,.019f},.167f,.001f,.091f,0xd4d0bb);
+        box({-.014f,1.0012f,.018f},.063f,.001f,.061f,tone(a.color,.91f));
+        for(int i=0;i<3;i++)box({.051f,1.0012f,.036f-.018f*i},.044f,.001f,.007f,0x9c9786);
+        // Faded, broken rub marks along the front lip and lid corners.
+        for(int i=0;i<9;i++){
+            float l=-.227f+.048f*i,r=l+.011f+.007f*(i%3);
+            float h=.942f+.004f*(i%4);
+            quad({l,h,.267f},{r,h+.003f,.267f},{r,h+.006f,.267f},{l,h+.004f,.267f},
+                 tone(a.color,i%3?1.21f:.71f));
+        }
+    }
+    void wheelBin(bool detail){
+        constexpr uint32_t ash=0x5b6168,rubber=0x292931,rim=0x676e74,steel=0x979d9a;
+        auto p=[](int i,bool high){
+            return P{(i==0||i==3?-1.f:1.f)*(high?.253f:.196f),high?.873f:.099f,
+                     (i<2?-1.f:1.f)*(high?.248f:.183f)};
+        };
+        for(int i=0;i<4;++i){
+            int j=(i+1)&3;
+            quad(p(i,false),p(j,false),p(j,true),p(i,true),i%2?ash:0x505660);
+        }
+        box({0,.863f,0},.547f,.065f,.538f,a.plainLid?0x838991:rim);
+        // Rotate a copy of the local frame, leaving body and axle fixed.
+        Prop moving=*this;
+        moving.binLid(detail);
+        if(!a.plainLid&&a.lid>0)
+            quad({-.214f,.9286f,-.211f},{.214f,.9286f,-.211f},
+                 {.214f,.9286f,.211f},{-.214f,.9286f,.211f},0x282b32);
         box({0,.084f,-.146f},.437f,.038f,.038f,0x3d4043);
         for(float side:{-1.f,1.f}){
             box({side*.158f,.001f,.144f},.053f,.116f,.062f,ash);
@@ -225,14 +254,8 @@ struct Prop {
             box({0,.97f,-.265f},.277f,.024f,.034f,0x999b9f);
             return;
         }
-        box({0,.933f,.266f},.203f,.018f,.032f,tone(a.color,.85f));
-        for(float side:{-1.f,1.f}){
-            box({side*.19f,.998f,0},.013f,.005f,.363f,tone(a.color,1.16f));
+        for(float side:{-1.f,1.f})
             box({side*.223f,.904f,-.267f},.026f,.083f,.031f,tone(a.color,.78f));
-        }
-        box({.008f,1.f,.019f},.167f,.001f,.091f,0xd4d0bb);
-        box({-.014f,1.0012f,.018f},.063f,.001f,.061f,tone(a.color,.91f));
-        for(int i=0;i<3;i++)box({.051f,1.0012f,.036f-.018f*i},.044f,.001f,.007f,0x9c9786);
         // Faded printed bands, no legible labels. Follow the body taper.
         for(float side:{1.f,-1.f}){
             auto mark=[&](float x,float y){return P{x,y,side*(.185f+.084f*(y-.099f))};};
