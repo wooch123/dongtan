@@ -3290,14 +3290,29 @@ void towerBankCheck(){
         V mid=f.pts[i]+u*(span*(west?1.5f:.5f));
         V base=west?mid:f.pts[3];
         float lo=100,hi=-100;
+        int shaded=0,finish=0;
         for(auto& [key,b]:world.batches){
             if((b.center-mid).len()>80)continue;
             for(auto& t:b.vert){
                 V p=t.p.flat()-mid;
+                if(fabsf(dot(p,u))<=span*.5f&&fabsf(dot(p,v))<.32f){
+                    finish+=t.color==(west?Paint(0x32569b,Panels):Paint(0x283532,Plain)).code();
+#if __has_include("../../src/shop_light.hpp")
+                    if((t.color>>24)==Shop&&(t.color&shopDaylightShade)){
+                        check((t.color&127u)==(west?1u:9u),"bank room index changed");
+                        ++shaded;
+                    }
+#endif
+                }
                 if(t.color>>24!=Shop||fabsf(dot(p,v)-leafOffset)>.002f||fabsf(dot(p,u))>span*.5f)continue;
                 lo=min(lo,dot(p,u));hi=max(hi,dot(p,u));++leaves;
             }
         }
+        check(finish==(west?4:8),"bank film or return transom missing");
+#if __has_include("../../src/shop_light.hpp")
+        check(shaded==12,"bank daylight must cover only three panes per frontage");
+#endif
+        std::cout<<"Bank layer "<<i<<" finish "<<finish<<" shade "<<shaded<<'\n';
         check(fabsf(hi-lo-1.91f)<.002f&&fabsf((hi+lo)*.5f+span*.16f)<.002f,"bank door width or position changed");
         if(lo>=hi)continue;
         for(int sample=-3;sample<=3;++sample){
@@ -4164,7 +4179,8 @@ void shopDaylightCheck(){
     int marked=0;
     for(const auto& [key,b]:world.batches)for(const auto& t:b.vert)
         if((t.color>>24)==Shop&&(t.color&shopDaylightShade))++marked;
-    check(marked==32,"unexpected daylight vertex count");
+    // The two bank-corner bays are checked independently in towerBankCheck.
+    check(marked==32+24,"unexpected daylight vertex count");
     for(int id:{71,78,77,72}){
         const auto& f=world.find(id);
         const bool hotel=id==71||id==78;
