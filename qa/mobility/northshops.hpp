@@ -306,6 +306,66 @@ inline bool inspectPlazaIsland(const World& w,const Lane& lane,const Cut& west){
     return !errors;
 }
 
+inline bool inspectPlazaControls(const World& w,const Lane& lane,const Cut& c){
+    const bool west=c.id==116;
+    const auto& pts=w.find(c.id).pts;
+    int i=west?4:3;
+    V u=(pts[i]-pts[i-1]).unit(),in=u.left();
+    V mouth=lane.kerb(c.s,1,c.depth),face=mouth-in*.245f;
+    int errors=0,steps=0,beacon=0,edge=0,bar=0,nearLight=0,farLight=0;
+    float room=99;
+    // Sweep both ways behind the warning blocks and across the mouth.
+    // Also walk up to the warning post and step away from it.
+    for(float z:{.86f,1.41f})for(int sign:{-1,1}){
+        V prev;
+        for(int j=0;j<=160;++j){
+            // Bend around the bins on the divider side of I Plaza and
+            // the vacancy display at Leaders. Cross each centre straight.
+            float x=(j-80)*.04f*sign;
+            float turn=west?clamp((x-1.49f)/1.36f,0.f,1.f):clamp((-x-1.25f)/.87f,0.f,1.f);
+            V p=face+u*x-in*(z+turn*(west?1.f:.37f));
+            if(sign>0)for(const auto& b:w.barriers)
+                room=min(room,(p-nearest(p,b.a,b.b)).len()-b.r);
+            if(!w.validSpawn(p)||(j&&(w.step(prev,p-prev)-p).len()>.003f))++errors;
+            if(j)++steps;
+            prev=p;
+        }
+    }
+    if(west){
+        V post=face-u*2.846f-in*.159f,p=post-in*.75f;
+        if(w.validSpawn(post)||!w.validSpawn(p))++errors;
+        for(int j=0;j<32;++j)p=w.step(p,in*.024f);
+        float stopped=dot(post-p,in);
+        if(stopped<.428f||stopped>.47f||!w.clear(p,.288f))++errors;
+        for(int j=0;j<20;++j)p=w.step(p,-in*.024f);
+        if(dot(post-p,in)<.90f||!w.validSpawn(p))++errors;
+    }
+    for(auto& [key,batch]:w.batches){
+        if(batch.detail!=1||(batch.center-mouth).len()>68)continue;
+        for(const auto& v:batch.vert){
+            V q=v.p.flat()-face;
+            float d=dot(q,in),x=dot(q,u);
+            if(fabsf(x)>3.1f||d<-.5f||d>3.6f)continue;
+            if(west){
+                if(v.color==Paint(0xaf2131,CarPaint).code()&&x< -2.73f&&d<-.04f)++beacon;
+                if(v.color==Paint(0xb98d30,Granite).code()&&x< -2.f&&d>.21f)++edge;
+            }else{
+                if(v.color==Paint(0xfa3936,Bulb).code()&&d>2.8f&&d<3.f&&fabsf(x)<1.5f)++bar;
+                if(v.color==Paint(0xd5f0f2,Illuminated).code()&&x>1.68f){
+                    if(1.92f-(x-.0462f*d)>.057f)++errors;
+                    if(d>1.16f&&d<1.49f)++nearLight;
+                    if(d>2.56f&&d<2.89f)++farLight;
+                }
+            }
+        }
+    }
+    if(west?(!beacon||edge!=96):(bar!=4||nearLight!=24||farLight!=24))++errors;
+    if(room<.36f)++errors;
+    std::cout<<"Plaza controls "<<c.id<<" steps "<<steps<<" room "<<room<<" beacon "<<beacon<<" kerb "<<edge
+             <<" arm "<<bar<<" lights "<<nearLight<<"/"<<farLight<<" errors "<<errors<<"\n";
+    return !errors;
+}
+
 inline bool inspectSouthParking(const World& w,const Lane& lane,const Cut& drive){
     auto at=[&](float s,float d){return lane.kerb(s,-1,d);};
     float start=drive.s+southApron;
@@ -1239,6 +1299,7 @@ inline bool inspect(const World& w){
         if(c.id==103&&!inspectDeliveryStop(w,lane,c))++failed;
         if(c.id==85&&!inspectSouthParking(w,lane,c))++failed;
         if(c.id==116||c.id==108){
+            if(!inspectPlazaControls(w,lane,c))++failed;
             auto at=[&](float x,float d){return lane.kerb(c.s+x,c.side,d);};
             float inlet=-c.half+(c.id==108?.64f:-.61f);
             int slots=0,obsolete=0;
