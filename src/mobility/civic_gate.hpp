@@ -360,7 +360,8 @@ struct CivicGate : WestApron {
             strip(3.12f,3.26f,.019f,{0xa29890,Granite});
             strip(3.26f,cycleEdge,.018f,{j%12?0xb15e55u:0xa05d52u,Granite});
             strip(cycleEdge,cycleEdge+.026f,.016f,{0x76625c,Granite});
-            strip(cycleEdge+.026f,step,.016f,{j%13?0x918983u:0x958e87u,Granite});
+            // Reserve the two border stones in front of the shelter.
+            if(j!=62&&j!=63)strip(cycleEdge+.026f,step,.016f,{j%13?0x918983u:0x958e87u,Granite});
             if(j>=5){
                 // The shader lays the bars along U. Run them along the walk
                 // and butt the first tile against the two warning courses.
@@ -370,6 +371,37 @@ struct CivicGate : WestApron {
                        {0xe5b442,Guide},.30f,.30f);
             }
         }
+        // A second, square inlet is visible in the winter frontage view.
+        // Set the grate into the grey course, between the cycle strip
+        // and the shelter. Its frame follows the local crossfall.
+        constexpr float centreT=40.30f,centreX=(cycleEdge+.026f+step)*.5f;
+        panel(40.f,40.60f,cycleEdge+.026f,step,.016f,{0x827b78,Granite});
+        auto rim=[&](float half,float height,Paint material){
+            panel(centreT-half,centreT+half,centreX-half,centreX+half,height,material);
+        };
+        rim(.235f,.018f,{0x544e49,Granite});
+        rim(.224f,.020f,{0x875f4a,Steel});
+        rim(.207f,.022f,{0x292827,Plain});
+        for(float offset:{-.198f,-.061f,.061f,.198f})
+            panel(40.093f,40.507f,centreX+offset-.008f,centreX+offset+.008f,.024f,{0x504a43,Metal});
+        for(int i=0;i<9;i++){
+            float a=40.106f+.046f*i;
+            panel(a,a+.020f,centreX-.207f,centreX+.207f,.027f,{0x716961,Steel});
+            panel(a,a+.004f,centreX-.196f,centreX+.191f,.028f,{0xaba097,Metal});
+        }
+        // Darkened joints, small chips along the exposed edge and
+        // mineral streaks below the corners of the frame.
+        for(int i=0;i<12;i++){
+            float a=39.10f+.30f*i;
+            if(i==4)continue;
+            panel(a-.004f,a+.004f,cycleEdge+.036f,step-.005f,.018f,{0x625b57,Granite});
+            float t=a+.12f*sinf(i*2.13f);
+            w.tri(point(t-.024f,4.587f,.019f),point(t+.012f,4.613f,.019f),
+                  point(t+.033f,4.587f,.019f),{0x726864,Granite});
+        }
+        for(float a:{40.083f,40.51f})
+            w.tri(point(a-.025f,4.653f,.019f),point(a+.016f,4.653f,.019f),
+                  point(a-.008f,4.589f,.019f),{0x6a5447,Granite});
         // Grey stone edging between the dropped kerb and the cut pavers.
         for(int i=0;i<30;++i){
             float x=.94f+.132f*i,y=min(x+.132f,4.90f);
