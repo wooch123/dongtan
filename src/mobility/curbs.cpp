@@ -69,6 +69,10 @@ void curbs(World& w){
         bool westDrop=westApron&&f.id==1533&&
             ((nearest(westApron->at(1,2),a,b)-westApron->at(1,2)).len()<4||
              (nearest(westApron->at(22,2),a,b)-westApron->at(22,2)).len()<4);
+        bool island=westApron&&f.id==1533&&westApron->along(a)>9.90f&&westApron->along(a)<14.96f&&
+                    westApron->along(b)>9.90f&&westApron->along(b)<14.96f&&
+                    westApron->depth(a)>5.32f&&westApron->depth(b)>5.32f&&
+                    min(westApron->depth(a),westApron->depth(b))<6.56f;
         bool towers=w.localBuildings&&f.id==1599&&
             min(tower.along(a),tower.along(b))<12&&max(tower.along(a),tower.along(b))>3&&
             max(fabsf(tower.north(a)),fabsf(tower.north(b)))<12;
@@ -99,7 +103,7 @@ void curbs(World& w){
             if(row&&f.id==1583&&surface.opening(mid))continue;
             if(arch&&vault.along(mid)>hanbitarch::railEnd-.01f)continue;
             if(parkPavement(mid)||std::any_of(gates.begin(),gates.end(),[&](auto e){return e.contains(mid,1);}))continue;
-            bool close=portals||(central&&mid.len()<250)||district::lip(mid,w.localBuildings)<.122f||
+            bool close=island||portals||(central&&mid.len()<250)||district::lip(mid,w.localBuildings)<.122f||
                        district::lip(p,w.localBuildings)<.122f||district::lip(q,w.localBuildings)<.122f;
             float hp=close?curbHeight(p,w.localBuildings):.122f,hq=close?curbHeight(q,w.localBuildings):.122f;
             hp=min(hp,levels::apron(p));hq=min(hq,levels::apron(q));
@@ -138,6 +142,18 @@ void curbs(World& w){
             float bevel=close?.016f:0.f;
             V t=v*(.099f-bevel);
             w.quad({p-t,yp},{q-t,yq},{q+t,yq},{p+t,yp},stone);
+            // Join the outer ends of adjoining slabs at the two convex
+            // returns. The inner edges already overlap under the soil.
+            if(island&&j==0&&i>=2&&westApron->depth(p)<6.56f){
+                V before=(p-f.pts[i-2]).unit().left();
+                if(dot(before,u)>.01f){
+                    P l{p-before*.099f,yp-bevel},r{p-v*.099f,yp-bevel};
+                    P s{p-before*(.099f-bevel),yp},e{p-t,yp};
+                    w.tri({p,yp},e,s,{0xb2a694,Granite});
+                    w.quad(s,e,r,l,stone);
+                    w.quad(l,r,r-P{0,.21f,0},l-P{0,.21f,0},stone);
+                }
+            }
             for(float s:{-1.f,1.f}){
                 V side=v*s;
                 P left{p+side*.099f,yp-bevel},right{q+side*.099f,yq-bevel};
