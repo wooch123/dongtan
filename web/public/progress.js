@@ -154,7 +154,7 @@ async function unlock(){
   const bytes=Uint8Array.from(atob(wrapped),c=>c.charCodeAt(0));
   const key=await crypto.subtle.unwrapKey('raw',bytes,current.keys.privateKey,'RSA-OAEP',
     {name:'AES-GCM'},false,['decrypt']);
-  if(device!==current) return;
+  if(device!==current || secret) return;
   secret=key;
   pair.textContent='이 기기 연결 해제';
   $('#enroll').hidden=true;
@@ -212,9 +212,13 @@ async function poll(){
     last=await request('now');
     $('#clock').textContent='3초마다 확인 · '+time(last.time,true).split(' ').pop();
     $('#clock').className='connected';
-    if(revision!==last.revision) {
-      fillAlbum(await request('album'));
-      revision=last.revision;
+    // A publication must not close an enlarged photo or reset the reader's scroll position.
+    if(revision!==last.revision && !viewer.open) {
+      const rows=await request('album');
+      if(!viewer.open) {
+        fillAlbum(rows);
+        revision=last.revision;
+      }
     }
     for(const role of ['a','b']) drawTask(role,last[role],last.time,false);
     if(device && !secret && expires>Date.now()) await unlock();
@@ -229,6 +233,7 @@ async function poll(){
   } finally {running=false;}
 }
 $('#refresh').addEventListener('click',()=>{poll(); if(secret && list.length && $('#board').hidden) choose(album.value);});
+viewer.addEventListener('close',()=>{if(revision!==last.revision) poll();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden) poll();});
 restore();
 poll();
