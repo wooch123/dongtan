@@ -15,7 +15,11 @@ struct Prop {
     const Item& a;
     P origin,x,y,z;
     Prop(const World& w,Batch& b,const Item& item):mesh(b),a(item){
-        float c=cosf(a.lean),s=sinf(a.lean);
+        // A taper rests on both its wide base and its narrow tip. The
+        // centreline slopes down once the body is lying on its side.
+        float tilt=a.lean;
+        if(a.tapered())tilt+=sinf(tilt)*atan2f(a.radius-(a.type==LooseItems::Cone?.032f:.046f),a.halfHeight*2);
+        float c=cosf(tilt),s=sinf(tilt);
         V f=a.axis,r=-f.left();
         auto slope=[&](V dir){
             return (w.ground(a.p+dir*.13f)-w.ground(a.p-dir*.13f))/.26f;
@@ -383,12 +387,13 @@ struct Prop {
                 panel(.122f*sign,x,0,.056f,0xb68626);
                 quad(point(x,0,0),point(x,0,-.017f),point(x,.602f,-.017f),point(x,.602f,0),0xba831e);
             }
-            panel(-.14f,.14f,.24f,.48f,0xf0e8d8,.002f);
+            bool green=a.color==0xefba29;
+            panel(-.14f,.14f,.24f,.48f,green?0x278c68u:0xf0e8d8u,.002f);
             if(!nearView)continue;
             // Indistinct printing in the reference. No invented message.
             for(int i=0;i<5;i++){
                 float y=.436f-.038f*i;
-                panel(-.112f,i%2?.076f:.105f,y,y+.009f,i==2?0xac4436u:0x696461u,.004f);
+                panel(-.112f,i%2?.076f:.105f,y,y+.009f,green?0xeee2bfu:i==2?0xac4436u:0x696461u,.004f);
             }
             for(int i=0;i<4;i++){
                 float x=-.121f+.065f*i;
@@ -405,6 +410,20 @@ struct Prop {
         switch(a.type){
         case LooseItems::AFrame:
             foldingSign(nearView);
+            break;
+        case LooseItems::Cone:
+            turned({{0,.002f,col},{0,.158f,0x6c322c},{.023f,.158f,0x92362b},
+                    {.035f,.145f,col},{.042f,.139f,col},{.229f,.103f,0xba382b},
+                    {.423f,.063f,0xca4634},{.536f,.039f,col},{.578f,.032f,col},
+                    {.594f,.032f,0xd24b36},{.594f,.019f,0xf17554},
+                    {.55f,.018f,0x5c3129},{.55f,.001f,0x391d18}},nearView?20:9);
+            break;
+        case LooseItems::Marker:
+            turned({{0,.001f,col},{0,.173f,0x8c3826},{.044f,.173f,0xae3921},
+                    {.061f,.154f,col},{.094f,.154f,0xc33b21},{.252f,.046f,col},
+                    {.277f,.042f,col},{.353f,.041f,0xe4d8c6},{.539f,.041f,col},
+                    {.719f,.041f,0xd94327},{.765f,.046f,0xe7dfce},
+                    {.853f,.046f,col},{.862f,.046f,0xce4428},{.862f,.001f,col}},nearView?18:9);
             break;
         case LooseItems::Folded:{
             // Several scuffed double-wall sheets folded into a narrow fan.
