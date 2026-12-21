@@ -87,7 +87,9 @@ float floor(const World& w,Layer layer,V p){
         V a=garageLocal(p);
         return a.x<run?rampHeight(w,a.x,a.z):slab(w);
     }
-    return w.foot(p)+w.crowd->leaders.feet(p)+w.crowd->city.feet(p);
+    float h=w.foot(p)+w.crowd->leaders.feet(p)+w.crowd->city.feet(p);
+    if(w.localBuildings)h+=w.crowd->shopStairs.height(w,p);
+    return h;
 }
 V observer(Layer layer,V p){
     // Off-street players must not cause a passing driver to brake or vanish.

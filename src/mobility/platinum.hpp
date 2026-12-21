@@ -23,6 +23,27 @@ struct Site {
 inline constexpr float centre=-6.27f,half=3.67f;
 inline constexpr float west=-28.55f,south=-29.84f,east=27.57f;
 inline constexpr float westDoor=4.66f,southDoor=1.75f;
+// Low granite stairs to the shop immediately west of the north drive.
+// Unlike the vehicle lane the steps follow the wall, with no skew.
+struct ShopStairs {
+    static constexpr float left=4.55f,right=7.46f,nose=1.63f;
+    static constexpr float rise=.137f,run=.279f;
+    static constexpr int count=4;
+    V base{},u{};
+    ShopStairs()=default;
+    explicit ShopStairs(const Site& s):base(s.gate()),u(s.axis.u){}
+    V at(float x,float d)const{return base-u*x+u.left()*d;}
+    float height(const World& w,V p)const{
+        V v=p-base;
+        float x=-dot(v,u),d=dot(v,u.left());
+        if(x<left||x>right||d<0||d>=nose+.139f)return 0;
+        float total=0;
+        for(int i=0;i<count;i++)
+            total+=clamp(.5f+(nose-i*run-d)/.276f,0.f,1.f);
+        float pavement=w.ground(at((left+right)*.5f,nose))+.019f;
+        return max(0.f,(pavement-w.ground(p))*min(total,1.f)+total*rise);
+    }
+};
 void pave(World&);
 void build(World&,const Feature&,float y,float base);
 }

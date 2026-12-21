@@ -3,6 +3,7 @@
 #include "../../src/mobility/hanbit.hpp"
 #include "../../src/mobility/hanbitlot.hpp"
 #include "../../src/mobility/northshops.hpp"
+#include "../../src/mobility/levels.hpp"
 #include <iostream>
 
 namespace village::mobility::platinum {
@@ -98,6 +99,38 @@ inline bool inspect(const World& w){
         }
         if(w.clear(s.gate(0,side*1.86f),.11f))fail("boundary",s.gate(0));
     }
+    ShopStairs stairs(s);
+    using levels::Layer;
+    int climbs=0;
+    float biggest=0;
+    for(float x:{5.02f,6.f,6.93f}){
+        for(int hz:{30,60,120}){
+            Layer layer=Layer::street;
+            V start=stairs.at(x,2.07f),end=stairs.at(x,.41f),p=start;
+            int n=int(ceilf((end-start).len()*hz/1.72f));
+            float y=levels::floor(w,layer,p),bottom=y;
+            for(int i=1;i<=2*n;i++){
+                V q=start+(end-start)*(1.f-fabsf(float(i-n)/n));
+                p=levels::step(w,layer,p,q-p);
+                float h=levels::floor(w,layer,p);
+                if(layer!=Layer::street||!w.validSpawn(p)||(p-q).len()>.002f)fail("stair approach",q);
+                biggest=max(biggest,fabsf(h-y));
+                if(fabsf(h-y)>.04f)fail("step jump",q);
+                if(i==n&&(h-bottom<.54f||h-bottom>.61f))fail("landing",q);
+                y=h;
+                ++climbs;
+            }
+            if(fabsf(y-bottom)>.001f)fail("stair return",p);
+        }
+        if(w.clear(stairs.at(x,.015f),.29f))fail("shop glass",stairs.at(x,0));
+    }
+    for(float x:{ShopStairs::left,ShopStairs::right}){
+        V edge=stairs.at(x,.75f);
+        if(w.clear(edge,.025f))fail("stair side",edge);
+        V p=stairs.at(x+(x>6?.4f:-.4f),.75f);
+        if(fabsf(levels::floor(w,Layer::street,p)-w.foot(p))>.001f)fail("raised sidewalk",p);
+    }
+    std::cout<<"Platinum stair steps "<<climbs<<" peak "<<biggest<<"\n";
     int lips=0;
     // The board runs along the painted island, parallel to the traffic.
     // Probe both ends, the eastern guardrail and the old mirrored sites.
@@ -109,14 +142,25 @@ inline bool inspect(const World& w){
     // The worn finish sits between the base asphalt and the remaining
     // yellow stripe. Probe the generated mesh, including the fixings.
     int edge=0,pale=0,tar=0,bolts=0,feet=0,stones=0;
+    int stripes=0,noEntry=0,nosings[4]{};
+    float stairBase=w.ground(stairs.at(6.005f,1.63f))+.019f;
     float low=1,high=-1;
     for(auto& [id,b]:w.batches){
         if((b.center-s.gate(3.6f)).len()>50.f)continue;
         for(auto& a:b.vert){
             V p=a.p.flat();
-            float d=s.z(p)-s.north,x=s.x(p)-centre-.061f*d;
-            if(d<.3f||d>4.91f||fabsf(x)>3.8f)continue;
+            float d=s.z(p)-s.north,x=s.x(p)-centre-.061f*max(0.f,d);
             auto is=[&](uint32_t c,int mat=RoadPaint){return a.color==Paint{c,mat}.code();};
+            if(d<0&&d>-2&&fabsf(x)<3.6f){
+                if(is(0xbd272c,CarPaint))++stripes;
+                if(is(0xc62b30,Plain)&&x>1.f&&x<1.4f)++noEntry;
+            }
+            if(x<-4.5f&&x>-7.7f&&is(0xbdbcb5,Stone)){
+                for(int i=0;i<4;i++)
+                    if(fabsf(d-(1.63f-i*.279f))<.014f&&fabsf(a.p.y-stairBase-(i+1)*.137f)<.003f)
+                        ++nosings[i];
+            }
+            if(d<.3f||d>4.91f||fabsf(x)>3.8f)continue;
             float h=a.p.y-w.ground(p);
             if(fabsf(x)<2.95f&&h>.004f&&h<.012f)
                 for(int i=0;i<4;i++)if(is(0xbcb5a9+i*0x030303,Granite))++stones;
@@ -133,6 +177,8 @@ inline bool inspect(const World& w){
             high=max(high,h);
         }
     }
+    for(int n:nosings)if(n!=12)fail("stair nosing",stairs.at(6,1.63f));
+    if(stripes!=48||noEntry!=48)fail("arm markers",s.gate(-1.f));
     if(stones||edge<36||pale!=48||tar!=16||feet<90||bolts!=96||low<.014f||high>.023f)
         fail("gate finish",s.gate(4.4f));
     std::cout<<"Platinum edge "<<edge<<" patch "<<pale<<" seam "<<tar<<" feet "<<feet

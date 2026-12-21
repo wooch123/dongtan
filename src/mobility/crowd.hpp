@@ -4,6 +4,7 @@
 #include "loose.hpp"
 #include "leaders_landing.hpp"
 #include "city_deck.hpp"
+#include "platinum.hpp"
 #include "../places/doors.hpp"
 
 namespace village::mobility {
@@ -31,6 +32,7 @@ struct Crowd {
     std::array<V,count> offset{};
     V observer;
     float last=-1;
+    platinum::ShopStairs shopStairs;
     void plan(const World&,const vector<places::Door>&);
     void advance(const World&,float now,V player);
     Pedestrian sampleAt(size_t index,float time)const;
