@@ -1,6 +1,7 @@
 #include "northshops.hpp"
 #include "mallramp.hpp"
 #include "crowd.hpp"
+#include "city_entry.hpp"
 
 namespace village::mobility::northshops {
 Lane::Lane(const World& w)
@@ -1180,27 +1181,7 @@ struct Apron {
             grate(-c.half+.25f,c.half-.25f,drain);
             if(c.id==103){
                 cityGutter();
-                // The arm is well behind the shop line. The mirror
-                // sits on the west reveal, facing the one-way lane.
-                float d=c.depth-.23f;
-                V a=at(-1.58f,d),b=at(1.64f,d);
-                V dir=(b-a).unit();
-                float h=w.ground(a);
-                w.select(a,1);
-                w.box(a,dir,.251f,.336f,h,1.187f,cream);
-                for(int i=0;i<13;i++){
-                    V p=a+(b-a)*((i+.5f)/13);
-                    w.box(p,dir,.248f,.079f,h+.95f,.09f,i%2?Paint{0xbd4339,Metal}:Paint{0xf4eee6,Metal});
-                }
-                w.block(a,b,.091f);
-                for(int j=-4;j<=4;j++)
-                    tile((j-.5f)*.383f,(j+.5f)*.383f,d-.932f,d-.592f,j%2?black:yellow,.042f);
-                V p=at(-1.63f,d-1.48f);
-                float y=w.ground(p);
-                w.pole({p,y},{p,y+2.52f},.036f,{0xd06539,Metal},8);
-                w.block(p,p,.059f);
-                w.pole({p,y+1.47f},{p-dir*.074f,y+1.47f},.274f,{0xf4dcb6,Steel},14);
-                w.pole({p,y+1.47f},{p+dir*.04f,y+1.47f},.251f,{0x8d9292,Glass},14);
+                CityEntry{w,lane,c}.build();
             }
         }
         // Rainwater catch basins at the edge of the travel lane.

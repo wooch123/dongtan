@@ -102,6 +102,66 @@ inline bool inspectLanding(const World& w,const LooseItems& scene){
     return !errors;
 }
 
+// Roll loose material into the City Plus mirror from the pavement.
+// The player must be able to withdraw and neither body may pass the post.
+inline bool inspectCityMirror(const World& w,const LooseItems& scene,const northshops::Lane& lane){
+    using Props=LooseItems;
+    auto it=std::find_if(lane.cuts.begin(),lane.cuts.end(),[](const auto& c){return c.id==103;});
+    if(it==lane.cuts.end())return false;
+    auto at=[&](float x,float z){return lane.kerb(it->s+x,1,z);};
+    V post=at(-1.736f,4.54f),in=lane.base.u.left();
+    int errors=0,drills=0,steps=0;
+    auto paper=std::find_if(scene.items.begin(),scene.items.end(),[&](const auto& a){
+        return a.type==Props::Wrapping&&(a.p-at(-1.731f,3.91f)).len()<.02f;
+    });
+    if(paper==scene.items.end()||w.validSpawn(post)||w.validSpawn(at(-1.922f,5.72f)))return false;
+    float minimum=10.f,moved=10.f;
+    for(int hz:{30,60,120})for(float pace:{1.7f,5.4f}){
+        Props sim;sim.floors=scene.floors;
+        sim.items.push_back(*paper);
+        V start=post-in*1.29f,foot=start;
+        sim.advance(w,0,foot);
+        for(int j=1;j<=hz*4;++j){
+            // Use the same approach distance at both speeds. Sustained
+            // forward input can slide around an isolated post on maps
+            // without the neighbouring bins.
+            float forward=clamp(1.26f-(j-1)*pace/hz,0.f,pace/hz);
+            V delta=in*(j<=hz?forward:j<=hz*2?-1.1f/hz:0.f);
+            foot=w.step(foot,delta);
+            sim.advance(w,float(j)/hz,foot);
+            const auto& item=sim.items.front();
+            float gap=(item.p-post).len()-item.radius-.057f;
+            minimum=min(minimum,gap);
+            if(!w.validSpawn(foot)||!w.clear(item.p,item.radius)||gap<-.001f)++errors;
+            // The oblique rim lets a running player slide sideways.
+            if(j==hz&&((post-foot).len()<.346f||(post-foot).len()>.41f||dot(post-foot,in)<.27f))++errors;
+        }
+        const auto& a=sim.items.front();
+        moved=min(moved,(a.p-paper->p).len());
+        if(a.active||a.hop>0||dot(post-foot,in)<1.32f)++errors;
+        ++drills;
+    }
+    // Test the inside and outside of the corner, including the space
+    // vacated by the original post and the full width of the lowered arm.
+    V armLeft=at(-1.58f,it->depth-.23f),armRight=at(1.64f,it->depth-.23f);
+    for(float x:{-1.03f,0.f,1.03f}){
+        V p=at(x,2.32f);
+        for(int i=0;i<500;i++){
+            p=w.step(p,in*(i<250?.025f:-.025f));
+            if(!w.validSpawn(p))++errors;
+            // The dropped kerb tapers across the ramp. Measure from
+            // the straight arm itself, not a parallel offset of the kerb.
+            if(i==249&&fabsf((p-nearest(p,armLeft,armRight)).len()-.381f)>.004f)++errors;
+            ++steps;
+        }
+        if(dot(p-at(x,1.84f),in)>.1f)++errors;
+    }
+    if(moved<.18f||minimum>.05f||drills!=6)++errors;
+    std::cout<<"City mirror pushes "<<drills<<" moved "<<moved<<" gap "<<minimum
+             <<" arm walk "<<steps<<" errors "<<errors<<"\n";
+    return !errors;
+}
+
 inline bool inspectLoose(World& w){
     using Props=LooseItems;
     auto& live=w.crowd->loose;
@@ -118,11 +178,12 @@ inline bool inspectLoose(World& w){
     }
     for(bool q:quadrant)areas+=q;
     std::cout<<"Street items "<<original.items.size()<<" kinds "<<types<<" quadrants "<<areas<<" invalid "<<errors<<"\n";
-    // Wrapping starts inside a carton, never as a second, overlapping prop.
-    if(original.items.empty()||(w.localBuildings&&(types!=(1u<<Props::Wrapping)-1||areas<3)))return false;
+    // The sheet on the ramp is independent of the one inside the carton.
+    if(original.items.empty()||(w.localBuildings&&(types!=(1u<<Props::TypeCount)-1||areas<3)))return false;
     if(!w.localBuildings)return errors==0;
     if(!inspectLanding(w,original))++errors;
     northshops::Lane lane(w);
+    if(!inspectCityMirror(w,original,lane))++errors;
     V u=lane.base.u,n=u.left();
     auto find=[&](Props::Type type)->Props::Item{
         for(auto& a:original.items)if(a.type==type)return a;

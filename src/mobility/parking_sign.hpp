@@ -180,6 +180,16 @@ struct Letter {
             line(4.19f,1.41f,4.19f,4.73f);line(.56f,4.73f,.56f,8.06f);
             line(6.23f,.76f,6.23f,9.04f);line(6.23f,4.39f,8.92f,4.39f);
             line(8.92f,.39f,8.92f,9.61f);break;
+        case L'씨':
+            for(float x:{2.14f,5.42f}){
+                line(x,1.11f,x,3.39f);
+                for(float d:{-1.f,1.f})line(x,3.39f,x+d*1.41f,7.87f);
+            }
+            line(8.67f,.42f,8.67f,9.58f);break;
+        case L'러':
+            for(float y:{1.41f,4.73f,8.06f})line(.56f,y,5.04f,y);
+            line(5.04f,1.41f,5.04f,4.73f);line(.56f,4.73f,.56f,8.06f);
+            line(5.97f,4.11f,8.32f,4.11f);line(8.32f,.39f,8.32f,9.61f);break;
         case L'티':
             for(float y:{1.28f,4.69f,8.12f})line(1.03f,y,5.67f,y);
             line(1.03f,1.28f,1.03f,8.12f);line(8.52f,.42f,8.52f,9.58f);break;
