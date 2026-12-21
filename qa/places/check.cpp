@@ -3147,6 +3147,75 @@ void platinumTrimCheck(){
 #endif
 }
 
+void towerChamferCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    const auto& f=world.find(93);
+    if(!tower::tower93(world,f))return;
+    V d=f.pts[2]-f.pts[1],u=d.unit(),v=-u.left(),mid=f.pts[1]+d*.5f;
+    auto front=layout(d.len(),-1,false,1);
+    int leaves=0,fixed=0,walk=0,blocked=0,errors=0,markers=0,tris=0;
+    float margin=100,depth=0,overhead=100;
+    for(auto& [key,b]:world.batches){
+        if((b.center-mid).len()>80)continue;
+        for(auto& t:b.vert){
+            V p=t.p.flat()-mid;
+            if(t.color>>24!=Shop||fabsf(dot(p,u))>d.len()*.5f)continue;
+            float z=dot(p,v);
+            if(fabsf(z-leafOffset)<.002f){
+                ++leaves;
+                if(fabsf(fabsf(dot(p,u)-front.centre)-front.width*.5f)>.002f)++errors;
+            }else if(fabsf(z-.165f)<.002f)++fixed;
+            else continue;
+            unsigned room=9;
+#if __has_include("../../src/shop_light.hpp")
+            room|=shopDaylightShade;
+#endif
+            if((t.color&255u)!=room)++errors;
+        }
+    }
+    for(int i=-3;i<=3;++i){
+        V start=mid+u*(front.centre+i*.17f),p=start+v*.56f;
+        for(int j=1;j<=60;++j){
+            V q=start+v*(.56f+.04f*(30-abs(j-30)));
+            blocked+=!world.clear(q,.29f)||!world.validSpawn(q)||(world.step(p,q-p)-q).len()>.003f;
+            ++walk;p=q;
+        }
+    }
+    auto g=std::make_unique<World>();
+    g->terrain=world.terrain;
+    tower::phoneChamfer({*g,mid,u,world.ground(mid)+.036f},front,f);
+    for(auto& [key,b]:g->batches){
+        auto it=world.batches.find(key);
+        if(it==world.batches.end()){++errors;continue;}
+        tris+=int(b.idx.size()/3);
+        int k=0;
+        for(auto& t:b.vert){
+            V p=t.p.flat();
+            float x=dot(p-mid,u),z=dot(p-mid,v),h=t.p.y-world.ground(p);
+            if(z>.34f)overhead=min(overhead,h);
+            if(h<2.3f){
+                margin=min(margin,max(front.jamb(-1)-x,x-front.jamb(1)));
+                depth=max(depth,z);
+            }
+            if(fabsf(t.n.len()-1.f)>.002f)++errors;
+            if(k++%13==0){
+                auto& actual=it->second.vert;
+                if(!std::any_of(actual.begin(),actual.end(),[&](const Vertex& a){
+                    return a.color==t.color&&(a.p-t.p).len()<.002f;
+                }))++errors;
+                ++markers;
+            }
+        }
+    }
+    std::cout<<"Tower 93 bevel leaf "<<leaves<<" fixed "<<fixed<<" walk "<<walk<<" blocked "<<blocked
+             <<" margin "<<margin<<" depth "<<depth<<" headroom "<<overhead<<" triangles "<<tris
+             <<" markers "<<markers<<" errors "<<errors<<'\n';
+    check(leaves==4&&fixed==8&&walk==420&&!blocked&&margin>.08f&&depth<.30f&&overhead>2.3f,
+          "phone chamfer glazing or clearance");
+    check(!errors&&markers>16&&tris<500&&g->barriers.empty(),"phone chamfer mesh or new obstacle");
+}
+
 void towerNorthCheck(){
     using namespace places;
     if(!world.localBuildings)return;
@@ -4228,7 +4297,7 @@ void shopDaylightCheck(){
     for(const auto& [key,b]:world.batches)for(const auto& t:b.vert)
         if((t.color>>24)==Shop&&(t.color&shopDaylightShade))++marked;
     // towerBankCheck and towerRiceCheck independently check the added bays.
-    check(marked==32+24+12,"unexpected daylight vertex count");
+    check(marked==32+24+12+12,"unexpected daylight vertex count");
     for(int id:{71,78,77,72}){
         const auto& f=world.find(id);
         const bool hotel=id==71||id==78;
@@ -5848,6 +5917,7 @@ int main(int argc,char** argv){
     towerRiceCheck();
     platinumTrimCheck();
     towerNorthCheck();
+    towerChamferCheck();
     blackShopCheck();
     dinerRailCheck();
     dinerHydrantCheck();
