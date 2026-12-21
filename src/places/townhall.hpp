@@ -229,6 +229,74 @@ inline void archedRoof(const Wall& s,float x,float out,float width,float run,flo
     for(float d:{-.5f,.5f})w.pole(pt(d*width,out),pt(d*width,out+run),.043f,seam,6);
 }
 
+// June frontage, beyond the walking circle. Keep the feet on the
+// forecourt, independent of the higher datum of the steps.
+inline void stairDetails(const Wall& s){
+    auto& w=s.w;
+    w.select(s.base,1);
+    auto bowl=[&](float x,float out,float r,int seed){
+        const V p=s.at(x,out);
+        const float h=w.ground(p)+.016f;
+        const Paint clay(0x93513b,Granite),rim(0xac664a,Granite);
+        const P crown{p,h+r*1.37f};
+        // Flared foot and rounded shoulder. Close the top beneath the
+        // foliage so the silhouette holds up between the leaf clusters.
+        auto ring=[&](int i){
+            float a=2*pi*i/10;
+            return V{cosf(a),-sinf(a)}*r;
+        };
+        auto foot=[&](V v){
+            V q=p+v*.49f;
+            return P{q,w.ground(q)-.006f};
+        };
+        for(int i=0;i<10;++i){
+            V a=ring(i),b=ring((i+1)%10);
+            P l{p+a*.855f,h+.32f*r},m{p+b*.855f,h+.32f*r};
+            P u{p+a,h+.815f*r},v{p+b,h+.815f*r};
+            w.quad(foot(a),foot(b),m,l,clay);
+            w.quad(l,m,v,u,rim);
+            w.tri(crown,u,v,{i%3?0x626038u:0x74533bu,Plain});
+        }
+        for(int i=0;i<7;++i){
+            V d=dir(seed+2.4f*i);
+            float reach=i==0?0.f:.56f;
+            P root{p+d*(reach*r),h+.74f*r};
+            P side{d.left()*(r*.51f),0};
+            P tip=root+P{d*(.13f*r),r*(i==0?1.01f:.79f+.078f*sinf(i*2.2f+seed))};
+            w.quad(tip-side,tip+side,root+side,root-side,
+                   {i%3==1?0xc69773u:i%3?0x939342u:0xabb65du,Twig},1,1);
+        }
+    };
+    bowl(-2.63f,3.05f,.312f,17);
+    bowl(2.19f,2.883f,.274f,42);
+
+    // Two visible tones below the end of the rail. Only the sloping
+    // outlines are known. No inferred label, contents or interaction.
+    for(bool pale:{false,true}){
+        const V p=s.at(-2.694f,pale?2.216f:1.793f);
+        const float h=w.ground(p)+.016f;
+        Paint body(pale?0xcccac3u:0x676b71u,Metal);
+        Paint top(pale?0xe2dfd6u:0x494751u,Steel);
+        auto ring=[&](int j){
+            float a=2*pi*j/7;
+            return s.along*cosf(a)-s.along.left()*sinf(a);
+        };
+        auto foot=[&](V v){
+            V q=p+v*.174f;
+            return P{q,w.ground(q)-.006f};
+        };
+        for(int i=0;i<7;++i){
+            V a=ring(i),b=ring((i+1)%7);
+            P l{p+a*.119f,h+.341f},m{p+b*.119f,h+.341f};
+            auto lid=[&](V v){return P{p+v*.163f,h+.495f+.033f*dot(v,s.along.left())};};
+            P u=lid(a),v=lid(b);
+            w.quad(foot(a),foot(b),m,l,body);
+            w.quad(l,m,v,u,pale?zinc:ink);
+            w.tri({p,h+.495f},u,v,top);
+        }
+    }
+}
+
 inline void entry(const Wall& s,float span,float top){
     auto& w=s.w;
     constexpr float x=-.212f,sill=.904f,edge=2.064f;
@@ -293,11 +361,7 @@ inline void entry(const Wall& s,float span,float top){
     s.plate(x-1.84f,.542f,2.349f,.298f,.347f,{0xb17034,Panels});
     s.plate(x-1.84f,.542f,1.914f,.287f,.211f,{0x4c7589,Panels});
     for(float j:{.159f,.507f,1.236f})s.plate(x+j,.195f,2.24f,.212f,j<.2f?.33f:.202f,wall);
-    V pot=s.at(a+.14f,2.875f);
-    P p(pot,w.ground(pot)-.023f);
-    w.pole(p,p+P{0,.428f,0},.206f,{0x915341,Granite},12,1.42f);
-    w.pole(p+P{0,.386f,0},p+P{0,.445f,0},.304f,{0xb06d4f,Granite},12);
-    station::sprayFan(w,p+P{0,.398f,0},.369f,.305f,23,51,false);
+    stairDetails(s);
 }
 
 // Road view from the south hides the short bench behind the side panel.
