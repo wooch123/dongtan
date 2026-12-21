@@ -1,4 +1,5 @@
 #include "northshops.hpp"
+#include "mallramp.hpp"
 
 namespace village::mobility::northshops {
 Lane::Lane(const World& w)
@@ -620,6 +621,121 @@ struct Apron {
         float top=lip(lane,at(x,0));
         return .028f+max(0.f,top-.035f)*clamp((1.05f-z)/.96f,0.f,1.f);
     }
+    // The display stands in front of the left pier of Leaders Plaza.
+    // Its yellow footing ends before the corner guard and the cable.
+    void vacancyBoard(float right,float depth){
+        V p=at(right-.417f,depth-.704f),u=lane.base.u,n=-u.left();
+        float y=w.ground(p)+.028f;
+        const Paint frame{0x353437,Steel},rubber{0x222125},yellowFoot{0xc79537,Granite};
+        auto box=[&](float x,float d,float h,float width,float length,float height,Paint mat){
+            w.box(p+u*x+n*d,u,width,length,y+h,height,mat);
+        };
+        w.select(p,1);
+        w.solid(p,u,.446f,.429f);
+        box(0,0,-.024f,.446f,.429f,.157f,yellowFoot);
+        box(0,0,.132f,.426f,.407f,.014f,{0xe3b854,Plain});
+        box(0,0,.146f,.216f,.211f,.021f,frame);
+        box(0,0,.16f,.081f,.084f,1.88f,frame);
+        box(0,.016f,1.045f,.449f,.165f,.531f,{0x252630,Plain});
+        box(0,.023f,1.574f,.465f,.189f,.021f,frame);
+        box(0,.10f,1.099f,.388f,.019f,.173f,rubber);
+        // The photographed digits are a momentary reading, not a capacity.
+        for(int i=0;i<3;++i)for(int j=0;j<2;++j)
+            box(.03f+i*.043f,.114f,1.137f+.062f*j,.022f,.009f,.018f,
+                i==1&&!j?Paint(0x295143):Paint(0x82d998));
+        mallramp::lettering(w,p+n*.108f,u,y+1.456f,.057f,L"주차가능대수",{0xe2dfcd});
+        w.pole({p,y+1.988f},{p,y+2.032f},.073f,rubber,10);
+        w.pole({p,y+2.032f},{p,y+2.14f},.064f,{0x98242b,CarPaint},10,.88f);
+        w.pole({p,y+2.14f},{p,y+2.157f},.057f,{0xb73b3a,CarPaint},10,.58f);
+        w.select(p,2);
+        for(float s:{-1.f,1.f}){
+            for(float k:{-1.f,1.f})
+                box(.079f*s,.075f*k,.167f,.023f,.023f,.016f,{0x8c8274,Steel});
+            box(.201f*s,.102f,1.087f,.011f,.012f,.423f,{0x454850,Metal});
+            box(.198f*s,.216f,.025f,.032f,.006f,.014f,{0x755f45,Plain});
+        }
+        for(int i=0;i<5;++i)box(-.172f+.053f*i,.101f,1.504f,.038f,.008f,.012f,{0x918c77,Plain});
+        for(int i=0;i<4;++i)box(0,.044f,1.665f+i*.064f,.046f,.008f,.029f,{0x9a4136,Plain});
+    }
+    void plazaRepairs(float left,float right,float rear){
+        // The large lid interrupts the grey blocks. The smaller cap is
+        // in the interlocking bricks east of the return, not on the kerb.
+        auto point=[&](V q,float h){
+            V p=at(q.x,q.z);
+            return P{p,w.ground(p)+islandHeight(q.x,q.z)+h};
+        };
+        auto collar=[&](V p,float radius,float spread){
+            w.select(at(p.x,p.z),1);
+            auto rim=[&](int j,bool outer){
+                float extra=spread*(.6f+.17f*((j%28*11+3)%5));
+                return point(p+dir(j*pi/14)*(radius+(outer?extra:-.004f)),.006f);
+            };
+            for(int i=0;i<28;i++){
+                unsigned color=i%7==4?0x66554au:i%3?0x554944u:0x494344u;
+                w.quad(rim(i,false),rim(i,true),rim(i+1,true),rim(i+1,false),{color,Granite});
+            }
+        };
+        collar({left+1.16f,1.37f},.238f,.041f);
+        collar({right+.26f,2.77f},.117f,.023f);
+
+        // Worn mortar bleeds into the paving around the lid and across
+        // the tracks by the bins. Vary the scatter within each small patch.
+        w.select(at(left+1.82f,1.71f),2);
+        constexpr float pools[][3]={{.88f,1.24f,.067f},{1.41f,1.55f,.064f},
+            {1.92f,.582f,.095f},{1.83f,.34f,.095f},{2.35f,2.13f,.127f},
+            {2.67f,2.38f,.083f},{.879f,3.87f,.146f},{1.601f,3.27f,.118f}};
+        int seed=0;
+        for(auto [x,z,r]:pools){
+            for(int i=0;i<29;++i){
+                unsigned k=++seed*2654435761u;
+                k^=k>>13;
+                V center=V{left+x,z}+dir(.398f*(k%83))*(r*(.63f+.08f*(k%15)));
+                V u=dir((k%11)*.327f)*(.007f+(k%21)*.00146f);
+                V v=u.left()*(.36f+.095f*(k%7));
+                w.quad(point(center-u,.003f),point(center+v,.003f),point(center+u,.003f),
+                       point(center-v*.52f,.003f),{k%7==3?0x8d8579u:k%3?0x524d48u:0x5f5854u,Granite});
+            }
+        }
+
+        // Chipped bedding and a rusty rectangular patch between the bins
+        // and the small yellow plinth. Keep the side passage level.
+        w.select(at(right-.5f,3.7f),1);
+        for(int j=0;j<7;++j){
+            float a=rear-2.19f+j*.278f;
+            float l=right-.458f+(j%3)*.022f;
+            tile(l,right-.08f,a,a+.269f,{j%2?0x837868u:0x988b79u,Granite},.035f);
+            if(j==1||j==4)tile(l+.027f,right-.094f,a-.025f,a+.031f,{0x373333,Plain},.038f);
+        }
+        float d=rear-2.36f;
+        w.quad(point({right-.511f,d},.012f),point({right-.124f,d+.034f},.012f),
+               point({right-.097f,d+.68f},.012f),point({right-.494f,d+.65f},.012f),
+               {0x996343,Granite});
+        for(int j=0;j<15;++j){
+            float x=right-.474f+(j*17%31)*.0103f,z=d+.054f+(j*11%19)*.029f;
+            tile(x,x+.023f+(j%4)*.009f,z,z+.015f,{j%3?0x805943u:0xb68357u,Plain},.043f);
+        }
+
+        // The diagonal fracture on the tapered concrete is also visible
+        // in winter. Sample the changing apron slope along each segment.
+        auto crack=[&](std::initializer_list<V> path,float width,float lift){
+            auto i=path.begin();
+            V a=*i++;
+            for(;i!=path.end();++i){
+                V b=*i,v=(b-a).unit().left();
+                float r=width*.5f;
+                w.quad(point(a-v*r,lift),point(b-v*(r*.75f),lift),
+                       point(b+v*r,lift),point(a+v*(r*1.15f),lift),{0x46413e,Plain});
+                a=b;
+            }
+        };
+        crack({{right-.16f,.417f},{right-.121f,.367f},{right-.126f,.316f},
+               {right-.081f,.238f},{right-.043f,.214f},{right,.18f}},.017f,.009f);
+        crack({{right+.008f,.188f},{right+.131f,.208f},{right+.22f,.185f},
+               {right+.26f,.19f},{right+.364f,.173f}},.011f,.006f);
+        crack({{right-.126f,.316f},{right-.178f,.291f},{right-.214f,.241f}},.007f,.009f);
+        crack({{left+1.354f,1.534f},{left+1.425f,1.578f},{left+1.507f,1.563f},
+               {left+1.568f,1.604f},{left+1.609f,1.692f}},.009f,.005f);
+    }
     // The narrow landing between the garages falls to both carriage
     // entrances. Meet the inside of the kerb at its actual height and
     // finish the bevel before the lid and the through walking line.
@@ -635,12 +751,20 @@ struct Apron {
             float l=left+dx*i,r=l+dx,a=.09f+j*dz,b=a+dz;
             unsigned k=(i*1601u+j*3917u+i*j*257u)*2654435761u;
             k^=k>>13;
-            unsigned shade=(k%19)*0x010101u;
-            unsigned base=j<5?0x686d76u:0x717177u;
-            if(j>=5&&(i<2||i>=cols-2))base=k%3?0x95815du:0x8f8069u;
-            if(j>10)base=i>cols/2?0x615c56u:0x666064u;
-            if(j<4&&(i==0||i==cols-1))base=0x8a8684u;
-            if(k%11==0||((i==3||i==4)&&j>3&&j<9))base-=0x141414u;
+            unsigned shade=(k%16)*0x010101u;
+            float x=(l+r)*.5f-left;
+            unsigned base=j<5?0x65656bu:0x656264u;
+            if(i<2&&j>4&&j<11)base=k%4?0x917853u:0x786857u;
+            if(i>=cols-3&&j>5&&j<10)base=k%3?0x786852u:0x726051u;
+            if(j>9)base=i>cols/2?0x60574du:0x655957u;
+            if(j<4&&(i==0||i==cols-1))base=0x787575u;
+            // Uneven darkening straddles the module joints at the two
+            // ends of the landing, without painting over the covers.
+            float stain=min((V{x,a}-V{2.4f,2.31f}).len(),(V{x,a}-V{1.94f,.31f}).len());
+            float fade=clamp((.98f-stain)*1.15f,0.f,1.f);
+            base-=unsigned(22*fade)*0x010101u;
+            if(k%11==0||((i==3||i==4)&&j>3&&j<9))base-=0x101010u;
+            if(k%29==2)base+=0x13120fu;
             auto point=[&](float x,float z,float drop){
                 V p=at(x,z);
                 return P{p,w.ground(p)+islandHeight(x,z)-drop};
@@ -649,12 +773,21 @@ struct Apron {
             // Recess the joint bed slightly so it does not disappear
             // into the slope behind the raised middle of the kerb.
             w.quad(point(l,a,.005f),point(r,a,.005f),point(r,b,.005f),point(l,b,.005f),{0x494a50,Granite});
-            l+=.003f;r-=.003f;a+=.003f;b-=.003f;
+            float inset=.0011f+(k%6)*.0002f;
+            l+=inset;r-=inset;a+=inset;b-=inset;
             w.quad(point(l,a,0),point(r,a,0),point(r,b,0),point(l,b,0),
                    {base+shade,Granite},r-l,b-a,l,a);
+            if((k%5==0||stain<.46f)&&j<12){
+                float size=.018f+.006f*(k%8);
+                if(k%3==0){std::swap(l,r);std::swap(a,b);size=-size;}
+                w.tri(point(l,a,-.002f),point(l+size,a,-.002f),point(l,a+size*.54f,-.002f),
+                      {k%2?0x4f4845u:0x625b52u,Granite});
+            }
         }
         cover(left+1.16f,1.37f,.238f);
         cover(right+.26f,2.77f,.117f);
+        plazaRepairs(left,right,length);
+        vacancyBoard(right,next.depth);
     }
     // I Plaza and Leaders open onto the same street but have distinct
     // aprons. The grey island between them is continuous at the back.
@@ -726,8 +859,20 @@ struct Apron {
             }
             for(int j=0;j<12;++j){
                 w.select(pt(j,.82f).flat(),1);
+                unsigned tint=!inner?0x777578u:j<4?0x858381u:j<9?0x8e8b85u:0x817f7du;
                 w.quad(pt(j,.721f),pt(j+1,.721f),pt(j+1,.848f),pt(j,.848f),
-                       {inner?0x99999cu:0x777578u,Granite});
+                       {tint,Granite});
+                if(inner&&(j==3||j==8)){
+                    // A narrow joint follows the same curved surface.
+                    auto edge=[&](float t,float r){
+                        P a=pt(j,r);
+                        return a+(pt(j+1,r)-a)*t+P{0,.003f,0};
+                    };
+                    w.quad(edge(0,.722f),edge(.081f,.722f),edge(.072f,.847f),edge(0,.847f),
+                           {0x524e4c,Plain});
+                    w.tri(edge(.068f,.723f),edge(.246f,.723f),edge(.078f,.778f),
+                          {0x6d665f,Granite});
+                }
             }
             float x=side*(c.half+.046f);
             for(float a=.95f;a<length-.01f;a+=.62f)

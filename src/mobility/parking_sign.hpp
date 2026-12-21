@@ -72,6 +72,16 @@ struct Letter {
             line(1.65f,.54f,1.65f,3.5f);line(1.65f,3.5f,8.37f,3.5f);
             line(.5f,5.32f,9.5f,5.32f);line(1.65f,7,1.65f,9.46f);
             line(1.65f,9.46f,8.37f,9.46f);break;
+        case L'가':
+            line(.6f,1.53f,5.14f,1.53f);line(5.14f,1.53f,4.6f,5.24f);
+            line(4.6f,5.24f,.76f,8.13f);vowel(9.62f);break;
+        case L'능':
+            line(1.92f,.53f,1.92f,3.21f);line(1.92f,3.21f,8.28f,3.21f);
+            line(.55f,5.08f,9.47f,5.08f);ring(5,7.99f,3.06f,1.56f);break;
+        case L'수':
+            line(5.18f,.54f,4.66f,2.51f);line(4.66f,2.51f,1.18f,4.65f);
+            line(4.88f,2.12f,8.82f,4.57f);line(.54f,6.26f,9.46f,6.26f);
+            line(5,6.26f,5,9.66f);break;
         case L'대':
             line(.8f,1.14f,4.46f,1.14f);line(.8f,1.14f,.8f,8);
             line(.8f,8,4.68f,7.6f);line(6.18f,.72f,6.18f,9);
