@@ -153,7 +153,7 @@ void hangingSign(World& w,V anchor,V u,float y,unsigned sign,bool tall){
 }
 
 void storefront(World& w,const Front& f,V q,V u,float floor,int shop,unsigned room,
-                uint32_t trim,bool poster,unsigned advert,bool canopy,bool arch,DisplayCase display){
+                uint32_t trim,bool poster,unsigned advert,bool canopy,bool arch,DisplayCase display,Sides sides){
     V v=-u.left();
     bool cafe=shop==1||shop==22||shop==42,convenience=shop==0||shop==21;
     Paint frame=cafe?Paint(0x3a3028,Steel):iron,handle=cafe?bronze:aluminium;
@@ -176,13 +176,13 @@ void storefront(World& w,const Front& f,V q,V u,float floor,int shop,unsigned ro
     };
     w.select(q);
     if(f.width){
-        glass(f.left,f.jamb(-1),.165f);
+        if(sides==Sides::Room)glass(f.left,f.jamb(-1),.165f);
         glass(f.jamb(-1),f.jamb(1),leafOffset);
-        glass(f.jamb(1),f.right,.165f);
+        if(sides==Sides::Room)glass(f.jamb(1),f.right,.165f);
     }else glass(f.left,f.right,.165f);
     // World::house already registered the full glass and pier collision line.
     bar(mid,.118f,span+.09f,.202f,3.04f,.09f,frame);
-    inset(mid,.105f,span,.211f,f.head,.078f,frame,Fit::BetweenPosts);
+    if(sides==Sides::Room)inset(mid,.105f,span,.211f,f.head,.078f,frame,Fit::BetweenPosts);
     if(convenience){
         inset(mid,.112f,span,.204f,f.head+.078f,.51f,frame,Fit::BetweenPosts);
         bar(mid,.218f,span,.017f,2.72f,.186f,{shop==0?0x2394a7u:0x745489u,Illuminated});
@@ -234,8 +234,10 @@ void storefront(World& w,const Front& f,V q,V u,float floor,int shop,unsigned ro
         w.select(q,1);
     };
     if(f.width){
-        window(f.left,f.jamb(-1));
-        window(f.jamb(1),f.right);
+        if(sides==Sides::Room){
+            window(f.left,f.jamb(-1));
+            window(f.jamb(1),f.right);
+        }
         for(float s:{-1.f,1.f})inset(f.jamb(s),.123f,.095f,.231f,-.035f,3.13f,frame);
         inset(f.centre,.12f,f.width,.237f,f.head-.096f,.154f,frame);
         bar(f.centre,.118f,f.width,.235f,-.045f,.091f,handle);
