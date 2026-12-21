@@ -3631,6 +3631,68 @@ void jiseongFittingsCheck(){
     }
 }
 
+void eelForecourtCheck(){
+    if(!world.localBuildings)return;
+    const auto& pts=world.find(78).pts;
+    V corner=pts[4],u=(pts[0]-corner).unit(),v=-u.left();
+    V gap=(corner-world.find(71).pts[4]).unit();
+    V foot=corner+u*.673f+v*1.227f;
+    float floor=world.ground(corner+(pts[0]-corner)*.25f)+.036f;
+    float setback=100,leaf=100,bottom=100,top=-100;
+    int planted=0,blade=0;
+    fittingEnvelope("78 forecourt",1340,[&](World& m){
+        places::eelForecourt(m,corner,u,floor);
+    },[&](P pt){
+        V r=pt.flat()-corner;
+        float x=dot(r,u),d=dot(r,v),h=pt.y-world.ground(pt.flat());
+        setback=min(setback,dot(r,gap));
+        leaf=min(leaf,5.8898f-.955f-x);
+        if(d>1.10f){
+            float z=pt.y-world.ground(foot);
+            bottom=min(bottom,z);top=max(top,z);
+            if(z<-.08f&&h<0)++planted;
+        }
+        return setback>.35f&&leaf>2.f&&d>.18f&&d<1.345f&&h>-.19f&&h<2.76f;
+    });
+    check(planted>=8&&bottom<-.08f&&top>.676f&&top<.69f,"78 hydrant base and cap");
+    auto obstacle=[&](float x,float d,float endX,float endD,float radius){
+        V start=corner+u*x+v*d,end=corner+u*endX+v*endD;
+        int count=0;
+        for(const auto& b:world.barriers)
+            if((b.a-start).len()<.001f&&(b.b-end).len()<.001f&&fabsf(b.r-radius)<.001f)++count;
+        check(count==1&&!world.clear((start+end)*.5f,.09f),"78 missing or repeated fixture collision");
+    };
+    obstacle(.544f,1.227f,.802f,1.227f,.098f);
+    obstacle(.476f,.604f,1.10f,.604f,.035f);
+    obstacle(1.204f,.916f,2.72f,.916f,.03f);
+    for(float edge:{1.204f,2.72f})obstacle(edge,.456f,edge,.916f,.03f);
+    // The blade remains a single four-letter plaque above the screen.
+    for(auto& [key,b]:world.batches)for(auto& t:b.vert){
+        if((t.color>>24)!=Sign)continue;
+        V r=t.p.flat()-corner;
+        if(fabsf(dot(r,u)-1.434f)>.23f||fabsf(dot(r,v)-1.046f)>.002f)continue;
+        ++blade;
+        check(t.p.y>floor+.94f&&t.p.y<floor+2.49f,"78 blade height");
+    }
+    check(blade==16,"78 blade duplicate or missing");
+    std::cout<<"78 forecourt foot "<<planted<<" blade "<<blade<<" throat "<<setback
+             <<" leaf "<<leaf<<" height "<<top<<'\n';
+#if __has_include("../../src/mobility/hanbit.hpp")
+    mobility::hanbit::Street st(world);
+    const auto& arm=st.arms[0];
+    float spare=100;
+    for(V pos:{V{1.782f,4.907f},V{2.172f,4.286f}}){
+        V lid=arm.at(st.hotel+pos.x,1,pos.z);
+        // Project the full outlet span, including the nuts on both ends.
+        spare=min(spare,(nearest(lid,foot-u*.129f,foot+u*.129f)-lid).len()-.098f-.143f);
+        for(const auto& b:world.barriers)
+            check((nearest(lid,b.a,b.b)-lid).len()>b.r+.143f,"78 apron cover under a barrier");
+    }
+    std::cout<<"78 lid to hydrant reserve "<<spare<<'\n';
+    check(spare>.048f,"78 hydrant overlaps paving lid");
+#endif
+}
+
 void hotelFittingsCheck(){
     using namespace places;
     if(!world.localBuildings)return;
@@ -5556,6 +5618,7 @@ int main(int argc,char** argv){
     equipmentCheck();
     hotelJCheck();
     hotelFittingsCheck();
+    eelForecourtCheck();
     southWalkCheck();
     plazaWalkCheck();
     terraceWalkCheck();
