@@ -246,7 +246,8 @@ void LooseItems::place(const World& w){
                 // Simulation only. Keep the two existing bins clear.
                 put(Wrapping,-1.731f,3.91f,.61f,0xddd6c7);
                 put(Bottle,-c.half-1.79f,1.22f,.28f,0x438c81,true);
-                put(Leaflet,c.half+1.72f,1.15f,-.4f,0xd1c4ae);
+                const auto& deck=w.crowd->city;
+                add(Leaflet,deck.at(3.25f,1.103f),(deck.right+deck.right.left()*.29f).unit(),0xd1c4ae);
             }
         }
     }
@@ -277,8 +278,9 @@ void LooseItems::place(const World& w){
     }
     floors=paving(w,items);
     for(auto& a:items)a.lift=support(w,a.p);
-    std::erase_if(items,[](const Item& a){
-        return a.lift>(a.type==Carton?.09f:.06f);
+    std::erase_if(items,[&](const Item& a){
+        bool raised=a.type==Carton||(a.type==Leaflet&&w.crowd->city.feet(a.p)>.08f);
+        return a.lift>(raised?.09f:.06f);
     });
     items.reserve(items.size()+std::count_if(items.begin(),items.end(),[](const Item& a){return a.open;}));
 }

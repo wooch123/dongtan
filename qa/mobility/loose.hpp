@@ -162,6 +162,71 @@ inline bool inspectCityMirror(const World& w,const LooseItems& scene,const north
     return !errors;
 }
 
+inline bool inspectCityDeck(const World& w,const LooseItems& scene,const northshops::Lane& lane){
+    const auto& deck=w.crowd->city;
+    using Props=LooseItems;
+    auto paper=std::find_if(scene.items.begin(),scene.items.end(),[&](const auto& a){
+        return a.type==Props::Leaflet&&(a.p-deck.at(3.25f,1.103f)).len()<.01f;
+    });
+    auto cut=std::find_if(lane.cuts.begin(),lane.cuts.end(),[](const auto& c){return c.id==103;});
+    if(cut==lane.cuts.end()||paper==scene.items.end())return false;
+    int errors=0,steps=0,drills=0;
+    float jump=0,drop=1,travel=10;
+    // Step across the boards, the transition to the stone and the two
+    // halves of the existing shop door. Test both directions.
+    for(float x:{.63f,1.41f,3.25f,4.91f,5.62f,6.16f,6.72f})for(int dir:{-1,1}){
+        V prev;
+        float last=0;
+        for(int i=0;i<=120;++i){
+            float d=.61f+.025f*(dir>0?i:120-i);
+            V p=deck.at(x,d);
+            float h=levels::floor(w,levels::Layer::street,p);
+            if(!w.validSpawn(p))++errors;
+            if(i){
+                if((w.step(prev,p-prev)-p).len()>.003f)++errors;
+                jump=max(jump,fabsf(last-h));++steps;
+            }
+            if(d<1.21f&&fabsf(h-w.ground(p)-(x>5.12f?.058f:.086f))>.001f)++errors;
+            if(d>2.f&&fabsf(h-w.ground(p))>.001f)++errors;
+            prev=p;last=h;
+        }
+    }
+    V out=-deck.right.left();
+    for(int hz:{30,60,120})for(float speed:{1.7f,5.4f}){
+        Props sim;sim.floors=scene.floors;
+        sim.items={*paper};
+        V start=paper->p-out*.451f,foot=start;
+        sim.advance(w,0,start);
+        for(int i=1;i<=hz*4;++i){
+            V target=start+out*min(1.62f,i*speed/hz);
+            foot=w.step(foot,target-foot);
+            sim.advance(w,float(i)/hz,foot);
+            const auto& a=sim.items.front();
+            if((foot-target).len()>.003f||!w.validSpawn(foot)||a.hop<0||
+                fabsf(a.lift-scene.support(w,a.p))>.001f||!w.clear(a.p,a.radius))++errors;
+        }
+        const auto& a=sim.items.front();
+        drop=min(drop,paper->lift-a.lift);
+        travel=min(travel,dot(a.p-paper->p,out));
+        if(a.hop||a.active||a.velocity.len()>.0001f)++errors;
+        ++drills;
+    }
+    // Stop at the striped rail before reaching the meter from the road.
+    float s=cityMeter(*cut);
+    V u=lane.frame(s).u,in=u.left(),post=lane.kerb(s,1,.65f),guard=post-in*.314f;
+    for(float x:{-.18f,0.f,.18f}){
+        V target=guard+u*x,foot=target-in*.91f;
+        for(int j=0;j<60;++j)foot=w.step(foot,in*.018f);
+        if(fabsf(dot(target-foot,in)-.342f)>.005f||!w.validSpawn(foot))++errors;
+        for(int j=0;j<60;++j)foot=w.step(foot,-in*.018f);
+        if(!w.validSpawn(foot)||dot(target-foot,in)<1.39f)++errors;
+    }
+    if(jump>.009f||drop<.044f||travel<1.2f||fabsf(paper->lift-.087f)>.004f)++errors;
+    std::cout<<"City deck steps "<<steps<<" jump "<<jump<<" leaflet pushes "<<drills
+             <<" drop "<<drop<<" travel "<<travel<<" errors "<<errors<<"\n";
+    return !errors;
+}
+
 inline bool inspectLoose(World& w){
     using Props=LooseItems;
     auto& live=w.crowd->loose;
@@ -184,6 +249,7 @@ inline bool inspectLoose(World& w){
     if(!inspectLanding(w,original))++errors;
     northshops::Lane lane(w);
     if(!inspectCityMirror(w,original,lane))++errors;
+    if(!inspectCityDeck(w,original,lane))++errors;
     V u=lane.base.u,n=u.left();
     auto find=[&](Props::Type type)->Props::Item{
         for(auto& a:original.items)if(a.type==type)return a;

@@ -166,6 +166,39 @@ void meter(World& w,const Lane& lane,float s,float side){
     V u=lane.frame(s).u;
     parkingMeter(w,lane.kerb(s,side,.65f),u,u.left()*(-side));
 }
+// The first City Plus post has its guard in front of the cabinet.
+// Its legs are on the pavement, clear of the gutter and the bay stripe.
+void cityPost(World& w,const Lane& lane,float s){
+    V u=lane.frame(s).u,v=-u.left(),p=lane.kerb(s,1,.65f);
+    float h=w.ground(p);
+    w.select(p,1);
+    constexpr Paint enamel{0x2852b6,Metal},black{0x1d2024,Metal},stripe{0xe6ae35,Metal};
+    w.box(p,u,.342f,.35f,h+.008f,.054f,{0x7d8081,Steel});
+    w.box(p,u,.261f,.261f,h+.062f,1.282f,enamel);
+    w.box(p,u,.283f,.282f,h+1.344f,.025f,{0x63778e,Metal});
+    for(float sign:{-1.f,1.f}){
+        w.box(p+v*(sign*.132f),u,.201f,.006f,h+.206f,.122f,{0xd2d0c8,Plain});
+        w.box(p+v*(sign*.132f),u,.187f,.006f,h+.395f,.088f,{0xbbc7cf,Plain});
+    }
+    w.box(p+v*.138f,u,.211f,.022f,h+.765f,.423f,{0xaab3be,Steel});
+    w.box(p+v*.154f,u,.155f,.013f,h+1.016f,.121f,black);
+    w.box(p+v*.154f,u,.105f,.013f,h+.87f,.017f,black);
+    w.block(p-u*.06f,p+u*.06f,.157f);
+    V q=p+v*.314f;
+    auto point=[&](float x,float y){return P{q+u*x,h+y};};
+    for(float side:{-1.f,1.f}){
+        float x=.237f*side;
+        w.pole(point(x,-.018f),point(x,.036f),.067f,black,9);
+        w.pole(point(x,.03f),point(x,.571f),.035f,black,9);
+        w.pole(point(x,.255f),point(x,.468f),.037f,stripe,9);
+        auto bend=[&](int i){
+            return point(side*(.152f+.085f*cosf(i*pi/8)),.57f+.085f*sinf(i*pi/8));
+        };
+        for(int i=0;i<4;++i)w.pole(bend(i),bend(i+1),.036f,black,9);
+    }
+    w.pole(point(-.152f,.655f),point(.152f,.655f),.036f,stripe,9);
+    w.block(q-u*.237f,q+u*.237f,.052f);
+}
 // The tall rail wraps the shop side. Leave the striped guard facing traffic.
 void guardedMeter(World& w,const Lane& lane,float s,float side){
     V u=lane.frame(s).u,v=u.left()*side,p=lane.kerb(s,side,.65f);
@@ -560,7 +593,10 @@ void paint(World& w){
         for(auto& c:lane.cuts)if(c.id==93)TowerWalk(w,lane,c).paint(w);
     }
     for(float s:{19.16f,25.67f,31.87f,107.45f,140.62f})meter(w,lane,s,1);
-    if(city)for(float s:{cityMeter(*city),cityMeter(*city)+4*bayHalf})meter(w,lane,s,1);
+    if(city){
+        cityPost(w,lane,cityMeter(*city));
+        meter(w,lane,cityMeter(*city)+4*bayHalf,1);
+    }
     for(float s:{26.335f,38.755f,106.715f,142.825f})meter(w,lane,s,-1);
     for(const auto& c:lane.cuts)if(c.id==85)southParking(w,lane,c);
     leadersParking(w,lane);
