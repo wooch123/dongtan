@@ -1,4 +1,7 @@
 #include "storefront.hpp"
+#if __has_include("../shop_light.hpp")
+#include "../shop_light.hpp"
+#endif
 #include "trim.hpp"
 
 namespace village::places {
@@ -169,10 +172,17 @@ void storefront(World& w,const Front& f,V q,V u,float floor,int shop,unsigned ro
     };
     // The same panoramic room continues across the recessed door. Crop its UVs
     // instead of repeating the image for every pane or adding a second glass layer.
+    unsigned leftRoom=room;
+    if(sides==Sides::ShadeLeft){
+#if __has_include("../shop_light.hpp")
+        leftRoom|=shopDaylightShade;
+#endif
+        sides=Sides::Room;
+    }
     auto glass=[&](float l,float r,float out){
         V a=at(l,out),b=at(r,out);
         w.quad({a,floor},{b,floor},{b,floor+3.14f},{a,floor+3.14f},
-               {room,Shop},(r-l)/span,1,(l-f.left)/span);
+               {l==f.left?leftRoom:room,Shop},(r-l)/span,1,(l-f.left)/span);
     };
     w.select(q);
     if(f.width){

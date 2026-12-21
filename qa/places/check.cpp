@@ -1997,7 +1997,7 @@ void plazaWestCheck(){
     V wall=f.pts[2]-f.pts[1],u=wall.unit(),v=-u.left();
     int errors=0,blocked=0,steps=0,tris=0,marks=0,leaves=0;
     float spare=100;
-    int cashGlass=0,film=0;
+    int cashGlass=0,film=0,behindScreen=0;
     float hood=100,frameGap=100;
     auto walk=[&](V p,V end,int n,float r){
         V d=end-p;
@@ -2038,8 +2038,10 @@ void plazaWestCheck(){
                 bool leaf=fabsf(dot(p,v)-leafOffset)<=.002f;
                 if(!leaf&&fabsf(dot(p,v)-.165f)>.002f)continue;
                 unsigned expected=i==0?10u:9u;
+                bool inside=i==0&&!leaf&&dot(p,u)<door.centre;
+                if(inside)++behindScreen;
 #if __has_include("../../src/shop_light.hpp")
-                if(i==1)expected|=shopDaylightShade;
+                if(i==1||inside)expected|=shopDaylightShade;
 #endif
                 if((t.color&255u)!=expected)++errors;
                 if(i==1)++cashGlass;
@@ -2074,6 +2076,25 @@ void plazaWestCheck(){
             }
             std::cout<<"Red screen hem "<<hem<<" covered "<<covered<<'\n';
             check(!covered&&hem==20,"store screen opening or fabric folds");
+            auto furniture=std::make_unique<World>();
+            furniture->terrain=world.terrain;
+            iplaza::shopFurniture({*furniture,base,u,world.ground(base)+.036f});
+            int cart=0,table=0,feet=0,wheels=0,clash=0;
+            for(const auto& [key,b]:furniture->batches)for(const auto& t:b.vert){
+                V p=t.p.flat(),local=p-base;
+                float x=dot(local,u),z=dot(local,v),height=t.p.y-world.ground(p);
+                if(x< -width*.5f||x> -2.65f||z<.224f||z>.84f||height<-.012f||
+                   height>2.10f||world.clear(p,.29f))++clash;
+                auto rgb=t.color&0xffffffu;
+                if(rgb==0x2279aa)++cart;
+                if(rgb==0x1853aa)++table;
+                if(rgb==0x242634&&height<.01f)++wheels;
+                if((rgb==0xb8bbc2||rgb==0xb8b6af)&&height<.012f)++feet;
+            }
+            std::cout<<"Shop deck film "<<behindScreen<<" cart "<<cart<<" top "<<table
+                     <<" caster contacts "<<wheels<<" feet "<<feet<<" conflicts "<<clash<<'\n';
+            check(behindScreen==4&&cart&&table&&wheels>=4&&feet>=12&&!clash&&
+                  furniture->barriers.empty()&&g->barriers.size()==2,"shop rack, seats or cart clearance");
         }
         if(i==1){
             for(const auto& [key,b]:g->batches)for(const auto& t:b.vert){
@@ -4366,7 +4387,7 @@ void shopDaylightCheck(){
     for(const auto& [key,b]:world.batches)for(const auto& t:b.vert)
         if((t.color>>24)==Shop&&(t.color&shopDaylightShade))++marked;
     // towerBankCheck and towerRiceCheck independently check the added bays.
-    check(marked==32+24+12+12+12,"unexpected daylight vertex count");
+    check(marked==32+24+12+12+12+4,"unexpected daylight vertex count");
     for(int id:{71,78,77,72}){
         const auto& f=world.find(id);
         const bool hotel=id==71||id==78;
