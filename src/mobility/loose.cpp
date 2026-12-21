@@ -183,6 +183,16 @@ void tipFromBase(const World& w,const LooseItems& scene,Item& a,float dt){
     if(free&&seat(w,scene,a,centre,a.axis)){
         a.p=centre;
         if(a.lean==flat||a.lean==0)a.fallRate=0;
+    }else if(a.type==LooseItems::Folded&&a.fallRate<0){
+        // At a kerb the pivot can be blocked during recovery. Let the
+        // fold slide inwards within the old footprint instead of trying
+        // the same blocked rotation on every following physics tick.
+        if(clear(w,a,a.p,a.axis,reach)&&seat(w,scene,a,a.p,a.axis)){
+            if(a.lean==0)a.fallRate=0;
+        }else{
+            a.lean=old;
+            a.fallRate=0;
+        }
     }else{
         a.lean=old;
         a.fallRate=-2.8f;
