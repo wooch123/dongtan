@@ -56,6 +56,7 @@ V Visit::point(float s)const{
     return path[i-1]+(path[i]-path[i-1])*((s-arc[i-1])/(arc[i]-arc[i-1]));
 }
 void Crowd::plan(const World& w,const vector<places::Door>& doors){
+    loose.place(w);
     visits={};last=-1;
     gate.reset(w);
     aisle.shopper.shop={};

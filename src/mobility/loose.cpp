@@ -1,0 +1,289 @@
+#include "loose.hpp"
+#include "northshops.hpp"
+
+namespace village::mobility {
+namespace {
+using Item=LooseItems::Item;
+constexpr float flat=pi*.5f;
+struct Profile {float radius,halfHeight,drag,kick;};
+// Footprint in metres, sliding deceleration and response to a moving shoe.
+constexpr Profile shape[]={
+    {.181f,.221f,5.7f,.43f}, {.245f,.107f,4.1f,.64f},
+    {.045f,.124f,2.4f,1.32f}, {.051f,.078f,3.4f,1.19f},
+    {.037f,.065f,2.9f,1.27f}, {.093f,.008f,5.2f,.93f},
+    {.228f,.016f,4.9f,.61f}, {.109f,.027f,4.3f,.72f}
+};
+
+bool clear(const World& w,const Item& a,V p,V u,float span){
+    // Sample a swept capsule, including both ends of a long broom.
+    int n=int(ceilf(span/max(.025f,a.radius*.81f)));
+    for(int i=-n;i<=n;++i){
+        V q=p+u*(n?span*i/n:0);
+        if(!w.clear(q,a.radius+.008f)||q.len()>radius-.4f)return false;
+    }
+    return true;
+}
+
+bool move(const World& w,Item& a,V to){
+    if(clear(w,a,to,a.axis,a.reach())){a.p=to;return true;}
+    // A glancing blow should slide along a bin rather than bounce straight back.
+    for(int k=0;k<2;++k){
+        V q=k?V{a.p.x,to.z}:V{to.x,a.p.z};
+        if(clear(w,a,q,a.axis,a.reach()))a.p=q;
+        else (k?a.velocity.z:a.velocity.x)*=-.17f;
+    }
+    return false;
+}
+
+// Test the nearest parts of the two horizontal capsules. A nudge of the
+// broom handle can displace a nearby can without making either a wall.
+void contact(const World& w,Item& a,Item& b){
+    V ab=b.p-a.p;
+    float gap=a.radius+b.radius,limit=gap+a.reach()+b.reach();
+    if(dot(ab,ab)>=limit*limit)return;
+    V u=a.axis*a.reach(),v=b.axis*b.reach();
+    V p=nearest(b.p,a.p-u,a.p+u),q=nearest(p,b.p-v,b.p+v);
+    p=nearest(q,a.p-u,a.p+u);
+    float d=(q-p).len();
+    if(d>=gap-.0001f)return;
+    V n=d>.0001f?(q-p)*(1/d):ab.unit();
+    float share=a.kick/(a.kick+b.kick);
+    float closing=dot(a.velocity-b.velocity,n);
+    if(closing>0){
+        a.velocity=a.velocity-n*(1.17f*closing*share);
+        b.velocity=b.velocity+n*(1.17f*closing*(1-share));
+        a.active=b.active=true;
+    }
+    float depth=gap-d+.0005f;
+    bool first=move(w,a,a.p-n*(depth*share));
+    if(!move(w,b,b.p+n*(depth*(first?1-share:1)))&&first)
+        move(w,a,a.p-n*(depth*(1-share)));
+}
+
+void tick(const World& w,Item& a,V foot,V speed,float dt){
+    V offset=a.axis*a.reach();
+    V hit=nearest(foot,a.p-offset,a.p+offset);
+    V d=hit-foot;
+    float dist=d.len(),limit=.238f+a.radius;
+    if(dist<limit&&dot(speed,speed)>.0001f){
+        V n=dist>.0001f?d*(1/dist):speed.unit();
+        float closing=dot(speed,n);
+        if(closing>0){
+            float impact=min(4.6f,closing*a.kick);
+            float gain=impact-dot(a.velocity,n);
+            if(gain>0){
+                a.velocity=a.velocity+n*gain;
+                a.yawRate=clamp(a.yawRate+cross(hit-a.p,n)*gain*11.f+
+                    cross(speed,n)*.42f,-6.f,6.f);
+                if(!a.active&&a.type==LooseItems::Leaflet)a.rise=.32f*impact;
+                if(a.lean==0&&!a.fallRate&&((a.rolls()&&impact>.49f)||
+                    (a.type==LooseItems::Sack&&closing>2.55f))){
+                    a.axis=n;
+                    a.fallRate=1.9f+min(impact,3.f);
+                }
+            }
+            a.active=true;
+            // Correct residual penetration, but do not add the same stroke
+            // a second time when integrating the velocity below.
+            float overlap=limit-dist-max(0.f,dot(a.velocity,n))*dt;
+            if(overlap>0)move(w,a,a.p+n*min(overlap,closing*dt));
+        }
+    }
+    if(!a.active)return;
+    if(a.fallRate!=0){
+        float next=a.lean+a.fallRate*dt;
+        a.fallRate+=dt*(a.type==LooseItems::Sack?12.f:34.f)*sinf(a.lean+.24f);
+        if(next>=flat){
+            next=flat;
+            a.fallRate=a.fallRate>3.5f&&a.rolls()?-.16f*a.fallRate:0;
+        }
+        if(next<=0){next=0;a.fallRate=0;}
+        float old=a.lean;
+        a.lean=next;
+        if(!clear(w,a,a.p,a.axis,a.reach())){
+            a.lean=old;
+            a.fallRate=-max(1.f,fabsf(a.fallRate));
+        }
+    }
+    if(fabsf(a.yawRate)>.035f){
+        float t=a.yawRate*dt;
+        V u=a.axis*cosf(t)+a.axis.left()*sinf(t);
+        if(clear(w,a,a.p,u,a.reach()))a.axis=u.unit();
+        else a.yawRate*=-.21f;
+        a.yawRate*=expf(-4.9f*dt);
+    }else a.yawRate=0;
+    if(a.hop>0||a.rise>0){
+        a.rise-=9.81f*dt;
+        a.hop=max(0.f,a.hop+dt*a.rise);
+        if(!a.hop)a.rise=0;
+    }
+    float v=a.velocity.len();
+    if(v>0){
+        bool rolling=a.rolls()&&a.lean==flat;
+        float side=rolling?dot(a.velocity,a.axis.left())/v:0;
+        float friction=a.drag*(1-.72f*side*side);
+        V before=a.p;
+        move(w,a,before+a.velocity*dt);
+        if(rolling)a.roll+=dot(a.p-before,a.axis.left())/a.radius;
+        a.velocity=a.velocity*max(0.f,1-dt*(friction/v+1.04f));
+    }
+    a.active=dot(a.velocity,a.velocity)>.00001f||a.yawRate||a.fallRate||a.hop>0;
+    if(!a.active)a.velocity={};
+}
+}
+
+namespace {
+// Two-metre cells around spawn points and their immediate surroundings.
+// The compact index is temporary; only nearby horizontal faces survive.
+constexpr int bins=640;
+int cell(float x){return clamp(int((x+640)*.5f),0,bins-1);}
+int key(V p){return cell(p.x)+bins*cell(p.z);}
+std::shared_ptr<const LooseItems::Floors> paving(const World& w,const vector<Item>& items){
+    auto faces=std::make_shared<LooseItems::Floors>();
+    vector<vector<LooseItems::Surface>*> index(bins*bins,nullptr);
+    for(auto& a:items)for(int j=-2;j<=2;++j)for(int i=-2;i<=2;++i){
+        int k=key(a.p)+i+bins*j;
+        index[k]=&(*faces)[k];
+    }
+    for(auto& [id,b]:w.batches){
+        if(id>=templatesBase||b.detail<0)continue;
+        for(size_t i=0;i+2<b.idx.size();i+=3){
+            const auto& first=b.vert[b.idx[i]];
+            if((first.color>>24)==Ground||fabsf(first.n.y)<.94f)continue;
+            P a=first.p;
+            float lift=a.y-w.ground(a.flat());
+            if(lift<-.02f||lift>.26f)continue;
+            P q=b.vert[b.idx[i+1]].p,r=b.vert[b.idx[i+2]].p;
+            int x0=cell(min({a.x,q.x,r.x})),x1=cell(max({a.x,q.x,r.x}));
+            int z0=cell(min({a.z,q.z,r.z})),z1=cell(max({a.z,q.z,r.z}));
+            for(int z=z0;z<=z1;++z)for(int x=x0;x<=x1;++x)
+                if(auto list=index[x+bins*z])list->push_back({a,q,r});
+        }
+    }
+    return faces;
+}
+}
+float LooseItems::support(const World& w,V p)const{
+    if(!floors)return 0;
+    auto list=floors->find(key(p));
+    if(list==floors->end())return 0;
+    float h=w.ground(p),best=0;
+    for(auto& f:list->second){
+        V u=f.b.flat()-f.a.flat(),v=f.c.flat()-f.a.flat(),d=p-f.a.flat();
+        float det=cross(u,v);
+        if(fabsf(det)<1e-7f)continue;
+        float a=cross(d,v)/det,b=cross(u,d)/det;
+        if(a<0||b<0||a+b>1)continue;
+        float y=f.a.y+(f.b.y-f.a.y)*a+(f.c.y-f.a.y)*b-h;
+        if(y<.26f)best=max(best,y);
+    }
+    return best+.001f;
+}
+
+void LooseItems::place(const World& w){
+    items.clear();last=-1;
+    auto add=[&](Type type,V p,V axis,uint32_t color,bool down=false){
+        auto s=shape[type];
+        Item a{type,p,axis,s.radius,s.halfHeight,s.drag,s.kick,0,color};
+        if(down)a.lean=flat;
+        if(!clear(w,a,p,axis,a.reach())||!w.validSpawn(p))return;
+        for(auto& b:items)if((p-b.p).len()<a.radius+b.radius+a.reach()+b.reach()+.021f)return;
+        items.push_back(a);
+    };
+    if(w.localBuildings){
+        northshops::Lane lane(w);
+        for(auto& c:lane.cuts){
+            auto put=[&](Type type,float x,float z,float angle,uint32_t col,bool down=false){
+                V u=lane.base.u;
+                add(type,lane.kerb(c.s+x,c.side,z),u*cosf(angle)+u.left()*sinf(angle),col,down);
+            };
+            if(c.id==116){
+                // Seasonal refuse beside the fixed pair of wheelie bins.
+                put(Sack,c.half+1.54f,3.53f,.44f,0xc4d3ca);
+                put(Box,c.half+2.26f,4.33f,.16f,0xdcdace);
+                put(Cardboard,c.half+2.35f,3.27f,-.26f,0xb48254);
+                put(Bottle,c.half+1.17f,3.93f,.85f,0x487aaa);
+                put(Leaflet,c.half+1.88f,3.73f,.28f,0xc6b798);
+                put(Cup,-c.half-.95f,1.22f,.12f,0x956542);
+            }else if(c.id==93){
+                // Cleaning items on the narrow verge across the road.
+                put(Sack,c.half+.52f,2.81f,.3f,0x97394a);
+                put(Broom,c.half+.79f,2.06f,-.95f,0xccbb68);
+                put(Can,c.half+1.39f,2.62f,-1.7f,0xb9673e,true);
+                put(Leaflet,-c.half-2.21f,.92f,.65f,0xd5cebb);
+            }else if(c.id==78){
+                put(Sack,-c.half-.75f,3.28f,.79f,0x494549);
+                put(Cardboard,-c.half-1.42f,2.95f,.49f,0x916e4e);
+                put(Cup,-c.half-.42f,.77f,.32f,0xd8d6c8,true);
+            }else if(c.id==103){
+                put(Bottle,-c.half-1.79f,1.22f,.28f,0x438c81,true);
+                put(Leaflet,c.half+1.72f,1.15f,-.4f,0xd1c4ae);
+            }
+        }
+    }
+    // Sparse incidental litter on existing walking surfaces. Use a separate
+    // seed, never perturb the vehicle, building or tree placement sequence.
+    std::mt19937 rng(71327);
+    for(auto& f:w.data)if(f.type=='C'&&f.pts.size()>=2){
+        float along=3.f+rng()%26;
+        for(size_t k=1;k<f.pts.size();++k){
+            V d=f.pts[k]-f.pts[k-1],u=d.unit();
+            float len=d.len();
+            for(;along<len;along+=19.f+rng()%45){
+                V at=f.pts[k-1]+u*along;
+                if(at.len()>radius-2.f)continue;
+                for(float side:{1.f,-1.f}){
+                    V p=at+u.left()*(side*(.52f+(rng()%54)*.01f));
+                    if(w.pixel(p).path<180||w.pixel(p).asphalt>45||!w.clear(p,.42f))continue;
+                    if(std::any_of(items.begin(),items.end(),[&](auto& a){return (a.p-p).len()<7;}))continue;
+                    Type t=Type(Bottle+rng()%4);
+                    float turn=(rng()%628)*.01f;
+                    add(t,p,dir(turn),t==Bottle?0x43846e:t==Cup?0xa96a4a:
+                        t==Can?0x527ca0:0xcfc6b2,rng()%3!=0&&t!=Leaflet);
+                    break;
+                }
+            }
+            along-=len;
+        }
+    }
+    floors=paving(w,items);
+    for(auto& a:items)a.lift=support(w,a.p);
+    std::erase_if(items,[](const Item& a){return a.lift>.06f;});
+}
+
+void LooseItems::advance(const World& w,float now,V player){
+    float elapsed=now-last;
+    V start=previous;
+    bool seek=last<0||elapsed<=0||elapsed>.25f||(player-start).len()>6.f*elapsed+.025f;
+    previous=player;last=now;
+    if(elapsed<=0||elapsed>.25f)return;
+    // A camera change must never sweep an invisible foot across the map.
+    V speed=seek?V{}:(player-start)*(1/elapsed);
+    int steps=max(1,int(ceilf(elapsed*120-.0001f)));
+    float dt=elapsed/steps;
+    for(int i=1;i<=steps;++i){
+        for(auto& a:items){
+            V q=a.p-player;
+            if(!a.active&&(seek||dot(q,q)>6.25f))continue;
+            V before=a.p;
+            tick(w,a,start+speed*(i*dt),speed,dt);
+            if(floors&&dot(a.p-before,a.p-before)>0){
+                float lift=support(w,a.p);
+                if(lift>a.lift+.052f){
+                    a.p=before;
+                    a.velocity=a.velocity*(-.19f);
+                }else{
+                    a.hop+=max(0.f,a.lift-lift-.008f);
+                    a.lift=lift;
+                }
+            }
+        }
+        for(auto& a:items)if(a.active){
+            for(auto& b:items){
+                if(&a==&b||(b.active && &b<&a))continue;
+                if(fabsf(a.p.x-b.p.x)<1.f)contact(w,a,b);
+            }
+        }
+    }
+}
+}

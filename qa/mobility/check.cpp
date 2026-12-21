@@ -13,6 +13,7 @@
 #include "frontage.hpp"
 #include "north_square.hpp"
 #include "map_edge.hpp"
+#include "loose.hpp"
 #include <iostream>
 
 using namespace village;
@@ -45,6 +46,7 @@ bool traverse(World& w,const mobility::Crossing& c,float sign,bool run,mobility:
 int main(int argc,char** argv){
     auto& w=app.world;
     w.build();
+    if(argc==2&&std::string(argv[1])=="--loose")return mobility::inspectLoose(w)?0:1;
     if(argc==2&&std::string(argv[1])=="--daeun")return mobility::daeun::check(w)?1:0;
     if(argc>=2&&std::string(argv[1])=="--frontage")return mobility::frontage::inspect(w,true)?0:1;
     if(argc>=2&&std::string(argv[1])=="--garage-cycle"){
@@ -196,6 +198,7 @@ int main(int argc,char** argv){
     ok&=mobility::parkingQA::encounters(w);
     ok&=mobility::parkingQA::encounters(w,0,0,true);
     ok&=mobility::levels::garageTrial(w,30,330)==0;
+    ok&=mobility::inspectLoose(w);
     std::cout<<(ok?"PASS":"FAIL")<<"\n";
     return ok?0:1;
 }
