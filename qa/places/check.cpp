@@ -2895,6 +2895,29 @@ void passageFittingsCheck(){
         auto row=apronRow(world,f,u,d.len());
         V p=a+u*row.centre,face=p+v*.245f;
         float y=world.ground(p);
+        float edge=100,depth=0;
+        fittingEnvelope(high?"80 pier":"78 pier",260,[&](World& m){
+            passagePier(m,face,u,y,row.half,high);
+        },[&](P vertex){
+            V delta=vertex.flat()-face;
+            float x=(high?-1.f:1.f)*dot(delta,u)-row.half;
+            float z=dot(delta,v),h=vertex.y-y;
+            edge=min(edge,x);
+            depth=max(depth,z);
+            if(x<=.036f||x>.76f||z<-.022f||z>.22f||h<0)return false;
+            // Allow fasteners on the rim only. Do not cover the P glyph
+            // at either oblique, or reach the lower edge of the 3F blade.
+            if(!high)return h<1.34f&&z<.134f;
+            return h<3.36f&&(z<.196f||h<2.62f||h>3.16f||fabsf(x-.26f)>.198f);
+        });
+        FixtureAudit route;
+        for(float distance:{.70f,1.06f,1.45f}){
+            V q=face+v*distance;
+            route.walk(q-u*(row.half+.99f),q+u*(row.half+.99f),141,.29f);
+        }
+        std::cout<<"Pier "<<id<<" edge "<<edge<<" outside "<<depth<<" steps "<<route.steps
+                 <<" blocked "<<route.blocked<<'\n';
+        check(route.steps==846&&!route.blocked,"paired pillar approach obstructed");
         fittingEnvelope(high?"80 heads":"78 wiring",high?210:330,[&](World& m){
             passageWiring(m,face,u,y,row.half,high);
         },[&](P vertex){

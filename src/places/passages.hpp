@@ -46,6 +46,7 @@ inline void passageTrim(World& w,V face,V u,V run,float y,float head,float cap,c
             w.face(blade+u*(s*.128f)+v*.132f,u,.112f,y+1.55f,1.26f,s>0?gold:Paint(0x426781,Steel));
     }
     passageWiring(w,face,u,y,row.half,high);
+    passagePier(w,face,u,y,row.half,high);
     // Alternating edge paint stays on the INSIDE of the returns. Never
     // place a kerb across the apron, duplicate its grille, or infer a ramp.
     for(float side:{-1.f,1.f}){
