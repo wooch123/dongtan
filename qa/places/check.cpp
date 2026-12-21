@@ -2255,6 +2255,41 @@ void lohasConnectionCheck(){
           "paired garage outlets, side doors and through paths");
 }
 
+void dinerRailCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    const auto& f=world.find(80);
+    V a=f.pts[4],d=f.pts[5]-a,u=d.unit(),v=-u.left();
+    auto row=apronRow(world,f,u,d.len());
+    V q=a+u*((row.edge(1,d.len())+row.edge(2,d.len()))*.5f);
+    auto g=std::make_unique<World>();
+    g->terrain=world.terrain;
+    dinerRail(*g,q,u);
+    FixtureAudit audit;
+    float opening=10,mat=10;
+    audit.sample(*g,[&](P p){
+        V t=p.flat()-q;
+        float x=dot(t,u),out=dot(t,v);
+        opening=min(opening,dot(p.flat()-a,u)-row.centre-row.half);
+        mat=min(mat,-.625f-x);
+        if(out<.22f||out>.544f)++audit.errors;
+    });
+    int print=0,rail=0;
+    for(auto& [key,b]:g->batches)for(auto& t:b.vert)
+        if(t.color==Paint(0xe5e0d3,Plain).code())++print;
+    for(auto& wall:world.barriers)
+        if((wall.a-(q-u*1.678f+v*.466f)).len()<.001f&&
+           (wall.b-(q-u*.754f+v*.466f)).len()<.001f&&fabsf(wall.r-.073f)<.001f)++rail;
+    for(float x:{-.28f,0.f,.28f})
+        audit.walk(q+u*x+v*.56f,q+u*x+v*3.6f,76,.29f);
+    audit.walk(q-u*2.25f+v*.965f,q+v*.965f,75,.29f);
+    std::cout<<"Diner plates "<<print<<" rail "<<rail<<" garage "<<opening<<" mat "<<mat
+             <<" steps "<<audit.steps<<" blocked "<<audit.blocked<<" tris "<<audit.tris
+             <<" errors "<<audit.errors<<'\n';
+    check(!audit.errors&&!audit.blocked&&audit.steps==606&&audit.marks>=6&&audit.tris<580&&
+          g->lights.empty()&&rail==1&&print==12&&opening>.44f&&mat>.05f,"diner rail or door gap");
+}
+
 void passageAlertCheck(){
     using namespace places;
     if(!world.localBuildings)return;
@@ -4882,6 +4917,7 @@ int main(int argc,char** argv){
     towerRiceCheck();
     towerNorthCheck();
     blackShopCheck();
+    dinerRailCheck();
     passageAlertCheck();
     northExitCheck();
     cityFrontCheck();

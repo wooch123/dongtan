@@ -129,6 +129,47 @@ inline void passageTrim(World& w,V face,V u,V run,float y,float head,float cap,c
     }
 }
 
+// Restaurant to the right of the tall passage. The three upright boards
+// persist in both seasons. Fit them between the return and the door mat.
+inline void dinerRail(World& w,V q,V u){
+    using namespace services;
+    const Wall s{w,q,u,w.ground(q)};
+    const Paint timber(0x694736,Wood),ink(0x22252c,Steel),paper(0xe5e0d3,Plain);
+    w.select(q);
+    w.box(s.at(-1.216f,.423f),u,1.032f,.192f,s.level-.128f,.474f,timber);
+    s.panel(-1.216f,.431f,.333f,1.05f,.199f,.042f,{0x45362e,Wood});
+    // The near case is behind the boards. The fan on the inside of
+    // the drive is separate and remains on its existing return.
+    s.panel(-1.404f,.383f,.374f,.59f,.152f,1.248f,{0xbcbcb4,Steel});
+    s.panel(-1.404f,.383f,1.618f,.604f,.168f,.029f,{0x898a84,Steel});
+    w.select(q,1);
+    s.plate(-1.405f,.467f,1.06f,.49f,.496f,{0x565d5b,Grate});
+    for(float h:{.521f,.742f,1.114f})
+        s.panel(-1.214f,.484f,h,.976f,.026f,.029f,ink);
+    for(int i=0;i<4;++i){
+        const float x=-1.701f+i*.324f;
+        s.panel(x,.502f,.367f,.036f,.046f,1.206f,ink);
+        s.panel(x,.506f,1.572f,.044f,.049f,.074f,{0xe1c68b,Plain});
+        if(i==3)break;
+        const float cx=x+.162f;
+        s.panel(cx,.51f,.632f,.261f,.029f,.873f,ink);
+        s.plate(cx,.532f,.653f,.232f,.832f,paper);
+        w.select(q,2);
+        // Schematic colour and line groups only, no copied menu or prices.
+        for(int j=0;j<4;++j){
+            float h=.734f+.178f*j;
+            disc(s,cx-.048f,.539f,h,.049f,{(i+j)%2?0x95504au:0xac744au,Plain},8);
+            for(int r=0;r<2;++r)
+                s.plate(cx+.054f,.539f,h+r*.024f,r?.054f:.08f,.009f,{0x655357,Plain});
+        }
+        w.select(q,1);
+    }
+    w.select(q,2);
+    for(int k=1;k<9;++k)s.plate(-1.732f+k*.1147f,.525f,.018f,.008f,.313f,{0x433026,Wood});
+    w.block(s.at(-1.678f,.466f),s.at(-.754f,.466f),.073f);
+    w.select(q);
+}
+
 inline void passageShop(World& w,V q,V u,float bay,float y,bool high){
     const V v=-u.left(),mid=q+u*.085f;
     const Paint trim(high?0x343337u:0x52362cu,high?Steel:Wood);
@@ -139,6 +180,7 @@ inline void passageShop(World& w,V q,V u,float bay,float y,bool high){
     const V sill=mid+v*.332f,lip=sill+v*(high?.83f:.545f),d=u*(bay*.5f-.185f);
     const Paint fabric(high?0xe9bd33u:0xb69a88u,Sunshade);
     if(high){
+        dinerRail(w,q,u);
         w.quad({sill-d,y+3.128f},{lip-d,y+2.835f},{lip+d,y+2.835f},{sill+d,y+3.128f},fabric);
         w.face(lip,u,d.len()*2,y+2.713f,.122f,fabric);
     }else foldedAwning(w,mid,u,d.len(),y);
