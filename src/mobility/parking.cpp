@@ -7,6 +7,7 @@
 #include "nojak.hpp"
 #include "hanbitlot.hpp"
 #include "hanbitarch.hpp"
+#include "station_drive.hpp"
 namespace village {
 void mobility::parkCar(World& w,V p,V u,int i){
     auto a=cars[i];
@@ -193,5 +194,13 @@ void World::entranceParking(){
     mobility::hanbitarch::furnish(*this);
     // Preserve the plate seeds of all the vehicles already in the lots.
     mobility::northshops::civicBike(*this);
+    // Northbound at the rice shop. Leave the tactile strip free and the
+    // wider box on the road side of the kerb, just inside the yellow line.
+    if(mobility::jiseong::RearDrive::available(*this)){
+        const mobility::jiseong::RearDrive road(*this);
+        V p=road.bank(17.36f,-.568f),u=(road.bank(18.36f,-.568f)-p).unit();
+        if(clear(p,.432f)&&clear(p-u*.8f,.432f)&&clear(p+u*.8f,.432f)&&pixel(p).asphalt>=128)
+            mobility::parkRedCourier(*this,p,u);
+    }
 }
 }

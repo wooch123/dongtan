@@ -199,7 +199,8 @@ static void stationaryVehicle(World& world,V p,V u,int model,float length,float 
     uint32_t start=(uint32_t)active->vert.size();
     float y=world.ground(p)+(trim==ParkingTrim::CivicBike?.016f:0.f);
     bodyMesh(world,p,u,model,length,width,height,color,false,y,world.parkedCount,trim==ParkingTrim::Taxi);
-    if(trim==ParkingTrim::Courier||trim==ParkingTrim::BlackCourier||trim==ParkingTrim::CivicBike)
+    if(trim==ParkingTrim::Courier||trim==ParkingTrim::BlackCourier||
+       trim==ParkingTrim::CivicBike||trim==ParkingTrim::RedCourier)
         mobility::courierTrim(world,start,p,u,y,trim);
     if(model<6){
         auto a=mobility::cars[model];
@@ -233,6 +234,9 @@ void mobility::parkTaxi(World& w,V p,V u,int model,uint32_t color){
 void mobility::parkCourier(World& w,V p,V u,bool blackCase){
     stationaryVehicle(w,p,u,8,2.f,.81f,1.39f,0xffffff,
                       blackCase?ParkingTrim::BlackCourier:ParkingTrim::Courier);
+}
+void mobility::parkRedCourier(World& w,V p,V u){
+    stationaryVehicle(w,p,u,8,2.f,.81f,1.39f,0xffffff,ParkingTrim::RedCourier);
 }
 void mobility::parkCivicBike(World& w,V p,V u){
     stationaryVehicle(w,p,u,8,2.f,.81f,1.39f,0xffffff,ParkingTrim::CivicBike);

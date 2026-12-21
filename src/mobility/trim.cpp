@@ -123,12 +123,22 @@ void courierTrim(World& w,size_t start,V p,V u,float h,ParkingTrim style){
     // The street-side panel has a recessed dark insert and a pale
     // edge on the lid. Keep all case fittings on the axle plane.
     V box=p-u*.73f;
-    const Paint grey(civic?0x97313b:blackCase?0x23232b:0x43454b,Steel),
-                dark(civic?0x822636:0x222328,Plain),
-                edge(civic?0x702334:blackCase?0x34323a:0x858589,Steel);
-    w.box(box,u,.63f,.62f,h+.886f,.408f,grey);
+    const bool redCase=style==ParkingTrim::RedCourier;
+    const Paint shellPaint(redCase?0xab2634:civic?0x97313b:blackCase?0x23232b:0x43454b,Steel),
+                dark(redCase?0x9a1e2b:civic?0x822636:0x222328,Plain),
+                edge(redCase?0xca3841:civic?0x702334:blackCase?0x34323a:0x858589,Steel);
+    w.box(box,u,.63f,.62f,h+.886f,.408f,shellPaint);
     w.box(box,u,.642f,.634f,h+1.292f,.045f,edge);
-    w.box(box,u,.615f,.609f,h+1.337f,.012f,grey);
+    w.box(box,u,.615f,.609f,h+1.337f,.012f,shellPaint);
+    if(redCase){
+        // Chipped top edge and two latches.
+        for(float sign:{-1.f,1.f}){
+            V end=box-u*.325f+v*(sign*.213f);
+            w.box(end,u,.018f,.053f,h+1.248f,.072f,{0x55565c,Metal});
+            for(int i=0;i<3;++i)
+                w.box(end+v*(.021f*i),u,.014f,.027f,h+1.316f+.003f*i,.008f,{0xd59386,Steel});
+        }
+    }
     if(blackCase){
         // Small pale pad behind the rider and a worn strip on the lid.
         w.box(box+u*.325f,u,.039f,.421f,h+1.01f,.158f,{0x9c9793,Cloth});
@@ -141,7 +151,7 @@ void courierTrim(World& w,size_t start,V p,V u,float h,ParkingTrim style){
         w.box(side,u,.471f,.017f,h+1.256f,.012f,{0x414245,Metal});
         for(float t:{-.208f,.208f}){
             V corner=side+u*t;
-            w.box(corner,u,.058f,.018f,h+1.279f,.026f,grey);
+            w.box(corner,u,.058f,.018f,h+1.279f,.026f,shellPaint);
             w.box(corner,u,.032f,.02f,h+.895f,.027f,{0x2d2c2b,Steel});
         }
     }
@@ -161,6 +171,8 @@ void courierTrim(World& w,size_t start,V p,V u,float h,ParkingTrim style){
             w.pole(at(.371f,side*.22f,1.064f),at(.459f,side*.37f,1.325f),.009f,alloy,6);
             w.oval(at(.46f,side*.38f,1.336f),.065f,.056f,.077f,rim,9,4);
         }
+    }
+    if(civic||redCase){
         w.pole(at(-.19f,.091f,.249f),at(-.316f,.269f,.023f),.014f,rubber,6);
         w.box(p-u*.316f+v*.269f,u,.088f,.047f,h+.005f,.019f,rubber);
     }

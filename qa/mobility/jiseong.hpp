@@ -138,6 +138,49 @@ inline bool inspectBankCycle(const World& w,const RearDrive& road){
            lane>.024f&&fence>.02f&&warning>.20f&&door>.045f;
 }
 
+inline bool inspectBankCourier(const World& w,const RearDrive& road){
+    // The station approach has five through tracks. Extend the eastern
+    // swept envelope through the scooter, beyond the end of the divider.
+    auto axis=district::road(w,1418,70.6f);
+    V p=road.bank(17.36f,-.568f),u=(road.bank(18.36f,-.568f)-p).unit();
+    V path=axis.at(0,-7.42f);
+    path=path+axis.u*dot(p-path,axis.u);
+    int parked=0,panels=0,errors=0,bumps=0;
+    float tyre[2]={10,10},lane=10,curb=10;
+    for(auto& [key,b]:w.batches)if(b.parked&&(b.center-p).len()<.05f){
+        ++parked;
+        for(auto& v:b.vert){
+            V q=v.p.flat();
+            if(v.color==Paint(0xab2634,Steel).code())++panels;
+            if(v.color==Paint(0x222429).code()){
+                int axle=dot(q-p,u)>0;
+                tyre[axle]=min(tyre[axle],v.p.y-w.ground(q));
+            }
+            lane=min(lane,-dot(q-path,axis.u.left())-1.31f);
+            curb=min(curb,road.bankEdge(road.offset(q))-road.along(q));
+        }
+    }
+    for(int i=-60;i<=60;++i){
+        V q=path+axis.u*(.04f*i);
+        if(!w.clear(q,1.31f)||w.pixel(q).asphalt<128)++errors;
+    }
+    // The square rear case must stop the player before the tyre hull.
+    for(float side:{-1.f,1.f})for(float x:{-.73f,0.f,.73f}){
+        V out=u.left()*side,q=p+u*x+out*.86f;
+        if(!w.validSpawn(q))++errors;
+        for(int j=0;j<28;++j){
+            q=w.step(q,-out*.025f);
+            if(!w.validSpawn(q))++errors;
+        }
+        if(fabsf(dot(q-p,out)-(x<0?.61f:.5816f))<.002f)++bumps;
+    }
+    std::cout<<"Bank scooter "<<parked<<" panels "<<panels<<" hits "<<bumps
+             <<" tyres "<<tyre[0]<<"/"<<tyre[1]<<" lane "<<lane<<" curb "<<curb
+             <<" errors "<<errors<<"\n";
+    return !errors&&parked==1&&bumps==6&&panels>=48&&lane>.09f&&curb>.10f&&
+           fabsf(tyre[0])<.012f&&fabsf(tyre[1])<.012f&&!w.validSpawn(p);
+}
+
 inline bool inspect(const World& w){
     if(!w.localBuildings)return true;
     if(!inspectCabs(w))return false;
@@ -152,6 +195,7 @@ inline bool inspect(const World& w){
     if(!RearDrive::available(w))return false;
     RearDrive rear(w);
     if(!inspectBankCycle(w,rear))fail("bank cycle",rear.bank(4,3));
+    if(!inspectBankCourier(w,rear))fail("bank scooter",rear.bank(17.36f,-.568f));
     int gateSteps=0,approaches=0,gatePads[2]={},slots=0;
     if((line.pts.back()-line.pts.front()).len()>.01f)fail("open curb",line.pts.front());
     float curbSpace=99;
