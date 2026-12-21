@@ -1238,8 +1238,48 @@ inline bool inspectPlazaThroat(const World& w,const TaxiRank& lane){
         }
         if(lane.inset(p)<3.49f)++errors;
     }
-    std::cout<<"Plaza beds "<<beds<<" paving "<<paving<<" errors "<<errors<<"\n";
-    return beds==48&&paving==192&&!errors;
+    // Near the circular map limit a corner can pin the player between
+    // the stone lip and the edge. Test entry and retreat from each side.
+    const V u=lane.line.u,v=-u.left(),center=lane.at(36.78f,4.76f);
+    auto gap=[&](V p){
+        float a=max(0.f,fabsf(dot(p-center,u))-1.28f);
+        float b=max(0.f,fabsf(dot(p-center,v))-.825f);
+        return sqrtf(a*a+b*b);
+    };
+    int trials=0;
+    float closest=100,retreat=100;
+    auto approach=[&](V edge,V n){
+        V start=edge+n*.86f;
+        if(start.len()>radius)start=edge+n*.46f;
+        if(!w.validSpawn(start)){++errors;return;}
+        for(int hz:{30,60,120}){
+            V p=start;
+            auto step=[&](V dir){
+                p=w.step(p,dir*(3.6f/hz));
+                closest=min(closest,gap(p));
+                if(!w.validSpawn(p))++errors;
+            };
+            for(int i=0;i<hz/2;++i)step(-n);
+            if(gap(p)>.32f)++errors;
+            V contact=p;
+            for(int i=0;i<hz/4;++i)step(n);
+            retreat=min(retreat,(p-contact).len());
+            ++trials;
+        }
+    };
+    for(float side:{-1.f,1.f}){
+        for(int i=-6;i<=6;++i){
+            approach(center+u*(1.28f*side)+v*(.127f*i),u*side);
+            approach(center+v*(.825f*side)+u*(.20f*i),v*side);
+        }
+        for(float s:{-1.f,1.f})for(int i=1;i<6;++i){
+            float a=i*3.14159265f/12;
+            approach(center+u*(side*1.28f)+v*(s*.825f),u*(side*cosf(a))+v*(s*sinf(a)));
+        }
+    }
+    std::cout<<"Plaza beds "<<beds<<" paving "<<paving<<" contacts "<<trials
+             <<" closest "<<closest<<" retreat "<<retreat<<" errors "<<errors<<"\n";
+    return beds==48&&paving==192&&trials==216&&closest>.2899f&&retreat>.4f&&!errors;
 }
 inline bool inspectRankLanding(const World& w,const TaxiRank& lane){
     int posts=0,pads=0,covers=0,slits=0,lip=0,errors=0;
