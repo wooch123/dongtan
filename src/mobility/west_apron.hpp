@@ -198,6 +198,78 @@ struct WestApron {
         stroke(icon(.365f,-.165f),icon(.23f,.33f));stroke(icon(.23f,.33f),icon(.35f,.33f));
         stroke(icon(-.22f,.202f),icon(-.07f,.202f));
     }
+    // Shop 124. The diagonal shop wall hides the last cut blocks.
+    // Shorten the first row of each tree bed on the cycle side.
+    template<class Lay>
+    void shopWalk(World& w,Lay&& lay)const{
+        if(!w.localBuildings)return;
+        const auto& shop=w.find(124);
+        if(shop.type!='B'||shop.pts.size()!=4||shop.levels!=1||shop.use!=3999||!shop.name.empty())return;
+        constexpr float pitch=.26f,first=-21.8f,strip=5.18f;
+        for(int j=0;j<95;++j){
+            float t=first+j*pitch;
+            int rows=j<80?14:52;
+            for(int k=0;k<rows;++k){
+                float x=strip+k*pitch;
+                unsigned key=unsigned(71*j+113*k+239*j*k+17);
+                key=(key*2654435761u)^(key<<12);
+                auto bed=[&](int l,int r){
+                    int trim=k==0?1:0;
+                    return j>=l+trim&&j<r-trim&&k<5;
+                };
+                if(bed(15,23)||bed(45,52)||bed(57,69)){
+                    unsigned soil=0x41362au+(key%20)*0x010101u;
+                    lay(t,t+pitch,x,x+pitch,.019f,{soil,Granite});
+                    if(k==4)lay(t,t+pitch,x+.204f,x+pitch,.032f,{0x908476,Granite});
+                    // Leaves accumulate in pockets beside the low edging.
+                    if(k==0||k==4||key%7==1){
+                        int n=1+key%6;
+                        w.select(at(t,x),2);
+                        for(int i=0;i<n;++i){
+                            key=key*1664525u+1013904223u;
+                            V p=at(t+.038f+.001f*(key%184),x+.038f+.001f*((key>>9)%127));
+                            V l=dir((key>>22)*.023f)*(.017f+((key>>16)%16)*.001f);
+                            V d=l.left()*.43f;
+                            float y=w.ground(p)+.026f;
+                            w.quad({p-l,y},{p+d,y+.002f},{p+l,y+.005f},{p-d,y},
+                                   {key%7?0x937443u:0xb29451u,Granite});
+                        }
+                    }
+                    continue;
+                }
+                lay(t,t+pitch,x,x+pitch,.018f,{0x817167,Granite});
+                // Paired setts rotate around the corner. The pale worn
+                // centre gives way to darker margins beside the kerb.
+                bool lengthwise=(j+k)%2==0;
+                float dt=lengthwise?pitch:pitch*.5f,dx=lengthwise?pitch*.5f:pitch;
+                for(int n=0;n<2;++n){
+                    float a=t+(lengthwise?0:n*dt),d=x+(lengthwise?n*dx:0);
+                    unsigned tint=key>>(n*9);
+                    unsigned base=k==0||j==94?0x8f796au:tint%13<3?0x9c7f71u:0xa38a79u;
+                    lay(a+.0022f,a+dt-.0022f,d+.0022f,d+dx-.0022f,.026f,
+                        {base+tint%11*0x010101u,Granite});
+                }
+            }
+        }
+        // The narrow stone strip turns from the red corner toward the
+        // pipes. Sit it on the paving and bevel it back to walking height.
+        V corner=shop.pts[0],u=(shop.pts[1]-corner).unit(),out=-u.left();
+        auto pt=[&](float t,float x,float h){
+            V p=corner+u*t+out*x;
+            return P{p,w.ground(p)+h};
+        };
+        w.select(corner,1);
+        for(int i=0;i<10;++i){
+            float a=-.27f+i*.557f,b=a+.555f;
+            Paint slab{i%3?0x8b8173u:0x97897du,Granite};
+            float height=i<7?.091f:.069f;
+            w.quad(pt(a,.47f,height),pt(a,.034f,height),pt(b,.034f,height),pt(b,.47f,height),slab);
+            w.quad(pt(a,.527f,.022f),pt(a,.47f,height),pt(b,.47f,height),pt(b,.527f,.022f),
+                   {0x62594c,Granite});
+            for(float t:{a,b})w.quad(pt(t,.034f,.019f),pt(t,.527f,.019f),pt(t,.47f,height),
+                                      pt(t,.034f,height),slab);
+        }
+    }
     void paint(World& w)const{
         portal(w);
         auto vertex=[&](V p,float h){return P{p,w.ground(p)+h};};
@@ -206,6 +278,7 @@ struct WestApron {
             w.quad(vertex(at(a,x),h),vertex(at(a,y),h),vertex(at(b,y),h),vertex(at(b,x),h),
                    color,y-x,b-a,x,a);
         };
+        shopWalk(w,rect);
         // Granite edging and two courses of tactile warning studs run
         // around the dropped corner, not across the red cycle lane.
         for(int i=0;i<24;++i){

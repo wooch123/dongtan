@@ -55,6 +55,45 @@ inline bool inspectWestApron(const World& w,const TaxiRank& rank){
             if(x>6&&w.pixel(p).path<128)fail("west shoulder",p);
         }
     }
+    int cells=0,edging=0,pavers=0,vergeSteps=0,bevels=0;
+    unsigned rooted=0;
+    // Check the actual top faces and their distance above the walk mesh.
+    for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-west.at(-8,8)).len()<86){
+        for(auto& v:b.vert){
+            if((v.color>>24)!=Granite)continue;
+            V p=v.p.flat();
+            float t=west.along(p),x=west.depth(p);
+            if(t< -21.801f||t>2.901f||x<5.179f||x>18.701f)continue;
+            float h=v.p.y-w.ground(p);
+            if(v.color==Paint(0x62594c,Granite).code()){
+                if(h<.021f||h>.092f)fail("shop bevel",p);
+                ++bevels;
+            }
+            if(v.color==Paint(0x908476,Granite).code()&&fabsf(h-.032f)<.0002f)++edging;
+            if(v.color==Paint(0x817167,Granite).code()&&fabsf(h-.018f)<.0002f)++pavers;
+            if(fabsf(h-.019f)>.0002f||v.color<Paint(0x41362a,Granite).code()||
+               v.color>Paint(0x54493d,Granite).code())continue;
+            ++cells;
+            int index=0;
+            for(float centre:{-16.836f,-9.055f,-6.607f,-5.46f,-4.19f}){
+                if(t<=centre&&centre<t+.26f&&x<=6.025f&&x+.26f>6.025f)rooted|=1u<<index;
+                ++index;
+            }
+        }
+    }
+    for(float sign:{-1.f,1.f})for(float x:{4.78f,7.04f,7.22f}){
+        for(int i=0;i<360;++i){
+            float t=-10.f+sign*(i-180)*.05f;
+            V a=west.at(t,x),b=west.at(t+.05f*sign,x);
+            if(!w.clear(b,.36f)||!w.validSpawn(b)||(w.step(a,b-a)-b).len()>.003f||
+               fabsf(w.ground(a)-w.ground(b))>.003f)fail("shop verge",b);
+            ++vergeSteps;
+        }
+    }
+    std::cout<<"Shop verge steps "<<vergeSteps<<" pits "<<cells/4<<" roots "<<rooted
+             <<" edge "<<edging/4<<" pavers "<<pavers/2<<" bevels "<<bevels/4<<"\n";
+    if(cells!=129*4||rooted!=31||edging!=27*4||pavers!=1771*4||bevels!=40||vergeSteps!=2160)
+        fail("shop paving",west.at(-5.46f,6.025f));
     // Two straight lanes. Sample the whole footprint against the playable
     // edge as well as testing the continuous swept area against barriers.
     for(float t:{5.91f,8.42f}){
