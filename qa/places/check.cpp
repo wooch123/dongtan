@@ -15,6 +15,8 @@
 #include "../../src/places/rank_furniture.hpp"
 #include "../../src/places/red_corner.hpp"
 #include "../../src/places/red_verge.hpp"
+#include "../../src/places/townhall_verge.hpp"
+#include "../../src/places/townhall.hpp"
 #if __has_include("../../src/mobility/station_drive.hpp")
 #include "../../src/mobility/station_drive.hpp"
 #endif
@@ -1610,24 +1612,17 @@ void stationCornerCheck(){
 }
 #endif
 
-// The corner is a fixed street facade without a confirmed door schedule.
-// Check the walk up to its glass, not a new route through the footprint.
-void redCornerCheck(){
-    using namespace places;
-    if(!world.localBuildings)return;
-    const auto& f=world.find(124);
-    if(!redcorner::matches(world,f)){check(false,"red corner building mismatch");return;}
-    auto front=redcorner::side(world,f,false);
+struct FixtureAudit {
     int errors=0,blocked=0,steps=0,tris=0,marks=0;
-    auto walk=[&](V p,V end,int n,float r){
+    void walk(V p,V end,int n,float r){
         V d=end-p;
         for(int j=0;j<2*n;++j){
             V q=end-d*(float(abs(n-1-j))/n);
             if(!world.clear(q,r)||!world.validSpawn(q)||(world.step(p,q-p)-q).len()>.003f)++blocked;
             p=q;++steps;
         }
-    };
-    auto sample=[&](const World& g,auto visit){
+    }
+    void sample(const World& g,auto visit){
         for(auto& [key,b]:g.batches){
             tris+=int(b.idx.size()/3);
             auto it=world.batches.find(key);
@@ -1645,10 +1640,111 @@ void redCornerCheck(){
                 }
             }
         }
-    };
+    }
+};
+
+// The centre door and the four marked bays are outside the walk circle.
+// Audit the visible structure there, and only step on the public approach.
+void civicCheck(){
+    namespace hall=places::townhall;
+    if(!world.localBuildings)return;
+    const auto& f=world.find(148);
+    if(!hall::matches(world,f)){check(false,"wrong civic building");return;}
+    FixtureAudit audit;
+    auto& [errors,blocked,steps,tris,marks]=audit;
+    float y=0;
+    for(V p:f.pts)y+=world.ground(p);
+    float top=y/f.pts.size()+places::elevation(f,true).slab(4);
+    int phantom=0,inside=0,door=0;
+    float radiusMargin=100;
+    const auto vestibule=hall::frame(world,f,hall::entrance);
+#if __has_include("../../src/mobility/civic_gate.hpp")
+    const mobility::northshops::Lane lane(world);
+    const mobility::northshops::TaxiRank rank(lane);
+    const hall::CivicGate c(rank);
+    float gap=100,roof=100;
+#endif
+    for(size_t k=hall::screen;k<=hall::bench;++k){
+        auto side=hall::frame(world,f,k);
+        float span=(f.pts[k+1]-f.pts[k]).len();
+        if(hall::dressed(world,f,k)){
+            for(auto& [key,b]:world.batches){
+                if((b.center-side.base).len()>80)continue;
+                for(auto& t:b.vert){
+                    if(t.color>>24!=Shop)continue;
+                    V d=t.p.flat()-side.base;
+                    float z=dot(d,-side.along.left());
+                    if(z>.02f&&z<.32f&&fabsf(dot(d,side.along))<span*.5f-.12f)++phantom;
+                }
+            }
+        }
+        auto g=std::make_unique<World>();
+        g->terrain=world.terrain;
+        g->localBuildings=world.localBuildings;
+        if(!hall::elevation(*g,f,k,span,top))++errors;
+        if(!g->barriers.empty())++errors;
+        audit.sample(*g,[&](P p){
+            V a=p.flat();
+            if(k==hall::entrance||k==hall::bench){
+                radiusMargin=min(radiusMargin,a.len()-radius);
+                if(a.len()<=radius)++inside;
+            }
+            if(k==hall::entrance){
+                V d=a-vestibule.base;
+                float x=dot(d,vestibule.along)+.212f,z=dot(d,-vestibule.along.left());
+                float h=p.y-vestibule.level;
+                if(fabsf(z-.161f)<.002f&&fabsf(x)<.8f&&h<1.f)++door;
+                if(fabsf(x)<1.06f&&z>.208f&&z<2.94f&&h>1.0f&&h<3.06f)++errors;
+            }
+#if __has_include("../../src/mobility/civic_gate.hpp")
+            float t=c.along(a),d=c.depth(a);
+            if(p.y-world.ground(a)<2.35f){
+                float sideDistance=max(c.nearBay-t,t-(c.accessibleStart+3.762f));
+                gap=min(gap,max(sideDistance,d-(c.step+5.04f)));
+            }
+            if(fabsf(t-c.mid)<3.26f&&p.y-world.ground(c.at(c.mid,c.lipX))<3.19f)
+                roof=min(roof,d-7.08f);
+#endif
+        });
+    }
+    std::cout<<"Civic walls tris "<<tris<<" marks "<<marks<<" errors "<<errors<<" shop "<<phantom
+             <<" lobby "<<door<<" outside "<<radiusMargin<<'\n';
+    check(door==4&&!errors&&!inside&&!phantom&&radiusMargin>8.f&&marks>145&&tris<6000,
+          "civic shell, door sightline or walk boundary");
+#if __has_include("../../src/mobility/civic_gate.hpp")
+    for(float d:{1.62f,1.98f,2.31f})audit.walk(c.at(10.25f,d),c.at(22.25f,d),240,.42f);
+    for(float t:{16.3f,17.94f,19.49f})audit.walk(c.at(t,3.f),c.at(t,5.50f),50,.3f);
+    int trees=0;
+    for(auto& plant:world.grove)
+        if((plant.pose.p.flat()-c.at(12.34f,6.83f)).len()<.002f)++trees;
+    auto g=std::make_unique<World>();
+    g->terrain=world.terrain;
+    hall::island(*g,c);
+    for(auto& b:g->barriers)
+        if(world.clear((b.a+b.b)*.5f,.02f))++errors;
+    audit.sample(*g,[&](P p){
+        float t=c.along(p.flat()),x=c.depth(p.flat());
+        if(x<5.46f||t<10.4f||t>14.42f)++errors;
+    });
+    std::cout<<"Civic walk "<<steps<<" blocked "<<blocked<<" parking "<<gap<<" gate "<<roof
+             <<" trees "<<trees<<" errors "<<errors<<'\n';
+    check(!blocked&&steps==1740&&trees==1&&gap>.16f&&roof>.10f&&!errors,"civic gate or planted island");
+#endif
+}
+
+// The corner is a fixed street facade without a confirmed door schedule.
+// Check the walk up to its glass, not a new route through the footprint.
+void redCornerCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    const auto& f=world.find(124);
+    if(!redcorner::matches(world,f)){check(false,"red corner building mismatch");return;}
+    auto front=redcorner::side(world,f,false);
+    FixtureAudit audit;
+    auto& [errors,blocked,steps,tris,marks]=audit;
     for(float x:{-2.53f,-6.54f})
         for(int i=-3;i<=3;++i)
-            walk(front.at(x+.117f*i,.56f),front.at(x+.117f*i,1.49f),24,.3f);
+            audit.walk(front.at(x+.117f*i,.56f),front.at(x+.117f*i,1.49f),24,.3f);
     int panels=0,bends=0;
     for(auto& [key,b]:world.batches){
         if((b.center-front.base).len()>80)continue;
@@ -1668,11 +1764,11 @@ void redCornerCheck(){
     const redcorner::WestApron r(rank);
     steps=blocked=0;
     for(float x:{1.79f,1.98f,2.28f,4.78f,7.22f})
-        walk(r.at(-19.f,x),r.at(-1.f,x),360,.32f);
+        audit.walk(r.at(-19.f,x),r.at(-1.f,x),360,.32f);
     for(float x:{-2.53f,-6.54f})
         for(float dx:{-.2f,0.f,.2f}){
             V p=front.at(x+dx,.62f);
-            walk(p,r.at(r.along(p),4.62f),72,.30f);
+            audit.walk(p,r.at(r.along(p),4.62f),72,.30f);
         }
     auto g=std::make_unique<World>();
     g->terrain=world.terrain;
@@ -1687,7 +1783,7 @@ void redCornerCheck(){
     int trunks=0;
     for(float t:redcorner::trunks)
         for(auto& p:world.grove)if((p.pose.p.flat()-r.at(t,6.018f)).len()<.002f)++trunks;
-    sample(*g,[&](P p){
+    audit.sample(*g,[&](P p){
         float t=r.along(p.flat()),x=r.depth(p.flat());
         if(x<5.46f||x>6.63f||t< -19.f||t> -1.f)++errors;
     });
@@ -3903,6 +3999,18 @@ void surveyedBuildings(){
         check(p.size()==(world.localBuildings?4:0),"missing/duplicate lane caption");
         if(p.size()!=4)continue;
         V v=-(p[1]-p[0]).flat().unit().left();
+        if(label>=places::CivicCrown&&label<=places::CivicNumber){
+            auto& f=world.find(148);
+            bool crown=label==places::CivicCrown,door=label==places::CivicEntry;
+            size_t k=crown?10:12;
+            auto a=f.pts[k],b=f.pts[k+1],u=(b-a).unit();
+            V d=(p[0].flat()+p[1].flat())*.5f-(a+b)*.5f;
+            check(dot(v,-u.left())>.9999f&&fabsf(dot(d,v)-(crown?.371f:door?.754f:.195f))<.002f&&
+                  fabsf(dot(d,u)-(crown?0.f:door?-.212f:2.266f))<.002f&&
+                  fabsf((p[1]-p[0]).len()-(crown?(b-a).len()-.24f:door?3.814f:.391f))<.002f,
+                  "civic lettering clearance and direction");
+            continue;
+        }
         if(label>=places::RedName&&label<=places::RedFood){
             const auto& f=world.find(124);
             bool north=label==places::RedSide,food=label==places::RedFood;
@@ -4125,6 +4233,7 @@ int main(int argc,char** argv){
     towerRiceCheck();
     towerNorthCheck();
     plazaRackCheck();
+    civicCheck();
     redCornerCheck();
     plazaWestCheck();
 #if __has_include("../../src/mobility/jiseong.hpp")
