@@ -2234,6 +2234,8 @@ void plazaWestCheck(){
             furniture->terrain=world.terrain;
             iplaza::shopFurniture({*furniture,base,u,world.ground(base)+.036f});
             int cart=0,table=0,feet=0,wheels=0,clash=0;
+            int seatFeet=0;
+            float rear=-10,front=10,left=10,right=-10;
             for(const auto& [key,b]:furniture->batches)for(const auto& t:b.vert){
                 V p=t.p.flat(),local=p-base;
                 float x=dot(local,u),z=dot(local,v),height=t.p.y-world.ground(p);
@@ -2242,6 +2244,12 @@ void plazaWestCheck(){
                 auto rgb=t.color&0xffffffu;
                 if(rgb==0x2279aa)++cart;
                 if(rgb==0x1853aa)++table;
+                if(rgb==0xb8b6af&&height<.004f)++seatFeet;
+                if(rgb==0xe4dfcd&&height<1.f){
+                    if(z<.54f)rear=max(rear,z);
+                    else front=min(front,z);
+                    left=min(left,x);right=max(right,x);
+                }
                 if(rgb==0x242634&&height<.01f)++wheels;
                 if((rgb==0xb8bbc2||rgb==0xb8b6af)&&height<.012f)++feet;
             }
@@ -2249,11 +2257,37 @@ void plazaWestCheck(){
                      <<" caster contacts "<<wheels<<" feet "<<feet<<" conflicts "<<clash<<'\n';
             check(behindScreen==4&&cart&&table&&wheels>=4&&feet>=12&&!clash&&
                   furniture->barriers.empty()&&g->barriers.size()==2,"shop rack, seats or cart clearance");
+            int returns=0,joins=0;
+            for(const auto& [key,b]:g->batches)for(const auto& t:b.vert){
+                if(t.color!=Paint(0x241e23,Steel).code())continue;
+                V a=t.p.flat()-base;
+                float h=t.p.y-world.ground(base);
+                if(dot(a,v)>1.1f){
+                    // Four vertical joints in the skirting, below the clear panel.
+                    ++joins;
+                    if(h>.072f||fabsf(dot(a,v)-1.164f)>.002f)++errors;
+                }else{
+                    ++returns;
+                    if(fabsf(dot(a,u)+1.355f)<1.10f&&h<1.8f)++errors;
+                }
+            }
+            std::cout<<"Deck seat gap "<<front-rear<<" seat contacts "<<seatFeet
+                     <<" shaded returns "<<returns<<'\n';
+            check(rear>.49f&&front<.60f&&front-rear>.031f&&left> -3.10f&&right< -2.65f&&
+                  seatFeet>=8&&returns>0&&joins==16,"rank chair separation or screen shade");
         }
         if(i==1){
+            int boards=0;
+            float low=100,high=0;
             for(const auto& [key,b]:g->batches)for(const auto& t:b.vert){
                 V p=t.p.flat()-base;
                 float x=dot(p,u),z=dot(p,v),h=t.p.y-world.ground(t.p.flat());
+                if((t.color>>24)==Plank&&t.n.y>.99f&&x< -2.36f&&
+                   fabsf(t.p.y-world.ground(base)-.161f)<.002f){
+                    ++boards;
+                    low=min(low,h);high=max(high,h);
+                    if(x< -3.735f||x>door.jamb(-1)-.11f||z>.967f)++errors;
+                }
                 if(z>1.05f&&x<door.jamb(-1))hood=min(hood,h);
                 if((t.color&0xffffffu)==0x153a86u){
                     ++film;
@@ -2262,6 +2296,8 @@ void plazaWestCheck(){
                 if((t.color&0xffffffu)==0x19212eu&&h<2.25f)
                     frameGap=min(frameGap,max(door.jamb(-1)-x,x-door.jamb(1)));
             }
+            std::cout<<"Bank deck vertices "<<boards<<" ground range "<<low<<".."<<high<<'\n';
+            check(boards==20&&low>.075f&&high<.18f,"bank deck top footprint or height");
         }
         sample(*g,[&](P p){
             float x=dot(p.flat()-base,u);
