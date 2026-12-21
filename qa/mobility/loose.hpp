@@ -1216,6 +1216,7 @@ inline bool inspectSigns(const World& w,const LooseItems& scene){
     using Props=LooseItems;
     jiseong::Street road(w);
     int boards=0,cones=0,markers=0,tests=0,fell=0,slid=0,errors=0;
+    int awning=0,awningWalk=0,awningFall=0,awningTrials=0;
     float laneGap=10;
     for(const auto& sign:scene.items)if(sign.type==Props::AFrame||sign.type==Props::Cone||sign.type==Props::Marker){
         boards+=sign.type==Props::AFrame;
@@ -1223,9 +1224,35 @@ inline bool inspectSigns(const World& w,const LooseItems& scene){
         markers+=sign.type==Props::Marker;
         int first=tests,down=fell,slow=slid;
         float station=road.along(sign.p);
-        float gap=station<78?road.width(station)-7.19f:1.45f;
-        laneGap=min(laneGap,(sign.p-road.edge(station,-gap)).len()-sign.radius-.96f);
-        if(fabsf(station-75.5f)<2.95f||!w.validSpawn(sign.p)||sign.lift>.054f)++errors;
+        bool bank=sign.type==Props::AFrame&&sign.paperLabel;
+        if(bank){
+            const auto& pts=w.find(116).pts;
+            V wall=pts[2]-pts[1],along=wall.unit(),out=-along.left();
+            V bay=pts[1]+wall*.375f;
+            float t=dot(sign.p-bay,along),offset=dot(sign.p-bay,out);
+            if(fabsf(t+2.565f)>.01f||offset<1.45f||offset>1.51f||
+               !w.clear(sign.p,sign.radius+.085f))++errors;
+            Props preview;
+            preview.items.push_back(sign);
+            Batch mesh;
+            preview.draw(w,mesh,sign.p);
+            int dots=0,feet=0;
+            float bottom=99;
+            for(auto& v:mesh.vert){
+                float y=v.p.y-w.ground(v.p.flat())-sign.lift;
+                bottom=min(bottom,y);
+                if(v.color==sign.color)++dots;
+                if(v.color==0x4d4948&&fabsf(y)<.009f)++feet;
+            }
+            if(dots!=8||feet!=8||fabsf(bottom)>.009f)++errors;
+            std::cout<<"Awning board face "<<dots<<" feet "<<feet<<" foot "<<bottom
+                     <<" triangles "<<mesh.idx.size()/3<<" errors "<<errors<<"\n";
+        }else{
+            float gap=station<78?road.width(station)-7.19f:1.45f;
+            laneGap=min(laneGap,(sign.p-road.edge(station,-gap)).len()-sign.radius-.96f);
+            if(fabsf(station-75.5f)<2.95f)++errors;
+        }
+        if(!w.validSpawn(sign.p)||sign.lift>.054f)++errors;
         if(sign.tapered()){
             // The wide base and the narrow end must both reach the ground
             // after falling. A horizontal centreline leaves the tip floating.
@@ -1271,12 +1298,18 @@ inline bool inspectSigns(const World& w,const LooseItems& scene){
             tests++;
         }
         if(tests==first||fell==down||slid==slow)++errors;
-        std::cout<<"Verge sign at "<<station<<" tests "<<tests-first<<" slid "<<slid-slow
+        if(bank){
+            ++awning;
+            awningWalk+=slid-slow;awningFall+=fell-down;awningTrials+=tests-first;
+            if(slid==slow||fell==down||tests-first<24)++errors;
+        }
+        std::cout<<(bank?"Awning sign":"Verge sign")<<" at "<<station<<" tests "<<tests-first<<" slid "<<slid-slow
                  <<" fallen "<<fell-down<<" lift "<<sign.lift<<" errors "<<errors<<"\n";
     }
     std::cout<<"A-frame boards "<<boards<<" cones "<<cones<<" markers "<<markers<<" trials "<<tests<<" slid "<<slid
              <<" fallen "<<fell<<" lane gap "<<laneGap<<" errors "<<errors<<"\n";
-    return boards==3&&cones==1&&markers==1&&tests>=180&&slid>=45&&fell>=15&&laneGap>0&&errors==0;
+    return awning==1&&boards==4&&cones==1&&markers==1&&tests-awningTrials>=180&&
+           slid-awningWalk>=45&&fell-awningFall>=15&&laneGap>0&&errors==0;
 }
 inline bool inspectFallenPost(const World& w,const LooseItems& scene){
     using Props=LooseItems;
@@ -1505,14 +1538,14 @@ inline bool inspectRankParcels(const World& w,const LooseItems& scene,const nort
     Props sim;
     sim.floors=scene.floors;
     vector<Props::Item> group;
-    for(V p:{rank.at(14.04f,1.116f),rank.at(14.085f,.493f),rank.at(12.63f,.968f)})
+    for(V p:{rank.at(14.04f,1.116f),rank.at(14.085f,.493f),rank.at(12.63f,.968f),rank.at(12.635f,.418f)})
         for(auto& a:scene.items)if((a.p-p).len()<.02f)group.push_back(a);
-    if(group.size()!=3||group[0].type!=Props::Carton||group[1].type!=Props::Carton||
-       !group[0].open||group[1].open||group[2].type!=Props::Cardboard){
-        std::cout<<"Rank parcels placed "<<group.size()<<" expected 3\n";
+    if(group.size()!=4||group[0].type!=Props::Carton||group[1].type!=Props::Carton||
+       !group[0].open||group[1].open||group[2].type!=Props::Cardboard||group[3].type!=Props::Folded){
+        std::cout<<"Rank parcels placed "<<group.size()<<" expected 4\n";
         return false;
     }
-    int trials=0,errors=0,walking=0,running=0,sheets=0;
+    int trials=0,errors=0,walking=0,running=0,sheets=0,falls=0;
     float access=99,room=99;
     for(size_t n=0;n<group.size();++n){
         auto& a=group[n];
@@ -1534,8 +1567,14 @@ inline bool inspectRankParcels(const World& w,const LooseItems& scene,const nort
                 for(size_t j=0;j<sim.items.size();++j){
                     auto& item=sim.items[j];
                     if(!w.clear(item.p,item.radius)||!std::isfinite(item.p.x+item.p.z+item.hop))++errors;
-                    if(j<3)for(size_t l=0;l<j;++l)
-                        room=min(room,(item.p-sim.items[l].p).len()-item.radius-sim.items[l].radius);
+                    if(j>=group.size())continue;
+                    V arm=item.axis*item.reach();
+                    if(!w.clear(item.p-arm,item.radius)||!w.clear(item.p+arm,item.radius))++errors;
+                    for(size_t l=0;l<j;++l){
+                        const auto& b=sim.items[l];
+                        V foot=nearest(b.p,item.p-arm,item.p+arm);
+                        room=min(room,(foot-b.p).len()-item.radius-b.radius);
+                    }
                 }
             }
             for(auto& item:sim.items)if(item.active||item.hop>0||
@@ -1544,17 +1583,18 @@ inline bool inspectRankParcels(const World& w,const LooseItems& scene,const nort
                 ++moved;
                 if(speed<2)++walking;else ++running;
             }
+            if(sim.items[3].lean>1.56f)++falls;
             if(sim.items[0].spilled){
-                if(sim.items.size()!=4||sim.items.back().type!=Props::Wrapping)++errors;
+                if(sim.items.size()!=group.size()+1||sim.items.back().type!=Props::Wrapping)++errors;
                 else ++sheets;
-            }else if(sim.items.size()!=3)++errors;
+            }else if(sim.items.size()!=group.size())++errors;
             ++trials;
         }
         if(moved<9)++errors;
     }
-    if(access<.025f||room<-.001f||!sheets||!walking||!running)++errors;
+    if(access<.025f||room<-.001f||!sheets||!walking||!running||!falls)++errors;
     std::cout<<"Rank parcels "<<trials<<" walking "<<walking<<" running "<<running<<" sheets "<<sheets
-             <<" boarding "<<access<<" gap "<<room<<" errors "<<errors<<"\n";
+             <<" falls "<<falls<<" boarding "<<access<<" gap "<<room<<" errors "<<errors<<"\n";
     return !errors;
 }
 

@@ -377,6 +377,29 @@ struct Prop {
                 quad(point(l,bottom,layer),point(r,bottom,layer),
                      point(r,top,layer),point(l,top,layer),color);
             };
+            if(a.paperLabel){
+                // Two printed inserts inside a narrow, chipped folding
+                // frame. Each face follows the hinge as the feet close.
+                panel(-.172f,.172f,.032f,.681f,0xc9c5bb);
+                panel(-.172f,.172f,.032f,.681f,0x858580,-.016f);
+                panel(-.153f,.153f,.06f,.658f,a.color,.002f);
+                for(float s:{1.f,-1.f}){
+                    float x=.172f*s;
+                    panel(.119f*s,x,0,.032f,0x4d4948);
+                    quad(point(x,0,0),point(x,0,-.016f),point(x,.681f,-.016f),point(x,.681f,0),0x807d77);
+                }
+                if(!nearView)continue;
+                panel(-.137f,.137f,.138f,.242f,0xe6d4ae,.004f);
+                panel(-.074f,.064f,.305f,.462f,0x953234,.004f);
+                for(int k=0;k<4;++k){
+                    float y=.57f-.029f*k;
+                    panel(-.108f,k%2?.043f:.096f,y,y+.011f,k?0xd1b49a:0xf3e2cc,.004f);
+                    float x=.028f*k-.078f;
+                    panel(x,x+.014f,.152f,.183f+.008f*(k%3),0x804b44,.006f);
+                    panel(.157f,.17f,.061f+.121f*k,.079f+.121f*k,0x817069,.003f);
+                }
+                continue;
+            }
             // Open handle, hinge bar, inner face and two feet on each leaf.
             panel(-.172f,.172f,.056f,.602f,a.color);
             panel(-.171f,.171f,.056f,.602f,0xbd811e,-.017f);
@@ -401,7 +424,7 @@ struct Prop {
             }
             panel(-.113f,.113f,.104f,.183f,0x8a4632,.003f);
         }
-        box({0,.671f,0},.258f,.019f,.041f,0xc59126);
+        box({0,.671f,0},.258f,.019f,.041f,a.paperLabel?0x8e8880u:0xc59126u);
     }
     void build(bool nearView){
         auto col=a.color;
@@ -435,6 +458,7 @@ struct Prop {
                     {.853f,.046f,col},{.862f,.046f,0xce4428},{.862f,.001f,col}},nearView?18:9);
             break;
         case LooseItems::Folded:{
+            y=y*(a.halfHeight/.582f);
             // Several scuffed double-wall sheets folded into a narrow fan.
             // Stagger the top cuts, the score lines and the tape remnants.
             for(int i=0;i<5;i++){
