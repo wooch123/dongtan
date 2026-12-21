@@ -172,6 +172,16 @@ void sidewalk(World& w,const Street& street,int arm,float side){
             float end=min(8.68f,e);
             w.quad(at(s,2.24f),at(end,2.24f),at(end,2.54f),at(s,2.54f),
                    {0xe0aa3d,Guide},end-s,.30f,s,0);
+        }else if(guide&&arm==3&&side<0&&e>22.55f){
+            auto at=[&](float t,float offset){
+                float turn=clamp((t-22.55f)/3.f,0.f,1.f);
+                float mid=street.walkDepth(arm,side,t,1.93f)+.46f*(1-turn);
+                V p=a.at(t,side,mid+offset);
+                return P{p,w.ground(p)+.023f};
+            };
+            w.select(at(s,0).flat(),1);
+            w.quad(at(s,.15f),at(e,.15f),at(e,-.15f),at(s,-.15f),
+                   {0xe0aa3d,Guide},e-s,.30f,s,0);
         }else if(guide)band(2.24f,2.54f,{0xe0aa3d,Guide},.021f);
     }
     auto edge=[&](float s){return a.at(s,side,-.405f);};
