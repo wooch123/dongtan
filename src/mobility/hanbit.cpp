@@ -194,6 +194,50 @@ void sidewalk(World& w,const Street& street,int arm,float side){
         line(street.hotel+2.61f,a.finish);
     }else line(a.start,a.finish);
 }
+// June view from the north. Two low round fittings sit on the tile
+// return by the hydrant. Only broken patches of old mortar remain
+// between the lowered kerb and the road, short of the drain.
+void hotelWear(World& w,const Axis& edge){
+    auto at=[&](float x,float d,float h){
+        V p=edge.at(x,d);
+        return P{p,w.ground(p)+h};
+    };
+    w.select(edge.at(1.9f,4.43f),1);
+    for(auto p:{V{1.782f,4.907f},V{2.172f,4.286f}}){
+        auto lid=[&](float r,float lift,unsigned rgb){
+            float l=p.x-r,h=p.x+r,a=p.z-r,b=p.z+r;
+            w.quad(at(l,a,lift),at(h,a,lift),at(h,b,lift),at(l,b,lift),
+                   {rgb,Cover},2,2,-1,-1);
+        };
+        lid(.143f,.027f,0x493f39);
+        lid(.124f,.031f,0x786c60);
+    }
+    w.select(edge.at(0,-.18f),2);
+    for(int i=0;i<19;i++){
+        float x=-2.274f+i*.218f;
+        float start=-.268f+.013f*(i*11%5);
+        float depth=.062f+.011f*(i*7%9);
+        auto patch=[&](float l,float s,float r,float t,float lift,Paint shade){
+            w.quad(at(x+l,s,lift),at(x+r,s+.009f,lift),at(x+r-.026f,t,lift),
+                   at(x+l+.012f,t-.015f,lift),shade);
+        };
+        patch(.004f,start-.012f,.212f,start+depth,.020f,{0x524f4d,Granite});
+        if(i%6!=2)patch(.021f,start,.149f+.008f*(i%7),start+depth-.006f,.023f,
+                         {i%4?0xaba59du:0x877e76u,Granite});
+    }
+    // Fine branching joint extends from the right edge into the
+    // asphalt. It is a surface stain, not a kerb or a collision step.
+    auto crack=[&](V a,V b,float width){
+        V v=(b-a).unit().left()*width;
+        auto top=[&](V p){return at(p.x,p.z,.033f);};
+        w.quad(top(a-v),top(b-v*.73f),top(b+v*.73f),top(a+v),{0x514d52,Plain});
+    };
+    V seam[]={{1.424f,2.12f},{1.307f,2.326f},{1.293f,2.54f},{1.175f,2.68f},
+              {1.193f,2.921f},{1.034f,3.097f},{1.026f,3.262f}};
+    for(int k=0;k<6;k++)crack(seam[k],seam[k+1],.018f-.0017f*k);
+    crack(seam[3],{1.015f,2.77f},.009f);
+}
+
 void hotelApproach(World& w,const Street& street){
     const auto& a=street.arms[0];
     const Axis edge{a.at(street.hotel,1),a.road.u};
@@ -255,6 +299,7 @@ void hotelApproach(World& w,const Street& street){
     }
     for(int i=-2;i<=2;i++)
         tile(w,drive,5.818f,6.056f,i*.53f-.01f,i*.53f+.01f,.045f,{0x505156,Metal});
+    hotelWear(w,edge);
     // The second drain is in the gutter at the right end of the cut.
     // Keep the grate and worn surround clear of the yellow edge line.
     for(int i=-11;i<=10;i++){
