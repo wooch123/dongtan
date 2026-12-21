@@ -86,6 +86,11 @@ inline void plazaReveal(World& w,ApronRow row,V a,V u,float span,float bottom,fl
             w.select(p);
         }
         for(int i=0;i<(plant?2:4);i++){
+            if(stepped&&i==0&&(side<0)==(row.id==80)){
+                passageLining(w,jamb,run,y,bottom,head,row.id==80);
+                w.select(p);
+                continue;
+            }
             if(north&&side<0&&i==0){
                 departure::northReveal(w,jamb,run,y,bottom,head,row.id==93);
                 w.select(p);
