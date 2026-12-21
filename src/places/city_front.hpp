@@ -42,6 +42,42 @@ inline void darkWindows(const services::Wall& s,const Front& f){
     w.select(s.base);
 }
 
+// June view only. The small fan is below the left half of the pickup
+// sash. The curved hose disappears at the wall above the orange stack.
+inline void pickupFan(const services::Wall& wall,const Front& f){
+    using namespace services;
+    auto& w=wall.w;
+    const V u=wall.along,base=wall.at(f.right-.625f-.242f,0);
+    constexpr float deck=.071f;
+    const float floor=w.ground(base-u.left()*.36f)+deck;
+    const Wall s{w,base,u,floor};
+    const Paint body(0xdcd9cc,Steel),trim(0xaba99d,Steel),dark(0x5e5d57,Metal);
+    w.select(base,1);
+    // Short feet sit on the service planks and follow the local grade.
+    for(float side:{-1.f,1.f}){
+        V p=s.at(side*.15f,.36f);
+        float y=w.ground(p)+deck-.006f;
+        w.box(p,u,.047f,.161f,y,floor+.024f-y,dark);
+    }
+    w.box(s.at(0,.36f),u,.404f,.20f,floor+.023f,.306f,body);
+    s.panel(0,.36f,.328f,.414f,.21f,.016f,{0xe7e4d9,Steel});
+    fan(s,-.046f,.464f,.176f,.128f,true);
+    pipe(w,{s.pt(.098f,.297f,.34f),s.pt(.097f,.291f,.438f),
+            s.pt(.078f,.275f,.535f),s.pt(.031f,.244f,.62f),
+            s.pt(-.035f,.214f,.686f),s.pt(-.124f,.184f,.728f),
+            s.pt(-.176f,.152f,.741f)},.012f,{0xcabb9c,Metal},7);
+    w.select(base,2);
+    s.plate(.104f,.466f,.038f,.005f,.28f,trim);
+    s.plate(.151f,.467f,.252f,.063f,.021f,{0x5f7083,Steel});
+    s.plate(.146f,.467f,.227f,.052f,.009f,{0x946957,Plain});
+    for(int i=0;i<4;++i)s.plate(.153f,.467f,.067f+i*.018f,.045f,.006f,trim);
+    w.pole(s.pt(.098f,.297f,.342f),s.pt(.098f,.297f,.368f),.02f,dark,8);
+    // Include the projecting grille. Leave the movable barrel and the
+    // crate columns to mobility. Nothing spans the space between them.
+    w.solid(s.at(0,.381f),u,.420f,.260f);
+    w.select(wall.base);
+}
+
 // Keep the existing threshold and leaf. On the street side the sequence
 // is the stone number pier, the dark entry, stock, then the pickup sash.
 inline void serviceWall(const services::Wall& s,const Front& f){
