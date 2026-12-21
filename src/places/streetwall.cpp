@@ -695,8 +695,55 @@ bool plazaVault(World& w,const Feature& f,V centre,float y,float bottom){
     return true;
 }
 
+// Beyond the taxi rank the plaza-facing windows are seen nearly head on.
+// Keep the long return cooler and darker. Tile each row edge to edge so
+// distance and shallow angles cannot sort a second skin through the glass.
+static void crossingWindows(World& w,V p,V u,float width,float y,const Elevation& e,bool plaza){
+    constexpr Paint sash{0x303e4a,Steel},sill{0x89979c,Steel};
+    constexpr unsigned glass[]={0x527383,0x658a96,0x537e86,0x71939b};
+    const Paint stone{plaza?0xc5c3bdu:0xa59a97u,Granite};
+    const int groups=plaza?3:4;
+    const float pitch=width/groups;
+    for(int level=2;level<=e.base;++level){
+        const float low=y+e.slab(level),high=y+e.slab(level+1);
+        const float b=low+.18f*(high-low),t=high-.205f*(high-low);
+        w.face(p,u,width,low,b-low,stone);
+        w.face(p,u,width,b,.105f,sill);
+        w.face(p,u,width,t-.115f,.115f,sash);
+        w.face(p,u,width,t,high-t,stone);
+        const float bottom=b+.105f,h=t-.115f-bottom;
+        const float pier=.59f,bar=.091f;
+        const float pane=(pitch-pier-3*bar)*.25f;
+        auto strip=[&](float x,float span,Paint m){
+            w.face(p+u*(x+span*.5f-width*.5f),u,span,bottom,h,m);
+        };
+        strip(0,pier*.5f,stone);
+        for(int j=0;j<groups;++j){
+            const float left=j*pitch+pier*.5f;
+            // Only broad colour fields from the upper fascia and film.
+            // No lettering, new tenant, storey count or illuminated sign.
+            if(level==e.base)
+                strip(left,pitch-pier,{0x3b4458,Panels});
+            else if(plaza&&j==1&&level==e.base-2)
+                strip(left,pitch-pier,{0x925973,Panels});
+            else for(int k=0;k<4;++k){
+                const float x=left+k*(pane+bar);
+                if(k)strip(x-bar,bar,sash);
+                strip(x,pane,{glass[(level+2*j+k)%4],Glass});
+            }
+            strip(left+pitch-pier,j+1==groups?pier*.5f:pier,stone);
+        }
+    }
+}
+
 bool streetWall(World& w,const Feature& f,V centre,V p,V u,float width,float y,const Elevation& e){
     V v=-u.left();
+    if(w.localBuildings&&f.id==157&&f.use==4999&&f.pts.size()==5&&e.base>1&&e.base==e.levels){
+        for(int k:{2,3})if(((f.pts[k]+f.pts[k+1])*.5f-p).len()<.01f){
+            crossingWindows(w,p,u,width,y,e,k==3);
+            return true;
+        }
+    }
     if(redcorner::matches(w,f)){
         bool north=dot(u,redcorner::run(f,true))>.9999f;
         if(!north&&dot(u,redcorner::run(f,false))<=.9999f)return false;
