@@ -4,6 +4,7 @@
 #include "../../src/places/suseong.hpp"
 #include "../../src/places/passages.hpp"
 #include "../../src/places/plaza_fittings.hpp"
+#include "../../src/places/leaders_row.hpp"
 #include "../../src/places/north_pair.hpp"
 #include "../../src/places/hotel_fittings.hpp"
 #include "../../src/places/station.hpp"
@@ -1988,6 +1989,112 @@ void plazaRackCheck(){
     std::cout<<"Plaza rack leaves "<<leaves<<" steps "<<walk<<" blocked "<<blocked<<" margin "<<spare
              <<" turn "<<arc<<" triangles "<<tris<<" markers "<<marks<<" errors "<<errors<<'\n';
     check(!errors&&marks>40&&tris<2300,"I Plaza display geometry");
+}
+
+void leadersRowCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    const auto& f=world.find(108);
+    V a=f.pts[2],d=f.pts[3]-a,u=d.unit(),v=-u.left();
+    auto row=apronRow(world,f,u,d.len());
+    if(row.id!=108){check(false,"Leaders south face missing");return;}
+    FixtureAudit audit;
+    auto& [errors,blocked,steps,tris,marks]=audit;
+    auto g=std::make_unique<World>();
+    g->terrain=world.terrain;
+    g->localBuildings=true;
+    float wallGap=100,blue=100,brown=100;
+    int count=0;
+    for(int j=1;j<=3;++j){
+        float start=row.edge(j,d.len()),bay=row.edge(j+1,d.len())-start;
+        V q=a+u*(start+bay*.5f);
+        float lo=100,hi=-100;
+        int ends=0;
+        for(auto& [key,b]:world.batches){
+            if((b.center-q).len()>80)continue;
+            for(const auto& t:b.vert){
+                if((t.color>>24)!=Shop)continue;
+                V offset=t.p.flat()-q;
+                float x=dot(offset,u);
+                if(fabsf(x)>bay*.5f||fabsf(dot(offset,v)-leafOffset)>.002f)continue;
+                ++ends;lo=min(lo,x);hi=max(hi,x);
+            }
+        }
+        if(ends!=4||hi-lo<1.30f){++errors;continue;}
+        ++count;
+        g->batches.clear();
+        leaders::fittings({*g,q,u,world.ground(q)+.036f},bay,j);
+        audit.sample(*g,[&](P p){
+            float x=dot(p.flat()-q,u),out=dot(p.flat()-q,v);
+            float h=p.y-world.ground(p.flat());
+            if(h<2.4f)wallGap=min(wallGap,max(lo-x,x-hi));
+            if(out>1.06f&&j==1)blue=min(blue,h);
+            if(out>1.06f&&j==3)brown=min(brown,h);
+            if(x>bay*.5f+.21f||x<-.5f*bay||out>1.37f)++errors;
+        });
+        if(j==1){
+            int endsSeen=0;
+            for(const auto& [key,mesh]:world.batches){
+                if((mesh.center-q).len()>80)continue;
+                for(const auto& t:mesh.vert){
+                    V offset=t.p.flat()-q;
+                    if(t.color!=Paint(0x2664bc,Sunshade).code()||
+                       fabsf(dot(offset,v)-1.33f)>.002f||fabsf(dot(offset,u))>bay*.5f)continue;
+                    ++endsSeen;
+                    blue=min(blue,t.p.y-world.ground(t.p.flat()));
+                }
+            }
+            if(endsSeen<6)++errors;
+        }
+        for(float shift:{-.30f,0.f,.30f}){
+            V centre=q+u*((lo+hi)*.5f+shift);
+            audit.walk(centre+v*.76f,centre+v*3.56f,100,.29f);
+        }
+    }
+    for(const auto& b:g->barriers)if(world.clear((b.a+b.b)*.5f,.05f))++errors;
+    check(count==3&&g->barriers.size()==4&&g->lights.empty()&&steps==1800,"Leaders leaf count or cases");
+#if __has_include("../../src/mobility/northshops.hpp")
+    mobility::northshops::Lane lane(world);
+    leaders::streetTrees(*g,lane);
+    if(g->grove.size()!=2)++errors;
+    for(const auto& t:g->grove){
+        V p=t.pose.p.flat();
+        if(world.clear(p,.08f)||std::count_if(world.grove.begin(),world.grove.end(),[&](const auto& tree){
+            return (tree.pose.p.flat()-p).len()<.6f;
+        })!=1)++errors;
+    }
+    float drive=100,spare=100;
+    int edges=0;
+    for(const auto& c:lane.cuts)if(c.id==108||c.id==103){
+        ++edges;
+        for(const auto& b:g->barriers)for(V p:{b.a,b.b})
+            drive=min(drive,(lane.along(p)-c.s)*(c.id==108?1.f:-1.f)-c.half-b.r);
+    }
+    for(float z:{1.5f,2.06f,2.94f}){
+        audit.walk(lane.kerb(47.96f,1,z),lane.kerb(63.38f,1,z),400,.29f);
+        for(auto& b:g->barriers)for(V p:{b.a,b.b})
+            spare=min(spare,(lane.kerb(lane.along(p),1,z)-p).len()-b.r-.29f);
+    }
+    std::cout<<"Leaders lane reserve "<<spare<<" drive "<<drive<<'\n';
+    check(edges==2&&drive>.04f&&spare>.32f&&steps==4200,"Leaders kerb trees or bins");
+    // The approach to the rear box starts closer to the kerb than
+    // the through walk. Derive it from the actual scooter collision hull.
+    for(const auto& body:world.barriers){
+        if(fabsf(body.r-.2916f)>.001f)continue;
+        V axle=(body.a+body.b)*.5f;
+        if((axle-lane.kerb(60.f,1)).len()>2.f)continue;
+        V axis=(body.b-body.a).unit();
+        V wait=axle-axis*.72f+axis.left()*.73f;
+        float clearance=10;
+        for(const auto& t:g->grove)clearance=min(clearance,(wait-t.pose.p.flat()).len()-.157f-.29f);
+        std::cout<<"Leaders rear box spare "<<clearance<<'\n';
+        check(world.validSpawn(wait)&&clearance>.05f,"tree beside delivery box");
+    }
+#endif
+    std::cout<<"Leaders leaves "<<count<<" side "<<wallGap<<" blue "<<blue<<" brown "<<brown<<" walk "<<steps
+             <<" blocked "<<blocked<<" markers "<<marks<<" tris "<<tris<<" errors "<<errors<<'\n';
+    check(!blocked&&!errors&&marks>=16&&tris<2000&&wallGap>.065f&&min(blue,brown)>2.47f&&
+          max(blue,brown)<3.f,"Leaders row clearance");
 }
 
 void pipeCornerCheck(){
@@ -4411,6 +4518,7 @@ int main(int argc,char** argv){
     towerNorthCheck();
     blackShopCheck();
     pipeCornerCheck();
+    leadersRowCheck();
     plazaRackCheck();
     civicCheck();
     redCornerCheck();

@@ -958,6 +958,18 @@ static void glaze(World& w,const Feature& f){
             places::suseongShade(w,q,u,bay,floor);
             return;
         }
+        if(apron==108){
+            places::leaders::fittings({w,q,u,floor},bay,index);
+            w.select(q);
+            if(index==3){
+                places::storefront(w,front,q,u,floor,label,params,0x52483f,false,0,false,false);
+                if(lit)w.light({q+v*1.16f,floor+3.0f},6.4f,4.3f,{1,.712f,.47f});
+                return;
+            }
+#if __has_include("../mobility/northshops.hpp")
+            if(index==1)places::leaders::streetTrees(w,mobility::northshops::Lane(w));
+#endif
+        }
         if((apron==108&&index==1)||(apron==116&&(index==2||index==3))){
             places::storefront(w,front,q,u,floor,-1,params,apron==108?0x213859:0x354c37,false,0,false,false);
             places::plazaShop(w,q,u,bay,floor,apron==108,index==2);

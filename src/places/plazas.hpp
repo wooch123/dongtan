@@ -4,6 +4,7 @@
 #include "north_pair.hpp"
 #include "passages.hpp"
 #include "plaza_fittings.hpp"
+#include "leaders_row.hpp"
 
 namespace village::places {
 // The two independent aprons face the same street. The intervening
@@ -131,9 +132,10 @@ inline void plazaShop(World& w,V q,V u,float width,float y,bool fish,bool porrid
     mounted(w,mid+v*.177f,u,span,.31f,y+3.06f,1.29f,panel);
     if(fish||porridge)
         plaque(w,mid+v*.359f,u,span-.17f,y+3.25f,.91f,fish?GigaFish:Bonjuk);
-    w.quad({back-d,y+3.09f},{lip-d,y+2.72f},{lip+d,y+2.72f},{back+d,y+3.09f},cloth);
-    w.face(lip,u,span,y+2.55f,.17f,cloth);
-    w.face(lip+v*.013f,u,span,y+2.689f,.026f,{0xe2ddd3,Steel});
+    const float lipY=y+(fish?leaders::blueLift({w,q,u,y},width):0.f);
+    w.quad({back-d,y+3.09f},{lip-d,lipY+2.72f},{lip+d,lipY+2.72f},{back+d,y+3.09f},cloth);
+    w.face(lip,u,span,lipY+2.55f,.17f,cloth);
+    w.face(lip+v*.013f,u,span,lipY+2.689f,.026f,{0xe2ddd3,Steel});
     if(fish){
         // Window-side refrigerated case, kept outside the left door leaf.
         V cabinet=q+u*.967f+v*.42f;
@@ -146,8 +148,8 @@ inline void plazaShop(World& w,V q,V u,float width,float y,bool fish,bool porrid
     }
     for(float side:{-1.f,1.f}){
         V a=back+d*side,b=lip+d*side;
-        w.tri({a,y+3.09f},{b,y+2.72f},{a,y+2.72f},cloth);
-        w.pole({a,y+2.46f},{b,y+2.70f},.018f,{0x505359,Steel},5);
+        w.tri({a,y+3.09f},{b,lipY+2.72f},{a,lipY+2.72f},cloth);
+        w.pole({a,y+2.46f},{b,lipY+2.70f},.018f,{0x505359,Steel},5);
     }
 }
 }

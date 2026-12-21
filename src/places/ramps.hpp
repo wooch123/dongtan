@@ -111,6 +111,14 @@ inline void cityEquipment(World& w,V q,V u,float bay,float y,float deckLevel){
     s.plate(x,.159f,2.197f,1.54f,.043f,steel);
     s.plate(x,.161f,1.839f,.04f,.36f,steel);
     w.select(q,2);
+    // Water marks underneath the existing posts, inside the balcony edge.
+    for(int i=0;i<=4;++i){
+        float anchor=.055f+(len-.11f)*i*.25f;
+        deck.plate(anchor,.648f,3.16f,.062f,.189f,{0x605c55,Granite});
+        float side=i==4?-1.f:1.f;
+        deck.plate(anchor+side*.064f,.648f,3.225f,.053f,.127f,{0x706d69,Granite});
+        deck.panel(anchor,.596f,3.355f,.093f,.078f,.049f,{0x48494c,Steel});
+    }
     for(float offset:{.98f,-1.37f}){
         s.panel(x+offset,.108f,1.12f,.24f,.135f,.353f,dark);
         s.plate(x+offset,.185f,1.196f,.18f,.214f,{0x525655,Metal});
