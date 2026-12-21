@@ -483,12 +483,21 @@ inline bool inspect(const World& w){
             bool clinic=c.building==79,sam=c.building==72;
             float offset=clinic?1.86f:3.26f,grade=0,crossfall=0,paintGap=100;
             int slots=0,lids=0,old=0,red=0,channels=0;
+            int entrance=0,seam=0;
             for(auto& [key,b]:w.batches){
                 if(b.detail!=1)continue;
                 for(size_t j=1;j<b.vert.size();++j){
                     const auto& v=b.vert[j-1];
                     V p=v.p.flat(),q=b.vert[j].p.flat();
                     if((p-at(0,0)).len()>10.f)continue;
+                    if(c.building==77){
+                        if(v.color==Paint(0xa3665a,Granite).code()||v.color==Paint(0xac7365,Granite).code()){
+                            ++entrance;
+                            if(st.along(p)<c.center+c.half+.07f||
+                               fabsf(v.p.y-w.ground(p)-.022f)>.001f)fail("lobby paving",p);
+                        }
+                        if(v.color==Paint(0x48423e,Stone).code())++seam;
+                    }
                     if(v.color==Paint(0x282a2b,Metal).code()){
                         for(int k=-4;k<=4;k++){
                             float x=offset+k*.056f;
@@ -530,6 +539,7 @@ inline bool inspect(const World& w){
             std::cout<<" red "<<red<<" rise "<<grade<<" cross "<<crossfall<<"\n";
             if(lids!=3||old||channels!=1||slots!=(clinic||sam?511:0)||(!clinic&&!sam&&!red)||paintGap<.04f)
                 fail("apron details",at(0,0));
+            if(c.building==77&&(entrance!=120||seam!=64))fail("entrance tiles",at(0,0));
             if(grade>.06f||crossfall>.04f)fail("apron grade",at(0,0));
         }
         for(int i=-20;i<=20;i++){

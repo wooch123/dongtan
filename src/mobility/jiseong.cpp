@@ -487,8 +487,14 @@ struct Forecourt {
                 for(int k=0;k<2;k++){
                     float x=l+(turn?0:cell*.5f*k),z=d+(turn?depth*.5f*k:0);
                     unsigned shade=h>>(k*8);
-                    unsigned tone=shade%13<2?0x835b4eu:shade%13<4?0x9a7461u:0xaa927au;
-                    if(j==rows-5&&i>=3&&i<=11)tone=0xb4aaa4u;
+                    // The August view shows a dark staggered repair
+                    // towards the door, between the two worn wheel paths.
+                    bool wheel=fabsf(fabsf(l+.5f*cell)-.86f)<.31f;
+                    bool mend=j>5+int((shade>>6)%4)&&j<15&&i>0&&i<16;
+                    unsigned tone=shade%13<2?0x735047u:shade%13<4?0x886250u:0x97856du;
+                    if(mend&&shade%9<(wheel?3u:6u))tone=shade%2?0x534744:0x604e47;
+                    else if(wheel)tone+=0x0a0a09;
+                    if(j>=rows-6&&i>=3&&i<=11)tone=0xb4aaa4u;
                     tile(x+.003f,x+(turn?cell:cell*.5f)-.003f,z+.003f,z+(turn?depth*.5f:depth)-.003f,
                          .021f,{tone+((shade>>4)%12)*0x010101u,Granite});
                 }
@@ -517,6 +523,19 @@ struct Forecourt {
             cover(c.half+4.34f,1.24f,.324f);
             cover(c.half+5.44f,-1.56f,.312f);
         }else if(brown){
+            // Grey sill, worn grout and a salmon strip at the lobby.
+            // Keep the grated channel, guide and both access covers exposed.
+            for(int j=0;j<16;j++){
+                float x=-c.half+2*c.half*j/16.f;
+                tile(x+.002f,x+2*c.half/16-.002f,.12f,.227f,.025f,
+                     {j%5?0x75716cu:0x888077u,Granite});
+                tile(x+.003f,x+2*c.half/16-.003f,stop-1.19f,stop-1.12f,.025f,{0x48423e,Stone});
+            }
+            for(int j=0;j<6;j++)for(int k=0;k<5;k++){
+                float x=c.half+.085f+.286f*j,z=stop-2.41f+.205f*k;
+                tile(x,x+.28f,z,z+.199f,.022f,
+                     {(j+2*k)%7?0xa3665au:0xac7365u,Granite});
+            }
             cover(-c.half-1.38f,3.22f,.314f);
             cover(-c.half-1.65f,1.09f,.302f);
         }else{
