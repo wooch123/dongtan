@@ -94,6 +94,60 @@ inline bool inspectWestApron(const World& w,const TaxiRank& rank){
              <<" edge "<<edging/4<<" pavers "<<pavers/2<<" bevels "<<bevels/4<<"\n";
     if(cells!=129*4||rooted!=31||edging!=27*4||pavers!=1771*4||bevels!=40||vergeSteps!=2160)
         fail("shop paving",west.at(-5.46f,6.025f));
+    // The crossing guide passes between the granite pair. Check both
+    // directions at either edge of a narrow pushchair path. At the drive
+    // the east side of the new case must clear the whole walking line.
+    V bike=west.scooter(),nose=west.nose();
+    int stones=0,checks=0,hits=0,cases=0;
+    float footRoom=10,tyreEnd=10,paintEnd=0,wheelGap=10,boxGap=10;
+    for(float t:WestApron::stonePosts){
+        V p=west.at(t,WestApron::stoneInset);
+        for(auto& b:w.barriers)if((b.a-p).len()<.002f&&(b.b-p).len()<.002f&&fabsf(b.r-.156f)<.001f)++stones;
+        if(w.validSpawn(p)||w.clear(p,.29f))fail("stone post",p);
+    }
+    for(auto& [key,b]:w.batches)if(b.parked&&(b.center-bike).len()<.02f){
+        for(auto& v:b.vert){
+            V p=v.p.flat();
+            if(v.color==Paint(0x9c9793,Cloth).code())++cases;
+            tyreEnd=min(tyreEnd,west.depth(p));
+        }
+    }
+    for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-bike).len()<86){
+        for(auto& v:b.vert){
+            if(v.color!=Paint(0xeee9db,RoadPaint).code()&&v.color!=Paint(0xd9d4c5,RoadPaint).code())continue;
+            float t=west.along(v.p.flat()),d=west.depth(v.p.flat());
+            if(t>2.44f&&t<3.68f&&d<4.f)paintEnd=max(paintEnd,d);
+        }
+    }
+    float paintGap=tyreEnd-paintEnd;
+    for(int sign:{-1,1}){
+        for(float t:{.75f,.924f,1.098f,3.92f}){
+            for(int i=0;i<160;++i){
+            float d=5.47f+sign*(i-80)*.025f;
+                V a=west.at(t,d),b=west.at(t,d+.025f*sign);
+                if(!w.clear(b,.42f)||!w.validSpawn(b)||(w.step(a,b-a)-b).len()>.003f)fail("post gap",b);
+                if(t>3)for(auto& bar:w.barriers)
+                    footRoom=min(footRoom,(b-nearest(b,bar.a,bar.b)).len()-bar.r-.42f);
+                ++checks;
+            }
+        }
+        for(float z:{0.f,-.73f}){
+            V normal=nose.left()*float(sign),centre=bike+nose*z,p=centre+normal*.737f;
+            if(!w.validSpawn(p))fail("scooter start",p);
+            for(int k=0;k<32;++k){
+                p=w.step(p,normal*(-.018f));
+                if(!w.validSpawn(p))fail("scooter stop",p);
+            }
+            float gap=dot(p-centre,normal);
+            (z<0?boxGap:wheelGap)=gap;
+            if(fabsf(gap-(z<0?.61f:.5816f))>.002f)fail("scooter clearance",p);
+            ++hits;
+        }
+    }
+    std::cout<<"West corner posts "<<stones<<" pad "<<cases<<" steps "<<checks<<" contact "<<hits
+             <<" wheel "<<wheelGap<<" box "<<boxGap<<" paint "<<paintGap<<" spare "<<footRoom<<"\n";
+    if(stones!=2||cases!=24||checks!=1280||hits!=4||footRoom<.02f||paintGap<.14f||
+       paintGap>.38f||w.validSpawn(bike))fail("corner hardware",bike);
     // Two straight lanes. Sample the whole footprint against the playable
     // edge as well as testing the continuous swept area against barriers.
     for(float t:{5.91f,8.42f}){

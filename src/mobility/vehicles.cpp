@@ -187,7 +187,7 @@ void mobility::levels::indoorCar(World& w,V p,V u,float y,int id){
     constexpr uint32_t colors[]={0xe3e6e1,0x28343c,0x53585e,0xb6c3ca,0x87312c,0xf8f7f1};
     bodyMesh(w,p,u,model,a.length,a.width,a.height,colors[id%6],false,y,900+id);
 }
-enum class ParkingTrim {Standard,Taxi,Courier};
+enum class ParkingTrim {Standard,Taxi,Courier,BlackCourier};
 static void stationaryVehicle(World& world,V p,V u,int model,float length,float width,float height,
                               uint32_t color,ParkingTrim trim){
     auto previous=world.active;
@@ -199,7 +199,8 @@ static void stationaryVehicle(World& world,V p,V u,int model,float length,float 
     uint32_t start=(uint32_t)active->vert.size();
     float y=world.ground(p);
     bodyMesh(world,p,u,model,length,width,height,color,false,y,world.parkedCount,trim==ParkingTrim::Taxi);
-    if(trim==ParkingTrim::Courier)mobility::courierTrim(world,start,p,u,y);
+    if(trim==ParkingTrim::Courier||trim==ParkingTrim::BlackCourier)
+        mobility::courierTrim(world,start,p,u,y,trim==ParkingTrim::BlackCourier);
     if(model<6){
         auto a=mobility::cars[model];
         float k=length/4.69f;
@@ -229,7 +230,8 @@ void mobility::parkTaxi(World& w,V p,V u,int model,uint32_t color){
     auto a=cars[model];
     stationaryVehicle(w,p,u,model,a.length,a.width,a.height,color,ParkingTrim::Taxi);
 }
-void mobility::parkCourier(World& w,V p,V u){
-    stationaryVehicle(w,p,u,8,2.f,.81f,1.39f,0xffffff,ParkingTrim::Courier);
+void mobility::parkCourier(World& w,V p,V u,bool blackCase){
+    stationaryVehicle(w,p,u,8,2.f,.81f,1.39f,0xffffff,
+                      blackCase?ParkingTrim::BlackCourier:ParkingTrim::Courier);
 }
 }

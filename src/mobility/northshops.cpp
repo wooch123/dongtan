@@ -630,5 +630,6 @@ void bays(World& w){
     rank.queue(w);
     CivicGate(rank).parking(w);
     deliveryScooter(w,lane);
+    WestApron(rank).parkScooter(w);
 }
 }
