@@ -11,6 +11,9 @@
 #include "../../src/places/station_street.hpp"
 #include "../../src/places/tower_edge.hpp"
 #include "../../src/places/tower_north.hpp"
+#if __has_include("../../src/mobility/platinum.hpp")
+#include "../../src/mobility/platinum.hpp"
+#endif
 #if __has_include("../../src/mobility/tower_walk.hpp")
 #include "../../src/mobility/tower_walk.hpp"
 #endif
@@ -2939,6 +2942,53 @@ void blackShopCheck(){
     check(!errors&&!blocked&&tris<1900,"grille fixtures or door clearance");
 }
 
+void platinumTrimCheck(){
+#if __has_include("../../src/mobility/platinum.hpp")
+    if(!world.localBuildings)return;
+    namespace pt=mobility::platinum;
+    const pt::Site s(world.find(70));
+    const V origin=s.gate();
+    const float base=world.ground(origin);
+    int joints[2]{},lights[2]{},device=0,notice=0,plaque=0;
+    float lane=10,rail=10,board=10;
+    for(const auto& [id,b]:world.batches){
+        if((b.center-origin).len()>55.f)continue;
+        for(const auto& t:b.vert){
+            V p=t.p.flat();
+            float x=s.x(p)-pt::centre,d=s.z(p)-s.north,h=t.p.y-base;
+            if(fabsf(x)<3.3f||fabsf(x)>4.6f||d< -1.7f||d>.6f)continue;
+            int side=x>0;
+            if(t.color==Paint{0xe3e1d0,Bulb}.code()&&h>3.12f&&h<3.56f){
+                ++lights[side];
+                continue;
+            }
+            if(t.color==Paint{0x20242b,Plain}.code()&&d>.04f&&d<.45f)
+                ++joints[side];
+            else if(t.color==Paint{0xe2e0d7,Metal}.code()&&x>3.48f&&x<3.58f&&h>2.28f&&h<2.41f)
+                ++device;
+            else if(t.color==Paint{0xc1c8cd,Plain}.code()&&x< -3.54f&&d<-.30f)
+                ++notice;
+            else if(t.color==Paint{0x266283,Metal}.code()&&x< -3.98f&&d>.47f)
+                ++plaque;
+            else if(t.color!=Paint{0xc3c8cb,Steel}.code()&&
+                    t.color!=Paint{0x91b3c7,Plain}.code())continue;
+            // Project onto the flared drive. At the mouth the east
+            // guard starts at .55 m and the island board beyond 2.70 m.
+            lane=min(lane,fabsf(x-.061f*max(0.f,d))-1.86f-1.05f);
+            if(side)rail=min(rail,.55f-.048f-d);
+            board=min(board,2.70f-d);
+        }
+    }
+    check(joints[0]==72&&joints[1]==72&&lights[0]==24&&lights[1]==24,
+          "platinum pier courses or existing lights");
+    check(device==24&&notice==4&&plaque==4,"platinum fittings missing, mirrored or repeated");
+    check(lane>.53f&&rail>.05f&&board>2.2f,"platinum trim intrudes on approach");
+    std::cout<<"Platinum trim joints "<<joints[0]+joints[1]<<" lamp vertices "<<lights[0]+lights[1]
+             <<" device "<<device<<" notices "<<notice+plaque
+             <<" lane "<<lane<<" rail "<<rail<<" board "<<board<<'\n';
+#endif
+}
+
 void towerNorthCheck(){
     using namespace places;
     if(!world.localBuildings)return;
@@ -5244,6 +5294,7 @@ int main(int argc,char** argv){
     stationWindowCheck();
     towerBankCheck();
     towerRiceCheck();
+    platinumTrimCheck();
     towerNorthCheck();
     blackShopCheck();
     dinerRailCheck();
