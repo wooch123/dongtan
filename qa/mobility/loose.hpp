@@ -1216,7 +1216,7 @@ inline bool inspectSigns(const World& w,const LooseItems& scene){
     jiseong::Street road(w);
     int boards=0,cones=0,markers=0,tests=0,fell=0,slid=0,errors=0;
     float laneGap=10;
-    for(const auto& sign:scene.items)if(sign.type==Props::AFrame||sign.tapered()){
+    for(const auto& sign:scene.items)if(sign.type==Props::AFrame||sign.type==Props::Cone||sign.type==Props::Marker){
         boards+=sign.type==Props::AFrame;
         cones+=sign.type==Props::Cone;
         markers+=sign.type==Props::Marker;
@@ -1276,6 +1276,87 @@ inline bool inspectSigns(const World& w,const LooseItems& scene){
     std::cout<<"A-frame boards "<<boards<<" cones "<<cones<<" markers "<<markers<<" trials "<<tests<<" slid "<<slid
              <<" fallen "<<fell<<" lane gap "<<laneGap<<" errors "<<errors<<"\n";
     return boards==3&&cones==1&&markers==1&&tests>=180&&slid>=45&&fell>=15&&laneGap>0&&errors==0;
+}
+inline bool inspectFallenPost(const World& w,const LooseItems& scene){
+    using Props=LooseItems;
+    northshops::Lane lane(w);
+    int fixed=0,found=0,tests=0,moved=0,turned=0,errors=0;
+    float minGap=10,low=10,high=-10;
+    for(auto& c:lane.cuts)if(c.id==92||c.id==94){
+        auto pinned=[&](float x){
+            V p=lane.kerb(c.s+x,c.side,-1.45f);
+            for(auto& b:w.barriers)if((p-b.a).len()<.002f&&fabsf(b.r-.075f)<.001f)++fixed;
+        };
+        if(c.id==94){
+            for(float x:{1.01f,2.43f})pinned(-c.half-x);
+            continue;
+        }
+        for(float x:{1.441f,2.63f})pinned(c.half+x);
+        int road=0,paving=0;
+        for(auto& [key,b]:w.batches)if(b.detail==2){
+            for(auto& v:b.vert){
+                if(v.color!=Paint(0xb0ada8,Granite).code()&&v.color!=Paint(0xc4c3bd,Granite).code())continue;
+                V p=v.p.flat();
+                float s=lane.along(p),d=dot(p-lane.kerb(s,c.side),lane.base.u.left());
+                if(fabsf(s-c.s)>2.35f||fabsf(d)>2)continue;
+                float h=v.p.y-w.ground(p);
+                if(d<-.64f&&fabsf(h-.014f)<.001f)++road;
+                else if(d>.15f&&fabsf(h-.033f)<.001f)++paving;
+                else ++errors;
+            }
+        }
+        std::cout<<"Suseong fleck vertices "<<road<<"/"<<paving<<"\n";
+        if(road!=256||paving!=140)++errors;
+        for(auto& sign:scene.items)if(sign.type==Props::Delineator){
+            ++found;
+            V u=lane.frame(c.s).u;
+            if(sign.lean<1.56f||dot(sign.axis,u.left())>-.94f)++errors;
+            Props model;model.items={sign};
+            for(float dist:{0.f,9.f}){
+                Batch m;
+                model.draw(w,m,sign.p+u*dist);
+                float foot[2]={10,10};
+                for(auto& v:m.vert){
+                    V p=v.p.flat();
+                    float s=dot(p-sign.p,sign.axis);
+                    if(fabsf(s)<.245f)continue;
+                    foot[s>0]=min(foot[s>0],v.p.y-w.ground(p)-sign.lift);
+                }
+                for(float dy:foot){
+                    low=min(low,dy);high=max(high,dy);
+                    if(fabsf(dy)>.008f)++errors;
+                }
+            }
+            for(int hz:{30,60,120})for(float speed:{1.72f,5.4f})for(int i=0;i<12;i++){
+                V d=u*cosf(i*pi/6)+u.left()*sinf(i*pi/6);
+                V p=sign.p-d*.94f;
+                if(!w.validSpawn(p)||!w.clear(p,.30f))continue;
+                Props sim;sim.floors=scene.floors;sim.items={sign};
+                auto& a=sim.items[0];
+                sim.advance(w,0,p);
+                for(int k=1;k<=hz*4;k++){
+                    p=w.step(p,d*clamp(1.53f-speed*(k-1)/hz,0.f,speed/hz));
+                    sim.advance(w,k/float(hz),p);
+                    if(!w.validSpawn(p)||fabsf(a.lift-sim.support(w,a.p,a,a.axis))>.002f)++errors;
+                    V span=a.axis*a.reach();
+                    for(int j=-4;j<=4;j++){
+                        V q=a.p+span*(j*.25f);
+                        if(!w.clear(q,a.radius))++errors;
+                        float gap=lane.along(q)-c.s-1.64f-1.03f-a.radius;
+                        minGap=min(minGap,gap);
+                    }
+                }
+                if(a.active||a.hop>0||!std::isfinite(a.p.x+a.p.z+a.axis.x))++errors;
+                if((a.p-sign.p).len()>.09f)moved++;
+                if(dot(a.axis,sign.axis)<.98f)turned++;
+                ++tests;
+            }
+        }
+    }
+    std::cout<<"Suseong fixed "<<fixed<<" loose "<<found<<" trials "<<tests
+             <<" moved "<<moved<<" turned "<<turned<<" height "<<low<<"/"<<high
+             <<" lane gap "<<minGap<<" errors "<<errors<<"\n";
+    return fixed==4&&found==1&&tests>=24&&moved>=12&&turned>0&&minGap>0&&errors==0;
 }
 inline bool inspectHotelBag(const World& w,const LooseItems& scene){
     hanbit::Street street(w);
@@ -1369,6 +1450,7 @@ inline bool inspectLoose(World& w){
     if(!inspectSackContact(w,original))++errors;
     if(!inspectSigns(w,original))++errors;
     if(!inspectHotelBag(w,original))++errors;
+    if(!inspectFallenPost(w,original))++errors;
     if(!inspectLanding(w,original))++errors;
     northshops::Lane lane(w);
     if(!inspectCityMirror(w,original,lane))++errors;

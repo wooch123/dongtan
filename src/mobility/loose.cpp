@@ -22,7 +22,9 @@ constexpr Profile shape[]={
     {.241f,.119f,6.5f,.31f}, {.395f,.50f,3.45f,.285f},
     {.309f,.047f,3.28f,.79f}, {.234f,.582f,4.35f,.47f},
     {.210f,.300f,4.85f,.40f}, {.214f,.346f,4.75f,.54f},
-    {.158f,.297f,4.25f,.61f}, {.173f,.431f,6.05f,.37f}
+    {.158f,.297f,4.25f,.61f}, {.173f,.431f,6.05f,.37f},
+    // Detached rubber foot scrubs along the road instead of rolling.
+    {.130f,.3755f,6.4f,.31f}
 };
 static_assert(std::size(shape)==LooseItems::TypeCount);
 
@@ -597,6 +599,15 @@ void LooseItems::place(const World& w){
         hanbit::Street lane(w);
         const auto& side=lane.arms[0];
         add(Sack,side.at(lane.hotel-5.68f,1,5.43f),side.road.u,0xe0e2df,false,false,.76f);
+        northshops::Lane shops(w);
+        for(auto& c:shops.cuts)if(c.id==92){
+            // Loose at the foot of the first standing post, broad end
+            // towards the kerb. Detachment is inferred from the June view.
+            float s=c.s+c.half+1.124f;
+            V p=shops.kerb(s,c.side,-.91f);
+            V u=shops.frame(s).u;
+            add(Delineator,p,(-u.left()+u*.094f).unit(),0xc1472e,true);
+        }
     }
     floors=paving(w,items);
     for(auto& a:items)a.lift=support(w,a.p,a,a.axis);

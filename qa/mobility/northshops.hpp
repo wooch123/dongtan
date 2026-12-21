@@ -1397,6 +1397,20 @@ inline bool inspect(const World& w){
         if(c.id==116&&!inspectPlazaIsland(w,lane,c))++failed;
         if(c.id==108&&!inspectLeaders(w,lane,c))++failed;
         if(c.id==103&&!inspectCityApron(w,lane,c))++failed;
+        if(c.id==92){
+            V centre=lane.kerb(c.s,c.side,c.depth-.82f);
+            int foot=0,bands=0;
+            for(auto& b:w.barriers)
+                if((b.a-centre).len()<.002f&&(b.b-centre).len()<.002f&&fabsf(b.r-.12f)<.001f)++foot;
+            for(auto& [key,b]:w.batches)if(b.detail==1)for(auto& v:b.vert){
+                if(v.color!=Paint(0xdecac2,Steel).code()||(v.p.flat()-centre).len()>.09f)continue;
+                float y=v.p.y-w.ground(centre)-.038f;
+                if(fabsf(y-.448f)<.002f)bands|=1;
+                if(fabsf(y-.581f)<.002f)bands|=2;
+            }
+            if(foot!=1||bands!=3||w.clear(centre,.18f))fail("Suseong separator",centre);
+            std::cout<<"Suseong separator "<<foot<<" bands "<<bands<<"\n";
+        }
         if(c.id==103&&!inspectDeliveryStop(w,lane,c))++failed;
         if(c.id==85&&!inspectSouthParking(w,lane,c))++failed;
         if(c.id==85&&!inspectLohasPaving(w,lane,c))++failed;
@@ -1643,15 +1657,39 @@ inline bool inspect(const World& w){
             if(lip(lane,p)>.009f)fail("drive lip",p);
             ++lips;
         }
+        int splitSamples=0,separatorHits=0;
         for(float d=-1.68f;d<stop-1.348f;d+=.056f){
             auto center=lane.kerb(c.s,c.side,d);
-            if(!w.clear(center,1.05f))fail("blocked approach",center);
+            if(c.id==92){
+                // Two lanes straddle the red separator. Sweep both axes
+                // while retaining the centre check for all other barriers.
+                for(float x:{-1.64f,1.64f}){
+                    V p=lane.kerb(c.s+x,c.side,d);
+                    if(!w.clear(p,1.05f))fail("blocked Suseong lane",p);
+                    ++splitSamples;
+                }
+                if(!w.clear(center,1.05f)){
+                    V marker=lane.kerb(c.s,c.side,c.depth-.82f);
+                    int expected=0;
+                    for(auto& b:w.barriers)if((center-nearest(center,b.a,b.b)).len()<1.05f+b.r){
+                        if((b.a-marker).len()<.002f&&(b.b-marker).len()<.002f&&
+                           fabsf(b.r-.12f)<.001f)++expected;
+                        else fail("unexpected centre barrier",center);
+                    }
+                    if(expected!=1)fail("missing Suseong post",center);
+                    ++separatorHits;
+                }
+            }else if(!w.clear(center,1.05f))fail("blocked approach",center);
             for(float k:{-1.05f,0.f,1.05f}){
                 V q=lane.kerb(c.s+k,c.side,d);
                 auto mask=w.pixel(q);
                 if(mask.asphalt<128&&mask.path<128)fail("gap in drive",q);
                 ++points;
             }
+        }
+        if(c.id==92){
+            std::cout<<"Suseong split "<<splitSamples<<" centre post samples "<<separatorHits<<"\n";
+            if(splitSamples<310||!separatorHits)fail("split lane coverage",lane.center(c.s));
         }
         if(c.id==103){
             for(float x:{-1.18f,0.f,1.18f}){

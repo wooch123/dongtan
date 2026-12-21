@@ -418,6 +418,15 @@ struct Prop {
                     {.594f,.032f,0xd24b36},{.594f,.019f,0xf17554},
                     {.55f,.018f,0x5c3129},{.55f,.001f,0x391d18}},nearView?20:9);
             break;
+        case LooseItems::Delineator:
+            // Knocked loose from its fixing. The dark flange and two
+            // faded bands distinguish it from the weighted hospital cone.
+            turned({{0,.001f,0x442822},{0,.130f,0x743428},{.017f,.130f,col},
+                    {.030f,.114f,col},{.053f,.057f,0xb4422d},{.075f,.046f,col},
+                    {.463f,.046f,col},{.524f,.046f,0xb6aca2},{.621f,.046f,col},
+                    {.674f,.046f,0xc9beb1},{.736f,.046f,col},
+                    {.751f,.046f,0x8c392a},{.751f,.002f,0x632a24}},nearView?16:8);
+            break;
         case LooseItems::Marker:
             turned({{0,.001f,col},{0,.173f,0x8c3826},{.044f,.173f,0xae3921},
                     {.061f,.154f,col},{.094f,.154f,0xc33b21},{.252f,.046f,col},

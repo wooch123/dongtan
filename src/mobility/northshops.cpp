@@ -710,6 +710,15 @@ void paint(World& w){
     towerWheelStop(w,lane);
     for(const auto& c:lane.cuts)if(c.id==85)southParking(w,lane,c);
     leadersParking(w,lane);
+    // One pair just west of the separate Parkview ramp. The eastern
+    // pair is short of the first parking bay outside Suseong. The
+    // fallen third post is a movable prop rather than a static barrier.
+    for(const auto& c:lane.cuts){
+        if(c.id==94)for(float gap:{1.01f,2.43f})
+            delineator(w,lane,c.s-c.half-gap,c.side);
+        if(c.id==92)for(float gap:{1.441f,2.63f})
+            delineator(w,lane,c.s+c.half+gap,c.side);
+    }
     for(float s:{40.f,110.f}){
         auto r=lane.frame(s);
         for(float x:{-1.f,1.f})for(float y:{-1.f,1.f})
