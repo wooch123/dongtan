@@ -29,6 +29,14 @@ struct Street {
     float walkDepth(int arm,float side,float s,float inset)const{
         // Wrap the southern landing behind the mature tree at the corner.
         if(arm==0&&side<0)inset+=1.34f*clamp((8.64f-s)/1.81f,0.f,1.f);
+        // Between the skew kerb and the shop steps the pavement narrows
+        // to 1.14 m. Keep three walking lines on the level part, tapering
+        // back out before the garage. The guide follows the middle line.
+        if(arm==3&&side<0){
+            const float t=clamp(min(s-22.55f,33.f-s)/3.f,0.f,1.f);
+            const float middle=.572f+.054f*clamp(29.58f-s,0.f,3.4f);
+            inset+=(middle+.326f*(inset-1.93f)-inset)*t;
+        }
         return inset;
     }
     explicit Street(const World&);

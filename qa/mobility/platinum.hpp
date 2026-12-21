@@ -101,6 +101,24 @@ inline bool inspect(const World& w){
     }
     ShopStairs stairs(s);
     using levels::Layer;
+    // Check the entire flat strip in addition to the three through
+    // paths. It must stay outside the cheeks and off the first stair.
+    int bypass=0;
+    float narrow=10;
+    for(int i=0;i<=80;i++){
+        float t=25.7f+i*.05f;
+        float mid=street.walkDepth(3,-1,t,1.93f);
+        for(int j=-4;j<=4;j++){
+            float d=mid+j*.038f;
+            V p=street.arms[3].at(t,-1,d);
+            if(d<.40f||!w.clear(p,.33f)||!w.validSpawn(p)||
+               fabsf(levels::floor(w,Layer::street,p)-w.foot(p))>.002f)fail("stair bypass",p);
+            narrow=min(narrow,(p-nearest(p,stairs.at(4.55f,1.63f),stairs.at(7.46f,1.63f))).len());
+            ++bypass;
+        }
+    }
+    if(narrow<.38f)fail("stair clearance",stairs.at(4.55f,1.63f));
+    std::cout<<"Platinum bypass "<<bypass<<" nose clearance "<<narrow<<"\n";
     int climbs=0;
     float biggest=0;
     for(float x:{5.02f,6.f,6.93f}){
