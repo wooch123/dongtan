@@ -88,33 +88,36 @@ bool move(const World& w,const LooseItems& scene,Item& a,V to){
 
 // Test the nearest parts of the two horizontal capsules. A nudge of the
 // broom handle can displace a nearby can without making either a wall.
-void contact(const World& w,const LooseItems& scene,Item& a,Item& b){
-    if(a.type==LooseItems::Crates&&b.type==LooseItems::Crates)return; // Checked in fitsRow.
+bool contact(const World& w,const LooseItems& scene,Item& a,Item& b,bool impulse){
+    if(a.type==LooseItems::Crates&&b.type==LooseItems::Crates)return false; // Checked in fitsRow.
     if((a.type==LooseItems::Wrapping&&a.hop>.16f)||
-       (b.type==LooseItems::Wrapping&&b.hop>.16f))return;
+       (b.type==LooseItems::Wrapping&&b.hop>.16f))return false;
     V ab=b.p-a.p;
     // Keep a sub-millimetre margin when a bin nudges the next loose item.
     float gap=a.radius+b.radius;
     if(a.type==LooseItems::WheelBin||b.type==LooseItems::WheelBin)gap+=.0008f;
     float limit=gap+a.reach()+b.reach();
-    if(dot(ab,ab)>=limit*limit)return;
+    if(dot(ab,ab)>=limit*limit)return false;
     V u=a.axis*a.reach(),v=b.axis*b.reach();
     V p=nearest(b.p,a.p-u,a.p+u),q=nearest(p,b.p-v,b.p+v);
     p=nearest(q,a.p-u,a.p+u);
     float d=(q-p).len();
-    if(d>=gap-.0001f)return;
+    if(d>=gap-.0001f)return false;
     V n=d>.0001f?(q-p)*(1/d):ab.unit();
     float share=a.kick/(a.kick+b.kick);
     float closing=dot(a.velocity-b.velocity,n);
-    if(closing>0){
+    if(impulse&&closing>0){
         a.velocity=a.velocity-n*(1.17f*closing*share);
         b.velocity=b.velocity+n*(1.17f*closing*(1-share));
-        a.active=b.active=true;
     }
+    // Even a position-only correction can push a sleeping object
+    // into its other neighbour. Include it in the remaining passes.
+    a.active=b.active=true;
     float depth=gap-d+.0005f;
     bool first=move(w,scene,a,a.p-n*(depth*share));
     if(!move(w,scene,b,b.p+n*(depth*(first?1-share:1)))&&first)
         move(w,scene,a,a.p-n*(depth*(1-share)));
+    return true;
 }
 
 void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt){
@@ -415,11 +418,18 @@ void LooseItems::advance(const World& w,float now,V player){
                 items.push_back(paper);
             }
         }
-        for(auto& a:items)if(a.active){
-            for(auto& b:items){
-                if(&a==&b||(b.active && &b<&a))continue;
-                if(fabsf(a.p.x-b.p.x)<1.f)contact(w,*this,a,b);
+        // A sack wedged between a bin and a carton can move back
+        // into the first contact. Correct positions without applying
+        // the same impact twice. Stop as soon as the group separates.
+        for(int pass=0;pass<5;pass++){
+            bool changed=false;
+            for(auto& a:items)if(a.active){
+                for(auto& b:items){
+                    if(&a==&b||(b.active && &b<&a))continue;
+                    if(fabsf(a.p.x-b.p.x)<1.f)changed|=contact(w,*this,a,b,pass==0);
+                }
             }
+            if(!changed)break;
         }
     }
 }

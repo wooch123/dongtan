@@ -391,6 +391,47 @@ inline bool inspectWheelBins(const World& w,const LooseItems& scene){
         }
     }
     if(least<.07f||nearestGap<0||spin<.20f||drills!=54)++errors;
+    // Two glancing pushes can wedge a sack between the two bins even
+    // when the first stroke has already come to rest. Sweep the full
+    // circle, omitting starts inside a facade or other fixed obstacle.
+    int pairs=0,blocked=0,shifts=0;
+    float pairGap=10;
+    for(int k=0;k<3;k++)for(int deg=0;deg<360;deg+=15){
+        const auto& bin=group.items[k];
+        V u=bin.axis*cosf(deg*rad)+bin.axis.left()*sinf(deg*rad);
+        V start=bin.p-u*1.11f;
+        if(!w.validSpawn(start)){++blocked;continue;}
+        for(int hz:{30,60,120})for(float pace:{1.72f,5.36f}){
+            Props sim=group;
+            V foot=start;
+            sim.advance(w,0,foot);
+            float shift=0;
+            for(int i=1;i<=7*hz;i++){
+                float t=(i-1)/float(hz);
+                float step=clamp(1.91f-pace*t,0.f,pace/hz);
+                if(t>=2.25f)step=clamp(1.87f-pace*(t-2.25f),0.f,pace/hz);
+                if((t>=1.2f&&t<2.2f)||(t>=3.45f&&t<4.45f))step=-1.6f/hz;
+                foot=w.step(foot,u*step);
+                if(!w.validSpawn(foot))++errors;
+                sim.advance(w,i/float(hz),foot);
+                shift=max(shift,(sim.items[k].p-bin.p).len());
+                for(int j=0;j<3;j++){
+                    const auto& a=sim.items[j];
+                    if(!w.clear(a.p,a.radius))++errors;
+                    for(size_t l=j+1;l<sim.items.size();l++){
+                        const auto& b=sim.items[l];
+                        V v=b.axis*b.reach();
+                        pairGap=min(pairGap,(a.p-nearest(a.p,b.p-v,b.p+v)).len()-a.radius-b.radius);
+                    }
+                }
+            }
+            for(auto& a:sim.items)if(a.active||a.hop)++errors;
+            if(shift>.07f)++shifts;
+            ++pairs;
+        }
+    }
+    if(pairs<300||shifts!=pairs||pairGap<0)++errors;
+    std::cout<<"Bin repeat "<<pairs<<" blocked starts "<<blocked<<" shifted "<<shifts<<" gap "<<pairGap<<"\n";
     // Same impulse in both directions on the open drive. The wheels
     // spin only on longitudinal travel and must stop with the body.
     northshops::Lane lane(w);
