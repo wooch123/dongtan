@@ -437,7 +437,7 @@ void LooseItems::place(const World& w){
     auto add=[&](Type type,V p,V axis,uint32_t color,bool down=false,bool open=false,float scale=1.f){
         auto s=shape[type];
         if(type==Carton){s.radius*=scale;s.halfHeight*=scale;}
-        if(type==Sack)s.halfHeight*=scale;
+        if(type==Sack||type==Folded)s.halfHeight*=scale;
         Item a{type,p,axis,s.radius,s.halfHeight,s.drag,s.kick,0,color};
         a.open=open;
         if(down)a.lean=flat;
@@ -634,6 +634,19 @@ void LooseItems::place(const World& w){
         add(Carton,rank.at(14.04f,1.116f),(u.left()+u*.12f).unit(),0xb58d62,false,true,1.13f);
         add(Carton,rank.at(14.085f,.493f),(-u.left()+u*.2f).unit(),0x97704e,false,false,1.04f);
         add(Cardboard,rank.at(12.63f,.968f),(u-u.left()*.41f).unit(),0x9c7853);
+        // A tied fan next to the flattened sheet. Shorter than the bundle
+        // leaning at the recycling bins, with the same corrugated width.
+        add(Folded,rank.at(12.635f,.418f),(u-u.left()*.27f).unit(),0x956941,false,false,.663f);
+        // The red folding board sits down on the paving, just outside
+        // the curved awning's timber sill. Keep the sliding leaf clear.
+        const auto& front=w.find(116).pts;
+        if(front.size()>=5){
+            V wall=front[2]-front[1],along=wall.unit(),out=-along.left();
+            V bay=front[1]+wall*.375f;
+            size_t before=items.size();
+            add(AFrame,bay-along*2.565f+out*1.494f,(out+along*.68f).unit(),0x9c2c34);
+            if(items.size()>before)items.back().paperLabel=true;
+        }
     }
     floors=paving(w,items);
     for(auto& a:items)a.lift=support(w,a.p,a,a.axis);
