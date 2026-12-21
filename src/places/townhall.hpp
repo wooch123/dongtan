@@ -157,6 +157,46 @@ inline void returnRail(const Wall& s,float span){
     rail(s,p,q,5,.506f);
     w.select(s.base,1);
     w.pole(p+P{0,.233f,0},q+P{0,.233f,0},.019f,zinc,6);
+    // Muted discolouration at the base of the tapered white wall.
+    w.quad(s.pt(l,.379f,-.173f),s.pt(r,1.091f,-.173f),
+           s.pt(r,1.091f,.061f),s.pt(l,.379f,.034f),{0xb2afa7,Panels});
+}
+
+// The fixed head track is on the glass facade, not the street fence.
+// The sheets change with the season. Preserve the June silhouettes and
+// colour blocks only, with a clear gap above the return handrail.
+inline void notices(const Wall& s,float width,float head){
+    const float rail=head+.552f,bottom=2.63f,drop=rail-bottom;
+    const float span=width-.56f,step=span/7.5f;
+    auto& w=s.w;
+    w.select(s.base);
+    s.panel(0,.287f,rail,span+.16f,.105f,.096f,zinc);
+    constexpr unsigned cloth[]={0xeeeae1,0x9fcfdb,0xc4dfdc,0xe3ebe5,0xe0e792,0x94c1a6};
+    constexpr unsigned dye[]={0xb66f51,0x537590,0xb47286,0x528977,0x7f7895,0x376854};
+    for(int i=0;i<6;++i){
+        float x=(i?i-1.75f:-2.5f)*step;
+        float size=(i?step:2.5f*step)-.042f;
+        w.select(s.base);
+        s.plate(x,.303f,bottom,size,drop,{cloth[i],Panels});
+        if(i==0){
+            s.plate(x,.322f,bottom+drop*.765f,size*.83f,drop*.068f,{0x577ba2,Panels});
+            for(int j=0;j<3;++j)
+                s.plate(x+size*(j-1)*.221f,.322f,bottom+drop*(.405f+.019f*j),
+                        size*.126f,drop*.251f,{j?dye[i]:0x6c87aa,Panels});
+        }else{
+            s.plate(x,.322f,bottom+drop*.56f,size*.67f,drop*.321f,{0xd6e2db,Panels});
+            s.plate(x,.34f,bottom+drop*.588f,size*.36f,drop*(i==4?.206f:.245f),{dye[i],Panels});
+        }
+        w.select(s.base,1);
+        float band=bottom+drop*(i==0?.255f:i==5?.306f:.362f);
+        s.plate(x,.322f,band,size*.87f,drop*.052f,{dye[i],Panels});
+        if(i>0)
+            for(float shift:{.072f,.142f})
+                s.plate(x,.322f,band-drop*shift,size*.68f,drop*.024f,
+                        i==5?wall:Paint(0x979d97,Panels));
+        s.plate(x,.327f,bottom-.036f,size+.016f,.059f,seam);
+        s.plate(x,.352f,rail+.005f,.116f,.083f,i==2||i==5?ink:silver);
+    }
 }
 
 inline void upperName(const Wall& s,float span,float h){
@@ -234,7 +274,14 @@ inline void entry(const Wall& s,float span,float top){
     P arm=s.pt(2.26f,.621f,3.676f);
     w.pole(s.pt(2.331f,.082f,3.52f),arm,.04f,zinc,6);
     w.pole(arm,arm+P{-s.along*.286f,-.082f},.081f,silver,8);
+    // Outer handrail below the pickets, with three short wall brackets.
+    w.pole(s.pt(a-.164f,.182f,.898f),s.pt(a-.164f,1.872f,.898f),.027f,silver,6);
+    for(float d:{.229f,1.06f,1.831f})
+        w.pole(s.pt(a-.087f,d,.823f),s.pt(a-.164f,d,.89f),.018f,seam,5);
     // Small building number and anonymous notices, without their contents.
+    s.plate(x-1.84f,.542f,2.784f,.241f,.151f,{0x9c9d97,Metal});
+    s.plate(x-1.84f,.542f,1.451f,.121f,.353f,{0x689578,Panels});
+    s.plate(x+1.84f,.543f,1.352f,.317f,.244f,{0xc17543,Panels});
     s.panel(2.266f,.123f,1.707f,.422f,.105f,.396f,{0x344866,Panels});
     plaque(w,s.at(2.266f,.195f),s.along,.391f,s.level+1.758f,.261f,CivicNumber);
     // Winter and summer views both show this pale wall fitting above
@@ -387,6 +434,7 @@ inline bool elevation(World& w,const Feature& f,size_t k,float width,float ledge
         if(k==garden)planters(s,width);
         else{
             upperName(s,width,head+.697f);
+            notices(s,width,head);
             returnRail(s,width);
         }
     }else if(k==entrance){

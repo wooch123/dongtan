@@ -1684,6 +1684,8 @@ void civicCheck(){
     for(V p:f.pts)y+=world.ground(p);
     float top=y/f.pts.size()+places::elevation(f,true).slab(4);
     int phantom=0,inside=0,door=0;
+    std::vector<float> sheetEnds;
+    int outerGrip=0;
     float radiusMargin=100;
     const auto vestibule=hall::frame(world,f,hall::entrance);
 #if __has_include("../../src/mobility/civic_gate.hpp")
@@ -1713,6 +1715,12 @@ void civicCheck(){
         if(!g->barriers.empty())++errors;
         audit.sample(*g,[&](P p){
             V a=p.flat();
+            if(k==hall::centre){
+                const V d=a-side.base;
+                if(fabsf(dot(d,-side.along.left())-.303f)<.002f&&
+                   fabsf(p.y-side.level-2.63f)<.002f)
+                    sheetEnds.push_back(dot(d,side.along));
+            }
             if(k==hall::entrance||k==hall::bench){
                 radiusMargin=min(radiusMargin,a.len()-radius);
                 if(a.len()<=radius)++inside;
@@ -1721,6 +1729,7 @@ void civicCheck(){
                 V d=a-vestibule.base;
                 float x=dot(d,vestibule.along)+.212f,z=dot(d,-vestibule.along.left());
                 float h=p.y-vestibule.level;
+                if(x< -2.28f&&x> -2.36f&&z>.13f&&z<1.92f&&h>.863f&&h<.93f)++outerGrip;
                 if(fabsf(z-.161f)<.002f&&fabsf(x)<.8f&&h<1.f)++door;
                 if(fabsf(x)<1.06f&&z>.208f&&z<2.94f&&h>1.0f&&h<3.06f)++errors;
             }
@@ -1739,6 +1748,12 @@ void civicCheck(){
              <<" lobby "<<door<<" outside "<<radiusMargin<<'\n';
     check(door==4&&!errors&&!inside&&!phantom&&radiusMargin>8.f&&marks>145&&tris<6000,
           "civic shell, door sightline or walk boundary");
+    std::sort(sheetEnds.begin(),sheetEnds.end());
+    float gapMin=100.f;
+    for(size_t i=2;i<sheetEnds.size();i+=2)gapMin=min(gapMin,sheetEnds[i]-sheetEnds[i-1]);
+    std::cout<<"Civic notices edges "<<sheetEnds.size()<<" gap "<<gapMin<<" grip "<<outerGrip<<'\n';
+    check(sheetEnds.size()==12&&gapMin>.035f&&gapMin<.05f&&outerGrip>=12,
+          "civic glass notices or stair handrail missing");
 #if __has_include("../../src/mobility/civic_gate.hpp")
     for(float d:{1.62f,1.98f,2.31f})audit.walk(c.at(10.25f,d),c.at(22.25f,d),240,.42f);
     for(float t:{16.3f,17.94f,19.49f})audit.walk(c.at(t,3.f),c.at(t,5.50f),50,.3f);
