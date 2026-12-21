@@ -1,0 +1,154 @@
+#pragma once
+#include "rolling_bin.hpp"
+#if __has_include("../mobility/northshops.hpp")
+#include "../mobility/northshops.hpp"
+#endif
+
+namespace village::places::leaders {
+using services::Wall;
+
+// The blue stacks move between photographs. Keep a short return next
+// to the case and one under the brown cover, never on a door mat.
+inline void cases(World& w,V p,V u,int count){
+    Wall s{w,p,u,w.ground(p)};
+    constexpr Paint rim(0x315f92,Plain),inside(0x101e32,Plain);
+    w.block(p-u*.037f,p+u*.037f,.17f);
+    for(int j=0;j<count;++j){
+        float h=.241f*j;
+        const Paint color((j&1)?0x254f7eu:0x1b3560u,Plain);
+        w.select(p,1);
+        w.box(p,u,.346f,.296f,s.level+h,.211f,color);
+        w.box(p,u,.368f,.32f,s.level+h+.211f,.030f,rim);
+        w.select(p,2);
+        s.plate(0,.154f,h+.135f,.135f,.041f,inside);
+        for(float x:{-.138f,-.076f,.076f,.138f})
+            s.panel(x,.151f,h+.008f,.012f,.015f,.196f,rim);
+        s.plate(0,.156f,h+.027f,.27f,.056f,{0x324a6c,Grate});
+    }
+    // The dark lip and cross piece hide the solid top when seen from above.
+    w.box(p,u,.323f,.28f,s.level+count*.241f,.006f,inside);
+    w.box(p,u,.017f,.283f,s.level+count*.241f+.006f,.009f,rim);
+}
+
+inline void returnDuct(const Wall& s,float x,float height){
+    auto& w=s.w;
+    const Paint skin(0xaaaead,Steel),ring(0xd0d1cc,Steel);
+    w.select(s.base,1);
+    services::pipe(w,{s.pt(x,.24f,height),s.pt(x,.54f,height),
+        s.pt(x,.63f,height+.033f),s.pt(x,.697f,height+.096f),
+        s.pt(x,.73f,height+.194f),s.pt(x,.73f,height+.567f),
+        s.pt(x,.765f,height+.681f),s.pt(x,.841f,height+.75f),
+        s.pt(x,.955f,height+.779f),s.pt(x,1.046f,height+.779f)},.118f,skin,10);
+    services::disc(s,x,1.047f,height+.779f,.115f,{0x242930,Plain},10);
+    w.select(s.base,2);
+    for(float h:{height+.219f,height+.364f,height+.531f})
+        w.pole(s.pt(x,.73f,h),s.pt(x,.73f,h+.023f),.126f,ring,10);
+    w.pole(s.pt(x,1.022f,height+.779f),s.pt(x,1.052f,height+.779f),.127f,ring,10);
+}
+
+// The timber shade and pale return share the last model bay. They are
+// finishes only, with no new lease boundary, lettering or second entry.
+inline void shopEnd(const Wall& s,float bay){
+    auto& w=s.w;
+    float left=-bay*.5f+.157f,split=-.23f,right=bay*.5f-.15f;
+    float x=(left+split)*.5f,r=(split+right)*.5f;
+    constexpr Paint wood(0x5b453b,Wood),trim(0xb8b3a9,Steel),cream(0xdad6c8,Panels);
+    w.select(s.base);
+    s.panel(x,.173f,3.10f,split-left,.29f,1.402f,wood);
+    s.panel(r,.178f,3.10f,right-split,.31f,1.402f,cream);
+    s.panel(r,.392f,2.915f,right-split,.544f,.177f,{0xa8a59c,Steel});
+    s.panel(0,.158f,4.514f,bay-.25f,.30f,.151f,{0x57595a,Steel});
+    // Both returns stop outside the existing leaf. Only the visible
+    // fixtures on the jamb are modelled, without identifying their use.
+    s.panel(split-.062f,.199f,-.115f,.128f,.136f,3.214f,cream);
+    const float pier=right-.309f;
+    s.panel(pier,.198f,-.115f,.606f,.145f,3.028f,cream);
+    // Each faded strip has its own area on the fabric, not a decal.
+    const float a=left+.06f,b=split-.049f;
+    // The old pavement climbs toward the lip. Adjust the cloth pitch
+    // rather than moving either sill or the attachments on the wall.
+    float lift=0;
+    for(float l:{a,x,b})for(float z:{1.07f,1.21f,1.35f})
+        lift=max(lift,w.ground(s.at(l,z))-s.level-.13f);
+    auto roof=[&](float l,float h){return s.pt(l,.325f+h,3.136f-h*(.406f-lift));};
+    for(int i=0;i<12;++i){
+        float l=a+(b-a)*i/12,f=a+(b-a)*(i+1)/12;
+        const Paint shade(i%3==1?0x907569u:0x806458u,Sunshade);
+        w.quad(roof(l,0),roof(l,1),roof(f,1),roof(f,0),shade);
+    }
+    s.panel((a+b)*.5f,1.329f,2.643f+lift,b-a,.044f,.089f,{0x72584f,Sunshade});
+    w.select(s.base,1);
+    for(float l:{a,b}){
+        w.pole(roof(l,0),roof(l,1),.019f,trim,6);
+        w.pole(s.pt(l,.212f,2.49f),s.pt(l,1.292f,2.68f+lift),.019f,trim,6);
+    }
+    s.plate(r,.676f,2.93f,right-split-.04f,.032f,{0x827b71,Steel});
+    s.panel(pier,.316f,2.502f,.247f,.111f,.046f,{0x45464a,Steel});
+    s.plate(pier,.284f,2.35f,.166f,.141f,{0xbfb8a8,Panels});
+    s.plate(pier+.023f,.284f,2.28f,.082f,.07f,{0xcac4b7,Panels});
+    s.panel(pier,.292f,1.129f,.199f,.039f,.231f,{0xc5beae,Steel});
+    s.plate(pier-.069f,.32f,1.235f,.012f,.061f,{0x615c55,Steel});
+    for(float edge:{a,b})
+        s.panel(edge,.316f,3.037f,.066f,.111f,.121f,trim);
+    for(float y:{3.28f,3.56f,3.85f,4.17f,4.35f})
+        s.plate(x,.327f,y,split-left-.02f,.017f,{0x43352d,Wood});
+    for(int j=0;j<9;++j){
+        float at=split+.12f+.222f*j;
+        s.plate(at,.341f,3.12f,.102f+.037f*(j%3),.053f+.032f*(j%4),{0xc5bca9,Panels});
+    }
+    w.select(s.base,2);
+    for(int i=1;i<12;++i){
+        float l=a+(b-a)*i/12;
+        P t=roof(l,0),z=roof(l,1);
+        t.y+=.008f;z.y+=.008f;
+        w.pole(t,z,.009f,{0xab9382,Sunshade},4);
+    }
+    // Blue cases sit under the shade against the side of the display.
+    cases(w,s.at(-.795f,.436f),s.along,3);
+    // The two front bins stop short of the mirror and the ramp lip.
+    for(int i:{0,1}){
+        V p=s.at(bay*.5f-(i?.118f:.73f),i?.72f:.67f);
+        services::BinFinish finish{{0x404149,Plain},{0x36373a,Plain},{0x4d4b48,Steel},
+                                   {i?0x5a5b5fu:0xbe6e42u,Plain},{i?0x717170u:0xdf9462u,Plain}};
+        w.block(p-s.along*.046f,p+s.along*.046f,.265f);
+        services::wheelBin({w,p,s.along,w.ground(p)},finish,i?.04f:0);
+    }
+}
+
+inline float blueLift(const Wall& s,float bay){
+    float lift=0;
+    for(float side:{-1.f,0.f,1.f}){
+        V p=s.at(.083f+(bay-.34f)*.5f*side,1.33f);
+        lift=max(lift,s.w.ground(p)-s.level-.056f);
+    }
+    return lift;
+}
+
+inline void fittings(const Wall& s,float bay,int index){
+    if(index==1){
+        cases(s.w,s.at(1.93f,.472f),s.along,2);
+        // Trim on the blue valance below the existing lettering.
+        s.w.select(s.base,1);
+        s.plate(.083f,1.347f,2.557f+blueLift(s,bay),bay-.39f,.028f,{0x234572,Sunshade});
+    }else if(index==2){
+        // Outside the existing fascia text and projecting lobby marker.
+        returnDuct(s,-bay*.5f+.224f,3.355f);
+        returnDuct(s,bay*.5f-.303f,3.294f);
+    }else if(index==3)shopEnd(s,bay);
+}
+
+#if __has_include("../mobility/northshops.hpp")
+inline void streetTrees(World& w,const mobility::northshops::Lane& lane){
+    // Leave the rails, access to the delivery scooter and tactile strip open.
+    for(float station:{53.62f,59.23f}){
+        const bool corner=station>55;
+        V u=lane.frame(station).u,p=lane.kerb(station,1,corner?.52f:.63f);
+        w.block(p,p,.157f);
+        Pose m;
+        m.x={u*5.14f,0};m.y={0,corner?7.61f:7.25f,0};m.z={u.left()*5.31f,0};
+        m.p={p,w.ground(p)-.019f};m.shade=corner?.93f:.98f;m.tint=1.01f;
+        w.grove.push_back({m,0});
+    }
+}
+#endif
+}
