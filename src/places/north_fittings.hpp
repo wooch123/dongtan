@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include "services.hpp"
 
 namespace village::places {
@@ -11,7 +12,8 @@ inline void towerFittings(World& w,V a,V u,float y){
     auto* saved=w.active;
     const Paint satin(0xb3afa6,Steel),edge(0x716f6d,Steel),dark(0x29272a,Metal);
     w.select(a,1);
-    // Shallow dark cabinet below the blue number plate.
+    // Dark face below the blue number plate. The short pale marks in
+    // the panorama do not establish the function of the fitting.
     s.panel(4.02f,.726f,.46f,.53f,.097f,.394f,dark);
     s.plate(4.02f,.782f,.513f,.484f,.298f,{0x343338,Metal});
     for(float x:{2.01f,3.27f})
@@ -30,8 +32,11 @@ inline void towerFittings(World& w,V a,V u,float y){
     disc(s,1.78f,.776f,3.86f,.032f,dark,8);
 
     w.select(a,2);
-    s.plate(4.02f,.789f,.647f,.461f,.011f,dark);
-    s.plate(4.02f,.790f,.688f,.327f,.012f,edge);
+    for(float x:{3.90f,4.02f,4.14f})s.plate(x,.791f,.738f,.032f,.026f,edge);
+    for(int i=0;i<4;++i){
+        float width=i==3?.136f:.402f-.043f*(i%2);
+        s.plate(3.807f+width*.5f,.791f,.649f-.041f*i,width,.009f,{0x555357,Plain});
+    }
     for(float x:{2.105f,3.178f})disc(s,x,.753f,2.529f,.018f,edge,6);
     s.panel(2.045f,.757f,1.12f,.098f,.066f,.222f,edge);
     s.plate(2.045f,.797f,1.202f,.069f,.108f,dark);
@@ -39,6 +44,51 @@ inline void towerFittings(World& w,V a,V u,float y){
     pipe(w,{s.pt(2.84f,.715f,4.57f),s.pt(2.84f,.732f,4.11f),
             s.pt(2.866f,.736f,3.72f),s.pt(2.853f,.742f,3.49f)},.008f,dark,5);
     s.panel(2.84f,.722f,4.09f,.065f,.042f,.031f,edge);
+    w.active=saved;
+}
+
+// The low brown plinth butts against the stone pier, not the glass
+// threshold. Keep its leading edge inside the pier's existing walk stop.
+inline void towerPlinth(World& w,V a,V u){
+    constexpr float back=.685f,front=.939f,mid=4.02f;
+    V v=-u.left(),centre=a+u*mid;
+    auto at=[&](float x,float d){return centre+u*x+v*d;};
+    const float top=w.ground(at(0,front))+.193f;
+    auto edge=[&](float half,float out,float h){
+        return std::array<P,4>{{{at(-half,back),h},{at(-half,out),h},
+                                {at(half,out),h},{at(half,back),h}}};
+    };
+    auto foot=edge(.415f,.925f,0);
+    for(auto& p:foot)p.y=w.ground(p.flat())-.006f;
+    auto band=[&](const auto& low,const auto& high,Paint paint){
+        for(int i=0;i<3;++i)w.quad(low[i],low[i+1],high[i+1],high[i],paint);
+    };
+    auto* saved=w.active;
+    w.select(centre,1);
+    auto lower=edge(.415f,.925f,top-.096f),upper=edge(.415f,.925f,top-.085f);
+    auto lip=edge(.415f,.925f,top-.021f),cap=edge(.432f,front,top);
+    band(foot,lower,{0x4e382f,Plain});
+    band(lower,upper,{0x211e1c,Plain});
+    band(upper,lip,{0x644438,Plain});
+    band(lip,cap,{0x805546,Metal});
+    w.quad(cap[0],cap[3],cap[2],cap[1],{0x975f4d,Granite});
+
+    w.select(centre,2);
+    // A narrow stain above the cap and a few shoots in the front joint.
+    for(int i=0;i<7;++i){
+        float x=-.42f+.12f*i;
+        auto high=[&](int j){return top+.018f+.008f*((j*5)%4);};
+        w.quad({at(x,.691f),top},{at(x+.12f,.691f),top},
+               {at(x+.12f,.691f),high(i+1)},{at(x,.691f),high(i)},{0x967869,Plain});
+    }
+    for(int i=0;i<6;++i){
+        float x=.061f+.044f*i;
+        V p=at(x,.936f),q=at(x+(i%2?.024f:-.032f),.956f);
+        float h=w.ground(p);
+        P stem{p,h+.016f},tip{q,h+.058f+.012f*((i*2)%5)};
+        P r{u*.020f,.004f};
+        w.quad(stem-r,stem+r,tip+r,tip-r,{i%2?0x57632fu:0x485732u,Twig},1,1);
+    }
     w.active=saved;
 }
 
