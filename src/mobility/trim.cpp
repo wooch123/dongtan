@@ -57,7 +57,7 @@ void plate(World& w,V p,V front,float y,unsigned id,bool commercial){
 
 // Use the low step-through frame. Only this parked copy is refinished;
 // keep the source mesh, standard scooters and the animated fleet intact.
-void courierTrim(World& w,size_t start,V p,V u,float h){
+void courierTrim(World& w,size_t start,V p,V u,float h,bool blackCase){
     V v=u.left();
     auto& verts=w.active->vert;
     for(size_t i=start;i<verts.size();i++){
@@ -119,10 +119,17 @@ void courierTrim(World& w,size_t start,V p,V u,float h){
     // The street-side panel has a recessed dark insert and a pale
     // edge on the lid. Keep all case fittings on the axle plane.
     V box=p-u*.73f;
-    constexpr Paint grey(0x43454b,Steel),dark(0x222328,Plain),edge(0x858589,Steel);
+    const Paint grey(blackCase?0x23232b:0x43454b,Steel),dark(0x222328,Plain),
+                edge(blackCase?0x34323a:0x858589,Steel);
     w.box(box,u,.63f,.62f,h+.886f,.408f,grey);
     w.box(box,u,.642f,.634f,h+1.292f,.045f,edge);
     w.box(box,u,.615f,.609f,h+1.337f,.012f,grey);
+    if(blackCase){
+        // Small pale pad behind the rider and a worn strip on the lid.
+        w.box(box+u*.325f,u,.039f,.421f,h+1.01f,.158f,{0x9c9793,Cloth});
+        for(int i=0;i<3;++i)
+            w.box(box-v*(.201f-i*.073f),u,.538f,.018f,h+1.349f,.005f,{0x323136,Plain});
+    }
     for(float sign:{-1.f,1.f}){
         V side=box+v*(sign*.312f);
         w.box(side,u,.565f,.014f,h+.913f,.352f,dark);

@@ -270,6 +270,47 @@ struct WestApron {
                                       pt(t,.034f,height),slab);
         }
     }
+    // The two stone posts frame the footway behind the cycle strip.
+    // Retain the gap toward the parking marker and the shop entrance.
+    static constexpr float stoneInset=5.56f;
+    static constexpr float stonePosts[]={.055f,1.793f};
+    void stoneGuards(World& w)const{
+        V u=edge.u;
+        for(float t:stonePosts){
+            V p=at(t,stoneInset);
+            float y=w.ground(p);
+            w.select(p,1);
+            w.box(p,u,.414f,.406f,y-.022f,.057f,{0xd1c9b8,Granite});
+            auto drum=[&](float lo,float hi,float r,unsigned rgb,float taper=1.f){
+                w.pole({p,y+lo},{p,y+hi},r,{rgb,Granite},14,taper);
+            };
+            drum(.034f,.078f,.156f,0x817d73,.886f);
+            drum(.078f,.182f,.138f,0xa09d94);
+            drum(.182f,.212f,.138f,0x44423e);
+            drum(.212f,.452f,.138f,0xb9b8b2);
+            drum(.452f,.509f,.138f,0x474440);
+            drum(.509f,.662f,.138f,0xcccac1);
+            drum(.662f,.689f,.138f,0xaaa69f,.902f);
+            for(int j=0;j<14;++j){
+                V a=dir(j*pi/7),b=dir((j+1)*pi/7);
+                w.tri({p,y+.689f},{p+b*.1245f,y+.689f},{p+a*.1245f,y+.689f},{0xc1c0b9,Granite});
+                float h=.091f+.003f*((j*7)%11);
+                w.quad({p+a*.139f,y+.08f},{p+b*.139f,y+.08f},{p+b*.139f,y+h},
+                       {p+a*.139f,y+h+.009f},{0x877f73,Granite});
+            }
+            w.block(p,p,.156f);
+        }
+    }
+    V scooter()const{return at(3.098f,4.145f);}
+    V nose()const{return (-edge.u.left()-edge.u*.032f).unit();}
+    void parkScooter(World& w)const{
+        V p=scooter(),u=nose();
+        for(float t:{-.77f,0.f,.77f}){
+            V q=p+u*t;
+            if(!w.clear(q,.432f)||w.pixel(q).asphalt<128)return;
+        }
+        parkCourier(w,p,u,true);
+    }
     void paint(World& w)const{
         portal(w);
         auto vertex=[&](V p,float h){return P{p,w.ground(p)+h};};
@@ -279,6 +320,7 @@ struct WestApron {
                    color,y-x,b-a,x,a);
         };
         shopWalk(w,rect);
+        stoneGuards(w);
         // Granite edging and two courses of tactile warning studs run
         // around the dropped corner, not across the red cycle lane.
         for(int i=0;i<24;++i){
@@ -335,11 +377,41 @@ struct WestApron {
         }
         for(int j=0;j<23;++j){
             float t=2.45f+j*.828f;
-            // Keep the gaps visible on the worn approach to the cover.
+            // Cut the first bar back against the dropped curve. The next
+            // bar ends by the front wheel, before the transverse channel.
+            auto end=[&](float s){
+                if(!j)return 4.f-sqrtf(4.065f*4.065f-(s+1)*(s+1));
+                return j==1?2.972f:j==2?3.46f:3.75f;
+            };
+            auto point=[&](float s,float a,float h){
+                return vertex(at(s,.56f+(end(s)-.56f)*a),h);
+            };
             for(int i=0;i<5;++i){
-                float x=.56f+.638f*i;
+                float a=.2f*i,b=a+.2f;
                 unsigned rgb=(j+3*i)%11?0xeee9dbu:0xd9d4c5u;
-                rect(t,t+.39f,x,x+.638f,.022f,{rgb,RoadPaint});
+                w.select(at(t,1),1);
+                w.quad(point(t,a,.022f),point(t,b,.022f),
+                       point(t+.39f,b,.022f),point(t+.39f,a,.022f),
+                       {rgb,RoadPaint},(end(t)-.56f)*.2f,.39f,.56f+(end(t)-.56f)*a,t);
+            }
+            // Small, interrupted fissures where the wheel paths cross
+            // the white paint. Leave the centre and iron cover legible.
+            if(j>0&&j<12&&j!=6){
+                unsigned seed=1741u*j;
+                auto next=[&](){seed=1664525u*seed+1013904223u;return (seed>>16)/65536.f;};
+                w.select(at(t,2),2);
+                for(int k=0;k<6;++k){
+                    float a=(k%2?.64f:.05f)+.212f*next();
+                    for(int i=0;i<7;++i){
+                        float x=t+.055f*i,b=a+.038f*(next()-.5f);
+                        float width=.0014f+.0037f*next();
+                        if(next()>.17f)
+                            w.quad(point(x,a,.025f),point(x,a+width,.025f),
+                                   point(x+.055f,b+width*.62f,.025f),point(x+.055f,b,.025f),
+                                   {next()<.26f?0x999383u:0xb2ac9eu,RoadPaint});
+                        a=clamp(b,.02f,.94f);
+                    }
+                }
             }
         }
         V lid=at(7.64f,3.12f);
@@ -362,6 +434,7 @@ struct WestApron {
             V p=at(t,x);
             float y=w.ground(p);
             w.select(p,1);
+            if(!flex)rect(t-.158f,t+.158f,x-.158f,x+.158f,.029f,{0xd3c5ab,Granite});
             w.pole({p,y},{p,y+.055f},flex?.139f:.088f,{0x464240,Steel},10);
             w.pole({p,y+.054f},{p,y+.794f},.066f,{flex?0xd45629u:0x343333u,Steel},10);
             for(float h:{.55f,.674f})
