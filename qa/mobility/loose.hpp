@@ -1,6 +1,7 @@
 #pragma once
 #include "../../src/mobility/crowd.hpp"
 #include "../../src/mobility/northshops.hpp"
+#include "../../src/mobility/leaders_bins.hpp"
 #include <iostream>
 
 namespace village::mobility {
@@ -529,6 +530,70 @@ inline bool inspectCover(const World& w,const LooseItems& scene){
     return !errors;
 }
 
+inline bool inspectLeadersBins(const World& w,const LooseItems& scene){
+    using Props=LooseItems;
+    northshops::LeadersBins site(w);
+    Props base;
+    base.floors=scene.floors;
+    for(const auto& a:scene.items)if(a.type==Props::WheelBin&&(a.p-site.corner).len()<2)base.items.push_back(a);
+    if(base.items.size()!=2)return false;
+    int errors=0,trials=0,blocked=0,linked=0;
+    int shifted[2]{},opened[2]{};
+    float gap=10,spin[2]{};
+    for(int k:{0,1}){
+        const auto& a=base.items[k];
+        if((a.p-site.centre(k)).len()>.002f||a.plainLid||a.color!=(k?0x626466:0xe58241))++errors;
+        // Do not leave the old static bin in the player's path.
+        V old=site.corner-site.along*(k?.118f:.73f)+site.out*(k?.72f:.67f);
+        if(!w.clear(old,.04f))++errors;
+    }
+    for(const auto& a:scene.items)
+        if(a.type!=Props::WheelBin&&(a.p-site.corner).len()<4)base.items.push_back(a);
+    for(int k:{0,1})for(int j=0;j<16;j++){
+        float angle=j*(pi/8);
+        V d=site.out*cosf(angle)+site.along*sinf(angle);
+        V start=site.centre(k)-d*.99f;
+        if(!w.validSpawn(start)){++blocked;continue;}
+        for(int hz:{30,60,120})for(float speed:{1.72f,5.4f}){
+            Props sim=base;
+            V foot=start;
+            float moved[2]{},tilt=0;
+            sim.advance(w,0,foot);
+            for(int frame=1;frame<=hz*5;frame++){
+                float dx=clamp(1.61f-speed*(frame-1)/hz,0.f,speed/hz);
+                if(frame>hz&&frame<=2*hz)dx=-1.22f/hz;
+                foot=w.step(foot,d*dx);
+                sim.advance(w,frame/float(hz),foot);
+                if(!w.clear(foot,.289f))++errors;
+                for(int i:{0,1}){
+                    const auto& a=sim.items[i];
+                    moved[i]=max(moved[i],(a.p-site.centre(i)).len());
+                    spin[i]=max(spin[i],fabsf(a.roll));
+                    if(k==i)tilt=max(tilt,a.lid);
+                    if(!w.clear(a.p,a.radius)||fabsf(a.lift-sim.support(w,a.p,a,a.axis))>.0011f)++errors;
+                    for(size_t m=i+1;m<sim.items.size();m++){
+                        const auto& b=sim.items[m];
+                        if(b.type==Props::Wrapping&&b.hop>.16f)continue;
+                        V span=b.axis*b.reach();
+                        gap=min(gap,(a.p-nearest(a.p,b.p-span,b.p+span)).len()-a.radius-b.radius);
+                    }
+                }
+            }
+            for(auto& a:sim.items)if(a.active||a.hop||a.lid||a.lidRate)++errors;
+            if(moved[k]>.08f)++shifted[k];
+            if(moved[0]>.08f&&moved[1]>.08f)++linked;
+            if(tilt>.001f)++opened[k];
+            ++trials;
+        }
+    }
+    for(int i:{0,1})if(shifted[i]<3||opened[i]<3||spin[i]<.5f)++errors;
+    if(trials<36||trials+blocked*6!=192||gap<0)++errors;
+    std::cout<<"Leaders bins "<<trials<<" blocked starts "<<blocked<<" shifted "<<shifted[0]<<"/"<<shifted[1]
+             <<" linked "<<linked<<" lids "<<opened[0]<<"/"<<opened[1]<<" spin "<<spin[0]<<"/"<<spin[1]
+             <<" gap "<<gap<<" errors "<<errors<<"\n";
+    return errors==0;
+}
+
 inline bool inspectWheelBins(const World& w,const LooseItems& scene){
     using Props=LooseItems;
     northshops::Lane lane(w);
@@ -580,7 +645,9 @@ inline bool inspectWheelBins(const World& w,const LooseItems& scene){
         }
     };
     Props group;group.floors=scene.floors;
-    for(auto& a:scene.items)if(a.type==Props::WheelBin&&!a.plainLid)group.items.push_back(a);
+    northshops::LeadersBins corner(w);
+    for(auto& a:scene.items)if(a.type==Props::WheelBin&&!a.plainLid&&
+        (a.p-corner.corner).len()>2.f)group.items.push_back(a);
     if(group.items.size()!=3)return false;
     for(auto& a:scene.items)if(a.type!=Props::WheelBin)
         for(size_t i=0;i<3;++i)if((a.p-group.items[i].p).len()<3.8f){
@@ -1006,6 +1073,7 @@ inline bool inspectLoose(World& w){
     if(!inspectLohasSweep(w,original))++errors;
     if(!inspectServiceBin(w,original))++errors;
     if(!inspectWheelBins(w,original))++errors;
+    if(!inspectLeadersBins(w,original))++errors;
     if(!inspectFolded(w,original))++errors;
     if(!inspectDrum(w,original))++errors;
     if(!inspectCover(w,original))++errors;

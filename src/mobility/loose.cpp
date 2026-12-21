@@ -1,5 +1,6 @@
 #include "loose.hpp"
 #include "northshops.hpp"
+#include "leaders_bins.hpp"
 #include "crowd.hpp"
 
 namespace village::mobility {
@@ -63,6 +64,20 @@ bool move(const World& w,const LooseItems& scene,Item& a,V to){
     // A push from another object can cross a step too. Update the
     // support after every accepted displacement, even on the last tick.
     auto place=[&](V p){
+        // Between the high sill and the mirror either bin can be pinned.
+        // Stop a shove just inside the contact band while the rims are
+        // still separate. The impulse pass then pushes the other bin if
+        // it can move, without relying on an impossible correction later.
+        if(a.type==LooseItems::WheelBin)for(const auto& b:scene.items){
+            if(&a==&b||b.type!=LooseItems::WheelBin)continue;
+            float limit=a.radius+b.radius+.00025f;
+            V end=p-b.p;
+            if(dot(end,end)>=limit*limit)continue;
+            V from=a.p-b.p,delta=p-a.p;
+            float inward=-dot(delta,from);
+            if(inward>0)
+                p=a.p+delta*clamp((dot(from,from)-limit*from.len())/inward,0.f,1.f);
+        }
         if(!clear(w,a,p,a.axis,a.reach()))return false;
         if(a.type==LooseItems::Crates&&!fitsRow(scene,a,p,a.axis))return false;
         if(!seat(w,scene,a,p,a.axis))return false;
@@ -412,12 +427,15 @@ void LooseItems::place(const World& w){
                 put(Leaflet,c.half+1.88f,3.73f,.28f,0xc6b798);
                 put(Cup,-c.half-.95f,1.22f,.12f,0x956542);
             }else if(c.id==108){
-                // Winter arrangement just left of the display. The two
-                // existing plastic stacks and wheelie bins are fixed.
+                // Winter arrangement just left of the display.
                 const auto& pad=w.crowd->leaders;
                 V u=pad.right,out=-u.left();
                 add(Carton,pad.at(4.542f,1.246f),(out+u*.17f).unit(),0xb98b60);
                 add(Carton,pad.at(5.083f,1.185f),(out-u*.08f).unit(),0x97704e,false,true);
+                // Only the first pair can be distinguished at the east
+                // corner in June. Leave the obscured space behind empty.
+                northshops::LeadersBins bins(w);
+                for(int i:{0,1})add(WheelBin,bins.centre(i),bins.facing(i),i?0x626466:0xe58241);
             }else if(c.id==85){
                 // Summer collection point on the right return of the drive.
                 // The east view shows a tyre below the grey tub. Keep
