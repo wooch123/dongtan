@@ -292,6 +292,31 @@ inline bool inspect(const World& w){
     // and test the two outside tracks as well as the guide itself.
     northshops::Lane shopsLane(w);
     BankTurn corner{rear,shopsLane};
+    int red=0,blue=0,letters=0,postsFound=0,overhead=0;
+    float guideRoom=99;
+    for(float d:{22.865f,24.61f,27.49f}){
+        V post=rear.bank(d,d<24?.449f:d<25?.432f:.461f);
+        for(auto& b:w.barriers)if((b.a-post).len()+(b.b-post).len()<.01f){
+            ++postsFound;
+            for(int j=0;j<2;++j)
+                guideRoom=min(guideRoom,(post-nearest(post,corner.walk(j),corner.walk(j+1))).len()-b.r-.15f);
+        }
+        for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-post).len()<65)
+            for(auto& t:b.vert)if((t.p.flat()-post).len()<2.32f){
+                if(d>24&&d<25&&t.color==Paint(0x283f89,Plain).code()&&t.p.y-w.ground(t.p.flat())>4.62f)++overhead;
+                if((t.p.flat()-post).len()>=.51f)continue;
+                float h=t.p.y-w.ground(post);
+                if(d<24&&t.color==Paint(0x262527,Plain).code()&&h>1.83f&&h<2.01f)++letters;
+                if(d>24&&d<25){
+                    if(t.color==Paint(0xb32633).code()&&h>2.35f&&h<3.02f)++red;
+                    if(t.color==Paint(0x293c94).code()&&h>3.4f&&h<4.24f)++blue;
+                }
+            }
+    }
+    std::cout<<"Bank posts "<<postsFound<<" guide "<<guideRoom<<" crossing "<<blue
+             <<" circle "<<red<<" one way "<<letters<<"\n";
+    if(postsFound!=3||overhead!=4||guideRoom<.45f||blue<7||red<96||letters<150)
+        fail("bank signs",corner.walk(0));
     int turnSteps=0,posts=0,rings=0,warning=0;
     float turnGrade=0,turnGap=99;
     auto sweep=[&](V start,V end,float spread,bool landing){

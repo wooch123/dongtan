@@ -1,6 +1,7 @@
 #pragma once
 #include "station_drive.hpp"
 #include "northshops.hpp"
+#include "civic_post.hpp"
 
 namespace village::mobility::jiseong {
 // The west guide turns past the chamfer before it divides at the
@@ -15,7 +16,69 @@ struct BankTurn {
         if(i==1)return drive.bank(26.94f,1.374f);
         return lane.kerb(i==2?13.75f:i==3?mid:i==4?18.f:northshops::towerJoin,-1,northshops::cornerInset);
     }
+    // Three distinct posts on the kerb side of the guidance strip.
+    // Only reproduce the verified crossing, prohibition and right arrow.
+    void signs(World& w)const{
+        V u=(drive.bank(24,0)-drive.bank(23,0)).unit();
+        V n=-u*.96f+u.left()*.28f,right=n.left();
+        const Paint steel{0x888c8d,Steel},dark{0x433334,Metal},nut{0x6e6d68,Metal};
+        auto mast=[&](V p,float r,float top,Paint m){
+            w.select(p,1);
+            float y=w.ground(p);
+            float pad=r+.059f;
+            w.block(p,p,pad);
+            w.box(p,u,2*pad,2*pad,y-.01f,.063f,nut);
+            w.pole({p,y+.046f},{p,y+top},r,m,12,.79f);
+            w.pole({p,y+.048f},{p,y+.215f},r+.022f,m,12,.89f);
+            for(float a:{-.81f,.81f})for(float b:{-.81f,.81f}){
+                V q=p+(right*a+n*b)*pad;
+                w.pole({q,y+.053f},{q,y+.072f},.014f,steel,6);
+            }
+            w.oval({p,y+top},r*.84f,.024f,r*.84f,steel,10,3);
+            return y;
+        };
+        V main=drive.bank(24.61f,.432f);
+        float y=mast(main,.101f,5.94f,dark);
+        for(int i=0;i<14;++i){
+            V v=dir(2*pi*i/14);
+            w.pole({main+v*.099f,y+.163f},{main+v*.094f,y+2.03f},
+                   .006f,{i%3==0?0x735142u:0x322628u,Steel},4);
+        }
+        northshops::crossingPlates(w,main,n,y+3.411f,y+2.681f);
+        // The high blue blade projects over the road. Its lettering is
+        // cut off in the reference. Keep the visible arrow and frame.
+        V out=u.left(),face=-u;
+        auto arm=[&](float x,float h,float z=0.f){return P{main+out*x+face*z,y+h};};
+        for(float h:{5.04f,5.53f}){
+            w.pole(arm(0,h),arm(2.19f,h),.033f,steel,7);
+            w.pole(arm(0,h-.046f),arm(0,h+.046f),.106f,nut,12);
+        }
+        w.pole(arm(.085f,5.058f),arm(.405f,5.52f),.026f,nut,6);
+        w.box(main+out*1.388f+face*.06f,out,1.704f,.057f,y+4.891f,.751f,steel);
+        w.quad(arm(2.21f,4.92f,.091f),arm(2.21f,5.611f,.091f),
+               arm(.566f,5.611f,.091f),arm(.566f,4.92f,.091f),{0x283f89,Plain});
+        Paint stripe{0xe6e4d8,Plain};
+        w.quad(arm(1.974f,5.166f,.095f),arm(1.974f,5.268f,.095f),
+               arm(1.04f,5.268f,.095f),arm(1.04f,5.166f,.095f),stripe);
+        w.tri(arm(1.04f,5.067f,.095f),arm(1.04f,5.371f,.095f),arm(.785f,5.217f,.095f),stripe);
+        mast(drive.bank(27.49f,.461f),.092f,6.42f,steel);
+        V arrow=drive.bank(22.865f,.449f);
+        y=mast(arrow,.047f,2.514f,steel);
+        w.box(arrow+n*.068f,right,.663f,.041f,y+1.808f,.646f,steel);
+        auto pt=[&](float x,float h,float z){return P{arrow+n*z+right*x,y+h};};
+        const Paint white{0xf1eee7,Plain},blue{0x314699,Plain};
+        auto sheet=[&](float d,float a,float b,Paint paint){
+            w.quad(pt(-.319f,a,d),pt(-.319f,b,d),pt(.319f,b,d),pt(.319f,a,d),paint);
+        };
+        sheet(.092f,1.815f,2.446f,white);
+        sheet(.095f,2.046f,2.439f,blue);
+        w.quad(pt(-.257f,2.193f,.099f),pt(-.257f,2.29f,.099f),
+               pt(.074f,2.29f,.099f),pt(.074f,2.193f,.099f),white);
+        w.tri(pt(.074f,2.088f,.099f),pt(.074f,2.392f,.099f),pt(.267f,2.24f,.099f),white);
+        mallramp::lettering(w,arrow+n*.099f,right,y+1.991f,.126f,L"일방통행",{0x262527,Plain});
+    }
     void paint(World& w)const{
+        signs(w);
         auto point=[&](V p,float h){return P{p,w.ground(p)+h};};
         // Continue the light and dark stone inserts into the wider
         // corner. The inner side meets the existing shop forecourt.
