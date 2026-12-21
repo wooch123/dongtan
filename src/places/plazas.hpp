@@ -75,13 +75,22 @@ inline void plazaReveal(World& w,ApronRow row,V a,V u,float span,float bottom,fl
     for(float side:{-1.f,1.f}){
         float width=(side>0?hi:-lo)-row.half;
         V jamb=face+end*side,mid=jamb+u*(side*width*.5f);
-        w.face(mid,u,width,bottom,head-bottom,stone);
+        // The inner pair of piers has large matte courses. Keep the
+        // corrugated finish elsewhere on the two buildings.
+        const bool inner=north&&(side>0)==(row.id==85);
+        w.face(mid,u,width,bottom,head-bottom,inner?
+               Paint(row.id==85?0xc9c4bcu:0xdedbda,Plain):stone);
         const bool plant=row.id==80&&side<0;
         if(plant){
             passageSide(w,jamb,run,y,head,bottom);
             w.select(p);
         }
         for(int i=0;i<(plant?2:4);i++){
+            if(north&&side<0&&i==0){
+                departure::northReveal(w,jamb,run,y,bottom,head,row.id==93);
+                w.select(p);
+                continue;
+            }
             constexpr uint32_t tones[]={0x9c9284,0x6d655a,0x423e3b,0x242328};
             w.face(jamb+run*((i+.5f)*.25f),-run.unit()*side,run.len()*.25f,bottom,head-bottom,{tones[i],Panels});
         }

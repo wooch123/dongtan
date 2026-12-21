@@ -4,6 +4,7 @@
 #include "portals.hpp"
 #include "north_fittings.hpp"
 #include "tower_grille.hpp"
+#include "exit_alert.hpp"
 
 namespace village::places {
 // From the street looking south: Lohas, its parking sign, the gap,
@@ -29,6 +30,87 @@ struct EinsteinGlass {
 
 // The white lintel and the parking fascia belong to separate structures.
 // Do not place a barrier arm, a ticket machine or a driveway marking here.
+namespace departure {
+// The first inner panel sits in a shallow rebate. Its labels and edge
+// trims stay behind the original sloping plane of the open driveway.
+inline void northReveal(World& w,V jamb,V run,float y,float bottom,float head,bool tower){
+    V t=run.unit();
+    float length=run.len()*.25f;
+    Wall s{w,jamb,t,y};
+    w.select(jamb);
+    // The full-width course above the recess still runs from the exact
+    // corner of the portal along the surveyed return.
+    constexpr float cap=2.21f;
+    s.plate(length*.5f,0,cap,length,head-y-cap,{0x9c9284,Panels});
+    w.quad(s.pt(0,0,cap),s.pt(length,0,cap),s.pt(length,-.032f,cap),s.pt(0,-.032f,cap),
+           {0x585451,Metal});
+    s.plate(length*.5f,-.032f,bottom-y,length,y+cap-bottom,{tower?0x898783u:0x635e5bu,Panels});
+    for(float x:{.014f,length-.014f})
+        mounted(w,s.at(x,-.018f),t,.028f,.036f,bottom,y+cap-bottom,{0x555054,Metal},Fit::BetweenRails);
+    if(tower){
+        s.plate(.388f,-.023f,.615f,.657f,1.39f,{0x2f2e31,Plain});
+        s.plate(.388f,-.014f,.686f,.557f,1.247f,{0xc5bab0,Plain});
+        s.plate(.388f,-.005f,1.69f,.556f,.238f,{0x80242e,Steel});
+        w.select(jamb,1);
+        for(int i=0;i<3;++i)
+            s.plate(.388f,-.005f,1.45f-i*.26f,.421f,.05f,{0x5b514e,Plain});
+        s.plate(.195f,-.014f,.33f,.18f,.208f,{0xab8822,Steel});
+        s.plate(.423f,-.014f,.33f,.233f,.208f,{0xafaba4,Steel});
+    }else{
+        // Colour blocks on the shadowed return. No tenant or floor assignment.
+        for(int i=0;i<4;++i){
+            constexpr uint32_t inks[]={0x594361,0x2c4160,0x233048,0x212637};
+            s.plate(.395f,-.018f,.624f+i*.382f,.624f,.36f,{inks[i],Plain});
+        }
+        s.plate(.465f,-.018f,.234f,.764f,.317f,{0x652737,Steel});
+        w.select(jamb,1);
+        s.plate(.408f,-.008f,1.13f,.378f,.05f,{0xb69d51,Plain});
+    }
+}
+
+inline void northAlert(World& w,V face,V u,float y,bool tower,float half){
+    auto* prev=w.active;
+    Wall s{w,face,u,y};
+    float side=tower?-1.f:1.f;
+    float x=side*(half+(tower?1.255f:.285f));
+    warning(s,x,tower?.405f:.895f,tower);
+    w.select(face,1);
+    float corner=side*(half+.037f);
+    s.panel(corner,.019f,.038f,.053f,.048f,2.929f,{0x807b72,Steel});
+    s.plate(corner,.051f,.29f,.017f,2.635f,{0xb4afa0,Metal});
+    if(tower){
+        // Keep the original P clear. A shallow service cover below it
+        // leaves the projecting warning and the painted kerb separate.
+        s.panel(-half-.425f,.034f,.077f,.259f,.082f,.287f,{0x696364,Steel});
+        s.plate(-half-.425f,.084f,.098f,.217f,.241f,{0x9a8f84,Steel});
+        s.panel(-half-.494f,.093f,.164f,.019f,.024f,.096f,{0x41403d,Steel});
+    }else{
+        // Small blue enamel plate above the warning, house number 8.
+        s.panel(x,.029f,1.966f,.233f,.04f,.216f,{0xe2ddd1,Steel});
+        s.plate(x,.057f,1.981f,.205f,.187f,{0x284077,Plain});
+        for(float h:{2.056f,2.107f}){
+            services::disc(s,x,.064f,h,.033f,{0xd4dae3,Plain},10);
+            services::disc(s,x,.071f,h,.016f,{0x284077,Plain},8);
+        }
+    }
+    // The scuffs differ from the course joints. Do not repeat a rust
+    // texture up the column or run a cable into the adjacent building.
+    w.select(face,2);
+    s.plate(side*(half+(tower?.82f:1.04f)),.009f,.09f,.012f,2.88f,{0x968f87,Plain});
+    auto toe=[&](int i,float height){
+        V foot=s.at(side*(half+.07f)+i*.15f,.017f);
+        return P(foot,w.ground(foot)+height);
+    };
+    constexpr float edge[]={.115f,.085f,.078f,.062f,.071f,.051f,.042f,.06f,.044f,.035f};
+    for(int i=0;i<9;++i){
+        int l=tower?-1-i:i,r=l+1;
+        w.quad(toe(l,-.026f),toe(r,-.026f),toe(r,edge[tower?i:i+1]),toe(l,edge[tower?i+1:i]),
+               {tower?0xb4b0aau:0xafa79bu,Plain});
+    }
+    w.active=prev;
+}
+}
+
 inline void northLintel(World& w,V p,V u,float y,float head,bool tower,float half){
     const V v=-u.left(),face=p+v*.245f;
     if(tower){
@@ -45,9 +127,8 @@ inline void northLintel(World& w,V p,V u,float y,float head,bool tower,float hal
         plaque(w,face+v*.026f,u,3.14f,head+.294f,.61f,LohasGarage);
         for(float h:{.13f,1.08f})
             w.face(face+v*.012f,u,2*half+.29f,head+h,.016f,{0x9a8776,Plain});
-        V jamb=face+u*(half+.28f);
-        mounted(w,jamb+v*.042f,u,.34f,.06f,y+.88f,.75f,{0x234873,Steel});
     }
+    departure::northAlert(w,face,u,y,tower,half);
 }
 
 inline void einsteinEntry(World& w,V q,V u,float bay,float y,const Front& f,unsigned room){

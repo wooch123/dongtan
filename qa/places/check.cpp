@@ -2228,6 +2228,61 @@ void lohasConnectionCheck(){
           "paired garage outlets, side doors and through paths");
 }
 
+void northExitCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    for(int id:{85,93}){
+        const auto& f=world.find(id);
+        V a=f.pts[0],edge=f.pts[1]-a,u=edge.unit(),v=-u.left();
+        auto row=apronRow(world,f,u,edge.len());
+        const bool tower=id==93;
+        V p=a+u*row.centre,face=p+v*.245f;
+        float y=world.ground(p),side=tower?-1.f:1.f;
+        auto g=std::make_unique<World>();
+        g->terrain=world.terrain;
+        departure::northAlert(*g,face,u,y,tower,row.half);
+        FixtureAudit audit;
+        auto& [errors,blocked,steps,tris,marks]=audit;
+        float clear=10,spare=10;
+        int front=0,flank=0,red=0,inside=0;
+        audit.sample(*g,[&](P vertex){
+            V d=vertex.flat()-face;
+            float x=dot(d,u)*side-row.half,z=dot(d,v);
+            clear=min(clear,x);
+            if(x<.009f||x>1.45f||z<-.014f||z>.302f||vertex.y>y+2.99f)++errors;
+            if(!tower)spare=min(spare,(vertex.flat()-(f.pts[1]-u*1.44f+v*1.33f)).len());
+        });
+        for(auto& [key,b]:g->batches)for(const auto& t:b.vert){
+            if(t.color==Paint(0xf5f1df,Plain).code()){
+                // World::face winds along the lettering axis then up.
+                if(dot(t.n.flat(),-v)>.999f)++front;
+                if(dot(t.n.flat(),-u)>.999f)++flank;
+            }
+            if(t.color==Paint(0x9d1827,CarPaint).code())++red;
+        }
+        // Test the actual reveal, along its splayed run, not a square
+        // bounding box. Neither sign face may extend into the opening.
+        V jamb=face-u*row.half,along=(u.left()+u*(tower?.0645f:.0453f)).unit();
+        for(auto& [key,b]:world.batches){
+            if((b.center-p).len()>80)continue;
+            for(const auto& t:b.vert){
+                if(t.color!=Paint(tower?0x80242eu:0x652737u,Steel).code())continue;
+                V d=t.p.flat()-jamb;
+                if(fabsf(dot(d,along.left()))>.05f||dot(d,along)<0||dot(d,along)>.91f)continue;
+                if(dot(d,along.left())<.004f)++errors;
+                ++inside;
+            }
+        }
+        for(float z:{1.66f,2.12f,2.66f})
+            audit.walk(p-u*(row.half+.89f)+v*z,p+u*(row.half+.89f)+v*z,150,.29f);
+        std::cout<<"Alert "<<id<<" text "<<front<<"/"<<flank<<" red "<<red<<" inside "<<inside
+                 <<" rim "<<clear<<" steps "<<steps<<" blocked "<<blocked<<" tris "<<tris
+                 <<" marks "<<marks<<" errors "<<errors<<'\n';
+        check(!errors&&!blocked&&steps==900&&front>=130&&flank==front&&red>=20&&inside==4&&spare>.88f&&
+              marks>14&&tris<530&&g->lights.empty()&&g->barriers.empty(),"garage warning, inner wall or kerb clearance");
+    }
+}
+
 void cityFrontCheck(){
     using namespace places;
     if(!world.localBuildings)return;
@@ -4725,6 +4780,7 @@ int main(int argc,char** argv){
     towerRiceCheck();
     towerNorthCheck();
     blackShopCheck();
+    northExitCheck();
     cityFrontCheck();
     pipeCornerCheck();
     lohasConnectionCheck();
