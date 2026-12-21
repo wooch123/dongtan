@@ -2262,6 +2262,51 @@ void dinerRailCheck(){
           g->lights.empty()&&rail==1&&print==12&&opening>.44f&&mat>.05f,"diner rail or door gap");
 }
 
+// Audit only the new castings, keeping the rail envelope and walk unchanged.
+void dinerHydrantCheck(){
+    using namespace places;
+    if(!world.localBuildings)return;
+    const auto& f=world.find(80);
+    V a=f.pts[4],d=f.pts[5]-a,u=d.unit(),v=-u.left();
+    auto row=apronRow(world,f,u,d.len());
+    const V q=a+u*((row.edge(1,d.len())+row.edge(2,d.len()))*.5f);
+    const V foot=q-u*1.815f+v*.550f,back=q-u*1.855f+v*.335f,tip=back+v*.152f;
+    const float datum=world.ground(foot)+.032f;
+    auto g=std::make_unique<World>();
+    g->terrain=world.terrain;
+    dinerHydrant(*g,q,u);
+    FixtureAudit audit;
+    float rim=10,front=10,low=10,high=-10;
+    int flange=0,curve=0;
+    audit.sample(*g,[&](P p){
+        V t=p.flat(),r=t-q;
+        rim=min(rim,dot(t-a,u)-row.centre-row.half);
+        front=min(front,.965f-dot(r,v)-.29f);
+        const float body=(t-foot).len(),pipe=(t-nearest(t,back,tip)).len();
+        if(body>.1051f&&pipe>.0581f)++audit.errors;
+        if(body<.08f){
+            low=min(low,p.y-datum);
+            high=max(high,p.y-datum);
+            if(fabsf(p.y-datum-.012f)<.0002f&&fabsf(body-.071f)<.0002f)++flange;
+        }
+        if(pipe<.046f&&p.y>world.ground(back)+.68f)++curve;
+    });
+    int posts=0,bends=0;
+    for(auto& b:world.barriers){
+        if((b.a-foot).len()<.0002f&&(b.b-foot).len()<.0002f&&fabsf(b.r-.105f)<.0001f)++posts;
+        if((b.a-back).len()<.0002f&&(b.b-tip).len()<.0002f&&fabsf(b.r-.058f)<.0001f)++bends;
+    }
+    const float walk=.965f-dot(foot-q,v)-.105f-.29f;
+    bool contact=!world.clear(foot+v*.392f,.29f)&&world.validSpawn(foot+v*.398f);
+    std::cout<<"Diner hydrant rim "<<rim<<" front "<<front<<" walk "<<walk
+             <<" posts "<<posts<<" bends "<<bends<<" flange "<<flange<<" curve "<<curve
+             <<" contact "<<contact<<" tris "<<audit.tris<<" errors "<<audit.errors<<'\n';
+    check(!audit.errors&&audit.marks>=8&&audit.tris<650&&g->lights.empty()&&
+          posts==1&&bends==1&&g->barriers.size()==2&&contact&&walk>.019f&&
+          low<-.032f&&high>.58f&&flange>=12&&curve>=20&&rim>.29f&&front>.019f,
+          "diner hydrant support, outline or contact");
+}
+
 void passageAlertCheck(){
     using namespace places;
     if(!world.localBuildings)return;
@@ -4869,6 +4914,7 @@ int main(int argc,char** argv){
     towerNorthCheck();
     blackShopCheck();
     dinerRailCheck();
+    dinerHydrantCheck();
     passageAlertCheck();
     northExitCheck();
     cityFrontCheck();
