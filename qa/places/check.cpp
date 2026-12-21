@@ -3214,11 +3214,18 @@ void towerRiceCheck(){
     V d=f.pts[3]-f.pts[2],u=d.unit(),v=-u.left(),mid=f.pts[2]+d*.25f;
     auto front=layout(d.len()*.5f,-1,false,1);
     int leaves=0,walk=0,blocked=0,errors=0,tris=0,markers=0;
+    int shaded=0;
     float margin=100,depth=0,width=100,overhead=100;
     for(auto& [key,b]:world.batches){
         if((b.center-mid).len()>80)continue;
         for(auto& t:b.vert){
             V p=t.p.flat()-mid;
+#if __has_include("../../src/shop_light.hpp")
+            if((t.color>>24)==Shop&&fabsf(dot(p,u))<d.len()*.25f&&fabsf(dot(p,v))<.30f){
+                if((t.color&255u)!=(shopDaylightShade|1u))++errors;
+                ++shaded;
+            }
+#endif
             if(t.color>>24!=Shop||fabsf(dot(p,v)-leafOffset)>.002f||fabsf(dot(p,u))>d.len()*.25f)continue;
             ++leaves;
             if(fabsf(fabsf(dot(p,u)-front.centre)-front.width*.5f)>.002f)++errors;
@@ -3238,6 +3245,7 @@ void towerRiceCheck(){
     auto g=std::make_unique<World>();
     g->terrain=world.terrain;
     tower::riceCorner({*g,mid,u,world.ground(mid)+.036f});
+    int frame=0,fold=0,header=0,reveal=0;
     for(auto& [key,b]:g->batches){
         auto it=world.batches.find(key);
         if(it==world.batches.end()){++errors;continue;}
@@ -3255,7 +3263,12 @@ void towerRiceCheck(){
 #endif
             }
             if(fabsf(t.n.len()-1)>.002f)++errors;
-            if(k++%23==0){
+            bool detail=false;
+            if(t.color==Paint(0x33383d,Metal).code()){++frame;detail=true;}
+            if(t.color==Paint(0xbec4c9,Panels).code()){++fold;detail=true;}
+            if(t.color==Paint(0xc9b6aa,Panels).code()){++header;detail=true;}
+            if(t.color==Paint(0x26242c,Plain).code()){++reveal;detail=true;}
+            if(k++%23==0||detail){
                 auto& actual=it->second.vert;
                 if(!std::any_of(actual.begin(),actual.end(),[&](const Vertex& a){
                     return a.color==t.color&&(a.p-t.p).len()<.002f;
@@ -3264,6 +3277,11 @@ void towerRiceCheck(){
             }
         }
     }
+    std::cout<<"Rice finishes "<<frame<<"/"<<fold<<"/"<<header<<"/"<<reveal<<" shade "<<shaded<<'\n';
+    check(frame==12&&fold==4&&header==4&&reveal==4,"missing rice or mobile shop finish");
+#if __has_include("../../src/shop_light.hpp")
+    check(shaded==12,"rice and mobile shop daylight panes");
+#endif
     std::cout<<"Tower 93 rice leaf "<<leaves<<" walk "<<walk<<" blocked "<<blocked<<" margin "<<margin
              <<" depth "<<depth<<" verge "<<width<<" headroom "<<overhead<<" triangles "<<tris
              <<" markers "<<markers<<" errors "<<errors<<'\n';
@@ -4179,8 +4197,8 @@ void shopDaylightCheck(){
     int marked=0;
     for(const auto& [key,b]:world.batches)for(const auto& t:b.vert)
         if((t.color>>24)==Shop&&(t.color&shopDaylightShade))++marked;
-    // The two bank-corner bays are checked independently in towerBankCheck.
-    check(marked==32+24,"unexpected daylight vertex count");
+    // towerBankCheck and towerRiceCheck independently check the added bays.
+    check(marked==32+24+12,"unexpected daylight vertex count");
     for(int id:{71,78,77,72}){
         const auto& f=world.find(id);
         const bool hotel=id==71||id==78;
