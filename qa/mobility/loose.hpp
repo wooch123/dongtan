@@ -543,9 +543,19 @@ inline bool inspectCrates(const World& w,const LooseItems& scene){
         if(fabsf(a.lift-(deck.serviceTop+.001f))>.002f)++errors;
     }
     if(row.items.size()!=4||tiers!=15)return false;
+    // Both jambs must stay clear. No stack belongs under the pickup
+    // window, on the mat or in front of the old inspection panel.
+    for(const auto& a:row.items){
+        V delta=a.p-deck.origin;
+        float x=dot(delta,deck.right),depth=-dot(delta,deck.right.left());
+        if(x-.191f<16.36f||x+.191f>17.69f||depth+.136f>deck.serviceFront||
+           depth-.136f<deck.back)++errors;
+    }
+    if(fabsf(deck.feet(deck.at(18.23f,.75f))-deck.serviceTop)>.001f||
+       deck.feet(deck.at(12.51f,.80f))>0||deck.feet(deck.at(15.07f,.80f))>0)++errors;
     float jump=0,least=10,room=10;
     // Cross the worn edge in both directions and check the adjacent mat.
-    for(float x:{10.63f,11.48f,12.51f,13.29f,15.07f})for(int dir:{-1,1}){
+    for(float x:{10.63f,11.48f,12.51f,13.29f,15.07f,16.62f,17.026f,17.432f,18.23f})for(int dir:{-1,1}){
         V before;
         float h=0;
         for(int i=0;i<=80;i++){
