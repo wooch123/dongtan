@@ -2,12 +2,13 @@
 #include "cab_wheels.hpp"
 #include "cab_panels.hpp"
 #include "cab_glass.hpp"
+#include "cab_front.hpp"
 #include "trim.hpp"
 #include "sections.hpp"
 namespace village {
 namespace {
 struct Point {P pos,n;V uv;};
-struct Strip {P a,b,c,d;Paint finish;bool parkedOnly,replaceOnSaloon=false;};
+struct Strip {P a,b,c,d;Paint finish;bool parkedOnly,replaceOnSaloon=false,front=false;};
 using mobility::CabLivery;
 struct Body {
     vector<Point> vertices,doorSkin;
@@ -228,8 +229,8 @@ void detail(Body& body,int model,CabLivery livery=CabLivery::None){
                     &&(a-c).len()<.13f&&(b-d).len()<.13f){
                 bool flip=(x1>x0)==(sign>0);
                 bool replaced=handle||(!side&&sign<0);
-                if(flip!=side)strips.push_back({c,a,b,d,mat,parkedOnly,replaced});
-                else strips.push_back({a,c,d,b,mat,parkedOnly,replaced});
+                if(flip!=side)strips.push_back({c,a,b,d,mat,parkedOnly,replaced,!side&&sign>0});
+                else strips.push_back({a,c,d,b,mat,parkedOnly,replaced,!side&&sign>0});
             }
             a=c;b=d;
         }
@@ -333,7 +334,10 @@ static void bodyMesh(World& world,V p,V u,int model,float length,float width,flo
     // must have a low byte above 2 for the instanced vehicle shader.
     auto place=[&](P a){return P{p+v*(width*a.x)+u*(length*a.z),y+height*a.y};};
     auto fit=[&](const Strip& r){world.quad(place(r.a),place(r.b),place(r.c),place(r.d),r.finish);};
-    for(const auto& r:body.trim)if(!(moving&&r.parkedOnly)&&!(saloon&&r.replaceOnSaloon))fit(r);
+    bool compact=taxi&&model==3&&!moving;
+    for(const auto& r:body.trim)
+        if(!(moving&&r.parkedOnly)&&!(saloon&&r.replaceOnSaloon)&&!(compact&&r.front))fit(r);
+    if(compact)mobility::compactCabFront(world,body,p,u,y);
     if(saloon){
         if(body.tail.empty())saloonTail(body);
         for(const auto& r:body.tail)fit(r);
