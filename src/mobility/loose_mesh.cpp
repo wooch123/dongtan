@@ -151,9 +151,62 @@ struct Prop {
             quad(q,p,{p.x*.5f,h+.004f,p.z*.5f},{q.x*.5f,h+.004f,q.z*.5f},0x999c9e);
         }
     }
+    void crushedBase(bool nearView){
+        float h=a.cartonBase();
+        uint32_t kraft=a.open?0x97734f:0xc0986c;
+        // The loaded corner buckles inwards, with a dogleg in the
+        // packing tape. Both silhouettes fit the original contact disc.
+        P lo[]={{-.177f,0,-.128f},{.168f,0,-.128f},{.168f,0,.129f},{-.177f,0,.129f}};
+        P mid[]={{-.174f,h*.43f,-.133f},{.138f,h*.55f,-.093f},
+                 {.180f,h*.48f,.129f},{-.137f,h*.42f,.107f}};
+        P hi[]={{-.177f,h,-.133f},{.175f,h,-.133f},{.175f,h,.130f},{-.177f,h,.130f}};
+        for(int i=0;i<4;++i){
+            int j=(i+1)%4;
+            quad(lo[i],lo[j],mid[j],mid[i],tone(kraft,i%2?.82f:.93f));
+            quad(mid[i],mid[j],hi[j],hi[i],tone(kraft,i%2?1.08f:1.f));
+            if(!nearView)continue;
+            auto seam=[&](float t,float v){
+                P p=mid[i]*(1-t)+mid[j]*t;
+                return p*(1-v)+(hi[i]*(1-t)+hi[j]*t)*v;
+            };
+            P n=(hi[i]+hi[j])*.006f;
+            quad(seam(.04f,0)+n,seam(.92f,0)+n,seam(.92f,.012f)+n,seam(.04f,.047f)+n,tone(kraft,.66f));
+            if(i%2==0){
+                auto strip=[&](float v,float t){return seam(.44f+t+v*.07f,v)+n;};
+                quad(strip(.24f,0),strip(.21f,.14f),strip(1,.14f),strip(1,0),0xd5b485);
+            }
+        }
+        quad(hi[0],hi[1],hi[2],hi[3],tone(kraft,.6f));
+        origin=origin+y*h;
+        float angle=a.open?.183f:-.26f;
+        P across=x;
+        x=across*cosf(angle)+z*sinf(angle);
+        z=z*cosf(angle)-across*sinf(angle);
+    }
+    void creasedFlap(float side,bool nearView){
+        float angle=(side>0?1.26f:.82f)+a.lid*(side>0?1.f:-.74f);
+        P rim{0,.218f,.136f*side},up{0,sinf(angle),-side*cosf(angle)};
+        P l=rim+P{-.18f,0,0},r=rim+P{.18f,0,0};
+        P bend=rim+P{.047f,0,0},notch=bend+up*.101f;
+        P tip=l+up*.124f+P{.011f,-.011f,.016f*side},end=r+up*.119f;
+        auto sheet=[&](P p,P q,P s,P t,float shade){
+            quad(p,q,s,t,tone(a.color,shade));
+            quad(t,s,q,p,tone(a.color,shade*.82f));
+        };
+        sheet(l,bend,notch,tip,1.14f);
+        sheet(bend,r,end,notch,.92f);
+        if(!nearView)return;
+        sheet(tip,notch,notch+up*.005f,tip+up*.005f,.68f);
+        sheet(notch,end,end+up*.005f,notch+up*.005f,1.27f);
+        // A torn tab folded back over the long edge.
+        P t=tip*.43f+notch*.57f,d{.057f,0,0},curl{.007f,-.052f,.032f*side};
+        quad(t,t+d,t+d+curl,t+curl*.80f,0xe1d2b0);
+        quad(t+d,t,t+curl*.80f,t+d+curl,0xcfb592);
+    }
     void carton(bool nearView){
-        float scale=a.halfHeight/.107f;
+        float scale=a.cartonScale();
         x=x*scale;y=y*scale;z=z*scale;
+        if(a.tiers==2)crushedBase(nearView);
         const uint32_t kraft=a.color,edge=tone(kraft,.72f),tape=0xc8a87c;
         box({0,0,0},.372f,.199f,.276f,kraft);
         if(a.open){
@@ -161,6 +214,10 @@ struct Prop {
             for(float sign:{-1.f,1.f}){
                 box({0,.198f,sign*.136f},.372f,.023f,.006f,edge);
                 box({sign*.183f,.198f,0},.006f,.023f,.269f,tone(kraft,1.13f));
+                if(a.tiers==2){
+                    creasedFlap(sign,nearView);
+                    continue;
+                }
                 P l{-.18f,.215f,.137f*sign},r{.18f,.215f,.137f*sign};
                 P dl{.012f,sign>0?.023f:.045f,-sign*.068f},dr{0,.044f,-sign*.079f};
                 quad(l,r,r+dr,l+dl,tone(kraft,1.18f));
@@ -176,6 +233,36 @@ struct Prop {
             box({0,.213f,0},.376f,.002f,.051f,tape);
         }
         if(!nearView)return;
+        if(a.tiers==2){
+            // Torn shipping slip and adhesive residue, with no legible
+            // recipient or tracking data. Abrasion follows the fold.
+            float x=a.open?.187f:-.187f;
+            auto side=[&](float h,float z){return P{x,h,z};};
+            quad(side(.075f,-.093f),side(.083f,.037f),side(.173f,.034f),side(.166f,-.094f),0xd4bd98);
+            x*=1.006f;
+            quad(side(.085f,-.078f),side(.081f,.039f),side(.162f,.042f),side(.165f,-.077f),0xe9dfcc);
+            x*=1.006f;
+            for(int i=0;i<4;++i){
+                float h=.099f+.016f*i;
+                float z=.02f-.018f*(i%3);
+                quad(side(h,-.069f),side(h,z),side(h+.005f,z),side(h+.006f,-.069f),i?0x938673:0x453a31);
+            }
+            for(float sign:{-1.f,1.f}){
+                float z=.139f*sign;
+                for(int k=0;k<6;++k){
+                    float h=.038f+.026f*k;
+                    float stop=.176f-.008f*((k*3)%5);
+                    quad({.185f,h,z},{stop,h-.006f,z},{stop+.006f,h+.001f,z},
+                         {.185f,h+.018f,z},tone(kraft,k%2?1.38f:.77f));
+                }
+                quad({-.185f,.180f,z},{-.173f,.185f,z},{-.175f,.02f,z},{-.185f,.016f,z},tone(kraft,.78f));
+            }
+            for(int k=0;k<7;++k){
+                float z=-.11f+.031f*k;
+                P p{.187f,.039f,z};
+                quad(p,p+P{0,.005f,0},p+P{0,.007f,.017f},p+P{0,-.001f,.022f},edge);
+            }
+        }
         for(float sign:{-1.f,1.f}){
             box({sign*.173f,.008f,0},.009f,.008f,.278f,edge);
             box({0,.093f,sign*.139f},.11f,.021f,.002f,edge);
@@ -471,6 +558,15 @@ struct Prop {
                 box({x,h+.001f,d},width,.002f,.017f,tone(liner,1.27f));
                 if(i==0||i==4){
                     float z=d+(i?.0132f:-.0132f);
+                    // Frayed paper shows the pale liner along a crushed corner.
+                    float edge=x+width*.5f;
+                    for(int j=0;j<6;++j){
+                        float top=h-.016f-j*.027f;
+                        float lip=z+(i?.002f:-.002f);
+                        float cut=edge-.006f-.011f*((j*7)%4);
+                        quad({edge,top,lip},{cut,top-.017f,lip},{cut+.004f,top-.022f,lip},
+                             {edge,top-.015f,lip},tone(liner,j%2?1.36f:.67f));
+                    }
                     for(float side:{-1.f,1.f}){
                         box({x+side*.09f,.02f,z},.003f,h-.034f,.002f,tone(liner,.70f));
                         box({x,.36f+side*.27f,z},width,.006f,.002f,tone(liner,.71f));

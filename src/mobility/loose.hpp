@@ -17,6 +17,11 @@ struct LooseItems {
         uint8_t tiers=0;
         bool plainLid=false,paperLabel=false;
         float lid=0,lidRate=0;
+        // Nested cartons travel as one bundle. Dimensions below precede
+        // the uniform scale applied to the footprint and wrapping.
+        float cartonBase()const{return tiers==2?(open?.284f:.191f):0.f;}
+        float cartonScale()const{return halfHeight/.107f;}
+        float packingHeight()const{return (cartonBase()+.217f)*cartonScale();}
         bool rolls()const{return type==Bottle||type==Cup||type==Can||type==Drum;}
         bool tapered()const{return type==Cone||type==Marker||type==Delineator;}
         bool tipsFromBase()const{return type==Folded||type==Drum||type==AFrame||tapered();}
