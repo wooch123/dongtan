@@ -1974,6 +1974,51 @@ inline bool inspectCabPanels(const World& w,const TaxiRank& rank){
              <<" grip "<<grip<<" errors "<<errors<<"\n";
     return !errors&&doors==12&&caps==3&&grip>.03f;
 }
+inline bool inspectCabTreads(const World& w,const TaxiRank& rank){
+    int wheels=0,samples=0,errors=0;
+    float lowest=99,highest=-99,shortest=99,narrowest=99;
+    V u=rank.line.u;
+    for(const auto& [key,b]:w.batches){
+        if(!b.parked||b.vert.empty()||rank.along(b.center)<0||rank.along(b.center)>rank.end||
+           fabsf(rank.inset(b.center)+1.46f)>.15f)continue;
+        int model=int(b.vert[0].color>>24)-48;
+        if(model<0||model>=6)return false;
+        auto car=cars[model];
+        for(float axle:{-car.rear,car.front})for(float side:{-1.f,1.f}){
+            V center=b.center+u*(axle*car.length/4.69f),out=u.left()*side;
+            float low=99,front=-99,back=99,inner=99,outer=-99;
+            auto probe=[&](P p){
+                float h=p.y-w.ground(p.flat());
+                if(!std::isfinite(h))++errors;
+                low=min(low,h);++samples;
+                if(h>.0005f)return;
+                float x=dot(p.flat()-center,out),z=dot(p.flat()-center,u);
+                front=max(front,z);back=min(back,z);
+                inner=min(inner,x);outer=max(outer,x);
+            };
+            // Use the submitted triangles, including interior samples where
+            // a tread may span two different terrain faces.
+            for(size_t i=0;i<b.idx.size();i+=3){
+                const auto& a=b.vert[b.idx[i]];
+                if(int(a.color>>24)!=48+model)continue;
+                V d=a.p.flat()-center;
+                if(dot(d,out)<.45f||fabsf(dot(d,u))>.4f)continue;
+                P q=b.vert[b.idx[i+1]].p,r=b.vert[b.idx[i+2]].p;
+                if(min(a.p.y,min(q.y,r.y))>w.ground(center+out*car.track)+.05f)continue;
+                probe(a.p);probe(q);probe(r);
+                probe((a.p+q+r)*(1.f/3));probe((a.p+q)*.5f);probe((q+r)*.5f);probe((r+a.p)*.5f);
+            }
+            if(fabsf(low)>.0006f||front-back<.04f||outer-inner<.04f||
+               front>.13f||back<-.13f||inner<.5f||outer>1.f)++errors;
+            lowest=min(lowest,low);highest=max(highest,low);
+            shortest=min(shortest,front-back);narrowest=min(narrowest,outer-inner);
+            ++wheels;
+        }
+    }
+    std::cout<<"Cab treads "<<wheels<<" samples "<<samples<<" ground "<<lowest<<"/"<<highest
+             <<" min length "<<shortest<<" width "<<narrowest<<" errors "<<errors<<"\n";
+    return wheels==24&&!errors;
+}
 inline bool inspectCabWheels(const World& w,const TaxiRank& rank){
     constexpr auto car=cars[0];
     int wheels=0,samples=0,errors=0,studs=0;
@@ -2403,6 +2448,7 @@ inline bool inspect(const World& w){
     if(!inspectRankMarkings(w,rank))++failed;
     if(!inspectCabLamps(w,rank))++failed;
     if(!inspectCabWheels(w,rank))++failed;
+    if(!inspectCabTreads(w,rank))++failed;
     if(!inspectCabPanels(w,rank))++failed;
     if(!inspectRankExit(w,rank))++failed;
     if(!inspectRankCycle(w,rank))++failed;
