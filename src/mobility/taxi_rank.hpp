@@ -131,7 +131,8 @@ struct TaxiRank {
             w.quad(vertex(t,left,h),vertex(next,left,h),vertex(next,b,h),vertex(t,a,h),
                    paint,next-t,right-left,t,left);
         };
-        float guide=inset(lane.base.at(12,11.8f));
+        V bend=lane.base.at(12,11.8f);
+        float guide=inset(bend);
         railPaving(w);
         for(int j=0;j<118;++j){
             float t=j*.30f,next=t+.30f;
@@ -155,15 +156,74 @@ struct TaxiRank {
                           vertex(x+.004f,d+size,.025f),{hash%3?0x968675u:0x504439u,Granite});
                 }
                 w.select(at(t),1);
-            }else if(j<78||j>=84)panel(t,next,.26f,1.32f,.015f,{0xb7b6b4,BrickGrey});
-            for(int k=0;k<16;++k){
-                float d=1.32f+.30f*k;
-                unsigned color=(j+2*k)%12==1?0x82838au:(j+4*k)%13==2?0xd7d4c9u:
-                               (j+3*k)%9==1?0xa4a19bu:0xbab7b3u;
-                panel(t,next,d,d+.30f,.015f,{color,BrickGrey});
             }
-            // Begin at the exact centre of the guide across the bend.
-            panel(t,next,guide-.15f,guide+.15f,.033f,{0xe4b43c,Guide});
+            // The bend is slightly skewed relative to the rank. Take
+            // both endpoints from the last tile of the cross street.
+            auto rib=[&](int col,float side){
+                V p=col?at(.30f*col,guide+.15f*side):bend+lane.base.u*(.15f*side);
+                float lift=.021f+.012f*max(0.f,1-col/4.f);
+                return P{p,w.ground(p)+lift};
+            };
+            P a=rib(j,-1),b=rib(j+1,-1),c=rib(j+1,1),d=rib(j,1);
+            // Guide uses 30 cm in UV for one tile. Absolute station
+            // offsets used to place a false longitudinal joint inside it.
+            w.quad(a,b,c,d,{0xe4b43c,Guide},.30f,.30f);
+            auto foot=[&](P p){return P{p.flat(),w.ground(p.flat())+.015f};};
+            w.quad(foot(a),foot(b),b,a,{0xab883f,Granite});
+            w.quad(foot(c),foot(d),d,c,{0xab883f,Granite});
+        }
+        // Pale accents on the kerb side, charcoal inserts along the shop
+        // side. The warmer apron meets the bank and the neighbouring deck.
+        // Stop each row at the guide instead of paving underneath it.
+        constexpr uint32_t grey[]={0xa8a9ac,0xacaeb0,0xb1b1b1,0xa8a9ab,0xb5b5b6};
+        constexpr uint32_t warm[]={0xb19f92,0xac9784,0xb2a394,0xc1ab96,0xab9c91};
+        auto course=[&](int row,float inner,float limit,int start=0,int finish=118){
+            float offset=(row&1)?.15f:0.f;
+            for(int j=start;j<finish+(row&1);++j){
+                float t=max(.30f*start,.30f*j-offset),next=min(.30f*finish,.30f*(j+1)-offset);
+                float l=edge(t),r=edge(next);
+                if(max(l,r)<=inner)continue;
+                // The exterior wall can cut through the last tile. Trim
+                // both ends so no wide sliver is left along the facade.
+                if(l<=inner||r<=inner){
+                    float split=t+(next-t)*(inner-l)/(r-l);
+                    if(l<=inner){t=split;l=inner;}else{next=split;r=inner;}
+                }
+                if(next-t<.0001f)continue;
+                float y=min(l,limit),z=min(r,limit);
+                unsigned h=unsigned(j*131+row*27+73)*2654435761u;
+                h^=h>>16;
+                bool apron=row>=10&&t>=8.4f&&t<27.6f;
+                unsigned color=(apron?warm:grey)[h%5];
+                if(inner>=1.32f&&(row==1||row==3)&&(j+row*3)%8==0)color=0xd3d2ca;
+                if((row==6||row==8)&&(j+row*2)%6==0)color=0x848789;
+                w.select(at(t,inner),1);
+                P a=vertex(t,inner,.015f),b=vertex(next,inner,.015f);
+                P c=vertex(next,z,.015f),d=vertex(t,y,.015f);
+                if(y<=inner||z<=inner){
+                    w.tri(a,b,y<=inner?c:d,{color,Granite});
+                    continue;
+                }
+                // One repeat of the stone joint per rectangular unit,
+                // independent of the running bond and terrain gradient.
+                float du=(next-t)/.90f,dv=(max(y,z)-inner)/(5*(limit-inner));
+                w.quad(a,b,c,d,{color,Tile},du,dv,(j%9)/3.f,(row%5)/5.f);
+            }
+        };
+        for(int row=0;row<6;++row){
+            // Continue the same bond through the boarding openings. The
+            // rail and tree cutout already have their own smaller stones.
+            float l=.26f+1.06f*row/6,r=.26f+1.06f*(row+1)/6;
+            course(row,l,r,0,2);
+            course(row,l,r,32,48);
+            course(row,l,r,68,72);
+            course(row,l,r,84,118);
+            float width=(guide-.15f-1.32f)/6;
+            course(row,1.32f+width*row,1.32f+width*(row+1));
+        }
+        for(int row=6;row<26;++row){
+            float x=guide+.15f+(row-6)*.17f;
+            course(row,x,x+.17f);
         }
         // Two cast frames and recessed slots in the open gutter.
         for(float t:{-.81f,20.89f}){
