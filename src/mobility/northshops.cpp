@@ -11,6 +11,7 @@
 #include "civic_gate.hpp"
 #include "rank_cycle.hpp"
 #include "plaza_booth.hpp"
+#include "north_boarding.hpp"
 
 namespace village::mobility::northshops {
 namespace {
@@ -584,6 +585,7 @@ static void busVerge(World& w,const TaxiRank& rank){
     auto& path=w.find(1407).pts;
     if(path.size()<3)return;
     district::Axis road=district::line(path[1],path[2]);
+    northBoarding(w,road);
     auto plant=[&](int id,V p,float h,float breadth,int species){
         V u=dir(2.39996f*id+.7f);
         Pose m;
