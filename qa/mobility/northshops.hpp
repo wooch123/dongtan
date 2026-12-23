@@ -1808,7 +1808,7 @@ inline bool inspectCrossingWalk(const World& w,const TaxiRank& rank){
         for(auto& v:b.vert){
             V p=v.p.flat();
             float t=side.along(p),x=side.depth(p);
-            if(t<37.85f||t>73.91f||x< -9.1f||x>5.25f)continue;
+            if(t<37.85f||t>73.91f||x< -9.43f||x>5.25f)continue;
             float h=v.p.y-w.ground(p);
             if(t<=46.28f&&x<-.5f&&v.color==Paint(0xe6e2d6,RoadPaint).code()){
                 if(fabsf(h-.025f)>.001f)++errors;
@@ -1841,7 +1841,7 @@ inline bool inspectCrossingWalk(const World& w,const TaxiRank& rank){
         V p=side.at(44.50f+.10f*j,d);
         peak=max(peak,fabsf(w.ground(p)-w.ground(p+side.edge.u*.10f))*10);
     }
-    if(edges!=392||cycle!=390||rings!=192||dots!=112||stripes!=264||lip<32||trees!=11||clearance<.30f||peak>.085f)++errors;
+    if(edges!=392||cycle!=390||rings!=192||dots!=112||stripes!=308||lip<32||trees!=11||clearance<.30f||peak>.085f)++errors;
     std::cout<<"Crossing walk trees "<<trees<<" spare "<<clearance<<" guide "<<edges
              <<" cycle "<<cycle<<" rings "<<rings<<" dots "<<dots<<" stripes "<<stripes<<" lip "<<lip<<" peak "<<peak<<" errors "<<errors<<"\n";
     return !errors;
@@ -2363,15 +2363,15 @@ inline bool inspectRankExit(const World& w,const TaxiRank& rank){
             float t=rank.along(p),d=rank.inset(p);
             bool west=d< -9.69f;
             float edge=west?-19.4f-d:d;
-            if(t<37.86f||t>46.26f||edge< -9.06f||edge>-.5f||
+            if(t<37.86f||t>46.26f||edge< -9.42f||edge>-.5f||fabsf(t-41.68f)<.219f||
                fabsf(v.p.y-w.ground(p)-.025f)>.001f||w.pixel(p).asphalt<128)++errors;
-            if(west){if(t<42)++westA;else ++westB;}
-            else if(t<42)++first;
+            if(west){if(t<41.68f)++westA;else ++westB;}
+            else if(t<41.68f)++first;
             else ++second;
         }
     std::cout<<"Rank exit grade "<<grade<<" cross "<<crossfall<<" samples "<<samples
              <<" stripes "<<first<<"/"<<second<<" west "<<westA<<"/"<<westB<<" errors "<<errors<<"\n";
-    return samples==1520&&grade<.072f&&crossfall<.034f&&!errors&&first==132&&second==132&&westA==132&&westB==132;
+    return samples==1520&&grade<.072f&&crossfall<.034f&&!errors&&first==132&&second==176&&westA==132&&westB==176;
 }
 inline bool inspectNorthMouth(const World& w){
     auto& road=w.find(1395);
@@ -2572,6 +2572,53 @@ inline bool inspectMedianRail(const World& w,district::Axis axis,float start,flo
              <<" max radius "<<offset<<" errors "<<errors<<"\n";
     return !errors&&margin>.005f&&offset<.049f;
 }
+inline bool inspectCrossingIsland(const World& w,const TaxiRank& rank){
+    V center=rank.at(41.68f,-9.69f),cover=rank.at(41.68f,-9.17f);
+    int rings[2][3]{},feet[2]{},caps[2]{},lids[2]{},ends[2][2]{},errors=0;
+    float open=99,clearance=99,outside=99,lip=0;
+    for(const auto& [key,b]:w.batches)if(b.detail==1&&!b.parked&&(b.center-center).len()<51)
+        for(const auto& v:b.vert){
+            V p=v.p.flat();
+            float t=dot(p-center,rank.line.u),d=dot(p-center,-rank.line.u.left());
+            if(fabsf(t)>1.6f||fabsf(d)>1.f)continue;
+            auto is=[&](unsigned c,int kind){return v.color==Paint(c,kind).code();};
+            float h=v.p.y-w.ground(p);
+            int side=t>0;
+            if(is(0xe6e2d6,RoadPaint)){
+                if(fabsf(fabsf(t)-.22f)<.001f)++ends[side][d>0];
+                if(fabsf(d)<.294f)++errors;
+            }else if(is(0x473c37,Cover)||is(0x725749,Cover)){
+                int inner=is(0x725749,Cover);
+                float r=inner?.347f:.375f;
+                if(fabsf(fabsf(t)-r)>.001f||fabsf(fabsf(d-.52f)-r)>.001f||
+                   fabsf(h-(inner?.034f:.030f))>.001f||v.n.y<.98f||
+                   fabsf(fabsf(v.uv.x)-1)+fabsf(fabsf(v.uv.z)-1)>.001f)++errors;
+                lip=max(lip,h-.025f);
+                ++lids[inner];
+            }else if(is(0xb17239,CarPaint)){
+                if(fabsf(d)>.126f||h<.005f||h>.040f)++errors;
+                clearance=min(clearance,(p-cover).len()-.375f);
+                open=min(open,2*fabsf(t));
+                ++feet[side];
+            }else if(is(0xaaa59c,CarPaint)){
+                int row=h<.52f?0:h<.65f?1:2;
+                if(fabsf(h-(.4505f+.13f*row))>.037f||fabsf(d)>.053f)++errors;
+                ++rings[side][row];
+            }else if(is(0xf6a74c,CarPaint)){
+                if(fabsf(h-.773f)>.019f||fabsf(d)>.048f)++errors;
+                ++caps[side];
+            }else continue;
+            outside=min(outside,p.len()-radius);
+            if(!std::isfinite(h+d+t))++errors;
+        }
+    for(int i=0;i<2;++i){
+        if(lids[i]!=4||feet[i]!=48||caps[i]!=60||ends[i][0]!=2||ends[i][1]!=2)++errors;
+        for(int n:rings[i])if(n!=48)++errors;
+    }
+    std::cout<<"Crossing island lids "<<lids[0]<<"/"<<lids[1]<<" feet "<<feet[0]<<"/"<<feet[1]
+             <<" opening "<<open<<" lid spare "<<clearance<<" lip "<<lip<<" outside "<<outside<<" errors "<<errors<<"\n";
+    return !errors&&open>2.2f&&open<2.3f&&clearance>.82f&&lip<.010f&&outside>0;
+}
 inline bool inspectRankContinuation(const World& w,const TaxiRank& rank){
     const auto& link=w.find(1407).pts;
     if(link.size()<3)return false;
@@ -2588,12 +2635,12 @@ inline bool inspectRankContinuation(const World& w,const TaxiRank& rank){
             float h=v.p.y-w.ground(p);
             if(t<-2.4f&&fabsf(x)<.91f){
                 if(v.color==Paint(0xd57a39,CarPaint).code()){
-                    int i=rank.along(p)>42;
-                    if(fabsf(rank.inset(p)+9.69f)>.051f||fabsf(rank.along(p)-(i?44.14f:40.27f))>.052f||
+                    int i=rank.along(p)>41.68f;
+                    if(fabsf(rank.inset(p)+9.69f)>.055f||fabsf(rank.along(p)-(i?42.92f:40.44f))>.055f||
                        h<.041f||h>.782f)++errors;
                     ++flex[i];
                 }
-                if(v.color==Paint(0xf0e6cf,CarPaint).code())++bands;
+                if(v.color==Paint(0xaaa59c,CarPaint).code())++bands;
             }
             if(t>=-2.3f&&fabsf(x)<.45f&&v.color==Paint(0x68625c,Steel).code()){
                 if(h<-.005f||h>.062f)++errors;
@@ -2642,10 +2689,10 @@ inline bool inspectRankContinuation(const World& w,const TaxiRank& rank){
              <<arrows[1]<<"/"<<turn<<" warning "<<warning<<" lids "<<lids[0]<<"/"<<lids[1]<<"\n";
     std::cout<<"Rank far divider feet "<<shoes<<" flex "<<flex[0]<<"/"<<flex[1]<<" bands "<<bands
              <<" bay "<<bay<<" diamonds "<<diamonds[0]<<"/"<<diamonds[1]<<" spare "<<margin<<" errors "<<errors<<"\n";
-    return inspectMedianRail(w,road,-2.06f,50.38f,22)&&
+    return inspectCrossingIsland(w,rank)&&inspectMedianRail(w,road,-2.06f,50.38f,22)&&
            inspectMedianStripe(w,road,-2.06f,50.38f,55)&&
            inspectMedianBed(w,road,-1.25f,50.38f-52.44f/22)&&
-           !errors&&margin>6.f&&shoes==88*24&&flex[0]==32&&flex[1]==32&&bands==192&&
+           !errors&&margin>6.f&&shoes==88*24&&flex[0]==48&&flex[1]==48&&bands==288&&
            bay>=240&&diamonds[0]==32&&diamonds[1]==32&&endLine==4&&table[0]==128&&table[1]==128&&
            dividerGap>.48f&&outerGap>.62f&&edge[0]>=60&&edge[1]>=60&&turn==26&&
            arrows[0]>arrows[1]&&arrows[1]>=10&&lids[0]==4&&lids[1]==4&&warning==32&&inspectNorthMouth(w);

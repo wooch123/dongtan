@@ -780,13 +780,8 @@ static void crossingWalk(World& w,const CivicGate& side){
         strip(side.step,side.step+.215f,.034f,{0x897f73,Granite});
         strip(side.step+.215f,side.step+1.80f,.018f,{0x695b43,Granite});
     }
-    // Opposite half of the crossing and its dropped kerb. Two tactile
-    // courses sit in front of the bollards and clear of the cycle strip.
-    for(int i=0;i<11;++i){
-        float x=-.76f-.805f*i;
-        district::surface(w,side.at(37.87f,x),side.at(41.82f,x),.435f,0xe6e2d6,.025f);
-        district::surface(w,side.at(43.07f,x),side.at(46.25f,x),.435f,0xe6e2d6,.025f);
-    }
+    // district::rankCrossing paints both halves up to the dropped kerb.
+    // Two tactile courses stay clear of the cycle strip.
     for(int j=0;j<28;++j){
         float t=37.87f+j*.30f;
         w.select(side.at(t,.54f),1);
