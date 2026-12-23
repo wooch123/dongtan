@@ -161,6 +161,25 @@ inline vector<ShopStop> westApronRoute(const World& w){
         {979,p(6,20),p(6,10)}
     };
 }
+inline vector<ShopStop> rankMedianRoute(const World& w){
+    if(!w.localBuildings)return {};
+    northshops::Lane lane(w);
+    northshops::TaxiRank rank(lane);
+    auto p=[&](float t,float side){return rank.at(t,-9.69f+side);};
+    // Both carriageways and the approach to the crossing, from inside
+    // the walk limit. The continuation beyond the crossing is scenery.
+    return {
+        {1011,p(-7,1.28f),p(2,0)},
+        {1012,p(1,-1.58f),p(4,0)},
+        {1013,p(5,.96f),p(5.7f,0)},
+        {1014,p(9,-2.17f),p(14,0)},
+        {1015,p(13,2.31f),p(10,0)},
+        {1016,p(17,-1.24f),p(16,0)},
+        {1017,p(22,1.02f),p(22,0)},
+        {1018,p(25,-1.67f),p(32,0)},
+        {1019,p(27,2.71f),p(37,0)}
+    };
+}
 inline vector<ShopStop> taxiRankRoute(const World& w){
     if(!w.localBuildings)return {};
     northshops::Lane lane(w);
