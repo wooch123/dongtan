@@ -10,6 +10,7 @@
 #include "tower_bin.hpp"
 #include "civic_gate.hpp"
 #include "rank_cycle.hpp"
+#include "rank_basket_cycle.hpp"
 #include "bank_apron.hpp"
 #include "plaza_booth.hpp"
 #include "north_boarding.hpp"
@@ -1170,6 +1171,7 @@ void bays(World& w){
     TaxiRank rank(lane);
     rank.queue(w);
     RankCycle(w,rank).draw(w);
+    RankBasketCycle(w,rank).draw(w);
     CivicGate(rank).parking(w);
     deliveryScooter(w,lane);
     WestApron(rank).parkScooter(w);
