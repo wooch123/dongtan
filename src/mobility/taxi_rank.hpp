@@ -145,19 +145,70 @@ struct TaxiRank {
             }
         }
     }
+    // Worn thermoplastic at this rank has narrow transverse fractures
+    // and a broken seam along the wheel track. Split the paint itself:
+    // the gaps show the same asphalt in rain and in shadow.
+    static constexpr uint32_t enamel[]={0xf1efe4,0xe3e2d9,0xd5d4ce,0xf7f5ea};
+    static void wornMark(World& w,V a,V b,float width,unsigned seed,bool gouge=false){
+        V u=(b-a).unit(),v=u.left();
+        float length=(b-a).len(),half=width*.5f;
+        int count=max(1,int(length/.145f+.5f));
+        auto sample=[&](){
+            seed=seed*1664525u+1013904223u;
+            return (seed>>16)*(1.f/65536.f);
+        };
+        struct Fracture {P back[4],front[4];};
+        auto cut=[&](int i){
+            bool end=i==0||i==count;
+            bool torn=gouge&&i==4;
+            float t=length*i/count+(end?0:.027f*(2*sample()-1));
+            float skew=end?0:.029f*(2*sample()-1);
+            float mid=.019f*(2*sample()-1);
+            float split=sample()<.65f?.001f+.004f*sample():0;
+            float notch=.044f*(sample()-.5f);
+            if(torn){skew=-.052f;notch=0;t=length*i/count;}
+            float edge[]={-half+.008f*sample(),mid-split,mid+split,half-.009f*sample()};
+            float offset[]={-skew,end?0:notch,end?0:notch,skew};
+            Fracture c;
+            for(int k=0;k<4;++k){
+                V p=a+u*(t+offset[k])+v*edge[k];
+                float chip=end?0:.0004f+.005f*sample();
+                if(!end&&(k==0||k==3)&&sample()<.22f)chip+=.012f*sample();
+                if(torn)chip=(k==0||k==3)?.009f:.025f;
+                V l=p-u*chip,r=p+u*chip;
+                c.back[k]={l,w.ground(l)+.021f};
+                c.front[k]={r,w.ground(r)+.021f};
+            }
+            return c;
+        };
+        Fracture prev=cut(0);
+        for(int j=1;j<=count;++j){
+            Fracture next=cut(j);
+            w.select(prev.front[0].flat(),1);
+            for(int k:{0,2}){
+                float tone=sample();
+                unsigned col=enamel[tone<.11f?2:tone<.31f?1:tone<.86f?0:3];
+                w.quad(prev.front[k],next.back[k],next.back[k+1],prev.front[k+1],{col,RoadPaint});
+            }
+            prev=next;
+        }
+    }
     void queue(World& w)const{
-        auto stripe=[&](float a,float d,float b,float e,float width){
-            w.marking(at(a,d),at(b,e),width,district::ivory);
+        unsigned seed=116;
+        auto stripe=[&](float a,float d,float b,float e,float width,bool gouge=false){
+            wornMark(w,at(a,d),at(b,e),width,seed+=971,gouge);
         };
         for(float d:{curbLine,outer})stripe(-2.64f,d,end,d,.11f);
         stripe(-2.64f,curbLine,-2.64f,outer,.11f);
         for(int i=0;i<=6;++i){
-            float t=first+i*spacing;
+            // At the rail the transverse stroke is beneath the silver
+            // taxi's nose, leaving the long strokes in the open bay.
+            float t=i==4?21.69f:first+i*spacing;
             stripe(t,curbLine,t,outer,.105f);
         }
         // Long white Hangul strokes run in the direction of travel.
-        for(float t:{-1.26f,10.18f,21.62f}){
-            stripe(t-1.01f,-1.04f,t+1.01f,-1.04f,.12f);
+        for(float t:{-1.26f,10.18f,23.62f}){
+            stripe(t-1.01f,-1.04f,t+1.01f,-1.04f,.12f,t>20);
             stripe(t-.96f,-1.95f,t+.89f,-1.56f,.14f);
             stripe(t-.96f,-1.32f,t+.24f,-1.69f,.14f);
             float x=t+2.69f;
@@ -173,7 +224,7 @@ struct TaxiRank {
         constexpr int model[]={5,2,0,3,0,0};
         constexpr CabLivery signs[]={CabLivery::White,CabLivery::Yellow,CabLivery::Yellow,
                                      CabLivery::Yellow,CabLivery::Green,CabLivery::Yellow};
-        constexpr float shift[]={-.04f,.13f,-.10f,.04f,.04f,-.13f};
+        constexpr float shift[]={-.04f,.13f,-.10f,-.46f,.48f,-.13f};
         for(int j=0;j<6;++j){
             float t=first+(j+.5f)*spacing+shift[j];
             V p=at(t,-1.46f+(j%3-1)*.052f);

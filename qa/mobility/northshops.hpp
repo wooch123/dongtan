@@ -1898,6 +1898,85 @@ inline bool inspectRankCycle(const World& w,const TaxiRank& rank){
     return guards==2&&hits==25&&contacts==2&&markers>30&&tris<1500&&!errors&&
            tree>.04f&&rail>.2f&&walk>.11f;
 }
+inline bool inspectRankMarkings(const World& w,const TaxiRank& rank){
+    vector<std::pair<float,float>> bounds;
+    int triangles=0,strokes=0,steps=0,errors=0;
+    float gap=99,exposed=99,area=0;
+    for(const auto& [key,b]:w.batches){
+        float t=rank.along(b.center);
+        if(b.parked&&t>0&&t<rank.end&&fabsf(rank.inset(b.center)+1.46f)<.15f){
+            float lo=99,hi=-99;
+            for(const auto& v:b.vert){
+                float s=rank.along(v.p.flat());
+                lo=min(lo,s);hi=max(hi,s);
+            }
+            bounds.emplace_back(lo,hi);
+        }
+        if(b.detail!=1||(b.center-rank.at(15,-1)).len()>70)continue;
+        for(size_t i=0;i+2<b.idx.size();i+=3){
+            const auto& a=b.vert[b.idx[i]];
+            if((a.color>>24)!=RoadPaint)continue;
+            bool paint=false;
+            for(auto color:TaxiRank::enamel)paint|=a.color==Paint(color,RoadPaint).code();
+            if(!paint)continue;
+            V p=a.p.flat(),q=b.vert[b.idx[i+1]].p.flat(),r=b.vert[b.idx[i+2]].p.flat();
+            float size=.5f*cross(q-p,r-p);
+            if(!std::isfinite(size)||size<.0001f||size>.015f){
+                if(!errors)std::cout<<"Rank triangle "<<rank.along(p)<<" "<<rank.inset(p)<<" area "<<size<<"\n";
+                ++errors;
+            }
+            area+=size;
+            ++triangles;
+            for(int k=0;k<3;++k){
+                P v=b.vert[b.idx[i+k]].p;
+                float s=rank.along(v.flat()),d=rank.inset(v.flat());
+                if(s< -2.71f||s>rank.end+.07f||d<rank.outer-.07f||d>rank.curbLine+.07f||
+                   fabsf(v.y-w.ground(v.flat())-.021f)>.0002f){
+                    if(!errors)std::cout<<"Rank paint edge "<<s<<" "<<d<<" lift "<<v.y-w.ground(v.flat())<<"\n";
+                    ++errors;
+                }
+                if(s>22.63f&&s<23.8f&&d> -2.11f&&d<-.9f)++strokes;
+            }
+        }
+    }
+    std::sort(bounds.begin(),bounds.end());
+    for(size_t i=1;i<bounds.size();++i){
+        float separation=bounds[i].first-bounds[i-1].second;
+        gap=min(gap,separation);
+        if(i==4)exposed=separation;
+    }
+    for(float t:{22.67f,23.f,23.24f})for(int i=0;i<70;++i){
+        V p=rank.at(t,.04f-.05f*i),q=rank.at(t,.04f-.05f*(i+1));
+        if(!w.validSpawn(p)||!w.clear(q,.30f)||(w.step(p,q-p)-q).len()>.003f||
+           (w.step(q,p-q)-p).len()>.003f){
+            if(!errors)std::cout<<"Rank paint passage "<<t<<" at "<<i<<"\n";
+            ++errors;
+        }
+        steps+=2;
+    }
+    // Just past the open passage the rail end clips the last step.
+    // Approach it from the road and make sure the player can back out.
+    V rail=rank.at(23.418f,.361f),goal=rank.at(23.34f,.04f);
+    bool installed=!w.clear(rail,.01f);
+    V p=rank.at(23.34f,-3.46f);
+    for(int i=0;i<70;++i){
+        p=w.step(p,-rank.line.u.left()*.05f);
+        if(!w.validSpawn(p))++errors;
+        ++steps;
+    }
+    if(installed&&(w.validSpawn(goal)||(p-rail).len()<.335f||(p-goal).len()>.01f))++errors;
+    for(int i=0;i<70;++i){
+        p=w.step(p,rank.line.u.left()*.05f);
+        if(!w.validSpawn(p))++errors;
+        ++steps;
+    }
+    if(rank.inset(p)>-3.45f)++errors;
+    std::cout<<"Rank paint "<<triangles<<" area "<<area<<" strokes "<<strokes
+             <<" cabs "<<bounds.size()<<" closest "<<gap<<" open "<<exposed
+             <<" steps "<<steps<<" rail "<<installed<<" errors "<<errors<<"\n";
+    return !errors&&bounds.size()==6&&gap>.22f&&exposed>1.94f&&exposed<2.3f&&
+           triangles>3000&&triangles<5000&&area>11&&area<17&&strokes>160;
+}
 inline bool inspectRankExit(const World& w,const TaxiRank& rank){
     int samples=0,first=0,second=0,westA=0,westB=0,errors=0;
     float grade=0,crossfall=0;
@@ -2111,6 +2190,7 @@ inline bool inspect(const World& w){
     TaxiRank rank(lane);
     if(!inspectRankMedian(w,rank))++failed;
     if(!inspectRankContinuation(w,rank))++failed;
+    if(!inspectRankMarkings(w,rank))++failed;
     if(!inspectRankExit(w,rank))++failed;
     if(!inspectRankCycle(w,rank))++failed;
     if(!inspectWestApron(w,rank))++failed;
