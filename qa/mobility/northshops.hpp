@@ -2476,45 +2476,73 @@ inline bool inspectMedianStripe(const World& w,district::Axis axis,float start,f
              <<" spare "<<shoulder<<" lip "<<lip<<" errors "<<errors<<"\n";
     return !errors&&shoulder>.056f&&lip<.021f&&dark>0&&dark<6*count;
 }
-inline bool inspectMedianBed(const World& w,district::Axis axis,float start,float finish){
+inline bool inspectMedianBed(const World& w,district::Axis axis,float start,float finish,bool south){
     float leafGap=99,shoeGap=99,low=99,high=0,soilLow=99,soilHigh=0;
-    int leaves=0,stone=0,soil=0,errors=0;
+    int leaves=0,stone=0,soil=0,errors=0,arc=0,paint=0,cover=0;
+    float west=-99,extreme=0,lip=0,side=south?1.f:-1.f;
+    float end=south?finish:start,center=end+side*(south?.38f:.22f);
+    float tip=south?36.70f:-2.06f;
     int segments=int(ceilf(finish-start));
     vector<int> lower(segments),upper(segments);
+    vector<int> back(segments);
     for(const auto& [key,b]:w.batches){
         if(b.parked||b.detail<1)continue;
         for(const auto& v:b.vert){
             auto rock=[&](unsigned c){return v.color==Paint(c,Granite).code();};
             bool shoot=(v.color>>24)==Sprig;
             bool dirt=rock(0x655341)||rock(0x574839);
-            bool curb=rock(0xb0aba1)||rock(0xa7a29a)||rock(0x665e53);
-            if(!shoot&&!dirt&&!curb)continue;
+            bool curb=rock(0xb0aba1)||rock(0xa7a29a)||rock(0x665e53)||rock(0x928e87)||rock(0xb8b6b0);
+            bool round=rock(0xb0ada6)||rock(0xa9a7a1);
+            bool fill=rock(0x594d36);
+            auto mark=[&](unsigned c){return v.color==Paint(c,RoadPaint).code();};
+            bool stripe=mark(0xeacb76)||mark(0xe1bd6a)||mark(0xc5a460)||mark(0xf1d58c);
+            if(!shoot&&!dirt&&!curb&&!round&&!fill&&!stripe)continue;
             V d=v.p.flat()-axis.p;
-            float x=fabsf(dot(d,axis.u.left())),t=dot(d,axis.u);
-            if(x>.49f||t<start-.32f||t>finish+.32f)continue;
+            float x=dot(d,axis.u.left()),t=dot(d,axis.u);
+            if(fabsf(x)>.7f||t<start-1.3f||t>finish+1.3f)continue;
             float h=v.p.y-w.ground(v.p.flat());
             if(!std::isfinite(h+v.uv.x+v.uv.z))++errors;
-            if(shoot){
+            if(stripe){
+                float delta=(t-tip)*side;
+                if(delta<-.001f||delta>.125f||fabsf(h-.021f)>.0003f||fabsf(x)>.579f)++errors;
+                ++paint;
+            }else if(shoot){
                 int k=clamp(int((t-start)*segments/(finish-start)),0,segments-1);
                 lower[k]+=h<.37f;
                 upper[k]+=h>.56f;
                 if(v.uv.x<0||v.uv.x>1||v.uv.z<0||v.uv.z>1)++errors;
-                leafGap=min(leafGap,.251f-x);
+                leafGap=min(leafGap,.251f+x);
+                if(x>.367f)++errors;
                 low=min(low,h);high=max(high,h);
                 ++leaves;
+            }else if(fill){
+                if(fabsf(h-.228f)>.0003f||v.n.y<.96f)++errors;
+                ++cover;
             }else if(dirt){
-                if(x>.179f||fabsf(h-.145f)>.0003f||v.n.y<.96f)++errors;
+                if(fabsf(x-.062f)>.212f||fabsf(h-.228f)>.0003f||v.n.y<.96f)++errors;
                 soilLow=min(soilLow,t);soilHigh=max(soilHigh,t);
                 ++soil;
             }else{
-                shoeGap=min(shoeGap,.245f-x);
-                if(h<.007f||h>.169f)++errors;
+                shoeGap=min(shoeGap,.245f+x);
+                west=max(west,x);
+                if(fabsf(x-.355f)<.001f&&fabsf(h-.125f)<.001f&&t>=start-.001f&&t<=finish+.001f)
+                    ++back[clamp(int((t-start)*segments/(finish-start)),0,segments-1)];
+                if(h<.007f||h>.257f)++errors;
+                if(round){
+                    if(fabsf(hypotf(x-.062f,t-center)-.28316f)>.0003f)++errors;
+                    extreme=max(extreme,side*(t-center));
+                    lip=max(lip,h);
+                    ++arc;
+                }
                 ++stone;
             }
         }
     }
-    for(int i=0;i<segments;++i)if(!lower[i]||!upper[i])++errors;
-    if(fabsf(soilLow-start-.06f)>.001f||fabsf(soilHigh-finish+.06f)>.001f)++errors;
+    for(int i=0;i<segments;++i)if(!lower[i]||!upper[i]||!back[i])++errors;
+    if(fabsf(soilLow-start-(south?.06f:0))>.001f||fabsf(soilHigh-finish+(south?0:.06f))>.001f)++errors;
+    if(arc!=64||cover!=52||paint!=64||extreme<.283f||lip<.255f||fabsf(west-.355f)>.001f)++errors;
+    std::cout<<"Median return arc "<<arc<<" fill "<<cover<<" paint "<<paint<<" west "<<west
+             <<" tip gap "<<side*(tip-center)-.293f<<" errors "<<errors<<"\n";
     std::cout<<"Median bed "<<segments<<" m sections "<<soil<<" soil "<<stone<<" stone "<<leaves
              <<" leaves height "<<low<<"/"<<high<<" post spare "<<leafGap<<" shoe "<<shoeGap<<" errors "<<errors<<"\n";
     return leaves>segments*120&&stone>segments*32&&soil==segments*16&&
@@ -2522,7 +2550,7 @@ inline bool inspectMedianBed(const World& w,district::Axis axis,float start,floa
 }
 inline bool inspectMedianRail(const World& w,district::Axis axis,float start,float finish,int count){
     struct Section {int stripes[3]{},lenses[2]{},rings[2][2]{};};
-    vector<Section> sides(count*2);
+    vector<Section> sides(count);
     float span=(finish-start)/count,margin=99,offset=0;
     int errors=0,vertices=0;
     for(const auto& [key,b]:w.batches){
@@ -2539,9 +2567,9 @@ inline bool inspectMedianRail(const World& w,district::Axis axis,float start,flo
             float h=v.p.y-w.ground(v.p.flat());
             float facing=dot(axis.u.left(),v.n.flat())*(x>0?1.f:-1.f);
             int i=clamp(int(t/span),0,count-1);
-            auto& group=sides[i*2+(x>0)];
+            auto& group=sides[i];
             margin=min(margin,.367f-fabsf(x));
-            if(!std::isfinite(h+facing)||fabsf(x)<.238f)++errors;
+            if(!std::isfinite(h+facing)||x>-.238f)++errors;
             if(stripe){
                 int level=h<.33f?0:h<.59f?1:2;
                 if(facing<.99f||fabsf(h-(.20f+.263f*level))>.042f)++errors;
@@ -2691,8 +2719,8 @@ inline bool inspectRankContinuation(const World& w,const TaxiRank& rank){
              <<" bay "<<bay<<" diamonds "<<diamonds[0]<<"/"<<diamonds[1]<<" spare "<<margin<<" errors "<<errors<<"\n";
     return inspectCrossingIsland(w,rank)&&inspectMedianRail(w,road,-2.06f,50.38f,22)&&
            inspectMedianStripe(w,road,-2.06f,50.38f,55)&&
-           inspectMedianBed(w,road,-1.25f,50.38f-52.44f/22)&&
-           !errors&&margin>6.f&&shoes==88*24&&flex[0]==48&&flex[1]==48&&bands==288&&
+           inspectMedianBed(w,road,-1.25f,50.38f-52.44f/22,false)&&
+           !errors&&margin>6.f&&shoes==44*24&&flex[0]==48&&flex[1]==48&&bands==288&&
            bay>=240&&diamonds[0]==32&&diamonds[1]==32&&endLine==4&&table[0]==128&&table[1]==128&&
            dividerGap>.48f&&outerGap>.62f&&edge[0]>=60&&edge[1]>=60&&turn==26&&
            arrows[0]>arrows[1]&&arrows[1]>=10&&lids[0]==4&&lids[1]==4&&warning==32&&inspectNorthMouth(w);
@@ -2746,8 +2774,8 @@ inline bool inspectRankMedian(const World& w,const TaxiRank& rank){
              <<" stripe "<<margin<<" contacts "<<samples<<" errors "<<errors<<"\n";
     return inspectMedianRail(w,{rank.at(0,median),rank.line.u},-10.91f,36.7f,20)&&
            inspectMedianStripe(w,{rank.at(0,median),rank.line.u},-10.91f,36.7f,50)&&
-           inspectMedianBed(w,{rank.at(0,median),rank.line.u},-10.91f+47.61f/10,35.65f)&&
-           runs==20&&samples==1000&&!errors&&shoes==80*24&&foliage>5000&&margin>.08f;
+           inspectMedianBed(w,{rank.at(0,median),rank.line.u},-10.91f+47.61f/10,35.65f,true)&&
+           runs==20&&samples==1000&&!errors&&shoes==40*24&&foliage>5000&&margin>.08f;
 }
 
 inline bool inspect(const World& w){
