@@ -197,6 +197,28 @@ inline vector<ShopStop> plazaBoothRoute(const World& w){
         {1209,p(39.96f,9.47f),p(42.0f,4.20f)}
     };
 }
+inline vector<ShopStop> northBayRoute(const World& w){
+    if(!w.localBuildings)return {};
+    const auto& path=w.find(1407).pts;
+    if(path.size()<3)return {};
+    northshops::Lane lane(w);
+    northshops::TaxiRank rank(lane);
+    auto line=district::line(path[1],path[2]);
+    auto p=[&](float t,float d){return rank.at(t,d);};
+    // The stop itself is beyond the map. Exercise the sight lines
+    // from the approach and from either side of the queue.
+    return {
+        {1211,p(20,-6.3f),line.at(16,-11)},
+        {1212,p(25,-5.54f),line.at(22.65f,-12)},
+        {1213,p(29,-4.4f),line.at(19.5f,-10)},
+        {1214,p(32,-3.9f),line.at(20.6f,-9.35f)},
+        {1215,p(34.8f,-1.4f),line.at(19,-12.7f)},
+        {1216,p(29,2.5f),line.at(14,-14)},
+        {1217,p(32.2f,2.47f),line.at(24,-11.7f)},
+        {1218,p(35,1.35f),line.at(17,-10)},
+        {1219,p(37.7f,2.85f),line.at(22,-12)}
+    };
+}
 inline vector<ShopStop> towerWalkRoute(const World& w){
     if(!w.localBuildings)return {};
     northshops::Lane lane(w);

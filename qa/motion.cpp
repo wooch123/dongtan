@@ -145,6 +145,7 @@ int main(int argc,char** argv){
         {"--west-apron","west apron",mobility::westApronRoute},
         {"--taxi-rank","taxi rank",mobility::taxiRankRoute},
         {"--plaza-booth","plaza booth",mobility::plazaBoothRoute,-14.f},
+        {"--north-bay","north bay approach",mobility::northBayRoute,-3.f},
         {"--north-return","north return",mobility::northReturnRoute},
         {"--plaza-guide","plaza guide",mobility::plazaGuideRoute},
         {"--plaza-pair","plaza pair",mobility::plazaPairRoute},
