@@ -26,7 +26,7 @@ void cabPanels(Surface skin,Emit emit){
             }
         };
         // The rear door cuts forward before it reaches the wheel arch.
-        constexpr V doors[]={{-1.134f,.996f},{-1.126f,.802f},{-1.109f,.752f},
+        constexpr V doors[]={{-1.134f,1.009f},{-1.126f,.802f},{-1.109f,.752f},
             {-.999f,.619f},{-.944f,.519f},{-.866f,.325f},{-.838f,.301f},
             {-.799f,.296f},{.903f,.296f},{.946f,.321f},{.988f,.787f},{.958f,.947f}};
         for(size_t i=1;i<std::size(doors);++i)stroke(doors[i-1],doors[i],.0045f,seam);
