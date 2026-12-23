@@ -303,6 +303,60 @@ void rankDivider(World& w,const northshops::TaxiRank& rank,Axis axis,
     }
 }
 // On this side of the junction the curb lane becomes a taxi queue.
+// North of the bus bay the kerb lane becomes a separate turn pocket.
+// The camera can see the painted table but cannot reach this part of R1407.
+static void northTurnPocket(World& w,Axis road){
+    auto at=[&](float z,float d){return road.at(z,-d);};
+    for(float d:{3.52f,6.60f}){
+        w.marking(at(30.03f,d),at(36.67f,d),.123f,ivory,4.82f);
+        w.marking(at(41.65f,d),at(51.1f,d),.123f,ivory,5.73f);
+    }
+    for(float d:{9.087f,9.337f})
+        surface(w,at(29.49f,d),at(52.18f,d),.115f,0xe3b642,.023f);
+    arrow(w,at(33.85f,1.98f),road.u,-1,true,.98f);
+    arrow(w,at(33.85f,5.04f),road.u,0,true,.98f);
+    // Interrupted tail and cross on the right-turn arrow. Keep the
+    // blank space between strokes visible from the centre lane.
+    auto stroke=[&](float t,float d,float s,float e,float width){
+        surface(w,at(t,d),at(s,e),width,0xece9df,.023f);
+    };
+    stroke(31.76f,7.78f,32.57f,7.78f,.215f);
+    for(float s:{-1.f,1.f})stroke(32.81f,7.78f+s*.54f,33.61f,7.78f-s*.54f,.147f);
+    stroke(33.87f,7.78f,34.68f,7.78f,.218f);
+    stroke(34.62f,7.78f,35.27f,8.17f,.22f);
+    V tip=at(35.27f,8.95f),heel=at(35.27f,8.095f);
+    auto point=[&](V p){return P{p,w.ground(p)+.023f};};
+    w.select(heel,1);
+    for(float s:{-1.f,1.f})w.tri(point(tip),point(heel+road.u*(s*.553f)),
+                                point(at(35.27f,8.214f)),{0xece9df,RoadPaint});
+
+    // Follow the rise instead of projecting long stripes through the
+    // terrain. The observed bands do not establish a physical height.
+    for(int j=0;j<4;++j){
+        auto edge=[&](int i,int k){
+            float d=.49f+.535f*i;
+            if(i&&i<16)d+=.082f*(k-2);
+            V p=at(37.41f+k*.905f,d);
+            return P{p,w.ground(p)+.026f};
+        };
+        for(int i=0;i<16;++i){
+            w.select(edge(i,j).flat(),1);
+            w.quad(edge(i,j),edge(i,j+1),edge(i+1,j+1),edge(i+1,j),
+                   {i%2?0xe6b43du:0xd6d3c9u,RoadPaint});
+        }
+    }
+    diamond(w,{at(46.14f,5.04f),road.u});
+    for(float t:{47.4f,49.23f}){
+        auto rim=[&](float r,float h,Paint m){
+            auto p=[&](float z,float d){V q=at(z,d);return P{q,w.ground(q)+h};};
+            w.select(at(t,7.86f),1);
+            w.quad(p(t-r,7.86f-r),p(t+r,7.86f-r),p(t+r,7.86f+r),p(t-r,7.86f+r),
+                   m,2,2,-1,-1);
+        };
+        rim(.36f,.023f,{0x393737,Cover});
+        rim(.326f,.027f,{0x5b4d49,Cover});
+    }
+}
 // Continue two lanes along the full row, across the short map links.
 void rankApproach(World& w){
     northshops::Lane lane(w);
@@ -341,15 +395,15 @@ void rankApproach(World& w){
     auto road=line(link[1],link[2]);
     rankDivider(w,rank,road,-2.06f,50.38f,22,false);
     for(float x:{-3.52f,-6.6f,3.53f,6.57f}){
-        float end=x==-6.6f?6.4f:51.1f;
+        float end=x==-6.6f?6.4f:x==-3.52f?29.35f:51.1f;
         w.marking(road.at(.44f,x),road.at(end,x),.123f,ivory,5.73f);
     }
     surface(w,road.at(-1.48f,.66f),road.at(-1.48f,9.12f),.38f,ivory,.024f);
     for(float x:{-2.04f,-5.05f}){
         arrow(w,road.at(.35f,x),road.u,x>-3?-1:0,true,.73f);
         diamond(w,{road.at(10.57f,x),road.u});
-        arrow(w,road.at(27.2f,x),road.u,x>-3?0:1,true,.84f);
     }
+    northTurnPocket(w,road);
     // The kerbside bay has a solid taper and two pairs of elongated
     // Hangul characters. Paint the strokes on the same grid as the bay.
     auto pen=[&](float t,float d,float s,float e,float width=.119f){
@@ -357,8 +411,8 @@ void rankApproach(World& w){
     };
     pen(6.8f,9.16f,9.72f,6.6f);
     pen(9.72f,6.6f,29.42f,6.6f);
-    pen(29.42f,6.6f,32.31f,9.16f);
-    pen(6.8f,9.16f,32.31f,9.16f);
+    pen(29.42f,6.6f,29.42f,9.16f);
+    pen(6.8f,9.16f,29.42f,9.16f);
     for(float s:{10.84f,22.93f}){
         for(float x:{7.25f,7.94f,8.54f})pen(s+3.17f,x,s+5.51f,x);
         for(float t:{3.23f,4.31f})pen(s+t,7.25f,s+t,7.94f);
