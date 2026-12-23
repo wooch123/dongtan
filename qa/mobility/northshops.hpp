@@ -1847,6 +1847,68 @@ inline bool inspectCrossingWalk(const World& w,const TaxiRank& rank){
     return !errors;
 }
 
+inline bool inspectRailPaving(const World& w,const TaxiRank& rank){
+    struct Surface {P a,b,c;bool earth;};
+    vector<Surface> tiles;
+    int errors=0,contacts=0,checked=0;
+    float area=0,dirt=0,low=99,high=-99,tyreGap=0;
+    for(const auto& [key,b]:w.batches){
+        if(b.detail!=1||(b.center-rank.at(24,1)).len()>64)continue;
+        for(size_t i=0;i+2<b.idx.size();i+=3){
+            auto& a=b.vert[b.idx[i]];
+            if((a.color>>24)!=Granite&&(a.color>>24)!=BrickGrey)continue;
+            P p=a.p,q=b.vert[b.idx[i+1]].p,r=b.vert[b.idx[i+2]].p;
+            P m=(p+q+r)*(1.f/3);
+            float t=rank.along(m.flat()),d=rank.inset(m.flat());
+            if(t<23.4f||t>25.2f||d<.26f||d>1.32f)continue;
+            bool soil=a.color==Paint(0x726052,Granite).code()||a.color==Paint(0x615348,Granite).code();
+            float size=.5f*fabsf(cross((q-p).flat(),(r-p).flat()));
+            area+=size;
+            if(soil)dirt+=size;
+            tiles.push_back({p,q,r,soil});
+            for(P v:{p,q,r,m}){
+                float h=v.y-w.ground(v.flat());
+                low=min(low,h);high=max(high,h);
+            }
+        }
+    }
+    // Sample the integrated mesh, not just the paving generator. The
+    // two wheels must rest on stone, the trunk and planting on earth.
+    auto check=[&](V pos,bool soil,float* height=nullptr){
+        ++checked;
+        for(const auto& [a,b,c,earth]:tiles){
+            V ab=(b-a).flat(),ac=(c-a).flat(),d=pos-a.flat();
+            float det=cross(ab,ac);
+            if(fabsf(det)<1.e-9f)continue;
+            float l=cross(d,ac)/det,r=cross(ab,d)/det;
+            if(l<-.0001f||r<-.0001f||l+r>1.0001f)continue;
+            if(soil!=earth)++errors;
+            if(height)*height=a.y+(b.y-a.y)*l+(c.y-a.y)*r;
+            return;
+        }
+        ++errors;
+    };
+    for(int i=0;i<90;++i)for(int j=0;j<53;++j){
+        float t=23.408f+.02f*i,d=.267f+.02f*j;
+        bool soil=(t<23.74f&&d<1.14f)||(t>24.46f&&t<25&&d>.43f&&d<.97f);
+        check(rank.at(t,d),soil);
+    }
+    check(rank.at(24.68f,.735f),true);
+    RankCycle bike(w,rank);
+    for(float x:{0.f,bike.base}){
+        P contact=bike.at(x,0,0);
+        float h=0;
+        check(contact.flat(),false,&h);
+        tyreGap=max(tyreGap,fabsf(h-contact.y));
+        if(fabsf(h-contact.y)<.001f)++contacts;
+    }
+    std::cout<<"Rail paving tris "<<tiles.size()<<" area "<<area<<" earth "<<dirt<<" lift "
+             <<low<<"/"<<high<<" checks "<<checked<<" contacts "<<contacts<<" gap "<<tyreGap
+             <<" errors "<<errors<<"\n";
+    return !errors&&contacts==2&&fabsf(area-1.908f)<.001f&&fabsf(dirt-.5908f)<.001f&&
+           low>.011f&&high<.020f&&tiles.size()<500;
+}
+
 inline bool inspectRankCycle(const World& w,const TaxiRank& rank){
     RankCycle bike(w,rank);
     auto shape=std::make_unique<World>();
@@ -3020,6 +3082,7 @@ inline bool inspect(const World& w){
     if(!inspectCabRoof(w,rank))++failed;
     if(!inspectRankExit(w,rank))++failed;
     if(!inspectRankCycle(w,rank))++failed;
+    if(!inspectRailPaving(w,rank))++failed;
     if(!inspectWestApron(w,rank))++failed;
     if(!inspectCivicGate(w,rank))++failed;
     if(!inspectCrossingWalk(w,rank))++failed;

@@ -48,6 +48,70 @@ struct TaxiRank {
             h+=blend*(target-h);
         });
     }
+    // The bed ends inside the short rail. Small paving stones carry the
+    // bike into the boarding area, leaving a cutout at the existing trunk.
+    void railPaving(World& w)const{
+        constexpr float t[]={23.4f,23.56f,23.74f,23.92f,24.10f,24.28f,
+                             24.46f,24.64f,24.82f,25.f,25.2f};
+        constexpr float d[]={.26f,.43f,.61f,.79f,.97f,1.14f,1.32f};
+        constexpr uint32_t stone[]={0x92959a,0xabaeac,0x94989c,0x80878c,0x9a9e9e,0xaba8a3};
+        auto soil=[](int i,int j){return (i<2&&j<5)||(i>=6&&i<=8&&j>=1&&j<=3);};
+        auto pt=[&](float s,float x,float h){
+            V p=at(s,x);
+            return P{p,w.ground(p)+h};
+        };
+        for(int i=0;i<10;++i)for(int j=0;j<6;++j){
+            float a=t[i],b=t[i+1],l=d[j],r=d[j+1];
+            w.select(at(a,l),1);
+            unsigned seed=(97*i+751*j+19)*2654435761u;
+            auto noise=[&](){
+                seed=seed*1664525u+1013904223u;
+                return (seed>>16)*(1.f/65536);
+            };
+            if(soil(i,j)){
+                // Break up bare earth toward the planting edge. No paving
+                // under the exposed soil, and no gravel on the tyre line.
+                w.quad(pt(a,l,.013f),pt(b,l,.013f),pt(b,r,.013f),pt(a,r,.013f),
+                       {i<2?0x726052u:0x615348u,Granite});
+                w.select(at(a,l),2);
+                for(int k=0;k<5;++k){
+                    float s=a+.012f+noise()*(b-a-.047f),x=l+.012f+noise()*(r-l-.047f);
+                    float size=.009f+.021f*noise();
+                    w.tri(pt(s,x,.015f),pt(s+size,x+.004f,.017f),pt(s+.003f,x+size*.64f,.016f),
+                          {k%3?0x544a3du:0x9d8e7cu,Granite});
+                }
+                continue;
+            }
+            // Shared low seam, thin bevel on all four sides. Keep the
+            // contact course level relative to the grade under both tyres.
+            float h=j==4?.017f:.015f+.003f*noise();
+            float inset=.003f+.002f*noise();
+            P edge[]={pt(a,l,.013f),pt(b,l,.013f),pt(b,r,.013f),pt(a,r,.013f)};
+            P face[]={pt(a+inset,l+inset,h),pt(b-inset,l+inset,h),
+                      pt(b-inset,r-inset,h),pt(a+inset,r-inset,h)};
+            bool worn=soil(i-1,j)||soil(i+1,j)||soil(i,j-1)||soil(i,j+1);
+            auto color=worn&&noise()<.44f?0x85837cu:stone[int(6*noise())];
+            w.quad(face[0],face[1],face[2],face[3],{color,Granite});
+            for(int k=0;k<4;++k){
+                int next=(k+1)%4;
+                w.quad(edge[k],edge[next],face[next],face[k],
+                       {worn?0x504d46u:0x595d60u,Granite});
+            }
+            if(worn){
+                w.select(at(a,l),2);
+                // Fine dirt carried over the joint, away from the wheel.
+                for(int k=0;k<3;++k){
+                    float s=a+.012f+noise()*(b-a-.039f);
+                    float x=l+.008f+.016f*noise();
+                    if(soil(i,j+1))x=r-.032f+.012f*noise();
+                    if(soil(i-1,j))s=a+.009f+.017f*noise();
+                    if(soil(i+1,j))s=b-.038f+.012f*noise();
+                    w.tri(pt(s,x,h+.001f),pt(s+.018f,x+.003f,h+.001f),
+                          pt(s+.005f,x+.009f,h+.001f),{0x655c52,Granite});
+                }
+            }
+        }
+    }
     void walk(World& w,const Lane& lane)const{
         auto vertex=[&](float t,float d,float lift){
             V p=at(t,d);return P{p,w.ground(p)+lift};
@@ -68,10 +132,11 @@ struct TaxiRank {
                    paint,next-t,right-left,t,left);
         };
         float guide=inset(lane.base.at(12,11.8f));
+        railPaving(w);
         for(int j=0;j<118;++j){
             float t=j*.30f,next=t+.30f;
             w.select(at(t),1);
-            bool soil=(t>=.6f&&t<9.6f)||(t>=14.4f&&t<20.4f)||(t>=21.6f&&t<25.2f);
+            bool soil=(t>=.6f&&t<9.6f)||(t>=14.4f&&t<20.4f)||(j>=72&&j<78);
             panel(t,next,-.40f,-.098f,.012f,{j%13?0x96928au:0x858178u,Granite});
             panel(t,next,.098f,.26f,.015f,{0x928f8c,Granite});
             if(soil){
@@ -90,7 +155,7 @@ struct TaxiRank {
                           vertex(x+.004f,d+size,.025f),{hash%3?0x968675u:0x504439u,Granite});
                 }
                 w.select(at(t),1);
-            }else panel(t,next,.26f,1.32f,.015f,{0xb7b6b4,BrickGrey});
+            }else if(j<78||j>=84)panel(t,next,.26f,1.32f,.015f,{0xb7b6b4,BrickGrey});
             for(int k=0;k<16;++k){
                 float d=1.32f+.30f*k;
                 unsigned color=(j+2*k)%12==1?0x82838au:(j+4*k)%13==2?0xd7d4c9u:
