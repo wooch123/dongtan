@@ -236,12 +236,19 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
                     a.fallRate=1.08f+impact;
                     a.yawRate=0;
                 }
-                if((a.type==LooseItems::Folded||a.type==LooseItems::AFrame)&&
-                   !a.lean&&!a.fallRate&&impact>(a.type==LooseItems::AFrame?1.21f:.54f)){
+                if(((a.type==LooseItems::Folded&&a.lean<.16f)||
+                    (a.type==LooseItems::AFrame&&!a.lean))&&
+                   !a.fallRate&&impact>(a.type==LooseItems::AFrame?1.21f:.54f)){
                     float normal=dot(n,a.axis);
                     if(fabsf(normal)>.45f){
-                        if(normal<0){a.axis=-a.axis;a.roll+=pi;}
-                        a.fallRate=1.2f+impact;
+                        // A blow against a tilted bundle first rocks it
+                        // upright. Reverse the pivot only once upright,
+                        // so the upper rim cannot jump through the foot.
+                        if(normal<0&&a.lean>0)a.fallRate=-(1.2f+impact);
+                        else{
+                            if(normal<0){a.axis=-a.axis;a.roll+=pi;}
+                            a.fallRate=1.2f+impact;
+                        }
                         a.yawRate=0;
                     }
                 }
@@ -452,14 +459,14 @@ float LooseItems::support(const World& w,V p,const Item& a,V axis)const{
 void LooseItems::place(const World& w){
     items.clear();last=-1;
     auto add=[&](Type type,V p,V axis,uint32_t color,bool down=false,bool open=false,float scale=1.f,
-                 uint8_t tiers=0){
+                 uint8_t tiers=0,float lean=0){
         auto s=shape[type];
         if(type==Carton){s.radius*=scale;s.halfHeight*=scale;}
         if(type==Sack||type==Folded)s.halfHeight*=scale;
         Item a{type,p,axis,s.radius,s.halfHeight,s.drag,s.kick,0,color};
         a.open=open;
         a.tiers=tiers;
-        if(down)a.lean=flat;
+        a.lean=down?flat:lean;
         if(!clear(w,a,p,axis,a.reach())||!w.validSpawn(p))return;
         for(auto& b:items)if((p-b.p).len()<a.radius+b.radius+a.reach()+b.reach()+.021f){
             if(type!=Crates||b.type!=Crates||rimsOverlap(p,axis,b,.01f))return;
@@ -655,7 +662,9 @@ void LooseItems::place(const World& w){
         add(Cardboard,rank.at(12.63f,.968f),(u-u.left()*.41f).unit(),0x9c7853);
         // A tied fan next to the flattened sheet. Shorter than the bundle
         // leaning at the recycling bins, with the same corrugated width.
-        add(Folded,rank.at(12.635f,.418f),(u-u.left()*.27f).unit(),0x956941,false,false,.663f);
+        // The crease supports a small tilt towards the south. Include
+        // its projected reach in the initial spacing and surface tests.
+        add(Folded,rank.at(12.635f,.418f),(-u+u.left()*.27f).unit(),0xb08b69,false,false,.663f,0,.146f);
         // The red folding board sits down on the paving, just outside
         // the curved awning's timber sill. Keep the sliding leaf clear.
         const auto& front=w.find(116).pts;

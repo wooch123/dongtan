@@ -558,6 +558,26 @@ struct Prop {
                 box({x,h+.001f,d},width,.002f,.017f,tone(liner,1.27f));
                 if(i==0||i==4){
                     float z=d+(i?.0132f:-.0132f);
+                    if(a.halfHeight<.4f){
+                        // Dark, uneven tide marks above the compressed
+                        // bottom edge; the outer paper lifts at the fold.
+                        float side=i?1.f:-1.f,depth=z+side*.0008f;
+                        float l=x-width*.5f,step=width/9.f;
+                        float h0=.052f;
+                        for(int j=0;j<9;++j){
+                            float h1=.023f+.009f*((j*7+i)%8);
+                            float p=l+j*step;
+                            quad({p,.002f,depth},{p+step,.002f,depth},
+                                 {p+step,h1,depth},{p,h0,depth},tone(liner,j%3?.74f:.69f));
+                            h0=h1;
+                        }
+                        for(float level:{.113f,.168f,.194f}){
+                            float lift=depth+side*.002f;
+                            quad({l+.018f,level,depth},{l+.087f,level+.014f,depth},
+                                 {l+.091f,level+.018f,lift},{l+.016f,level+.007f,lift},
+                                 tone(liner,1.19f));
+                        }
+                    }
                     // Frayed paper shows the pale liner along a crushed corner.
                     float edge=x+width*.5f;
                     for(int j=0;j<6;++j){
