@@ -1501,6 +1501,51 @@ inline bool inspectBoarding(const World& w,district::Axis line){
     return !errors&&seams==35&&worst<.008f&&guide==372&&branch==40&&pads==16&&slots==40&&
            paint==4&&stones>=32&&gap>1.8f&&bracket>.35f&&seat>.32f&&outside>7;
 }
+inline bool inspectHydrantVerge(const World& w,const district::Axis& line){
+    int posts=0,loops=0,chips=0,soil=0,barrel=0,errors=0;
+    float gap=99,clear=99,outer=99,paintMin=99,paintMax=0;
+    for(const auto& [key,b]:w.batches)if(b.detail==1&&(b.center-line.at(39,-11)).len()<76)
+        for(const auto& v:b.vert){
+            V p=v.p.flat(),off=p-line.p;
+            float z=dot(off,line.u),d=-dot(off,line.u.left());
+            if(z<23||z>55||d<8||d>14)continue;
+            bool post=v.color==Paint(0x28272e,Steel).code();
+            bool frame=v.color==Paint(0x302e32,Steel).code();
+            bool bed=v.color==Paint(0x514435,Granite).code()||v.color==Paint(0x584837,Granite).code();
+            bool body=v.color==Paint(0xb64338,Steel).code();
+            bool back=v.color==Paint(0x887f74,Granite).code();
+            if(v.color==Paint(0xd09b88,Granite).code()){
+                ++chips;
+                paintMin=min(paintMin,z);paintMax=max(paintMax,z);
+                if(d<9.594f||d>9.61f||fabsf(z-46.16f)>6.1f)++errors;
+            }
+            if(!post&&!frame&&!bed&&!body&&!back)continue;
+            if(z<25.8f||z>52.86f||d<9.79f||w.pixel(p).asphalt>127)++errors;
+            if(post||frame){
+                if(d<9.98f||d>10.1f)++errors;
+                gap=min(gap,fabsf(z-46.16f));
+                if(post)++posts;else ++loops;
+            }
+            if(body){
+                if(fabsf(z-46.16f)>.18f||fabsf(d-10.18f)>.1f)++errors;
+                ++barrel;
+            }
+            if(bed)++soil;
+            outer=min(outer,p.len()-radius);
+            clear=min(clear,13.40f-d);
+        }
+    int path=0;
+    for(int i=0;i<55;++i)for(int j=0;j<7;++j){
+        auto px=w.pixel(line.at(25.81f+.5f*i,-11.57f-.29f*j));
+        if(px.path<128||px.asphalt>127)++errors;
+        ++path;
+    }
+    std::cout<<"Hydrant posts "<<posts<<" frame "<<loops<<" paint "<<chips<<" range "<<paintMin
+             <<"/"<<paintMax<<" soil "<<soil<<" valve "<<barrel<<" gap "<<gap*2
+             <<" clear "<<clear<<" walk "<<path<<" outside "<<outer<<" errors "<<errors<<"\n";
+    return !errors&&posts==13*28&&loops>3000&&chips>=208&&soil==180&&barrel==72&&
+           paintMin<42.5f&&paintMax>49.7f&&gap>.44f&&gap<.5f&&clear>1.90f&&clear<1.91f&&outer>20;
+}
 inline bool inspectBusVerge(const World& w,const TaxiRank& rank){
     const auto& path=w.find(1407).pts;
     if(path.size()<3)return false;
@@ -1533,8 +1578,8 @@ inline bool inspectBusVerge(const World& w,const TaxiRank& rank){
     }
     std::cout<<"Rank tree beds "<<bed<<" front "<<front<<" shade "<<slopeTrees<<" clearance "<<clearance
              <<" ribs "<<spandrel<<" blue "<<blue<<" errors "<<errors<<"\n";
-    return !errors&&bed==288&&front==6&&slopeTrees==5&&clearance>.84f&&blue==192&&spandrel==6456&&
-           inspectBoarding(w,line);
+    return !errors&&bed==96&&front==6&&slopeTrees==5&&clearance>.84f&&blue==192&&spandrel==6456&&
+           inspectBoarding(w,line)&&inspectHydrantVerge(w,line);
 }
 inline bool inspectCivicCycles(const World& w,const TaxiRank& rank){
     CivicGate side(rank);
