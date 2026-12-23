@@ -1898,6 +1898,82 @@ inline bool inspectRankCycle(const World& w,const TaxiRank& rank){
     return guards==2&&hits==25&&contacts==2&&markers>30&&tris<1500&&!errors&&
            tree>.04f&&rail>.2f&&walk>.11f;
 }
+inline bool inspectCabLamps(const World& w,const TaxiRank& rank){
+    int cars=0,lamps=0,points=0,errors=0;
+    float low=99,high=-99,centerLow=99,centerHigh=-99;
+    for(const auto& [key,b]:w.batches){
+        if(!b.parked||b.vert.empty()||rank.along(b.center)<0||rank.along(b.center)>rank.end||
+           fabsf(rank.inset(b.center)+1.46f)>.15f||(b.vert[0].color>>24)!=48)continue;
+        ++cars;
+        V u=rank.line.u,origin=b.center-u*1.59f;
+        struct Face {P a,b,c;float lo,hi;};
+        vector<Face> body;
+        // Test the submitted, graded body independently of the cached
+        // trim. Intersect a horizontal segment at each sample height.
+        for(size_t i=0;i+2<b.idx.size();i+=3){
+            if((b.vert[b.idx[i]].color>>24)!=48)continue;
+            P a=b.vert[b.idx[i]].p,d=b.vert[b.idx[i+1]].p,c=b.vert[b.idx[i+2]].p;
+            if(min({dot(u,a.flat()-origin),dot(u,d.flat()-origin),dot(u,c.flat()-origin)})<0)
+                body.push_back({a,d,c,min({a.y,d.y,c.y}),max({a.y,d.y,c.y})});
+        }
+        auto gap=[&](P p){
+            V ray=(p.flat()-origin).unit();
+            float depth=0;
+            for(const auto& f:body){
+                if(f.lo>p.y||f.hi<p.y)continue;
+                P n=cross(f.b-f.a,f.c-f.a);
+                float den=dot(n.flat(),ray);
+                if(fabsf(den)<1.e-9f)continue;
+                float t=dot(n.flat(),f.a.flat()-origin)/den+n.y*(f.a.y-p.y)/den;
+                if(t<=depth)continue;
+                P q{origin+ray*t,p.y};
+                auto inside=[&](P a,P b){
+                    P r=cross(b-a,q-a);
+                    return dot(r.flat(),n.flat())+r.y*n.y>=-1.e-12f;
+                };
+                if(inside(f.a,f.b)&&inside(f.b,f.c)&&inside(f.c,f.a))depth=t;
+            }
+            ++points;
+            return (p.flat()-origin).len()-depth;
+        };
+        int sides[2]{},joins=0,fittings=0;
+        for(size_t i=0;i+2<b.idx.size();i+=3){
+            const auto& v=b.vert[b.idx[i]];
+            bool join=v.color==Paint(0x59575b,CarPaint).code();
+            bool fitting=v.color==Paint(0x2e343a,CarPaint).code();
+            for(unsigned col:{0xd7dbdcu,0x969da3u,0x47545fu})fitting|=v.color==Paint(col,Steel).code();
+            bool lens=false;
+            for(unsigned col:{0x311f29u,0x791323u,0xbb1b2bu,0x521323u,0x9e1924u,0x961122u,0xd54747u})
+                lens|=v.color==Paint(col,CarPaint).code();
+            lens|=v.color==Paint(0x9d9a94,Steel).code()||v.color==Paint(0xcdcbc4,Steel).code();
+            if(!join&&!lens&&!fitting)continue;
+            if(join)++joins;
+            else if(fitting)++fittings;
+            else ++sides[dot(v.p.flat()-origin,u.left())>0];
+            P p;
+            for(int j=0;j<3;++j){
+                P a=b.vert[b.idx[i+j]].p;
+                float d=gap(a);
+                if(!std::isfinite(d))++errors;
+                low=min(low,d);high=max(high,d);
+                p=p+a*(1.f/3);
+            }
+            float mid=gap(p);
+            centerLow=min(centerLow,mid);centerHigh=max(centerHigh,mid);
+            if(cars==1&&mid<.0005f){
+                V d=p.flat()-origin;
+                std::cout<<"Cab inset "<<atan2f(dot(d,u.left()),-dot(d,u))/rad<<" at "
+                         <<p.y-w.ground(p.flat())<<" depth "<<mid<<"\n";
+            }
+            if(dot(v.n.flat(),p.flat()-origin)<=0)++errors;
+        }
+        if(joins!=120||fittings!=112||sides[0]!=520||sides[0]!=sides[1])++errors;
+        lamps+=sides[0]+sides[1];
+    }
+    std::cout<<"Cab lamps "<<cars<<" lens tris "<<lamps<<" samples "<<points<<" lift "<<low<<"/"<<high
+             <<" centers "<<centerLow<<"/"<<centerHigh<<" errors "<<errors<<"\n";
+    return !errors&&cars==3&&low>.002f&&high<.014f&&centerLow>.0005f&&centerHigh<.017f;
+}
 inline bool inspectRankMarkings(const World& w,const TaxiRank& rank){
     vector<std::pair<float,float>> bounds;
     int triangles=0,strokes=0,steps=0,errors=0;
@@ -2191,6 +2267,7 @@ inline bool inspect(const World& w){
     if(!inspectRankMedian(w,rank))++failed;
     if(!inspectRankContinuation(w,rank))++failed;
     if(!inspectRankMarkings(w,rank))++failed;
+    if(!inspectCabLamps(w,rank))++failed;
     if(!inspectRankExit(w,rank))++failed;
     if(!inspectRankCycle(w,rank))++failed;
     if(!inspectWestApron(w,rank))++failed;
