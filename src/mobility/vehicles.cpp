@@ -3,6 +3,7 @@
 #include "cab_panels.hpp"
 #include "cab_glass.hpp"
 #include "cab_front.hpp"
+#include "cab_roof.hpp"
 #include "trim.hpp"
 #include "sections.hpp"
 namespace village {
@@ -349,31 +350,7 @@ static void bodyMesh(World& world,V p,V u,int model,float length,float width,flo
         if(decals.empty())detail(body,model,livery);
         for(const auto& r:decals)fit(r);
         if(saloon)for(const auto& r:body.panels)fit(r);
-        // Both the sign and its rubber foot tilt with the body. Measure
-        // the crown before fitting the chassis to the four tyre samples.
-        float top=y;
-        for(auto& vertex:body.vertices)
-            if(fabsf(vertex.pos.x)<.18f&&fabsf(vertex.pos.z)<.16f)
-                top=max(top,y+vertex.pos.y*height);
-        V roof=p-u*.12f;
-        world.box(roof,u,.21f,.435f,top-.039f,.056f,{0x282c32,Steel});
-        world.box(roof,u,.177f,.402f,top+.017f,.121f,{0xeff4f0,CarPaint});
-        for(float side:{-1.f,1.f}){
-            world.box(roof+v*(side*.214f),u,.177f,.026f,top+.017f,.12f,
-                      {livery==CabLivery::Green?0x368779u:livery==CabLivery::White?0xe0e7edu:0xf0b333u,CarPaint});
-            world.box(roof+v*(side*.189f),u,.18f,.018f,top+.018f,.116f,{0xcbd6cc,CarPaint});
-            V axis=v*side;
-            auto stroke=[&](float x,float h,float width,float size){
-                world.face(roof+u*(side*.092f)+axis*x,axis,width,top+h,size,{0x243a55,CarPaint});
-            };
-            stroke(-.108f,.102f,.056f,.012f);
-            stroke(-.108f,.039f,.013f,.067f);
-            for(float sign:{-1.f,1.f})stroke(-.034f+sign*.018f,.039f,.012f,.068f);
-            for(float h:{.069f,.102f})stroke(-.034f,h,.045f,.012f);
-            for(int j=-2;j<=2;++j)for(float sign:{-1.f,1.f})
-                stroke(.039f+sign*.009f*j,.07f+.014f*j,.014f,.016f);
-            stroke(.098f,.039f,.014f,.075f);
-        }
+        mobility::cabRoof(world,body,p,u,y,mobility::cars[model],livery);
     }
 }
 void mobility::levels::indoorCar(World& w,V p,V u,float y,int id){
