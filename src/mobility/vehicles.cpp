@@ -372,6 +372,36 @@ void mobility::levels::indoorCar(World& w,V p,V u,float y,int id){
     bodyMesh(w,p,u,model,a.length,a.width,a.height,colors[id%6],false,y,900+id);
 }
 using mobility::ParkingTrim;
+// The rigid axle fit leaves a small residual on the sloping taxi stand.
+// Shape the bottom of each loaded tread once, after the chassis has tilted.
+static void seatCabTreads(World& w,size_t start,V p,V u,int model){
+    const auto car=mobility::cars[model];
+    auto& vertices=w.active->vert;
+    struct Sample {size_t index;int wheel;float gap;};
+    vector<Sample> tread;
+    float low[]={1,1,1,1};
+    for(size_t i=start;i<vertices.size();++i){
+        const auto& v=vertices[i];
+        if(int(v.color>>24)!=48+model)continue;
+        V d=v.p.flat()-p;
+        float x=dot(d,u.left()),z=dot(d,u);
+        float axle=(z>0?car.front:-car.rear)*car.length/4.69f;
+        if(fabsf(x)<.45f||fabsf(z-axle)>.30f)continue;
+        float gap=v.p.y-w.ground(v.p.flat());
+        if(gap>=.035f)continue;
+        int wheel=(z>0?2:0)+(x>0);
+        low[wheel]=min(low[wheel],gap);
+        tread.push_back({i,wheel,gap});
+    }
+    for(auto [i,wheel,gap]:tread){
+        // Round the transition out of a flat contact patch over 4 mm.
+        // Blend back to the original sidewall by 35 mm above the road.
+        float rise=max(0.f,gap-low[wheel]-.006f);
+        float pressed=rise<.004f?rise*rise/.008f:rise-.002f;
+        float t=clamp((rise-.004f)/max(.001f,.025f-low[wheel]),0.f,1.f);
+        vertices[i].p.y+=(pressed-gap-.0002f)*(1-t*t*(3-2*t));
+    }
+}
 static void stationaryVehicle(World& world,V p,V u,int model,float length,float width,float height,
                               uint32_t color,ParkingTrim trim,CabLivery livery=CabLivery::None){
     auto previous=world.active;
@@ -391,6 +421,7 @@ static void stationaryVehicle(World& world,V p,V u,int model,float length,float 
         float k=length/4.69f;
         mobility::seatOnGround(world,start,p,u,(a.front+a.rear)*.5f*k,
                                a.track*width/1.92f,(a.front-a.rear)*.5f*k);
+        if(trim==ParkingTrim::Taxi)seatCabTreads(world,start,p,u,model);
     }else mobility::seatOnGround(world,start,p,u,length*.31f,.08f);
     world.active=previous;
     if(model>=6){
