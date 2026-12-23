@@ -4,13 +4,115 @@
 namespace village {
 namespace {
 struct Point {P pos,n;V uv;};
-struct Strip {P a,b,c,d;Paint finish;bool parkedOnly;};
+struct Strip {P a,b,c,d;Paint finish;bool parkedOnly,standardRear=false;};
 using mobility::CabLivery;
 struct Body {
     vector<Point> vertices;
     vector<uint32_t> idx;
-    vector<Strip> trim,cab,placard;
+    vector<Strip> trim,cab,placard,tail;
 };
+
+// A flat rear projection breaks into thin spikes at the saloon's shoulder.
+// Trace the panel radially from inside the boot instead, once for both cab
+// liveries. The strips below use metres until the final conversion to the
+// source model's axes, so the entire assembly follows the tyre plane.
+void saloonTail(Body& body){
+    constexpr auto spec=mobility::cars[0];
+    struct Triangle {P a,b,c;float low,high;};
+    vector<Triangle> panels;
+    for(size_t i=0;i<body.idx.size();i+=3){
+        auto point=[&](int k){
+            P p=body.vertices[body.idx[i+k]].pos;
+            return P{p.x*spec.width,p.y*spec.height,p.z*spec.length+1.59f};
+        };
+        P a=point(0),b=point(1),c=point(2);
+        float lo=min({a.y,b.y,c.y}),hi=max({a.y,b.y,c.y});
+        if(hi>.29f&&lo<1.04f&&min({a.z,b.z,c.z})<0)panels.push_back({a,b,c,lo,hi});
+    }
+    auto skin=[&](float degrees,float h,float lift){
+        V ray{sinf(degrees*rad),-cosf(degrees*rad)};
+        float best=0;
+        for(const auto& f:panels){
+            if(h<f.low||h>f.high)continue;
+            auto project=[&](P p){return V{cross(ray,p.flat()),p.y-h};};
+            V a=project(f.a),b=project(f.b),c=project(f.c);
+            float l=cross(b,c),m=cross(c,a),n=cross(a,b),sum=l+m+n;
+            if(fabsf(sum)<1.e-10f||l/sum<0||m/sum<0||n/sum<0)continue;
+            best=max(best,dot(ray,(f.a*l+f.b*m+f.c*n).flat())/sum);
+        }
+        if(best<.6f)throw std::runtime_error("Missing taxi tail surface");
+        V p=ray*(best+lift);
+        return P{p.x/spec.width,h/spec.height,(p.z-1.59f)/spec.length};
+    };
+    constexpr Paint gasket{0x311f29,CarPaint},seam{0x59575b,CarPaint};
+    constexpr Paint ruby{0x791323,CarPaint},reflector{0xbb1b2b,CarPaint};
+    auto panel=[&](float side,P a,P b,P c,P d,Paint mat){
+        if(side>0)body.tail.push_back({a,b,c,d,mat,true});
+        else body.tail.push_back({b,a,d,c,mat,true});
+    };
+    for(float side:{-1.f,1.f}){
+        // A smoked surround, clear reversing strip, two red chambers
+        // and the vertical joint where the tailgate meets the wing.
+        constexpr float edge[]={0,.035f,.185f,.265f,.533f,.803f,.958f,1};
+        P prev[std::size(edge)];
+        for(int i=0;i<=36;++i){
+            float angle=23.f+1.5f*i;
+            float tip=clamp((angle-56.f)/21.f,0.f,1.f);
+            float inner=clamp((31.f-angle)/8.f,0.f,1.f);
+            float low=.737f+.149f*tip*tip+.092f*inner;
+            float high=.885f+.057f*(angle-23.f)/54.f-.019f*tip*tip;
+            P row[std::size(edge)];
+            for(int j=0;j<int(std::size(edge));++j){
+                float t=edge[j];
+                row[j]=skin(side*angle,low+(high-low)*t,.0065f+.005f*sinf(t*pi));
+                if(!i||!j)continue;
+                Paint mat=ruby;
+                if(j==1||j==7||i==1||i==36||i==11)mat=gasket;
+                else if(j==2&&i<17)mat={i%3?0x9d9a94u:0xcdcbc4u,Steel};
+                else if(j==3||i==19)mat={0x521323,CarPaint};
+                else if(j==4&&i>15)mat={0x9e1924,CarPaint};
+                else if(j==5)mat=i%4?reflector:Paint{0x961122,CarPaint};
+                else if(j==6&&i>17)mat={0xd54747,CarPaint};
+                panel(side,prev[j-1],row[j-1],row[j],prev[j],mat);
+            }
+            std::copy(std::begin(row),std::end(row),std::begin(prev));
+        }
+        // Return the shut line under the lamp to the sill of the boot.
+        P a,b;
+        for(int i=0;i<=30;++i){
+            float s=i/30.f,angle=side*s*38.f;
+            float bend=clamp((s-.78f)/.22f,0.f,1.f);
+            float h=.675f+.007f*s+.056f*bend*bend;
+            P c=skin(angle,h,.004f),d=skin(angle,h+.0045f,.004f);
+            if(i)panel(side,a,c,d,b,seam);
+            a=c;b=d;
+        }
+        for(int i=0;i<=8;++i){
+            float h=.354f+.0175f*i,angle=54.f-.48f*i;
+            float width=i==8||i==0?1.18f:2.08f;
+            P c=skin(side*angle,h,.007f),d=skin(side*(angle+width),h,.007f);
+            if(i)panel(side,a,b,d,c,i==1||i==8?gasket:reflector);
+            a=c;b=d;
+        }
+    }
+    // An unbranded recessed oval and the small dark release below it.
+    for(int i=-7;i<7;++i){
+        auto edge=[&](int j,float side,float inner){
+            float t=j*pi/16;
+            float angle=5.4f*sinf(t);
+            float h=.846f+side*.026f*cosf(t)*inner;
+            return skin(angle,h,inner==1?.006f:.009f);
+        };
+        for(float s:{-1.f,1.f})
+            panel(s,edge(i,s,.73f),edge(i+1,s,.73f),edge(i+1,s,1),edge(i,s,1),
+                  {s>0?0xd7dbdcu:0x969da3u,Steel});
+        panel(1,edge(i,-1,.73f),edge(i+1,-1,.73f),edge(i+1,1,.73f),edge(i,1,.73f),
+              {0x47545f,Steel});
+        float a=.23f*i,b=.23f*(i+1);
+        panel(1,skin(a,.774f,.004f),skin(b,.774f,.004f),skin(b,.783f,.004f),skin(a,.783f,.004f),
+              {0x2e343a,CarPaint});
+    }
+}
 
 // The compact mesh has a raised circular scan artefact on one side of
 // the bonnet. Mirror the clean side's fitted panel, UVs and tangents in a
@@ -87,8 +189,9 @@ void detail(Body& body,int model,CabLivery livery=CabLivery::None){
                       min(fabsf(side?c.x:c.z),fabsf(side?d.x:d.z)))>.34f
                     &&(a-c).len()<.13f&&(b-d).len()<.13f){
                 bool flip=(x1>x0)==(sign>0);
-                if(flip!=side)strips.push_back({c,a,b,d,mat,parkedOnly});
-                else strips.push_back({a,c,d,b,mat,parkedOnly});
+                bool rear=!side&&sign<0;
+                if(flip!=side)strips.push_back({c,a,b,d,mat,parkedOnly,rear});
+                else strips.push_back({a,c,d,b,mat,parkedOnly,rear});
             }
             a=c;b=d;
         }
@@ -189,13 +292,18 @@ static void bodyMesh(World& world,V p,V u,int model,float length,float width,flo
     // Append hardware after reading the wheel mask. Non-wheel vertex colors
     // must have a low byte above 2 for the instanced vehicle shader.
     auto place=[&](P a){return P{p+v*(width*a.x)+u*(length*a.z),y+height*a.y};};
-    for(auto& r:body.trim)if(!moving||!r.parkedOnly)
-        world.quad(place(r.a),place(r.b),place(r.c),place(r.d),r.finish);
+    auto fit=[&](const Strip& r){world.quad(place(r.a),place(r.b),place(r.c),place(r.d),r.finish);};
+    bool saloon=taxi&&model==0;
+    for(const auto& r:body.trim)if(!(moving&&r.parkedOnly)&&!(saloon&&r.standardRear))fit(r);
+    if(saloon){
+        if(body.tail.empty())saloonTail(body);
+        for(const auto& r:body.tail)fit(r);
+    }
     mobility::trim(world,p,u,model,length,y,seed,taxi);
     if(taxi){
         auto& decals=livery==CabLivery::Green?body.placard:body.cab;
         if(decals.empty())detail(body,model,livery);
-        for(const auto& r:decals)world.quad(place(r.a),place(r.b),place(r.c),place(r.d),r.finish);
+        for(const auto& r:decals)fit(r);
         // Both the sign and its rubber foot tilt with the body. Measure
         // the crown before fitting the chassis to the four tyre samples.
         float top=y;
