@@ -1,4 +1,5 @@
 #include "autos.hpp"
+#include "cab_wheels.hpp"
 #include "trim.hpp"
 #include "sections.hpp"
 namespace village {
@@ -298,6 +299,7 @@ static void bodyMesh(World& world,V p,V u,int model,float length,float width,flo
     if(saloon){
         if(body.tail.empty())saloonTail(body);
         for(const auto& r:body.tail)fit(r);
+        mobility::cabWheels(world,p,u,y,seed);
     }
     mobility::trim(world,p,u,model,length,y,seed,taxi);
     if(taxi){
