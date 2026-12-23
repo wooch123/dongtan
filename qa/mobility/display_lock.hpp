@@ -3,6 +3,15 @@
 
 namespace village::mobility {
 inline bool checkDisplayLock(){
+    RefreshMargin margin;
+    if(margin.observe(1,100)||margin.observe(2,103)||margin.observe(2,103)||
+       margin.observe(5,109)||margin.observe(6,111)||margin.observe(0,0)||
+       margin.observe(8,117)||!margin.observe(9,120)||!margin.early||
+       margin.observe(10,123))return false;
+    margin={};
+    if(margin.observe(1,200)||margin.observe(2,204))return false;
+    for(int i=0;i<60;++i)if(margin.observe(2,204))return false;
+    if(margin.observe(3,207)||margin.early||margin.observe(4,10000))return false;
     using Ns=DisplayLock::Ns;
     DisplayLock lock;
     if(lock.adjust(3e6)!=Ns(150000)||lock.adjust(-3e6)!=Ns(-150000))return false;
