@@ -112,6 +112,73 @@ struct TaxiRank {
             }
         }
     }
+    // Bare strip between the lamp and the shrub, seen from the cab queue.
+    // Break up the edge of the compacted soil but carry the same texture
+    // coordinates through the whole bed, including the shaded corners.
+    void lampBed(World& w)const{
+        unsigned seed=0x2ac4d135;
+        auto noise=[&](){
+            seed=seed*1664525u+1013904223u;
+            return (seed>>16)*(1.f/65536);
+        };
+        auto pt=[&](V p,float lift){
+            V q=at(p.x,p.z);
+            return P{q,w.ground(q)+lift};
+        };
+        auto track=[](V p){
+            return fabsf(p.x-22.43f-.17f*(p.z-.26f)-.026f*sinf(9*p.z));
+        };
+        w.select(at(22.5f,.74f),1);
+        V grid[11][21];
+        for(int j=0;j<=10;++j)for(int i=0;i<=20;++i){
+            // Finer bands where the worn centre feathers into the edges.
+            constexpr float offsets[]={0,.22f,.39f,.50f,.56f,.62f,.68f,.74f,.80f,.86f,.92f,
+                                        .98f,1.04f,1.10f,1.16f,1.22f,1.28f,1.35f,1.46f,1.61f,1.80f};
+            float x=offsets[i],z=j*.096f;
+            if(i&&i<20)x+=(noise()-.5f)*.039f;
+            if(j&&j<10)z+=(noise()-.5f)*.056f;
+            grid[j][i]={21.6f+x,.26f+z};
+        }
+        for(int j=0;j<10;++j)for(int i=0;i<20;++i){
+            V a=grid[j][i],b=grid[j][i+1],c=grid[j+1][i+1],d=grid[j+1][i];
+            V m=(a+b+c+d)*.25f;
+            float wear=clamp(.98f-track(m)*2.55f,0.f,1.f);
+            float shade=clamp(1-(m-V{22.94f,.76f}).len()*2.6f,0.f,1.f);
+            int red=int(111+53*wear-15*shade+12*(noise()-.5f));
+            int green=red-17,blue=green-15;
+            w.quad(pt(a,.015f),pt(b,.015f),pt(c,.015f),pt(d,.015f),
+                   {unsigned(red<<16|green<<8|blue),Granite});
+            auto& vertices=w.active->vert;
+            size_t k=vertices.size()-4;
+            for(V v:{a,b,c,d})vertices[k++].uv=v-V{21.6f,.26f};
+        }
+        w.select(at(22.5f,.74f),2);
+        // Fine grit, bits of leaf and a twig just under the shrub.
+        for(int i=0;i<174;++i){
+            V p{21.64f+1.72f*noise(),.30f+.88f*noise()};
+            if((p-V{22.135f,.744f}).len()<.165f)continue;
+            float angle=noise()*6.28f;
+            V u=dir(angle)*(.004f+.012f*noise()),v=u.left()*.63f;
+            unsigned col=i%5==0?0xdfd3bc:(i%3==0?0x998579:0x756353);
+            w.tri(pt(p-u,.017f),pt(p+u,.018f),pt(p+v,.019f),{col,Granite});
+            if(i%8==0&&track(p)>.12f)
+                w.tri(pt(p-u,.017f),pt(p-v,.018f),pt(p+u,.018f),
+                      {i%16?0x727032u:0xb98c4bu,Granite});
+        }
+        V root[]={{22.83f,.52f},{22.77f,.44f},{22.76f,.39f},{22.72f,.34f}};
+        for(int k=0;k<3;++k)
+            w.pole(pt(root[k],.023f),pt(root[k+1],.023f),.008f-k*.002f,{0xc2ab87,Bark},5,.76f);
+        // Uneven specks on the first paving courses. Keep the guide clear.
+        for(V p:{V{22.48f,1.57f},V{22.61f,1.74f},V{22.44f,1.42f},V{22.31f,1.64f}}){
+            float size=.014f+.02f*noise();
+            V a{size,0};
+            for(int j=1;j<=8;++j){
+                V b=j==8?V{size,0}:dir(j*.785398f)*(size*(.56f+.63f*noise()));
+                w.tri(pt(p,.017f),pt(p+a,.017f),pt(p+b,.017f),{0x636568,Granite});
+                a=b;
+            }
+        }
+    }
     void walk(World& w,const Lane& lane)const{
         auto vertex=[&](float t,float d,float lift){
             V p=at(t,d);return P{p,w.ground(p)+lift};
@@ -134,15 +201,17 @@ struct TaxiRank {
         V bend=lane.base.at(12,11.8f);
         float guide=inset(bend);
         railPaving(w);
+        lampBed(w);
         for(int j=0;j<118;++j){
             float t=j*.30f,next=t+.30f;
             w.select(at(t),1);
-            bool soil=(t>=.6f&&t<9.6f)||(t>=14.4f&&t<20.4f)||(j>=72&&j<78);
+            bool soil=(t>=.6f&&t<9.6f)||(t>=14.4f&&t<20.4f);
             panel(t,next,-.40f,-.098f,.012f,{j%13?0x96928au:0x858178u,Granite});
             panel(t,next,.098f,.26f,.015f,{0x928f8c,Granite});
+            if(soil||(j>=72&&j<78))
+                panel(t,next,1.22f,1.32f,.019f,{0x938e84,Granite});
             if(soil){
                 panel(t,next,.26f,1.22f,.016f,{j%9?0x675547u:0x6c5544u,Granite});
-                panel(t,next,1.22f,1.32f,.019f,{0x938e84,Granite});
                 // Dirt stays darker beside the edging. Scatter loose
                 // stone chips only in the recessed tree beds.
                 panel(t,next,.26f,.32f,.019f,{0x483d34,Granite});

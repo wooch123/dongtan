@@ -1969,6 +1969,53 @@ inline bool inspectRankGuide(const World& w,const TaxiRank& rank){
     return !errors&&steps==2100&&gap<.001f&&slip<.001f&&peak<.019f&&
            lights>=28&&darks>=37&&apron>75&&boarding==348;
 }
+inline bool inspectLampBed(const World& w,const TaxiRank& rank){
+    int errors=0,facets=0,stains=0,steps=0;
+    float area=0,worn=0,slip=0;
+    for(const auto& [key,b]:w.batches){
+        if(b.detail<1||(b.center-rank.at(22.5f,.75f)).len()>64)continue;
+        for(size_t i=0;i+2<b.idx.size();i+=3){
+            const auto& a=b.vert[b.idx[i]];
+            if((a.color>>24)!=Granite)continue;
+            const auto& q=b.vert[b.idx[i+1]];
+            const auto& r=b.vert[b.idx[i+2]];
+            V mid=(a.p+q.p+r.p).flat()*(1.f/3);
+            float t=rank.along(mid),d=rank.inset(mid);
+            if(t<21.6f||t>23.4f)continue;
+            if(b.detail==2&&a.color==Paint(0x636568,Granite).code()&&d>1.32f&&d<1.86f){
+                ++stains;
+                for(auto v:{&a,&q,&r}){
+                    float h=v->p.y-w.ground(v->p.flat());
+                    if(h<.016f||h>.018f||rank.inset(v->p.flat())>1.86f)++errors;
+                }
+            }
+            if(b.detail!=1||d<.26f||d>1.22f)continue;
+            float size=-.5f*cross((q.p-a.p).flat(),(r.p-a.p).flat());
+            if(size<=0)++errors;
+            area+=size;
+            ++facets;
+            if(((a.color>>16)&255)>140){
+                worn+=size;
+                if(t<22.13f||t>22.89f)++errors;
+            }
+            for(auto v:{&a,&q,&r}){
+                V p=v->p.flat();
+                slip=max(slip,(rank.at(21.6f+v->uv.x,.26f+v->uv.z)-p).len());
+                if(fabsf(v->p.y-w.ground(p)-.015f)>.0002f)++errors;
+            }
+        }
+    }
+    for(float d:{1.86f,2.06f,2.26f})for(int j=0;j<60;++j){
+        V a=rank.at(21.f+.05f*j,d),b=rank.at(21.05f+.05f*j,d);
+        if(!w.clear(a,.42f)||!w.validSpawn(a)||(w.step(a,b-a)-b).len()>.003f||
+           (w.step(b,a-b)-a).len()>.003f)++errors;
+        steps+=2;
+    }
+    std::cout<<"Lamp bed faces "<<facets<<" area "<<area<<" worn "<<worn<<" slip "<<slip
+             <<" marks "<<stains<<" steps "<<steps<<" errors "<<errors<<"\n";
+    return !errors&&facets<=450&&fabsf(area-1.728f)<.001f&&worn>.19f&&worn<.48f&&
+           slip<.001f&&stains==32&&steps==360;
+}
 inline bool inspectRailPaving(const World& w,const TaxiRank& rank){
     struct Surface {P a,b,c;bool earth;};
     vector<Surface> tiles;
@@ -3204,6 +3251,7 @@ inline bool inspect(const World& w){
     if(!inspectCabRoof(w,rank))++failed;
     if(!inspectRankExit(w,rank))++failed;
     if(!inspectRankCycle(w,rank))++failed;
+    if(!inspectLampBed(w,rank))++failed;
     if(!inspectRailPaving(w,rank))++failed;
     if(!inspectRankGuide(w,rank))++failed;
     if(!inspectBankApron(w,rank))++failed;
