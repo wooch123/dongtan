@@ -10,6 +10,7 @@
 #include "tower_bin.hpp"
 #include "civic_gate.hpp"
 #include "rank_cycle.hpp"
+#include "plaza_booth.hpp"
 
 namespace village::mobility::northshops {
 namespace {
@@ -818,6 +819,7 @@ void northLanding(World& w,const Lane& lane){
     if(w.localBuildings){
         rankLanding(w,rank);
         plazaThroat(w,rank);
+        southPlazaBooth(w,rank);
         busVerge(w,rank);
     }
     auto garage=std::find_if(lane.cuts.begin(),lane.cuts.end(),[](const Cut& c){return c.id==116;});
