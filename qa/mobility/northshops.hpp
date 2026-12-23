@@ -1898,6 +1898,74 @@ inline bool inspectRankCycle(const World& w,const TaxiRank& rank){
     return guards==2&&hits==25&&contacts==2&&markers>30&&tris<1500&&!errors&&
            tree>.04f&&rail>.2f&&walk>.11f;
 }
+inline bool inspectCabWheels(const World& w,const TaxiRank& rank){
+    constexpr auto car=cars[0];
+    int wheels=0,samples=0,errors=0,studs=0;
+    float clearance=99,reach=0,contactMin=99,contactMax=-99,skin=99;
+    for(const auto& [key,b]:w.batches){
+        if(!b.parked||b.vert.empty()||rank.along(b.center)<0||rank.along(b.center)>rank.end||
+           fabsf(rank.inset(b.center)+1.46f)>.15f||(b.vert[0].color>>24)!=48)continue;
+        V u=rank.line.u;
+        for(float axle:{-car.rear,car.front})for(float side:{-1.f,1.f}){
+            V center=b.center+u*(axle*car.length/4.69f),out=u.left()*side;
+            float height=w.ground(center+out*.84f);
+            auto local=[&](P p){
+                V d=p.flat()-center;
+                return P{dot(d,u),p.y-height,dot(d,out)};
+            };
+            struct Face {P p,a,b;float det,x0,x1,y0,y1;};
+            vector<Face> tyres;
+            float foot=99;
+            for(size_t i=0;i<b.idx.size();i+=3){
+                if((b.vert[b.idx[i]].color>>24)!=48)continue;
+                P p=local(b.vert[b.idx[i]].p);
+                if(p.z<.5f||fabsf(p.x)>.4f||p.y>.73f)continue;
+                foot=min(foot,b.vert[b.idx[i]].p.y-w.ground(b.vert[b.idx[i]].p.flat()));
+                P q=local(b.vert[b.idx[i+1]].p),r=local(b.vert[b.idx[i+2]].p);
+                P a=q-p,d=r-p;
+                float det=a.x*d.y-d.x*a.y;
+                if(fabsf(det)>1.e-10f)tyres.push_back({p,a,d,det,min({p.x,q.x,r.x}),
+                    max({p.x,q.x,r.x}),min({p.y,q.y,r.y}),max({p.y,q.y,r.y})});
+            }
+            int bolts=0,arms=0,bead=0;
+            for(const auto& v:b.vert){
+                bool metal=v.color==Paint(0xbfc4c7,Steel).code()||v.color==Paint(0xe0e2de,Steel).code();
+                bool edge=v.color==Paint(0x292b30,CarPaint).code();
+                bool nut=v.color==Paint(0x202229,CarPaint).code();
+                if(!metal&&!edge&&!nut)continue;
+                P p=local(v.p);
+                if(p.z<0||fabsf(p.x)>.5f)continue;
+                float rad=hypotf(p.x,p.y-.334f);
+                if(nut&&rad<.08f)++bolts;
+                if(metal&&rad>.1f&&rad<.2f)++arms;
+                if(edge)++bead;
+                clearance=min(clearance,v.p.y-w.ground(v.p.flat()));reach=max(reach,p.z);
+                if(!std::isfinite(rad+p.z)||rad>.31f||p.z<.83f)++errors;
+                // Compare the lip and sidewall with the submitted tyre
+                // skin at the same station and height, after road tilt.
+                if(rad<.21f)continue;
+                float outer=0;
+                for(const auto& f:tyres){
+                    if(p.x<f.x0||p.x>f.x1||p.y<f.y0||p.y>f.y1)continue;
+                    P d=p-f.p;
+                    float l=(d.x*f.b.y-d.y*f.b.x)/f.det,r=(d.y*f.a.x-d.x*f.a.y)/f.det;
+                    if(l>=0&&r>=0&&l+r<=1)outer=max(outer,f.p.z+f.a.z*l+f.b.z*r);
+                }
+                if(outer<.7f||p.z-outer>.045f)++errors;
+                skin=min(skin,p.z-outer);
+                ++samples;
+            }
+            if(bolts!=120||arms<60||bead!=120||fabsf(foot)>.018f)++errors;
+            contactMin=min(contactMin,foot);contactMax=max(contactMax,foot);
+            studs+=bolts/24;
+            ++wheels;
+        }
+    }
+    std::cout<<"Cab wheels "<<wheels<<" studs "<<studs<<" tread "<<contactMin<<"/"<<contactMax
+             <<" trim "<<clearance<<" reach "<<reach<<" samples "<<samples<<" skin "<<skin
+             <<" errors "<<errors<<"\n";
+    return wheels==12&&studs==60&&clearance>.025f&&reach<.87f&&samples>6000&&skin>.0005f&&!errors;
+}
 inline bool inspectCabLamps(const World& w,const TaxiRank& rank){
     int cars=0,lamps=0,points=0,errors=0;
     float low=99,high=-99,centerLow=99,centerHigh=-99;
@@ -2268,6 +2336,7 @@ inline bool inspect(const World& w){
     if(!inspectRankContinuation(w,rank))++failed;
     if(!inspectRankMarkings(w,rank))++failed;
     if(!inspectCabLamps(w,rank))++failed;
+    if(!inspectCabWheels(w,rank))++failed;
     if(!inspectRankExit(w,rank))++failed;
     if(!inspectRankCycle(w,rank))++failed;
     if(!inspectWestApron(w,rank))++failed;
