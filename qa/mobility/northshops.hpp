@@ -1724,6 +1724,8 @@ inline bool inspectRankContinuation(const World& w,const TaxiRank& rank){
     if(link.size()<3)return false;
     auto road=district::line(link[1],link[2]);
     int flex[2]{},bands=0,shoes=0,bay=0,diamonds[2]{},errors=0;
+    int table[2]{},edge[2]{},turn=0,arrows[2]{},lids[2]{},endLine=0,warning=0;
+    float dividerGap=99,outerGap=99;
     float margin=99;
     for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-road.at(21)).len()<88)
         for(auto& v:b.vert){
@@ -1745,8 +1747,35 @@ inline bool inspectRankContinuation(const World& w,const TaxiRank& rank){
                 ++shoes;
             }
             if(v.color==Paint(0xe3dfd0,RoadPaint).code()){
-                if(x> -6.5f||x< -9.26f||t<6.68f||t>32.45f||fabsf(h-.023f)>.001f)++errors;
+                if(x> -6.5f||x< -9.26f||t<6.68f||t>29.49f||fabsf(h-.023f)>.001f)++errors;
+                if(fabsf(t-29.42f)<.061f&&fabsf(x+7.88f)<.01f)++endLine;
                 ++bay;
+            }
+            if(t>29.48f&&x<-.29f){
+                float d=-x;
+                bool gold=v.color==Paint(0xe6b43d,RoadPaint).code();
+                if(gold||v.color==Paint(0xd6d3c9,RoadPaint).code()){
+                    if(t<37.409f||t>41.031f||fabsf(h-.026f)>.001f||p.len()<=radius)++errors;
+                    dividerGap=min(dividerGap,d);
+                    outerGap=min(outerGap,9.69f-d);
+                    ++table[gold];
+                }else if(v.color==Paint(0xe3b642,RoadPaint).code()){
+                    int n=d>9.21f;
+                    if(fabsf(d-(n?9.337f:9.087f))>.058f||fabsf(h-.023f)>.001f)++errors;
+                    ++edge[n];
+                }else if(v.color==Paint(0xece9df,RoadPaint).code()){
+                    if(t<31.7f||t>35.84f||d<7.18f||d>8.96f||fabsf(h-.023f)>.001f)++errors;
+                    ++turn;
+                }else if(v.color==Paint(0x5b4d49,Cover).code()){
+                    if(d<7.53f||d>8.19f||fabsf(h-.027f)>.001f)++errors;
+                    ++lids[t>48];
+                }else if(v.color==Paint(0xf9f6e8,RoadPaint).code()&&t>31&&t<36){
+                    if(d>6.1f)++errors;
+                    ++arrows[d>3.52f];
+                }else if(v.color==Paint(district::ivory,RoadPaint).code()){
+                    if(t>37.41f&&t<41.03f)++errors;
+                    if(t>44.1f&&t<48.2f&&d>4&&d<6)++warning;
+                }
             }
             if(t>8.3f&&t<12.8f&&v.color==Paint(district::ivory,RoadPaint).code())
                 for(int k:{0,1})if(fabsf(x+(k?5.05f:2.04f))<.8f)++diamonds[k];
@@ -1755,10 +1784,15 @@ inline bool inspectRankContinuation(const World& w,const TaxiRank& rank){
                 margin=min(margin,p.len()-radius);
             }
         }
+    std::cout<<"Bus exit end "<<endLine<<" bars "<<table[0]<<"/"<<table[1]<<" front "<<dividerGap
+             <<" outside "<<outerGap<<" edge "<<edge[0]<<"/"<<edge[1]<<" arrows "<<arrows[0]<<"/"
+             <<arrows[1]<<"/"<<turn<<" warning "<<warning<<" lids "<<lids[0]<<"/"<<lids[1]<<"\n";
     std::cout<<"Rank far divider feet "<<shoes<<" flex "<<flex[0]<<"/"<<flex[1]<<" bands "<<bands
              <<" bay "<<bay<<" diamonds "<<diamonds[0]<<"/"<<diamonds[1]<<" spare "<<margin<<" errors "<<errors<<"\n";
     return !errors&&margin>6.f&&shoes==46*24&&flex[0]==32&&flex[1]==32&&bands==192&&
-           bay>=240&&diamonds[0]==32&&diamonds[1]==32;
+           bay>=240&&diamonds[0]==32&&diamonds[1]==32&&endLine==4&&table[0]==128&&table[1]==128&&
+           dividerGap>.48f&&outerGap>.62f&&edge[0]>=60&&edge[1]>=60&&turn==26&&
+           arrows[0]>arrows[1]&&arrows[1]>=10&&lids[0]==4&&lids[1]==4&&warning==32;
 }
 inline bool inspectRankMedian(const World& w,const TaxiRank& rank){
     int runs=0,shoes=0,foliage=0,samples=0,errors=0;
