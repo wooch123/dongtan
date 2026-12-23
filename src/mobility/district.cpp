@@ -3,6 +3,7 @@
 #include "frontage.hpp"
 #include "station_drive.hpp"
 #include "taxi_rank.hpp"
+#include "rank_paint.hpp"
 #include "median_rail.hpp"
 #include "median_bed.hpp"
 #include "north_mouth.hpp"
@@ -451,9 +452,7 @@ void rankApproach(World& w){
         diamond(w,{at(t,d),rank.line.u});
     // The left through lane also turns left. The stop line is beyond
     // the last cab. Both bands end before the side street to the east.
-    arrow(w,at(32.36f,-7.53f),rank.line.u,-1,true,.94f);
-    arrow(w,at(32.36f,-4.45f),rank.line.u,0,true,.94f);
-    surface(w,at(35.46f,-9.03f),at(35.46f,-.49f),.387f,ivory,.024f);
+    civicArrows(w,rank);
     rankCrossing(w,rank);
     constexpr float center=-9.69f;
     rankDivider(w,{at(0,center),rank.line.u},first,last,20,true);
