@@ -6,6 +6,7 @@
 #include "scanout.hpp"
 #include "parking-play.hpp"
 #include "mobility/shoproute.hpp"
+#include "mobility/display_lock.hpp"
 #include "mobility/frontage_routes.hpp"
 using namespace village;
 // Query between timed routes only. A process-wide nonlocal memory spike
@@ -15,12 +16,28 @@ static void geometryMemory(Renderer& gpu,int stop){
              <<gpu.geometry.report(gpu.geometry.inspect(gpu.device.Get()))<<std::endl;
 }
 static bool checkDisplay(){
+    if(!mobility::checkDisplayLock())return false;
     StartupRetry cold,unsupported;
     for(int i=0;i<8;i++)if(cold.interval(true)!=1)return false;
     if(cold.interval(true)!=30||cold.interval(true)!=30||
        unsupported.interval(false)!=30||unsupported.interval(true)!=30)return false;
     auto primary=DisplayTiming::choose(8341700.);
     using Ns=DisplayTiming::Ns;
+    {
+        Pacer cap;
+        cap.timing=primary;
+        cap.timing.tracking=true;
+        cap.sampled=true;
+        cap.poll=3;
+        const auto target=cap.next;
+        cap.finishWait(target+Ns(1000000));
+        if(cap.next!=target||cap.lock.remaining||cap.poll!=3)return false;
+        const auto wake=target+Ns(5700000);
+        cap.finishWait(wake);
+        if(cap.next!=wake||!cap.lock.remaining||cap.poll)return false;
+        cap.suspend();
+        if(cap.lock.remaining||cap.timing.tracking)return false;
+    }
     // Test both sides of the refresh boundary, whole missed refreshes
     // and bounded recovery after stalls much longer than a game frame.
     if(primary.wakeOffset(Ns(900000),true)!=Ns(-900000)||

@@ -2,6 +2,7 @@
 #include "sound.hpp"
 #include "diagnostics.hpp"
 #include "mobility/crowd.hpp"
+#include "mobility/display_lock.hpp"
 #include <chrono>
 #include <filesystem>
 #include <cmath>
@@ -18,6 +19,7 @@ struct DisplayTiming {
     using Ns=std::chrono::nanoseconds;
     Ns period{16666667};
     unsigned refreshes=0;
+    bool tracking=false;
     static DisplayTiming choose(double tickNs){
         for(unsigned n=1;n<=4;++n){
             double ns=tickNs*n;
@@ -28,7 +30,8 @@ struct DisplayTiming {
     double phase(bool previous)const{
         // On ~120 Hz the old offset left less than 3.55 ms for drawing
         // and composition. Give the pair another quarter refresh (~2 ms).
-        return refreshes==2&&!previous ? .325 : .575;
+        if(refreshes!=2||previous)return .575;
+        return tracking?mobility::DisplayLock::phase:.325;
     }
     double phaseError(double delta,bool previous)const{
         if(!refreshes)return 0;
@@ -141,6 +144,9 @@ struct Pacer {
                           !wcsstr(GetCommandLineW(),L"--phase9");
     bool quickPhase=quickRetry&&!wcsstr(GetCommandLineW(),L"--phase10");
     const bool recoverWake=quickPhase&&!wcsstr(GetCommandLineW(),L"--phase11");
+    const bool trackDisplay=recoverWake&&!wcsstr(GetCommandLineW(),L"--phase13")&&
+                            !wcsstr(GetCommandLineW(),L"--gradual-phase");
+    mobility::DisplayLock lock;
     explicit Pacer(Renderer* r=nullptr,QueryClock query=DwmGetCompositionTimingInfo):queryClock(query){
         SYSTEM_POWER_STATUS power{};
         guard.start(!previous&&timer&&GetSystemPowerStatus(&power)&&
@@ -173,6 +179,9 @@ struct Pacer {
                 }else status=ClockRead::Missing;
             }
         }
+        fresh.tracking=trackDisplay&&fresh.refreshes==2;
+        if(!fresh.tracking)lock.clear();
+        else if(!timing.tracking||!sampled)lock.reset();
         timing=fresh;
         // Present on the next refresh. The timer spaces frames; requesting
         // two mandatory refreshes here would amplify a single missed slot.
@@ -185,10 +194,11 @@ struct Pacer {
                 if(!sampled){
                     auto error=timing.phaseError(delta,previous);
                     initialErrorMs=error*1e-6;
-                    if(fastStart&&timing.largeOffset(error))acquire=DisplayTiming::acquisitionFrames;
+                    if(!timing.tracking&&fastStart&&timing.largeOffset(error))acquire=DisplayTiming::acquisitionFrames;
                     sampled=true;
                 }
-                next+=timing.trim(delta,previous,acquire,quickPhase?initialErrorMs:0.);
+                next+=timing.tracking?lock.adjust(timing.phaseError(delta,false)):
+                    timing.trim(delta,previous,acquire,quickPhase?initialErrorMs:0.);
             }
         }
         return status;
@@ -202,6 +212,8 @@ struct Pacer {
     Pacer& operator=(const Pacer&)=delete;
     void suspend(){
         poll=0;
+        lock.clear();
+        timing.tracking=false;
         quickPhase=false;
         if(output)output->syncInterval=0;
         if(raised&&SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_NORMAL)){
@@ -213,6 +225,14 @@ struct Pacer {
     void finishWait(Clock::time_point now){
         // Preserve the absolute target through ordinary timer jitter.
         if(now-next>std::chrono::milliseconds(1)){
+            if(timing.tracking&&sampled){
+                // The old deadline has passed. Measure against the new wake
+                // before correcting, instead of shortening one frame by 2 ms.
+                next=now;
+                lock.reset();
+                poll=0;
+                return;
+            }
             auto late=std::chrono::duration_cast<DisplayTiming::Ns>(now-next);
             next=now+timing.wakeOffset(late,recoverWake&&sampled&&!acquire);
         }
@@ -228,7 +248,9 @@ struct Pacer {
             if(opening!=ClockRead::Ready)quickPhase=false;
             const bool missing=alignDisplay()==ClockRead::Missing;
             if(!sampled)quickPhase=false;
-            if(acquire&&timing.refreshes==2){
+            if(lock.remaining){
+                poll=1;
+            }else if(acquire&&timing.refreshes==2){
                 --acquire;
                 poll=acquire?1:4;
             }else{
