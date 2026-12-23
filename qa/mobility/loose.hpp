@@ -1548,6 +1548,23 @@ inline bool inspectRankParcels(const World& w,const LooseItems& scene,const nort
     int trials=0,errors=0,walking=0,running=0,sheets=0,falls=0;
     float access=99,room=99;
     float flex=0,exitHeight=0,overhang=-10,heights[2]{};
+    int forward=0,reverse=0;
+    auto& pack=group[3];
+    if(pack.lean<.13f||pack.lean>.16f||dot(pack.axis,u)>-.9f)++errors;
+    sim.items=group;
+    for(int i=0;i<=120;++i)sim.advance(w,i/60.f,rank.at(12.6f,2.f));
+    auto& rest=sim.items[3];
+    if(rest.active||rest.lean!=pack.lean||(rest.p-pack.p).len()>.0001f)++errors;
+    sim.items={pack};
+    Batch binding;
+    sim.draw(w,binding,pack.p+u);
+    float bottom=99;
+    for(const auto& v:binding.vert){
+        V p=v.p.flat(),arm=pack.axis*pack.reach();
+        if((p-nearest(p,pack.p-arm,pack.p+arm)).len()>pack.radius+.001f)++errors;
+        bottom=min(bottom,v.p.y-w.ground(p)-pack.lift);
+    }
+    if(fabsf(bottom)>.005f)++errors;
     for(int n:{0,1})for(float distance:{0.f,9.f})for(float angle:{-.06f,0.f,.23f}){
         auto a=group[n];
         if(a.tiers!=2)++errors;
@@ -1569,8 +1586,8 @@ inline bool inspectRankParcels(const World& w,const LooseItems& scene,const nort
     for(size_t n=0;n<group.size();++n){
         auto& a=group[n];
         for(float t:{11.57f,13.35f})
-            access=min(access,fabsf(rank.along(a.p)-t)-.09f-.30f-a.radius);
-        access=min(access,1.86f-.42f-rank.inset(a.p)-a.radius);
+            access=min(access,fabsf(rank.along(a.p)-t)-.09f-.30f-a.radius-a.reach()*fabsf(dot(a.axis,u)));
+        access=min(access,1.86f-.42f-rank.inset(a.p)-a.radius-a.reach()*fabsf(cross(a.axis,u)));
         int moved=0;
         for(int hz:{30,60,120})for(float speed:{1.72f,5.4f})for(int k=0;k<12;++k){
             V d=u*cosf(k*pi/6)+u.left()*sinf(k*pi/6);
@@ -1579,9 +1596,12 @@ inline bool inspectRankParcels(const World& w,const LooseItems& scene,const nort
             sim.items=group;
             sim.last=-1;
             sim.advance(w,0,p);
+            float least=pack.lean,most=pack.lean;
             for(int i=1;i<=4*hz;++i){
                 p=w.step(p,d*clamp(1.17f-speed*(i-1)/hz,0.f,speed/hz));
                 sim.advance(w,i/float(hz),p);
+                least=min(least,sim.items[3].lean);
+                most=max(most,sim.items[3].lean);
                 if(!w.validSpawn(p))++errors;
                 flex=max(flex,sim.items[0].lid);
                 if(sim.items[1].lid||sim.items[1].lidRate||fabsf(sim.items[0].lid)>.24f)++errors;
@@ -1606,6 +1626,11 @@ inline bool inspectRankParcels(const World& w,const LooseItems& scene,const nort
                 if(speed<2)++walking;else ++running;
             }
             if(sim.items[3].lean>1.56f)++falls;
+            if(n==3){
+                if(dot(d,pack.axis)>.6f&&most>pack.lean+.12f)++forward;
+                if(dot(d,pack.axis)<-.6f&&least<.01f)++reverse;
+                if(sim.items[3].fallRate||sim.items[3].lean<0||sim.items[3].lean>pi*.5f)++errors;
+            }
             if(sim.items[0].spilled){
                 if(sim.items.size()!=group.size()+1||sim.items.back().type!=Props::Wrapping)++errors;
                 else ++sheets;
@@ -1615,6 +1640,8 @@ inline bool inspectRankParcels(const World& w,const LooseItems& scene,const nort
         if(moved<9)++errors;
     }
     if(access<.025f||room<-.001f||!sheets||!walking||!running||!falls)++errors;
+    if(!forward||!reverse)++errors;
+    std::cout<<"Rank packing forward "<<forward<<" reverse "<<reverse<<" bottom "<<bottom<<"\n";
     if(overhang>.001f||flex<.1f||exitHeight<.58f||exitHeight>.66f)++errors;
     std::cout<<"Rank parcels "<<trials<<" walking "<<walking<<" running "<<running<<" sheets "<<sheets
              <<" falls "<<falls<<" boarding "<<access<<" gap "<<room<<" tops "<<heights[0]<<"/"<<heights[1]
