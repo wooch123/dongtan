@@ -371,6 +371,48 @@ static void northTurnPocket(World& w,Axis road){
         rim(.326f,.027f,{0x5b4d49,Cover});
     }
 }
+// The centre of the crossing is outside the walking limit. Lay out both
+// carriageways in the same frame so the short break lines up at the lid.
+static void rankCrossing(World& w,const northshops::TaxiRank& rank){
+    constexpr float middle=-9.69f,seam=41.68f;
+    for(float side:{-1.f,1.f})for(int i=0;i<11;++i){
+        float d=middle+side*(.52f+.828f*i);
+        surface(w,rank.at(37.87f,d),rank.at(seam-.22f,d),.45f,0xe6e2d6,.025f);
+        surface(w,rank.at(seam+.22f,d),rank.at(46.25f,d),.45f,0xe6e2d6,.025f);
+    }
+    // The round cast-iron cover overlaps the ends of the innermost
+    // eastern stripe. Follow the road crown and mask only the disc.
+    auto lid=[&](float r,float h,unsigned color){
+        auto corner=[&](float x,float z){
+            V p=rank.at(seam+x,middle+.52f+z);
+            return P{p,w.ground(p)+h};
+        };
+        w.quad(corner(-r,-r),corner(r,-r),corner(r,r),corner(-r,r),
+               {color,Cover},2,2,-1,-1);
+    };
+    w.select(rank.at(seam,middle+.52f),1);
+    lid(.375f,.030f,0x473c37);
+    lid(.347f,.034f,0x725749);
+    for(float t:{seam-1.24f,seam+1.24f}){
+        V p=rank.at(t,middle);
+        float h=w.ground(p);
+        w.select(p,1);
+        // A flared orange foot, three grey sleeves and a closed top.
+        w.pole({p,h+.010f},{p,h+.035f},.125f,{0xb17239,CarPaint},12,.944f);
+        w.pole({p,h+.035f},{p,h+.058f},.118f,{0xe79846,CarPaint},12,.46f);
+        w.pole({p,h+.054f},{p,h+.773f},.054f,{0xd57a39,CarPaint},12,.86f);
+        for(float y:{.416f,.546f,.676f}){
+            float r=.055f-.0105f*(y-.054f);
+            w.pole({p,h+y},{p,h+y+.069f},r,{0xaaa59c,CarPaint},12,.986f);
+        }
+        w.oval({p,h+.773f},.0466f,.016f,.0466f,{0xf6a74c,CarPaint},12,4);
+        w.select(p,2);
+        for(int j=0;j<4;++j){
+            V q=p+dir(.43f+j*pi*.5f)*.089f;
+            w.oval({q,h+.046f},.009f,.005f,.009f,{0x635747,Steel},6,3);
+        }
+    }
+}
 // Continue two lanes along the full row, across the short map links.
 void rankApproach(World& w){
     northshops::Lane lane(w);
@@ -386,24 +428,9 @@ void rankApproach(World& w){
     arrow(w,at(32.36f,-7.53f),rank.line.u,-1,true,.94f);
     arrow(w,at(32.36f,-4.45f),rank.line.u,0,true,.94f);
     surface(w,at(35.46f,-9.03f),at(35.46f,-.49f),.387f,ivory,.024f);
-    for(int i=0;i<11;++i){
-        float d=-.74f-.805f*i;
-        surface(w,at(37.87f,d),at(41.82f,d),.435f,0xe6e2d6,.025f);
-        surface(w,at(43.07f,d),at(46.25f,d),.435f,0xe6e2d6,.025f);
-    }
+    rankCrossing(w,rank);
     constexpr float center=-9.69f;
     rankDivider(w,{at(0,center),rank.line.u},first,last,20,true);
-    // Two flexible striped posts leave an opening between the two
-    // banks of zebra bars. The whole far approach is outside the walk.
-    for(float t:{40.27f,44.14f}){
-        V p=at(t,center);
-        float h=w.ground(p);
-        w.select(p,1);
-        w.pole({p,h+.009f},{p,h+.061f},.124f,{0x514745,Steel},10,.81f);
-        w.pole({p,h+.047f},{p,h+.776f},.049f,{0xd57a39,CarPaint},8,.91f);
-        for(float y:{.21f,.44f,.63f})
-            w.pole({p,h+y},{p,h+y+.082f},.051f,{0xf0e6cf,CarPaint},8);
-    }
     const auto& link=w.find(1407).pts;
     if(link.size()<3)return;
     auto road=line(link[1],link[2]);
