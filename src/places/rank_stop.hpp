@@ -35,7 +35,7 @@ inline void northStop(World& w){
     auto at=[&](float z,float d){return road.at(z,-d);};
     float roof=w.ground(c)+2.65f;
     constexpr Paint ink(0x20282b,Steel),cap(0x374043,Steel),glint(0x87a6a7,Metal);
-    constexpr Paint frame(0x252e30,Metal),tint(0x3e6668,CarPaint);
+    constexpr Paint frame(0x252e30,Metal),tint(0x20434a,CarPaint);
     auto box=[&](float z,float d,float level,float width,float depth,float h,Paint color){
         w.box(at(z,d),n,width,depth,level,h,color);
     };
@@ -50,15 +50,43 @@ inline void northStop(World& w){
         box(z,d,base,width+.028f,.166f,.128f,cap);
     };
     for(float z:{16.05f,17.99f,19.92f,21.73f,23.25f})post(z,12.724f,.152f);
-    // Glass is opaque in this renderer. Use narrow tinted edges and
-    // low kick panels to leave the view through each return open.
+    // Opaque rendering: dark glass at the edges and a clear central
+    // sightline, including the tactile approach at the north end.
     for(float z:{16.05f,23.25f}){
         post(z,11.53f,.067f);
-        float base=w.ground(at(z,12.127f))+.16f;
-        box(z,12.127f,base,.032f,1.078f,.386f,tint);
-        box(z,12.127f,base+.386f,.052f,1.078f,.023f,glint);
-        box(z,12.127f,roof-.143f,.028f,1.078f,.143f,tint);
-        box(z,11.574f,base,.027f,.014f,roof-base,glint);
+        float sill=w.ground(at(z,12.127f))+.213f;
+        constexpr Paint edge(0x427175,CarPaint);
+        box(z,12.127f,sill,.061f,1.078f,.052f,ink);
+        box(z,12.127f,sill+.052f,.032f,1.078f,.376f,tint);
+        box(z,12.127f,roof-.34f,.032f,1.078f,.34f,tint);
+        float clear=roof-.34f-(sill+.428f);
+        box(z,11.663f,sill+.428f,.032f,.15f,clear,tint);
+        box(z,12.55f,sill+.428f,.032f,.232f,clear,tint);
+        box(z,11.618f,sill+.061f,.036f,.031f,roof-sill-.07f,edge);
+        box(z,12.479f,sill+.061f,.036f,.026f,roof-sill-.07f,edge);
+        box(z,12.127f,sill+.428f,.038f,1.078f,.016f,edge);
+        box(z,12.127f,roof-.189f,.059f,1.081f,.066f,frame);
+    }
+    // Black fascia and red end inlays. No route names or text.
+    box(19.65f,11.434f,roof-.185f,7.45f,.066f,.185f,{0x151b22,Steel});
+    for(float z:{17.03f,22.27f})
+        box(z,11.394f,roof-.118f,1.80f,.018f,.029f,{0xb13929,Metal});
+
+    // A two-sided display hangs from the southern return. Its coloured
+    // strokes represent light groups, with no glyphs or additional lights.
+    constexpr Paint housing(0x211f28,Steel),screen(0x0c1b21,CarPaint);
+    for(float d:{11.77f,12.45f})
+        box(16.274f,d,roof-.104f,.074f,.063f,.104f,frame);
+    box(16.274f,12.11f,roof-.532f,.174f,1.032f,.428f,housing);
+    for(float side:{-1.f,1.f}){
+        box(16.274f+side*.09f,12.11f,roof-.493f,.012f,.95f,.352f,screen);
+        for(int i=0;i<3;++i){
+            float level=roof-.43f+.092f*i;
+            float z=16.274f+side*.10f;
+            box(z,11.805f,level,.011f,.218f+.036f*i,.027f,{0xaac9bc,Plain});
+            box(z,12.131f,level,.011f,.178f,.027f,{i==1?0xdd9254u:0x56bf90u,Plain});
+            box(z,12.405f,level,.011f,.211f-.028f*i,.027f,{0x83baba,Plain});
+        }
     }
     box(19.65f,12.73f,roof-.245f,7.21f,.114f,.171f,frame);
     box(17.02f,12.692f,roof-1.95f,1.78f,.091f,1.705f,frame);
@@ -98,10 +126,20 @@ inline void northBooth(World& w,const mobility::northshops::TaxiRank& r){
     box(0,0,2.322f,2.244f,2.465f,.049f,{0xbdb9a9,Metal});
     for(float a:{-.99f,.99f})for(float d:{-1.077f,1.077f})
         box(a,d,.112f,.076f,.067f,1.991f,frame);
-    for(float d:{-.71f,0.f,.71f})
-        box(-1.024f,d,1.02f,.031f,.655f,.974f,pane);
-    for(float d:{-.356f,.356f})box(-1.042f,d,.152f,.033f,.048f,1.951f,frame);
-    box(-1.047f,0,.967f,.049f,2.19f,.056f,frame);
+    // The south return faces the gap between the two stalls. Its four
+    // brown panels are distinct from the west-facing service window.
+    constexpr Paint sash(0xc6bcab,Metal),upper(0x4f3d37,CarPaint),lower(0x766258,Steel);
+    for(int i=0;i<4;++i){
+        float d=(i-1.5f)*.50f;
+        box(-1.018f,d,.194f,.016f,.468f,.833f,lower);
+        box(-1.018f,d,1.060f,.016f,.468f,.993f,upper);
+    }
+    for(int i=-2;i<=2;++i)
+        box(-1.037f,i*.50f,.157f,.053f,.049f,1.946f,sash);
+    for(float h:{.144f,1.014f,2.043f})
+        box(-1.043f,0,h,.061f,2.06f,.059f,sash);
+    box(-1.061f,0,.116f,.044f,2.07f,.028f,{0x948c80,Metal});
+    box(-1.092f,0,2.105f,.028f,2.316f,.026f,frame);
     box(-.077f,-1.105f,1.013f,1.63f,.039f,.875f,pane);
     box(-.077f,-1.147f,.968f,1.71f,.127f,.045f,frame);
     box(-.077f,-1.148f,1.884f,1.777f,.158f,.084f,frame);
