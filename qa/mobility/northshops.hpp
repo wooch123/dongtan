@@ -1360,18 +1360,39 @@ inline bool inspectPlazaThroat(const World& w,const TaxiRank& lane){
            touches==117&&walks==30&&plinth==24&&clearance>.2899f&&escape>.4f&&!errors;
 }
 inline bool inspectRankLanding(const World& w,const TaxiRank& lane){
-    int posts=0,pads=0,covers=0,slits=0,lip=0,errors=0;
-    float gap=99,peak=0;
+    int posts=0,pads=0,covers[2]={},slits=0,lip=0,errors=0;
+    int branch=0,junction=0,mat=0,drain=0,marks=0;
+    float gap=99,peak=0,coverGap=99;
     for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-lane.at(42,1)).len()<58){
         for(auto& v:b.vert){
             V p=v.p.flat();
             float t=lane.along(p),x=lane.inset(p);
-            if(t<35.39f||t>49.21f||x<-.45f||x>2.70f)continue;
+            if(t<35.39f||t>49.21f||x<-.45f||x>4.76f)continue;
             float h=v.p.y-w.ground(p);
+            if(v.color==Paint(0xd8b256,Tactile).code()){
+                if(x<3.839f||x>4.741f||t<42.299f||t>43.501f||fabsf(h-.034f)>.001f)++errors;
+                ++mat;
+            }
+            if(v.color==Paint(0x484746,Grate).code()){
+                if(t<43.63f||x>4.26f||fabsf(h-.029f)>.001f)++errors;
+                ++drain;
+            }
+            if(x>2.70f)continue;
+            if(v.color==Paint(0xcda954,Guide).code()){
+                // U runs across the kerb here, not along the queue.
+                float d=2.05f-v.uv.x*(1.28f/1.20f);
+                if(fabsf(x-d)>.001f||t<42.599f||t>43.201f||fabsf(h-.033f)>.001f)++errors;
+                ++branch;
+            }
+            if(v.color==Paint(0xd3ac52,Tactile).code()){
+                if(t<42.299f||t>43.501f||x<2.049f||x>2.651f||fabsf(h-.033f)>.001f)++errors;
+                ++junction;
+            }
+            if(v.color==Paint(0xe8b341,CarPaint).code())++marks;
             if(v.color==Paint(0xb3a49a,CarPaint).code()){
                 if(x<.87f||x>1.f||h<.71f||h>.82f||p.len()<=radius)++errors;
                 for(float z:{0.f,.6f}){
-                    V q=nearest(p,lane.at(40.8f+z,.77f),lane.at(40.8f+z,2.35f));
+                    V q=nearest(p,lane.at(42.6f+z,.77f),lane.at(42.6f+z,2.05f));
                     gap=min(gap,(p-q).len());
                 }
                 ++posts;
@@ -1380,9 +1401,14 @@ inline bool inspectRankLanding(const World& w,const TaxiRank& lane){
                 if(fabsf(h-.032f)>.001f||x<.169f||x>.771f)++errors;
                 ++pads;
             }
-            if(v.color==Paint(0x715953,Cover).code()){
-                if(fabsf(h-.031f)>.001f||x<1.34f||x>2.11f)++errors;
-                ++covers;
+            if(v.color==Paint(0x634f49,Cover).code()){
+                int j=t>39.5f;
+                if(fabsf(h-.031f)>.001f||fabsf(t-(j?40.63f:38.44f))>.345f||
+                   fabsf(x-(j?1.61f:1.87f))>.345f)++errors;
+                ++covers[j];
+            }
+            if(v.color==Paint(0x433833,Cover).code()){
+                coverGap=min(coverGap,min(2.35f-x,min(x-.77f,42.6f-t)));
             }
             if(v.color==Paint(0x282929,Steel).code())++slits;
             if(t>37.88f&&t<46.25f&&fabsf(x)<.12f&&(v.color>>24)==Granite){
@@ -1391,9 +1417,12 @@ inline bool inspectRankLanding(const World& w,const TaxiRank& lane){
             }
         }
     }
-    std::cout<<"Rank landing posts "<<posts<<" tactile "<<pads<<" covers "<<covers<<" slots "<<slits
-             <<" lip "<<lip<<"/"<<peak<<" guide "<<gap<<" errors "<<errors<<"\n";
-    return !errors&&posts==160&&pads==112&&covers==8&&slits==48&&lip>=32&&peak<.024f&&gap>.4f;
+    std::cout<<"Rank landing posts "<<posts<<" tactile "<<pads<<" covers "<<covers[0]+covers[1]
+             <<" slots "<<slits<<" lip "<<lip<<"/"<<peak<<" guide "<<gap<<" cover gap "<<coverGap
+             <<" branch "<<branch<<" junction "<<junction<<" mat "<<mat
+             <<" drain "<<drain<<" marks "<<marks<<" errors "<<errors<<"\n";
+    return !errors&&posts==160&&pads==96&&covers[0]==4&&covers[1]==4&&slits==48&&lip>=32&&peak<.024f&&
+           gap>.4f&&coverGap>.10f&&coverGap<.11f&&branch==8&&junction==16&&mat==16&&drain==4&&marks==40;
 }
 inline bool inspectBusVerge(const World& w,const TaxiRank& rank){
     const auto& path=w.find(1407).pts;
