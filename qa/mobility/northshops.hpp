@@ -1847,6 +1847,73 @@ inline bool inspectCrossingWalk(const World& w,const TaxiRank& rank){
     return !errors;
 }
 
+inline bool inspectRankGuide(const World& w,const TaxiRank& rank){
+    struct Block {P a,b,c,d;};
+    std::array<Block,118> line{};
+    std::array<int,118> found{};
+    int errors=0,lights=0,darks=0,apron=0,steps=0,boarding=0;
+    float gap=0,slip=0,peak=0;
+    Lane lane(w);
+    V bend=lane.base.at(12,11.8f);
+    float guide=rank.inset(bend);
+    for(const auto& [key,b]:w.batches){
+        if(b.detail!=1||(b.center-rank.at(17,2.5f)).len()>68)continue;
+        for(size_t i=0;i+3<b.vert.size();++i){
+            const auto& a=b.vert[i];
+            unsigned material=a.color>>24;
+            if(material!=Guide&&material!=Tile)continue;
+            const auto& q=b.vert[i+1];
+            if(a.uv.x>=q.uv.x||a.uv.z!=q.uv.z||q.color!=a.color)continue;
+            const auto& r=b.vert[i+2];
+            const auto& d=b.vert[i+3];
+            P mid=(a.p+q.p+r.p+d.p)*.25f;
+            float t=rank.along(mid.flat()),x=rank.inset(mid.flat());
+            if(t<0||t>35.4f||x<.26f||x>6)continue;
+            if(material==Tile){
+                if(x<1.32f&&fabsf(mid.y-w.ground(mid.flat())-.015f)<.002f){
+                    ++boarding;
+                    if((t>.6f&&t<9.6f)||(t>14.4f&&t<20.4f)||(t>21.6f&&t<25.2f))++errors;
+                }
+                if(a.color==Paint(0xd3d2ca,Tile).code())++lights;
+                if(a.color==Paint(0x848789,Tile).code())++darks;
+                if(a.color==Paint(0xb19f92,Tile).code()||a.color==Paint(0xc1ab96,Tile).code())++apron;
+                if(fabsf(x-guide)<.15f&&fabsf(mid.y-w.ground(mid.flat())-.015f)<.002f)++errors;
+                continue;
+            }
+            if(a.color!=Paint(0xe4b43c,Guide).code()||fabsf(x-guide)>.02f)continue;
+            int j=int(t/.30f);
+            if(j>=118){++errors;continue;}
+            ++found[j];
+            line[j]={a.p,q.p,r.p,d.p};
+            if(a.uv.x!=0||a.uv.z!=0||q.uv.x!=.30f||d.uv.z!=.30f)++errors;
+            for(P p:{a.p,q.p,r.p,d.p}){
+                peak=max(peak,p.y-w.ground(p.flat())-.015f);
+                slip=max(slip,fabsf(fabsf(rank.inset(p.flat())-guide)-.15f));
+            }
+        }
+    }
+    auto end=[&](float s){
+        V p=bend+lane.base.u*(.15f*s);
+        return P{p,w.ground(p)+.033f};
+    };
+    P left=end(-1),right=end(1);
+    for(int j=0;j<118;++j){
+        if(found[j]!=1){++errors;continue;}
+        const auto& block=line[j];
+        gap=max({gap,(block.a-left).len(),(block.d-right).len()});
+        left=block.b;right=block.c;
+    }
+    for(float side:{-.15f,0.f,.15f})for(int j=0;j<700;++j){
+        V p=rank.at(.05f*j,guide+side),q=rank.at(.05f*(j+1),guide+side);
+        if(!w.clear(q,.42f)||!w.validSpawn(q)||(w.step(p,q-p)-q).len()>.003f)++errors;
+        ++steps;
+    }
+    std::cout<<"Rank guide steps "<<steps<<" gap "<<gap<<" slip "<<slip<<" peak "<<peak
+             <<" pale "<<lights<<" dark "<<darks<<" apron "<<apron<<" boarding "<<boarding
+             <<" errors "<<errors<<"\n";
+    return !errors&&steps==2100&&gap<.001f&&slip<.001f&&peak<.019f&&
+           lights>=28&&darks>=37&&apron>75&&boarding==348;
+}
 inline bool inspectRailPaving(const World& w,const TaxiRank& rank){
     struct Surface {P a,b,c;bool earth;};
     vector<Surface> tiles;
@@ -3083,6 +3150,7 @@ inline bool inspect(const World& w){
     if(!inspectRankExit(w,rank))++failed;
     if(!inspectRankCycle(w,rank))++failed;
     if(!inspectRailPaving(w,rank))++failed;
+    if(!inspectRankGuide(w,rank))++failed;
     if(!inspectWestApron(w,rank))++failed;
     if(!inspectCivicGate(w,rank))++failed;
     if(!inspectCrossingWalk(w,rank))++failed;
