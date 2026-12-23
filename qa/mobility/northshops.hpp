@@ -2418,6 +2418,64 @@ inline bool inspectNorthMouth(const World& w){
     return !errors&&bars==176&&stop==12&&posts==128&&rings==384&&marks[0]==96&&marks[1]==96&&
            caps[0]>=32&&caps[1]>=32&&height<.025f&&open>1.44f&&tiles==440&&outside>10;
 }
+inline bool inspectMedianStripe(const World& w,district::Axis axis,float start,float finish,int count){
+    struct Stud {int rim=0,cap=0,peak=0;};
+    vector<Stud> studs(2*count);
+    float length=finish-start,area[2]{},shoulder=99,lip=0;
+    int errors=0,dark=0;
+    for(const auto& [key,b]:w.batches){
+        if(b.parked||b.detail<1||(b.center-axis.at((start+finish)*.5f)).len()>length*.5f+48)continue;
+        for(size_t i=0;i+2<b.idx.size();i+=3){
+            const auto& v=b.vert[b.idx[i]];
+            auto matches=[&](unsigned color,int material){return v.color==Paint(color,material).code();};
+            bool line=matches(0xe8cf88,RoadPaint)||matches(0xdbbe75,RoadPaint)||
+                      matches(0xc2a76a,RoadPaint)||matches(0xf2db9a,RoadPaint);
+            bool rim=matches(0x716454,Steel)||matches(0xbaab93,Steel);
+            bool cap=matches(0x735b48,CarPaint)||matches(0xf6b646,CarPaint);
+            if(!line&&!rim&&!cap)continue;
+            V p=v.p.flat()-axis.p;
+            float x=dot(p,axis.u.left()),t=dot(p,axis.u)-start;
+            if(t<-.05f||t>length+.05f||fabsf(fabsf(x)-.52f)>.12f)continue;
+            int side=x>0,station=clamp(int(t*count/length),0,count-1);
+            auto& stud=studs[station*2+side];
+            if(line){
+                V q=b.vert[b.idx[i+1]].p.flat(),r=b.vert[b.idx[i+2]].p.flat();
+                float size=.5f*cross(q-v.p.flat(),r-v.p.flat());
+                if(!(size>.0001f&&size<.015f))++errors;
+                area[side]+=size;
+            }else if(rim)++stud.rim;
+            else{
+                ++stud.cap;
+                dark+=matches(0x735b48,CarPaint);
+                if(v.n.y<.96f)++errors;
+            }
+            for(int k=0;k<3;++k){
+                P pt=b.vert[b.idx[i+k]].p;
+                float h=pt.y-w.ground(pt.flat());
+                float s=dot(pt.flat()-axis.p,axis.u)-start;
+                float d=fabsf(dot(pt.flat()-axis.p,axis.u.left()));
+                if(!std::isfinite(s+d+h)||s<-.001f||s>length+.001f)++errors;
+                if(line){
+                    if(fabsf(h-.021f)>.0002f||fabsf(d-.52f)>.0581f)++errors;
+                    continue;
+                }
+                float dist=hypotf(s-(station+.5f)*length/count,d-.52f);
+                if(dist>.0481f||h<.0189f||h>.0411f)++errors;
+                if(cap&&dist<.0001f&&fabsf(h-.041f)<.0001f)++stud.peak;
+                shoulder=min(shoulder,d-.415f);
+                lip=max(lip,h-.021f);
+            }
+        }
+    }
+    for(const auto& s:studs)if(s.rim!=40||s.cap!=10||s.peak!=10)++errors;
+    for(float& a:area){
+        a/=length*.116f;
+        if(a<.78f||a>.96f)++errors;
+    }
+    std::cout<<"Median studs "<<studs.size()<<" dark "<<dark/10<<" paint "<<area[0]<<"/"<<area[1]
+             <<" spare "<<shoulder<<" lip "<<lip<<" errors "<<errors<<"\n";
+    return !errors&&shoulder>.056f&&lip<.021f&&dark>0&&dark<6*count;
+}
 inline bool inspectMedianBed(const World& w,district::Axis axis,float start,float finish){
     float leafGap=99,shoeGap=99,low=99,high=0,soilLow=99,soilHigh=0;
     int leaves=0,stone=0,soil=0,errors=0;
@@ -2585,6 +2643,7 @@ inline bool inspectRankContinuation(const World& w,const TaxiRank& rank){
     std::cout<<"Rank far divider feet "<<shoes<<" flex "<<flex[0]<<"/"<<flex[1]<<" bands "<<bands
              <<" bay "<<bay<<" diamonds "<<diamonds[0]<<"/"<<diamonds[1]<<" spare "<<margin<<" errors "<<errors<<"\n";
     return inspectMedianRail(w,road,-2.06f,50.38f,22)&&
+           inspectMedianStripe(w,road,-2.06f,50.38f,55)&&
            inspectMedianBed(w,road,-1.25f,50.38f-52.44f/22)&&
            !errors&&margin>6.f&&shoes==88*24&&flex[0]==32&&flex[1]==32&&bands==192&&
            bay>=240&&diamonds[0]==32&&diamonds[1]==32&&endLine==4&&table[0]==128&&table[1]==128&&
@@ -2639,6 +2698,7 @@ inline bool inspectRankMedian(const World& w,const TaxiRank& rank){
     std::cout<<"Rank divider spans "<<runs<<" feet "<<shoes<<" foliage "<<foliage
              <<" stripe "<<margin<<" contacts "<<samples<<" errors "<<errors<<"\n";
     return inspectMedianRail(w,{rank.at(0,median),rank.line.u},-10.91f,36.7f,20)&&
+           inspectMedianStripe(w,{rank.at(0,median),rank.line.u},-10.91f,36.7f,50)&&
            inspectMedianBed(w,{rank.at(0,median),rank.line.u},-10.91f+47.61f/10,35.65f)&&
            runs==20&&samples==1000&&!errors&&shoes==80*24&&foliage>5000&&margin>.08f;
 }
