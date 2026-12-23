@@ -178,6 +178,25 @@ inline vector<ShopStop> taxiRankRoute(const World& w){
         {969,p(29,2.5f),p(12,2.5f)}
     };
 }
+inline vector<ShopStop> plazaBoothRoute(const World& w){
+    if(!w.localBuildings)return {};
+    northshops::Lane lane(w);
+    northshops::TaxiRank rank(lane);
+    auto p=[&](float t,float d){return rank.at(t,d);};
+    // Approach the southern kiosk along the queue, from the carriageway
+    // and behind the planter. Do not spawn beyond the playable radius.
+    return {
+        {1201,p(27.0f,2.49f),p(39.35f,4.25f)},
+        {1202,p(34.20f,2.47f),p(40.20f,5.30f)},
+        {1203,p(37.70f,2.85f),p(41.10f,2.49f)},
+        {1204,p(34.80f,-1.40f),p(40.20f,5.50f)},
+        {1205,p(30.0f,-4.40f),p(39.36f,5.74f)},
+        {1206,p(37.51f,6.18f),p(38.31f,6.60f)},
+        {1207,p(36.83f,7.94f),p(40.40f,7.50f)},
+        {1208,p(40.68f,7.85f),p(37.20f,7.23f)},
+        {1209,p(39.96f,9.47f),p(42.0f,4.20f)}
+    };
+}
 inline vector<ShopStop> towerWalkRoute(const World& w){
     if(!w.localBuildings)return {};
     northshops::Lane lane(w);
