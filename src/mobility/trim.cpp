@@ -58,7 +58,8 @@ void plate(World& w,V p,V front,float y,unsigned id,bool commercial){
 // Use the low step-through frame. Only this parked copy is refinished;
 // keep the source mesh, standard scooters and the animated fleet intact.
 void courierTrim(World& w,size_t start,V p,V u,float h,ParkingTrim style){
-    const bool blackCase=style==ParkingTrim::BlackCourier,civic=style==ParkingTrim::CivicBike;
+    const bool plaza=style==ParkingTrim::PlazaScooter;
+    const bool blackCase=style==ParkingTrim::BlackCourier||plaza,civic=style==ParkingTrim::CivicBike;
     constexpr Paint wine(0x962736,CarPaint),cream(0xeae2d2,CarPaint);
     V v=u.left();
     auto& verts=w.active->vert;
@@ -172,14 +173,23 @@ void courierTrim(World& w,size_t start,V p,V u,float h,ParkingTrim style){
             w.oval(at(.46f,side*.38f,1.336f),.065f,.056f,.077f,rim,9,4);
         }
     }
-    if(civic||redCase){
+    if(plaza){
+        // A pale lid edge and two reflectors catch the light through
+        // the gap between the kiosks. Keep the closed stand on the pavers.
+        w.box(box-u*.322f,u,.011f,.615f,h+1.318f,.021f,{0xa8a39a,Steel});
+        for(float side:{-1.f,1.f}){
+            w.box(box-u*.32f+v*(side*.226f),u,.014f,.101f,h+.96f,.049f,{0xa1373d,CarPaint});
+            w.pole(at(-.207f,side*.081f,.234f),at(-.31f,side*.162f,.021f),.014f,rubber,6);
+            w.box(p-u*.31f+v*(side*.162f),u,.084f,.049f,h+.004f,.015f,{0x232125,Metal});
+        }
+    }else if(civic||redCase){
         w.pole(at(-.19f,.091f,.249f),at(-.316f,.269f,.023f),.014f,rubber,6);
         w.box(p-u*.316f+v*.269f,u,.088f,.047f,h+.005f,.019f,rubber);
     }
     for(int i=0;i<4;i++)
         w.box(box+u*(.11f-i*.073f)-v*.319f,u,.028f+.012f*i,.004f,h+1.30f,.006f,{0xb4afaa,Metal});
     // The squared top case overhangs the rounded tyre collision shape.
-    w.solid(box,u,.66f,.64f);
+    if(!plaza)w.solid(box,u,.66f,.64f);
 }
 
 void trim(World& w,V p,V u,int model,float length,float y,unsigned id,bool commercial){

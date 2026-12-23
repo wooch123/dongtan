@@ -277,6 +277,20 @@ void mobility::parkCourier(World& w,V p,V u,bool blackCase){
     stationaryVehicle(w,p,u,8,2.f,.81f,1.39f,0xffffff,
                       blackCase?ParkingTrim::BlackCourier:ParkingTrim::Courier);
 }
+// The visible rear of the scooter is beyond the walk limit. Do not
+// add a parked slot, renumber later vehicles or stamp the traffic mask.
+void mobility::plazaScooter(World& w,V p,V u){
+    if(p.len()<=radius+1.5f)return;
+    auto previous=w.active;
+    w.select(p,1);
+    size_t start=w.active->vert.size();
+    float y=w.ground(p)+.018f;
+    u=u.unit();
+    bodyMesh(w,p,u,8,2.f,.81f,1.39f,0xffffff,false,y,74);
+    courierTrim(w,start,p,u,y,ParkingTrim::PlazaScooter);
+    seatOnGround(w,start,p,u,.69f,.073f,.056f);
+    w.active=previous;
+}
 void mobility::parkRedCourier(World& w,V p,V u){
     stationaryVehicle(w,p,u,8,2.f,.81f,1.39f,0xffffff,ParkingTrim::RedCourier);
 }
