@@ -2418,6 +2418,58 @@ inline bool inspectNorthMouth(const World& w){
     return !errors&&bars==176&&stop==12&&posts==128&&rings==384&&marks[0]==96&&marks[1]==96&&
            caps[0]>=32&&caps[1]>=32&&height<.025f&&open>1.44f&&tiles==440&&outside>10;
 }
+inline bool inspectMedianRail(const World& w,district::Axis axis,float start,float finish,int count){
+    struct Section {int stripes[3]{},lenses[2]{},rings[2][2]{};};
+    vector<Section> sides(count*2);
+    float span=(finish-start)/count,margin=99,offset=0;
+    int errors=0,vertices=0;
+    for(const auto& [key,b]:w.batches){
+        if(b.detail!=1||b.parked)continue;
+        for(const auto& v:b.vert){
+            bool lens=v.color==Paint(0xffcf60,CarPaint).code();
+            bool ring=v.color==Paint(0xe5ae39,CarPaint).code();
+            bool stripe=v.color==Paint(0xf0c46a,CarPaint).code();
+            bool base=v.color==Paint(0x68625c,Steel).code();
+            if(!lens&&!ring&&!stripe&&!base)continue;
+            V delta=v.p.flat()-axis.p;
+            float x=dot(delta,axis.u.left()),t=dot(delta,axis.u)-start;
+            if(t<-.1f||t>finish-start+.1f||fabsf(x)>.6f)continue;
+            float h=v.p.y-w.ground(v.p.flat());
+            float facing=dot(axis.u.left(),v.n.flat())*(x>0?1.f:-1.f);
+            int i=clamp(int(t/span),0,count-1);
+            auto& group=sides[i*2+(x>0)];
+            margin=min(margin,.367f-fabsf(x));
+            if(!std::isfinite(h+facing)||fabsf(x)<.238f)++errors;
+            if(stripe){
+                int level=h<.33f?0:h<.59f?1:2;
+                if(facing<.99f||fabsf(h-(.20f+.263f*level))>.042f)++errors;
+                ++group.stripes[level];
+            }else if(lens||ring){
+                int end=t>(i+.5f)*span;
+                float inset=(!end&&i==0)||(end&&i==count-1)?.045f:.109f;
+                float station=(i+end)*span+(end?-inset:inset);
+                float radius=hypotf(t-station,fabsf(x)-.303f);
+                offset=max(offset,radius);
+                if(lens){
+                    if(h<.807f||h>.87f||v.n.y<.78f||facing<.5f)++errors;
+                    ++group.lenses[end];
+                }else{
+                    if(fabsf(h-(h<.46f?.3165f:.5825f))>.036f)++errors;
+                    ++group.rings[end][h>.46f];
+                }
+            }
+            ++vertices;
+        }
+    }
+    for(const auto& s:sides){
+        for(int n:s.stripes)if(n!=4)++errors;
+        for(int j=0;j<2;++j)
+            if(s.lenses[j]!=36||s.rings[j][0]!=40||s.rings[j][1]!=40)++errors;
+    }
+    std::cout<<"Median rail spans "<<count<<" vertices "<<vertices<<" edge spare "<<margin
+             <<" max radius "<<offset<<" errors "<<errors<<"\n";
+    return !errors&&margin>.005f&&offset<.049f;
+}
 inline bool inspectRankContinuation(const World& w,const TaxiRank& rank){
     const auto& link=w.find(1407).pts;
     if(link.size()<3)return false;
@@ -2488,7 +2540,8 @@ inline bool inspectRankContinuation(const World& w,const TaxiRank& rank){
              <<arrows[1]<<"/"<<turn<<" warning "<<warning<<" lids "<<lids[0]<<"/"<<lids[1]<<"\n";
     std::cout<<"Rank far divider feet "<<shoes<<" flex "<<flex[0]<<"/"<<flex[1]<<" bands "<<bands
              <<" bay "<<bay<<" diamonds "<<diamonds[0]<<"/"<<diamonds[1]<<" spare "<<margin<<" errors "<<errors<<"\n";
-    return !errors&&margin>6.f&&shoes==46*24&&flex[0]==32&&flex[1]==32&&bands==192&&
+    return inspectMedianRail(w,road,-2.06f,50.38f,22)&&
+           !errors&&margin>6.f&&shoes==88*24&&flex[0]==32&&flex[1]==32&&bands==192&&
            bay>=240&&diamonds[0]==32&&diamonds[1]==32&&endLine==4&&table[0]==128&&table[1]==128&&
            dividerGap>.48f&&outerGap>.62f&&edge[0]>=60&&edge[1]>=60&&turn==26&&
            arrows[0]>arrows[1]&&arrows[1]>=10&&lids[0]==4&&lids[1]==4&&warning==32&&inspectNorthMouth(w);
@@ -2540,7 +2593,8 @@ inline bool inspectRankMedian(const World& w,const TaxiRank& rank){
         }
     std::cout<<"Rank divider spans "<<runs<<" feet "<<shoes<<" foliage "<<foliage
              <<" stripe "<<margin<<" contacts "<<samples<<" errors "<<errors<<"\n";
-    return runs==20&&samples==1000&&!errors&&shoes==42*24&&foliage>5000&&margin>.08f;
+    return inspectMedianRail(w,{rank.at(0,median),rank.line.u},-10.91f,36.7f,20)&&
+           runs==20&&samples==1000&&!errors&&shoes==80*24&&foliage>5000&&margin>.08f;
 }
 
 inline bool inspect(const World& w){
