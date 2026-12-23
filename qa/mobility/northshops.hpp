@@ -1919,6 +1919,73 @@ struct CabSkin {
         return outer;
     }
 };
+inline bool inspectCabRoof(const World& w,const TaxiRank& rank){
+    int cars=0,pads=0,errors=0,city=0;
+    float low=99,high=-99,lip=99,peak=0;
+    for(const auto& [key,b]:w.batches){
+        if(!b.parked||rank.along(b.center)<=0||rank.along(b.center)>=rank.end||
+           fabsf(rank.inset(b.center)+1.46f)>.15f)continue;
+        ++cars;
+        int slot=int(rank.along(b.center)/rank.spacing);
+        bool yellow=slot!=0&&slot!=4;
+        V u=rank.line.u;
+        // The rank is below the datum. Measure upwards from ground so
+        // the outermost surface has positive depth in CabSkin.
+        float ground=w.ground(b.center);
+        auto local=[&](P p){
+            V d=p.flat()-b.center;
+            return P{dot(d,u.left()),dot(d,u)+.12f,p.y-ground};
+        };
+        CabSkin skin;
+        for(size_t i=0;i<b.idx.size();i+=3){
+            const auto& a=b.vert[b.idx[i]];
+            unsigned m=a.color>>24;
+            if(m<48||m>53)continue;
+            P p=local(a.p),q=local(b.vert[b.idx[i+1]].p),r=local(b.vert[b.idx[i+2]].p);
+            if(min({p.x,q.x,r.x})>.24f||max({p.x,q.x,r.x})<-.24f||
+               min({p.y,q.y,r.y})>.10f||max({p.y,q.y,r.y})<-.10f)continue;
+            skin.add(p,q,r);
+        }
+        int contacts=0,front[2]{},end[2]{};
+        for(const auto& a:b.vert){
+            bool foot=a.color==Paint(0x282c32,Steel).code();
+            bool ink=a.color==Paint(0x172a49,CarPaint).code();
+            bool panel=a.color==Paint(0xeff4f0,CarPaint).code();
+            if(!foot&&!ink&&!panel)continue;
+            P p=local(a.p);
+            float gap=p.z-skin.depth(p);
+            if(!std::isfinite(gap)||fabsf(p.x)>.208f||fabsf(p.y)>.076f||gap>.218f)++errors;
+            if(foot){
+                if(gap>.005f)continue;
+                ++contacts;
+                low=min(low,gap);high=max(high,gap);
+                if(gap<-.004f||gap>0)++errors;
+            }else{
+                lip=min(lip,gap);peak=max(peak,gap);
+                if(gap<.025f)++errors;
+                if(!ink)continue;
+                if(fabsf(p.x)>.197f){
+                    if(fabsf(p.y)>.055f)++errors;
+                    ++end[p.x>0];
+                }else if(fabsf(p.y)>.06f){
+                    // Front and rear lettering must stay inside their
+                    // respective white panels, including the green inset.
+                    float x=p.y>0?p.x:-p.x;
+                    if(slot==4?(x<-.17f||x>.012f):fabsf(x)>.18f)++errors;
+                    ++front[p.y>0];
+                }
+                else ++errors;
+            }
+        }
+        pads+=contacts;
+        if(contacts!=24||front[0]!=front[1]||front[0]<(yellow?150:32)||
+           end[0]!=end[1]||(yellow?end[0]<68:end[0]!=0))++errors;
+        if(end[0])++city;
+    }
+    std::cout<<"Cab roof "<<cars<<" seats "<<pads<<" gap "<<low<<"/"<<high
+             <<" panels "<<lip<<"/"<<peak<<" city "<<city<<" errors "<<errors<<"\n";
+    return cars==6&&city==4&&pads==144&&!errors;
+}
 inline bool inspectCompactCabFront(const World& w,const TaxiRank& rank){
     int cars=0,errors=0,samples=0,projectors[2]{},vanes=0;
     float low=99,high=0,reach=0,glow[2]{},vents[2]{};
@@ -2933,6 +3000,7 @@ inline bool inspect(const World& w){
     if(!inspectCabGlass(w,rank))++failed;
     if(!inspectCabPanels(w,rank))++failed;
     if(!inspectCompactCabFront(w,rank))++failed;
+    if(!inspectCabRoof(w,rank))++failed;
     if(!inspectRankExit(w,rank))++failed;
     if(!inspectRankCycle(w,rank))++failed;
     if(!inspectWestApron(w,rank))++failed;
@@ -2994,12 +3062,13 @@ inline bool inspect(const World& w){
                     fail("taxi decal off door",vertex.p.flat());
             }
             int slot=int(rank.along(b.center)/rank.spacing);
-            if((first>0)!=(slot==0)||white!=(slot==0?48:0)||green!=(slot==4?48:0)||
-               amber!=(slot==4||slot==0?0:48)||badge!=48||card!=(slot==4?144:0))
+            // Eight bevel quads and two six-triangle caps per sign.
+            if((first>0)!=(slot==0)||white!=(slot==0?68:0)||green!=(slot==4?68:0)||
+               amber!=(slot==4||slot==0?0:68)||badge!=48||card!=(slot==4?144:0))
                 fail("taxi livery",b.center);
             cards+=card;
             badges+=badge;
-            if(plate!=48||light!=24||w.validSpawn(b.center))fail("taxi hardware",b.center);
+            if(plate!=48||light!=(slot==4?16:8)||w.validSpawn(b.center))fail("taxi hardware",b.center);
             for(float side:{-1.f,1.f}){
                 V q=b.center+rank.line.u.left()*(side*.92f);
                 if(w.clear(q,.19f))fail("taxi side",q);
