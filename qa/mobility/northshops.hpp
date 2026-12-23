@@ -1898,6 +1898,82 @@ inline bool inspectRankCycle(const World& w,const TaxiRank& rank){
     return guards==2&&hits==25&&contacts==2&&markers>30&&tris<1500&&!errors&&
            tree>.04f&&rail>.2f&&walk>.11f;
 }
+// Lateral section of the graded body in station, height, depth axes.
+struct CabSkin {
+    struct Face {P p,a,b;float det,x0,x1,y0,y1;};
+    vector<Face> faces;
+    void add(P p,P q,P r){
+        P a=q-p,d=r-p;
+        float det=a.x*d.y-d.x*a.y;
+        if(fabsf(det)>1.e-10f)faces.push_back({p,a,d,det,min({p.x,q.x,r.x}),
+            max({p.x,q.x,r.x}),min({p.y,q.y,r.y}),max({p.y,q.y,r.y})});
+    }
+    float depth(P p)const{
+        float outer=0;
+        for(const auto& f:faces){
+            if(p.x<f.x0||p.x>f.x1||p.y<f.y0||p.y>f.y1)continue;
+            P d=p-f.p;
+            float l=(d.x*f.b.y-d.y*f.b.x)/f.det,r=(d.y*f.a.x-d.x*f.a.y)/f.det;
+            if(l>=0&&r>=0&&l+r<=1)outer=max(outer,f.p.z+f.a.z*l+f.b.z*r);
+        }
+        return outer;
+    }
+};
+inline bool inspectCabPanels(const World& w,const TaxiRank& rank){
+    int samples=0,doors=0,caps=0,errors=0;
+    float low=99,high=0,grip=0;
+    for(const auto& [key,b]:w.batches){
+        if(!b.parked||b.vert.empty()||rank.along(b.center)<0||rank.along(b.center)>rank.end||
+           fabsf(rank.inset(b.center)+1.46f)>.15f||(b.vert[0].color>>24)!=48)continue;
+        for(float side:{-1.f,1.f}){
+            V u=rank.line.u,out=u.left()*side;
+            float height=w.ground(b.center);
+            auto local=[&](P p){
+                V d=p.flat()-b.center;
+                return P{dot(d,u),p.y-height,dot(d,out)};
+            };
+            CabSkin shell;
+            for(size_t i=0;i<b.idx.size();i+=3){
+                if((b.vert[b.idx[i]].color>>24)!=48)continue;
+                P p=local(b.vert[b.idx[i]].p);
+                if(p.z>.45f)shell.add(p,local(b.vert[b.idx[i+1]].p),local(b.vert[b.idx[i+2]].p));
+            }
+            int pulls[2]{},hatch=0,lines=0;
+            for(size_t i=0;i<b.idx.size();i+=3){
+                const auto& v=b.vert[b.idx[i]];
+                bool lid=v.color==Paint(0x4b4f58,CarPaint).code();
+                bool line=v.color==Paint(0x454952,CarPaint).code();
+                bool pull=v.color==Paint(0xbcc5ce,Steel).code();
+                bool cup=v.color==Paint(0x636970,CarPaint).code();
+                if(!lid&&!line&&!pull&&!cup)continue;
+                P a=local(v.p);
+                if(a.z<0)continue;
+                if(lid){
+                    ++hatch;
+                    if(side<0||fabsf(a.x+1.582f)>.1f||a.y<.65f||a.y>.93f)++errors;
+                }
+                if(line)++lines;
+                if(pull)++pulls[a.x>-.5f];
+                P q=local(b.vert[b.idx[i+1]].p),r=local(b.vert[b.idx[i+2]].p);
+                for(P p:{a,q,r,(a+q+r)*(1.f/3)}){
+                    float d=p.z-shell.depth(p);
+                    ++samples;
+                    low=min(low,d);
+                    if(pull)grip=max(grip,d);else high=max(high,d);
+                    if(!std::isfinite(d)||d<.0002f||d>(pull?.039f:.009f)){
+                        if(errors<4)std::cout<<"Cab panel "<<p.x<<" "<<p.y<<" "<<p.z<<" depth "<<d<<"\n";
+                        ++errors;
+                    }
+                }
+            }
+            if(pulls[0]!=32||pulls[1]!=32||lines<300||hatch!=(side>0?76:0))++errors;
+            doors+=2;caps+=hatch>0;
+        }
+    }
+    std::cout<<"Cab doors "<<doors<<" flaps "<<caps<<" samples "<<samples<<" skin "<<low<<"/"<<high
+             <<" grip "<<grip<<" errors "<<errors<<"\n";
+    return !errors&&doors==12&&caps==3&&grip>.03f;
+}
 inline bool inspectCabWheels(const World& w,const TaxiRank& rank){
     constexpr auto car=cars[0];
     int wheels=0,samples=0,errors=0,studs=0;
@@ -1913,8 +1989,7 @@ inline bool inspectCabWheels(const World& w,const TaxiRank& rank){
                 V d=p.flat()-center;
                 return P{dot(d,u),p.y-height,dot(d,out)};
             };
-            struct Face {P p,a,b;float det,x0,x1,y0,y1;};
-            vector<Face> tyres;
+            CabSkin tyres;
             float foot=99;
             for(size_t i=0;i<b.idx.size();i+=3){
                 if((b.vert[b.idx[i]].color>>24)!=48)continue;
@@ -1922,10 +1997,7 @@ inline bool inspectCabWheels(const World& w,const TaxiRank& rank){
                 if(p.z<.5f||fabsf(p.x)>.4f||p.y>.73f)continue;
                 foot=min(foot,b.vert[b.idx[i]].p.y-w.ground(b.vert[b.idx[i]].p.flat()));
                 P q=local(b.vert[b.idx[i+1]].p),r=local(b.vert[b.idx[i+2]].p);
-                P a=q-p,d=r-p;
-                float det=a.x*d.y-d.x*a.y;
-                if(fabsf(det)>1.e-10f)tyres.push_back({p,a,d,det,min({p.x,q.x,r.x}),
-                    max({p.x,q.x,r.x}),min({p.y,q.y,r.y}),max({p.y,q.y,r.y})});
+                tyres.add(p,q,r);
             }
             int bolts=0,arms=0,bead=0;
             for(const auto& v:b.vert){
@@ -1944,13 +2016,7 @@ inline bool inspectCabWheels(const World& w,const TaxiRank& rank){
                 // Compare the lip and sidewall with the submitted tyre
                 // skin at the same station and height, after road tilt.
                 if(rad<.21f)continue;
-                float outer=0;
-                for(const auto& f:tyres){
-                    if(p.x<f.x0||p.x>f.x1||p.y<f.y0||p.y>f.y1)continue;
-                    P d=p-f.p;
-                    float l=(d.x*f.b.y-d.y*f.b.x)/f.det,r=(d.y*f.a.x-d.x*f.a.y)/f.det;
-                    if(l>=0&&r>=0&&l+r<=1)outer=max(outer,f.p.z+f.a.z*l+f.b.z*r);
-                }
+                float outer=tyres.depth(p);
                 if(outer<.7f||p.z-outer>.045f)++errors;
                 skin=min(skin,p.z-outer);
                 ++samples;
@@ -2337,6 +2403,7 @@ inline bool inspect(const World& w){
     if(!inspectRankMarkings(w,rank))++failed;
     if(!inspectCabLamps(w,rank))++failed;
     if(!inspectCabWheels(w,rank))++failed;
+    if(!inspectCabPanels(w,rank))++failed;
     if(!inspectRankExit(w,rank))++failed;
     if(!inspectRankCycle(w,rank))++failed;
     if(!inspectWestApron(w,rank))++failed;

@@ -1,17 +1,37 @@
 #include "autos.hpp"
 #include "cab_wheels.hpp"
+#include "cab_panels.hpp"
 #include "trim.hpp"
 #include "sections.hpp"
 namespace village {
 namespace {
 struct Point {P pos,n;V uv;};
-struct Strip {P a,b,c,d;Paint finish;bool parkedOnly,standardRear=false;};
+struct Strip {P a,b,c,d;Paint finish;bool parkedOnly,replaceOnSaloon=false;};
 using mobility::CabLivery;
 struct Body {
-    vector<Point> vertices;
+    vector<Point> vertices,doorSkin;
     vector<uint32_t> idx;
-    vector<Strip> trim,cab,placard,tail;
+    vector<Strip> trim,cab,placard,tail,panels;
 };
+
+// The scan includes shallow, uneven handles. Refit only the small patches
+// under the replacement grips, retaining the untouched source for traffic.
+void smoothCabDoors(Body& body){
+    constexpr auto car=mobility::cars[0];
+    body.doorSkin=body.vertices;
+    for(auto& v:body.doorSkin){
+        float z=v.pos.z*car.length,y=v.pos.y*car.height-.86f;
+        if(fabsf(v.pos.x)<.38f)continue;
+        float dist=min(fabsf(z+.955f),fabsf(z+.012f));
+        float blend=clamp(min((.187f-dist)/.058f,(.092f-fabsf(y))/.03f),0.f,1.f);
+        if(!blend)continue;
+        float side=v.pos.x>0?1.f:-1.f;
+        float skin=.813f-y*(.18f+.88f*y);
+        v.pos.x+=blend*(side*skin/car.width-v.pos.x);
+        P normal{side,.18f+1.76f*y,0};
+        v.n=(v.n*(1-blend)+normal*blend).unit();
+    }
+}
 
 // A flat rear projection breaks into thin spikes at the saloon's shoulder.
 // Trace the panel radially from inside the boot instead, once for both cab
@@ -159,40 +179,50 @@ void detail(Body& body,int model,CabLivery livery=CabLivery::None){
     bool taxi=livery!=CabLivery::None;
     bool advert=livery==CabLivery::Green;
     auto& strips=advert?body.placard:taxi?body.cab:body.trim;
+    const auto& source=taxi&&model==0?body.doorSkin:body.vertices;
     float height=mobility::cars[model].height;
     bool tall=model==2||model>=4;
     constexpr Paint chrome(0xaeb6b9,Steel),black(0x23262a,CarPaint),red(0xbd241c,CarPaint);
-    auto ribbon=[&](bool side,float sign,float x0,float x1,float y,float rise,
-                    float h,float offset,Paint mat,int steps,bool parkedOnly=false){
-        auto project=[&](float x,float y){
-            V hit{x/(side?4.69f:1.92f),y/height};
-            auto xy=[&](P p){return V{side?p.z:p.x,p.y};};
-            auto depth=[&](P p){return sign*(side?p.x:p.z);};
-            float best=0;
-            const auto& ids=body.idx;
-            for(size_t k=0;k<ids.size();k+=3){
-                P a=body.vertices[ids[k]].pos,b=body.vertices[ids[k+1]].pos,c=body.vertices[ids[k+2]].pos;
-                if(hit.z<min(a.y,min(b.y,c.y))||hit.z>max(a.y,max(b.y,c.y)))continue;
-                V ab=xy(b)-xy(a),ac=xy(c)-xy(a),aq=hit-xy(a);
-                float det=cross(ab,ac);
-                if(fabsf(det)<1e-9f)continue;
-                float t=cross(aq,ac)/det,r=cross(ab,aq)/det;
-                if(t>=0&&r>=0&&t+r<=1)best=max(best,depth(a+(b-a)*t+(c-a)*r));
-            }
-            float d=sign*(best+offset/(side?1.92f:4.69f));
-            return side?P{d,hit.z,hit.x}:P{hit.x,hit.z,d};
+    auto project=[&](bool side,float sign,float x,float y,float offset){
+        V hit{x/(side?4.69f:1.92f),y/height};
+        auto xy=[&](P p){return V{side?p.z:p.x,p.y};};
+        auto depth=[&](P p){return sign*(side?p.x:p.z);};
+        float best=0;
+        const auto& ids=body.idx;
+        for(size_t k=0;k<ids.size();k+=3){
+            P a=source[ids[k]].pos,b=source[ids[k+1]].pos,c=source[ids[k+2]].pos;
+            if(hit.z<min(a.y,min(b.y,c.y))||hit.z>max(a.y,max(b.y,c.y)))continue;
+            V ab=xy(b)-xy(a),ac=xy(c)-xy(a),aq=hit-xy(a);
+            float det=cross(ab,ac);
+            if(fabsf(det)<1e-9f)continue;
+            float t=cross(aq,ac)/det,r=cross(ab,aq)/det;
+            if(t>=0&&r>=0&&t+r<=1)best=max(best,depth(a+(b-a)*t+(c-a)*r));
+        }
+        float d=sign*(best+offset/(side?1.92f:4.69f));
+        return side?P{d,hit.z,hit.x}:P{hit.x,hit.z,d};
+    };
+    if(taxi&&model==0&&body.panels.empty()){
+        auto skin=[&](float sign,V p,float offset){
+            return project(true,sign,p.x*(4.69f/mobility::cars[0].length),p.z,
+                           offset*(1.92f/mobility::cars[0].width));
         };
+        mobility::cabPanels(skin,[&](P a,P b,P c,P d,Paint m){
+            body.panels.push_back({a,b,c,d,m,true});
+        });
+    }
+    auto ribbon=[&](bool side,float sign,float x0,float x1,float y,float rise,
+                    float h,float offset,Paint mat,int steps,bool parkedOnly=false,bool handle=false){
         P a,b;
         for(int i=0;i<=steps;i++){
             float t=i/float(steps),x=x0+(x1-x0)*t,base=y+rise*t;
-            P c=project(x,base),d=project(x,base+h);
+            P c=project(side,sign,x,base,offset),d=project(side,sign,x,base+h,offset);
             if(i&&min(min(fabsf(side?a.x:a.z),fabsf(side?b.x:b.z)),
                       min(fabsf(side?c.x:c.z),fabsf(side?d.x:d.z)))>.34f
                     &&(a-c).len()<.13f&&(b-d).len()<.13f){
                 bool flip=(x1>x0)==(sign>0);
-                bool rear=!side&&sign<0;
-                if(flip!=side)strips.push_back({c,a,b,d,mat,parkedOnly,rear});
-                else strips.push_back({a,c,d,b,mat,parkedOnly,rear});
+                bool replaced=handle||(!side&&sign<0);
+                if(flip!=side)strips.push_back({c,a,b,d,mat,parkedOnly,replaced});
+                else strips.push_back({a,c,d,b,mat,parkedOnly,replaced});
             }
             a=c;b=d;
         }
@@ -240,8 +270,8 @@ void detail(Body& body,int model,CabLivery livery=CabLivery::None){
         ribbon(false,-1,s*.598f,s*.79f,tall?.406f:.341f,.018f,.03f,.01f,red,6);
         for(float x:{-.997f,.135f}){
             float h=tall?.976f:.855f;
-            ribbon(true,s,x-.05f,x+.142f,h,.002f,.041f,.009f,black,5);
-            ribbon(true,s,x-.042f,x+.133f,h+.016f,.002f,.026f,.018f,chrome,5);
+            ribbon(true,s,x-.05f,x+.142f,h,.002f,.041f,.009f,black,5,false,true);
+            ribbon(true,s,x-.042f,x+.133f,h+.016f,.002f,.026f,.018f,chrome,5,false,true);
         }
         ribbon(true,s,-.89f,.943f,tall?.327f:.254f,-.008f,.024f,.009f,chrome,14);
     }
@@ -277,7 +307,9 @@ static void bodyMesh(World& world,V p,V u,int model,float length,float width,flo
     }
     u=u.unit();V v=u.left();
     uint32_t start=(uint32_t)active->vert.size();
-    for(const auto& src:body.vertices){
+    bool saloon=taxi&&model==0;
+    if(saloon&&body.doorSkin.empty())smoothCabDoors(body);
+    for(const auto& src:saloon?body.doorSkin:body.vertices){
         float x=src.pos.x*width,z=src.pos.z*length;
         P at={p+v*x+u*z,y+height*src.pos.y};
         P n=P{v*src.n.x+u*src.n.z,src.n.y}.unit();
@@ -294,8 +326,7 @@ static void bodyMesh(World& world,V p,V u,int model,float length,float width,flo
     // must have a low byte above 2 for the instanced vehicle shader.
     auto place=[&](P a){return P{p+v*(width*a.x)+u*(length*a.z),y+height*a.y};};
     auto fit=[&](const Strip& r){world.quad(place(r.a),place(r.b),place(r.c),place(r.d),r.finish);};
-    bool saloon=taxi&&model==0;
-    for(const auto& r:body.trim)if(!(moving&&r.parkedOnly)&&!(saloon&&r.standardRear))fit(r);
+    for(const auto& r:body.trim)if(!(moving&&r.parkedOnly)&&!(saloon&&r.replaceOnSaloon))fit(r);
     if(saloon){
         if(body.tail.empty())saloonTail(body);
         for(const auto& r:body.tail)fit(r);
@@ -306,6 +337,7 @@ static void bodyMesh(World& world,V p,V u,int model,float length,float width,flo
         auto& decals=livery==CabLivery::Green?body.placard:body.cab;
         if(decals.empty())detail(body,model,livery);
         for(const auto& r:decals)fit(r);
+        if(saloon)for(const auto& r:body.panels)fit(r);
         // Both the sign and its rubber foot tilt with the body. Measure
         // the crown before fitting the chassis to the four tyre samples.
         float top=y;
