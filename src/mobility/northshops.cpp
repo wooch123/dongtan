@@ -467,13 +467,26 @@ static void rankLanding(World& w,const TaxiRank& lane){
         float t=35.40f+.30f*k;
         w.select(lane.at(t,1),1);
         auto tile=[&](float a,float b,float h,Paint m){
-            w.quad(pt(t,a,h),pt(t+.30f,a,h),pt(t+.30f,b,h),pt(t,b,h),m,.30f,b-a,t,a);
+            float start=m.kind==Tactile||m.kind==Guide?0.f:a;
+            w.quad(pt(t,a,h),pt(t+.30f,a,h),pt(t+.30f,b,h),pt(t,b,h),m,.30f,b-a,t,start);
         };
         tile(.113f,1.22f,.015f,{k%4?0x969393u:0x878788u,BrickGrey});
         tile(1.22f,3.84f,.016f,{k%9?0xaaa8a7u:0x9e9c99u,BrickGrey});
-        tile(2.35f,2.65f,.033f,{0xd6af4c,Guide});
-        if(k>=8&&k<36)tile(.17f,.77f,.032f,{0xd9b155,Tactile});
-        if(k>=18&&k<20)tile(.77f,2.35f,.033f,{0xd6af4c,Guide});
+        // The transverse course runs through the second gap from
+        // the north. Leave an uninterrupted grey band before the plaza.
+        if(k<23||k>26)tile(2.35f,2.65f,.033f,{0xd6af4c,Guide});
+        else tile(2.05f,2.65f,.033f,{0xd3ac52,Tactile});
+        if(k>=9&&k<33)tile(.17f,.77f,.032f,{0xd9b155,Tactile});
+        // The shader draws guide ribs along U. Turn the UVs with the
+        // path, keeping the upward winding and four complete courses.
+        if(k==24||k==25)
+            w.quad(pt(t,2.05f,.033f),pt(t,.77f,.033f),pt(t+.30f,.77f,.033f),
+                   pt(t+.30f,2.05f,.033f),{0xcda954,Guide},1.20f,.30f);
+        if(k==13||k==20||k==29||k==35){
+            float d=k==20||k==35?1.86f:1.28f;
+            w.quad(pt(t,d,.019f),pt(t+.225f,d,.019f),pt(t+.225f,d+.15f,.019f),
+                   pt(t,d+.15f,.019f),{0xc7c1b9,BrickGrey},.225f,.15f,t,d);
+        }
         if(k>=5&&k<8){
             tile(-.41f,-.126f,.022f,{0x484440,Steel});
             for(float offset:{.045f,.115f,.185f,.255f}){
@@ -494,15 +507,23 @@ static void rankLanding(World& w,const TaxiRank& lane){
         rib(.052f,.735f,.058f,{0x242325,Steel});
         rib(.735f,.794f,.059f,{0xb3a49a,CarPaint});
         rib(.794f,.886f,.058f,{0x342d2a,Steel});
+        V a=p+lane.line.u*.027f,b=p-lane.line.u*.027f;
+        for(float side:{-1.f,1.f}){
+            V n=lane.line.u.left()*(side*.059f);
+            w.quad({a+n,h+.789f},{b+n,h+.789f},{b+n,h+.853f},{a+n,h+.853f},
+                   {0xe8b341,CarPaint});
+        }
         w.oval({p,h+.886f},.058f,.016f,.058f,{0x4c4540,Steel},8,2);
     }
-    for(float t:{38.98f,42.95f}){
-        V c=lane.at(t,1.72f);
+    // Both covers are on the taxi side of the transverse course.
+    for(float t:{38.44f,40.63f}){
+        float d=t<40?1.87f:1.61f;
+        V c=lane.at(t,d);
         w.select(c,1);
         for(float r:{.372f,.344f}){
             float h=r>.35f?.026f:.031f;
-            w.quad(pt(t-r,1.72f-r,h),pt(t+r,1.72f-r,h),pt(t+r,1.72f+r,h),
-                   pt(t-r,1.72f+r,h),{r>.35f?0x433833u:0x715953u,Cover},2,2,-1,-1);
+            w.quad(pt(t-r,d-r,h),pt(t+r,d-r,h),pt(t+r,d+r,h),
+                   pt(t-r,d+r,h),{r>.35f?0x433833u:0x634f49u,Cover},2,2,-1,-1);
         }
     }
 }
@@ -520,6 +541,17 @@ static void plazaThroat(World& w,const TaxiRank& rank){
                   (i+3*j)%7?0xb49786u:0xb19e92u,BrickGrey};
         w.quad(pt(a,x,.018f),pt(b,x,.018f),pt(b,d,.018f),pt(a,d,.018f),mat,.575f,.60f,a,x);
     }
+    // Separate warning mat seen on the red paving, with a narrow
+    // grate set against the north booth. Neither is a collision step.
+    w.select(rank.at(42.9f,4.14f),1);
+    for(int i=0;i<4;++i){
+        float a=42.30f+.30f*i,b=a+.30f;
+        float d=i==1||i==2?4.74f:4.44f;
+        w.quad(pt(a,3.84f,.034f),pt(b,3.84f,.034f),pt(b,d,.034f),pt(a,d,.034f),
+               {0xd8b256,Tactile},.30f,d-3.84f,a,0);
+    }
+    w.quad(pt(43.64f,3.91f,.029f),pt(44.22f,3.91f,.029f),
+           pt(44.22f,4.25f,.029f),pt(43.64f,4.25f,.029f),{0x484746,Grate});
     for(int i:{0,1}){
         float t=i?47.82f:36.78f;
         V p=rank.at(t,4.76f),u=rank.line.u;
