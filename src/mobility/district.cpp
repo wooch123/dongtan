@@ -4,6 +4,7 @@
 #include "station_drive.hpp"
 #include "taxi_rank.hpp"
 #include "median_rail.hpp"
+#include "median_bed.hpp"
 #include "north_mouth.hpp"
 
 namespace village::mobility::district {
@@ -257,8 +258,7 @@ void banseok(World& w,const vector<frontage::Drive>& sites){
         prev=p;
     }
 }
-void rankDivider(World& w,const northshops::TaxiRank& rank,Axis axis,
-                 float first,float last,int spans,bool nearRank){
+void rankDivider(World& w,Axis axis,float first,float last,int spans,bool nearRank){
     auto at=[&](float t,float d){return axis.at(t,-d);};
     constexpr float center=0;
     surface(w,at(first,center),at(last,center),.72f,0x615e4b,.015f);
@@ -266,8 +266,8 @@ void rankDivider(World& w,const northshops::TaxiRank& rank,Axis axis,
         surface(w,at(first,center+.35f*side),at(last,center+.35f*side),.13f,0xa09b8e,.024f);
     for(float side:{-1.f,1.f})
         w.marking(at(first,center+.52f*side),at(last,center+.52f*side),.116f,amber);
-    // The rank side has a planted strip between two low rails. Keep
-    // the two open ends bare and split the foliage at the thin patches.
+    float span=(last-first)/spans;
+    medianBed(w,axis,first+(nearRank?2*span:.81f),last-(nearRank?1.05f:span),nearRank);
     V previous{};
     for(int i=0;i<=spans;++i){
         float t=first+i*((last-first)/spans);
@@ -278,9 +278,6 @@ void rankDivider(World& w,const northshops::TaxiRank& rank,Axis axis,
             // One envelope for both posts and the bed. Two independent
             // lines would leave a gap down the centre for small objects.
             if(nearRank)w.block(previous,p,.367f);
-            if(nearRank){
-                if(i>=3&&i<=19)rank.medianPlants(w,previous,p,i);
-            }else if(i<spans)rank.medianPlants(w,previous,p,1+(i+12)%18);
         }
         previous=p;
     }
@@ -361,7 +358,7 @@ void rankApproach(World& w){
         surface(w,at(43.07f,d),at(46.25f,d),.435f,0xe6e2d6,.025f);
     }
     constexpr float center=-9.69f;
-    rankDivider(w,rank,{at(0,center),rank.line.u},first,last,20,true);
+    rankDivider(w,{at(0,center),rank.line.u},first,last,20,true);
     // Two flexible striped posts leave an opening between the two
     // banks of zebra bars. The whole far approach is outside the walk.
     for(float t:{40.27f,44.14f}){
@@ -376,7 +373,7 @@ void rankApproach(World& w){
     const auto& link=w.find(1407).pts;
     if(link.size()<3)return;
     auto road=line(link[1],link[2]);
-    rankDivider(w,rank,road,-2.06f,50.38f,22,false);
+    rankDivider(w,road,-2.06f,50.38f,22,false);
     for(float x:{-3.52f,-6.6f,3.53f,6.57f}){
         float end=x==-6.6f?6.4f:x==-3.52f?29.35f:51.1f;
         w.marking(road.at(.44f,x),road.at(end,x),.123f,ivory,5.73f);
