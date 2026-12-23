@@ -10,6 +10,7 @@
 #include "tower_bin.hpp"
 #include "civic_gate.hpp"
 #include "rank_cycle.hpp"
+#include "bank_apron.hpp"
 #include "plaza_booth.hpp"
 #include "north_boarding.hpp"
 #include "north_verge.hpp"
@@ -895,6 +896,7 @@ void northLanding(World& w,const Lane& lane){
     crossingWalk(w,civic);
     civicCycles(w,civic);
     if(w.localBuildings){
+        BankApron(w).draw(w);
         rankLanding(w,rank);
         plazaThroat(w,rank);
         southPlazaBooth(w,rank);

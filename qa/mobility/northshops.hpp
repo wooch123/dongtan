@@ -4,6 +4,7 @@
 #include "../../src/mobility/crowd.hpp"
 #include "../../src/mobility/tower_walk.hpp"
 #include "../../src/mobility/rank_cycle.hpp"
+#include "../../src/mobility/bank_apron.hpp"
 #include <iostream>
 
 namespace village::mobility::northshops {
@@ -1847,6 +1848,60 @@ inline bool inspectCrossingWalk(const World& w,const TaxiRank& rank){
     return !errors;
 }
 
+inline bool inspectBankApron(const World& w,const TaxiRank& rank){
+    BankApron pad(w);
+    if(!pad.half){std::cout<<"Bank approach missing threshold\n";return false;}
+    int errors=0,steps=0,faces=0,stripes=0,dots=0,joins=0,matched=0;
+    float area=0,grade=0,join=0,matGap=99;
+    for(const auto& [key,b]:w.batches){
+        if(b.detail!=1||(b.center-pad.origin).len()>48)continue;
+        for(const auto& a:b.vert)if((a.color>>24)==Grate&&fabsf(a.p.y-pad.mat)<.001f){
+            V off=a.p.flat()-pad.origin;
+            float overhang=pad.half-fabsf(dot(off,pad.u));
+            if(overhang>.004f&&overhang<.006f&&fabsf(dot(off,pad.v)-.915f)<.001f)
+                matched|=dot(off,pad.u)>0?1:2;
+        }
+        for(size_t i=0;i+2<b.idx.size();i+=3){
+            auto& a=b.vert[b.idx[i]];
+            bool dark=a.color==Paint(0x4a566b,Granite).code();
+            bool dotTile=a.color==Paint(0xd9ae47,Tactile).code();
+            if(!dark&&!dotTile&&a.color!=Paint(0xbac1c5,Granite).code())continue;
+            P p=a.p,q=b.vert[b.idx[i+1]].p,r=b.vert[b.idx[i+2]].p;
+            V mid=((p+q+r)*(1.f/3)).flat()-pad.origin;
+            if(mid.len()>2)continue;
+            float x=dot(mid,pad.u),d=dot(mid,pad.v);
+            if(dotTile!=(x>-.78f&&x<-.18f&&d>.346f&&d<.646f))++errors;
+            if(dotTile)++dots;
+            if(dark)++stripes;
+            ++faces;
+            P n=cross(q-p,r-p);
+            area+=fabsf(n.y)*.5f;
+            grade=max(grade,n.flat().len()/max(.000001f,fabsf(n.y)));
+            for(P pt:{p,q,r}){
+                float out=dot(pt.flat()-pad.origin,pad.v);
+                float gap=pt.y-w.ground(pt.flat())-.015f;
+                if(out<.94f)matGap=min(matGap,pt.y-pad.mat);
+                if(out>pad.toe-.001f){join=max(join,fabsf(gap));++joins;}
+                if(gap<-.001f||gap>.067f)++errors;
+            }
+        }
+    }
+    for(float x:{-.52f,0.f,.52f})for(float sign:{-1.f,1.f}){
+        float start=sign>0?.63f:2.93f;
+        V prev=pad.at(x,start);
+        for(int i=1;i<=46;++i){
+            V p=pad.at(x,start+sign*i*.05f);
+            if(!w.clear(p,.29f)||!w.validSpawn(p)||(w.step(prev,p-prev)-p).len()>.003f)++errors;
+            prev=p;++steps;
+        }
+    }
+    std::cout<<"Bank approach faces "<<faces<<" stripes "<<stripes<<" tactile "<<dots<<" area "
+             <<area<<" grade "<<grade<<" toe "<<join<<" mat gap "<<matGap<<" steps "<<steps
+             <<" sill mask "<<matched<<" errors "<<errors<<"\n";
+    return !errors&&matched==3&&faces==24&&stripes==8&&dots==4&&joins==3&&join<.002f&&matGap>.009f&&
+           grade<.084f&&fabsf(area-2*pad.half*(pad.toe-pad.sill))<.001f&&
+           rank.along(pad.origin)>18&&rank.along(pad.origin)<22;
+}
 inline bool inspectRankGuide(const World& w,const TaxiRank& rank){
     struct Block {P a,b,c,d;};
     std::array<Block,118> line{};
@@ -3151,6 +3206,7 @@ inline bool inspect(const World& w){
     if(!inspectRankCycle(w,rank))++failed;
     if(!inspectRailPaving(w,rank))++failed;
     if(!inspectRankGuide(w,rank))++failed;
+    if(!inspectBankApron(w,rank))++failed;
     if(!inspectWestApron(w,rank))++failed;
     if(!inspectCivicGate(w,rank))++failed;
     if(!inspectCrossingWalk(w,rank))++failed;
