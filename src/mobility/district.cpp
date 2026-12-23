@@ -300,17 +300,43 @@ void rankDivider(World& w,Axis axis,float first,float last,int spans,bool nearRa
     for(float side:{-1.f,1.f})
         medianStripe(w,at(first,center+.52f*side),at(last,center+.52f*side),
                      (nearRank?157u:513u)+(side>0?43u:0u));
+    // Close the two longitudinal stripes at the crossing without
+    // drawing a second coat over their ends.
+    float tip=nearRank?last+.062f:first-.062f;
+    constexpr uint32_t yellow[]={0xeacb76,0xe1bd6a,0xc5a460,0xf1d58c};
+    northshops::TaxiRank::wornMark(w,at(tip,-.578f),at(tip,.578f),.124f,
+                                   nearRank?1723u:531u,false,yellow,.16f);
     float span=(last-first)/spans;
-    medianBed(w,axis,first+(nearRank?2*span:.81f),last-(nearRank?1.05f:span),nearRank);
+    float beginBed=first+(nearRank?2*span:.81f),endBed=last-(nearRank?1.05f:span);
+    medianBed(w,axis,beginBed,endBed,nearRank);
     V previous{};
     for(int i=0;i<=spans;++i){
         float t=first+i*((last-first)/spans);
         V p=at(t,center);
         if(i){
-            for(float side:{-1.f,1.f})
-                medianRail(w,previous,p,axis.u,axis.u.left()*side,i==1,i==spans);
-            // One envelope for both posts and the bed. Two independent
-            // lines would leave a gap down the centre for small objects.
+            medianRail(w,previous,p,axis.u,-axis.u.left(),i==1,i==spans);
+            // Continue the west kerb through the unplanted spans at
+            // the outer end. The same envelope protects both edges.
+            if(nearRank?i<=2:i==spans){
+                auto kerb=[&](V q,float x,float h){
+                    V v=q+axis.u.left()*x;
+                    return P{v,w.ground(v)+h};
+                };
+                for(float x:{.212f,.355f}){
+                    V a=previous,b=p;
+                    if(x<.3f)std::swap(a,b);
+                    w.quad(kerb(a,x,.012f),kerb(b,x,.012f),kerb(b,x,.129f),kerb(a,x,.129f),
+                           {0x928e87,Granite});
+                }
+                w.quad(kerb(previous,.355f,.129f),kerb(p,.355f,.129f),
+                       kerb(p,.212f,.129f),kerb(previous,.212f,.129f),{0xb8b6b0,Granite});
+                if(i==1||i==spans){
+                    V q=i==1?previous:p;
+                    float a=i==1?.212f:.355f,b=i==1?.355f:.212f;
+                    w.quad(kerb(q,a,.012f),kerb(q,b,.012f),kerb(q,b,.129f),kerb(q,a,.129f),
+                           {0x928e87,Granite});
+                }
+            }
             if(nearRank)w.block(previous,p,.367f);
         }
         previous=p;
