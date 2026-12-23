@@ -1424,6 +1424,83 @@ inline bool inspectRankLanding(const World& w,const TaxiRank& lane){
     return !errors&&posts==160&&pads==96&&covers[0]==4&&covers[1]==4&&slits==48&&lip>=32&&peak<.024f&&
            gap>.4f&&coverGap>.10f&&coverGap<.11f&&branch==8&&junction==16&&mat==16&&drain==4&&marks==40;
 }
+inline bool inspectBoarding(const World& w,district::Axis line){
+    int pads=0,branch=0,guide=0,slots=0,paint=0,stones=0,errors=0;
+    float gap=100,bracket=100,seat=100,outside=100;
+    vector<V> kerb,paving;
+    for(const auto& [key,b]:w.batches)if(b.detail==1&&(b.center-line.at(20,-11)).len()<74)
+        for(const auto& v:b.vert){
+            V p=v.p.flat(),off=p-line.p;
+            float z=dot(off,line.u),d=-dot(off,line.u.left());
+            if(z<4.48f||z>33.32f||d<6.61f||d>14.65f)continue;
+            float h=v.p.y-w.ground(p);
+            if((v.color>>24)==Granite&&fabsf(d-9.80f)<.004f&&h>.11f)
+                kerb.push_back({z,v.p.y});
+            if(v.color==Paint(0x8e8e8b,BrickGrey).code()||v.color==Paint(0x858481,BrickGrey).code()){
+                if(fabsf(d-9.794f)<.002f&&z>14.69f&&z<24.91f)paving.push_back({z,v.p.y});
+                if(h<-.001f||h>.123f)++errors;
+            }else if(v.color==Paint(0xcfaa55,Guide).code()){
+                if(z<22.499f||z>22.801f||d<10.099f||d>13.101f||h<.04f)++errors;
+                ++branch;
+            }else if(v.color==Paint(0xcca758,Tactile).code()||v.color==Paint(0xcaa652,Tactile).code()){
+                if(z<22.199f||z>23.101f||d<9.799f||d>13.701f)++errors;
+                ++pads;
+            }else if(v.color==Paint(0xc19e4f,Guide).code()){
+                if(d<13.399f||d>13.701f||h<.012f)++errors;
+                ++guide;
+            }else if(v.color==Paint(0x302f2b,Steel).code()){
+                if(d<9.27f||d>9.57f||fabsf(h-.025f)>.001f)++errors;
+                ++slots;
+            }else if(v.color==Paint(0xd1ccba,RoadPaint).code()){
+                if(d<6.658f||d>9.102f||fabsf(h-.023f)>.001f)++errors;
+                ++paint;
+            }else if(v.color==Paint(0xb4afa5,BrickGrey).code())++stones;
+            else if(z>15.8f&&z<23.5f&&d>11.36f&&d<12.91f){
+                // When the shelter is present, measure from its actual
+                // feet to the guide and from the seat to the new tiles.
+                if(v.color==Paint(0x20282b,Steel).code()&&h<0)
+                    bracket=min(bracket,min(13.4f-d,max(22.5f-z,z-22.8f)));
+                if(v.color==Paint(0x866349,Wood).code())
+                    seat=min(seat,h-(.121f-.026f*(d-9.8f)));
+                continue;
+            }else continue;
+            outside=min(outside,p.len()-radius);
+        }
+    auto order=[](V a,V b){return a.x<b.x;};
+    std::sort(kerb.begin(),kerb.end(),order);
+    std::sort(paving.begin(),paving.end(),order);
+    float worst=0,last=0;
+    int seams=0;
+    for(auto q:paving){
+        if(fabsf(q.x-last)<.001f)continue;
+        last=q.x;
+        auto end=std::lower_bound(kerb.begin(),kerb.end(),q,order);
+        if(end==kerb.begin()||end==kerb.end()){++errors;continue;}
+        auto a=*(end-1),b=*end;
+        if(b.x-a.x<.001f||b.x-a.x>2.1f){++errors;continue;}
+        worst=max(worst,fabsf(q.z-a.z-(b.z-a.z)*(q.x-a.x)/(b.x-a.x)));
+        ++seams;
+    }
+    for(const auto& tree:w.grove){
+        V off=tree.pose.p.flat()-line.p;
+        float z=dot(off,line.u),d=-dot(off,line.u.left());
+        if(z>4.5f&&z<33.3f&&d>9&&d<16)
+            gap=min(gap,fabsf(d-13.55f)-.15f-tree.pose.y.y*.024f);
+    }
+    int passage=0;
+    for(int i=0;i<15;++i)for(int j=0;j<25;++j){
+        V p=line.at(11.3f+.5f*i,-14.1f-.5f*j);
+        auto px=w.pixel(p);
+        if(px.path<128||px.asphalt>127)++errors;
+        ++passage;
+    }
+    std::cout<<"Bus apron joins "<<seams<<" step "<<worst<<" guide "<<guide<<" branch "<<branch
+             <<" pads "<<pads<<" slots "<<slots<<" paint "<<paint<<" stones "<<stones
+             <<" foot "<<bracket<<" seat "<<seat<<" tree "<<gap<<" outside "<<outside<<" passage "<<passage
+             <<" errors "<<errors<<"\n";
+    return !errors&&seams==35&&worst<.008f&&guide==372&&branch==40&&pads==16&&slots==40&&
+           paint==4&&stones>=32&&gap>1.8f&&bracket>.35f&&seat>.32f&&outside>7;
+}
 inline bool inspectBusVerge(const World& w,const TaxiRank& rank){
     const auto& path=w.find(1407).pts;
     if(path.size()<3)return false;
@@ -1456,7 +1533,8 @@ inline bool inspectBusVerge(const World& w,const TaxiRank& rank){
     }
     std::cout<<"Rank tree beds "<<bed<<" front "<<front<<" shade "<<slopeTrees<<" clearance "<<clearance
              <<" ribs "<<spandrel<<" blue "<<blue<<" errors "<<errors<<"\n";
-    return !errors&&bed==288&&front==6&&slopeTrees==5&&clearance>.84f&&blue==192&&spandrel==6456;
+    return !errors&&bed==288&&front==6&&slopeTrees==5&&clearance>.84f&&blue==192&&spandrel==6456&&
+           inspectBoarding(w,line);
 }
 inline bool inspectCivicCycles(const World& w,const TaxiRank& rank){
     CivicGate side(rank);
