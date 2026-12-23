@@ -5,7 +5,9 @@ namespace village::mobility::northshops {
 // Street side of the civic walk, beyond the crossing pole. Everything
 // in this strip is visible from the road but outside the walking radius.
 struct CivicVerge {
-    static constexpr int first=13,end=55;
+    // The last upright ends on the south side of the signal. The
+    // utility cases beyond it stand on the ordinary paving courses.
+    static constexpr int first=13,end=35;
     static bool replacesTile(int row,int lane){return first<=row&&row<end&&lane<3;}
     static float along(int j){return 21.40f+j*.30f;}
     static void soil(World& w,const WestApron& side){
@@ -46,9 +48,9 @@ struct CivicVerge {
         }
     }
     static void plants(World& w,const WestApron& side){
-        for(int j=0;j<39;++j){
-            bool bush=j>=19;
-            if(j==2||j==7||j==17||j==18||j==34)continue;
+        for(int j=0;j<20;++j){
+            bool bush=j>=14;
+            if(j==2||j==7||j==13||j==17)continue;
             V p=side.at(25.78f+.301f*j,.62f+.096f*sinf(j*7.1f));
             w.select(p,1);
             float h=w.ground(p)+.043f;
@@ -80,13 +82,13 @@ struct CivicVerge {
                 w.pole(stem,q,.011f,{0x594234,Bark},4,.31f);
                 P tip=q+P{a.left()*.45f,.094f};
                 w.pole(q,tip,.005f,{0x514538,Bark},3,.44f);
-                if((j+k)%4==0||j>=26)
+                if((j+k)%4==0||j>=18)
                     w.oval(tip,.093f,.066f,.098f,{(k+j)%3?0x61702fu:0x98943au,Sprig},6,3);
             }
         }
     }
     static void banners(World& w,const WestApron& side){
-        constexpr float span=5.25f,start=26.50f,d=.242f;
+        constexpr float span=3.02f,start=25.57f,d=.242f;
         V u=side.edge.u;
         auto post=[&](int i){return side.at(start+i*span,d);};
         Paint purple{0x57516f,Metal};
@@ -141,8 +143,8 @@ struct CivicVerge {
             };
             unsigned dye=i?0x625e91u:0x3c7478u;
             if(!i){
-                label(.039f,.13f,.073f,L"화성특례시",0x586a8c);
-                label(.157f,.092f,.11f,L"급변하는 AI 시대",dye);
+                label(.039f,.13f,.052f,L"화성특례시",0x586a8c);
+                label(.157f,.092f,.078f,L"급변하는 AI 시대",dye);
                 for(int j=0;j<13;++j)
                     ink(.146f+.022f*j,.322f,.015f,.049f+.018f*(j%3),0x554f52);
             }else{

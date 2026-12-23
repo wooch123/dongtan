@@ -1009,6 +1009,8 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
     V post=c.at(24.11f,.38f);
     int lamps=0,caps=0,soil=0,hem=0;
     float hemLow=99,hemHigh=0,guideSpace=99;
+    float lastFabric=0,lastPlant=0;
+    unsigned pavedEdges[3]={};
     for(auto& lamp:w.lights)if((lamp.p.flat()-c.at(24.11f,-2.50f)).len()<.12f&&
             fabsf(lamp.p.y-w.ground(post)-8.28f)<.02f&&lamp.energy>0)++lamps;
     int disc=0,plates=0,legend=0;
@@ -1034,8 +1036,11 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
             }
             if(t>25.29f&&t<37.91f&&x>.08f&&x<1.35f){
                 float h=v.p.y-w.ground(p);
+                unsigned material=v.color>>24;
+                if(material==Cloth)lastFabric=max(lastFabric,t);
+                if(material==Bark||material==Sprig)lastPlant=max(lastPlant,t);
                 if(v.color==Paint(0x938cac,Metal).code()){
-                    if(p.len()<=radius+.42f||x>.34f||h<.91f)fail("verge post",p);
+                    if(p.len()<=radius+.42f||x>.34f||h<.91f||t>31.71f)fail("verge post",p);
                     ++caps;
                 }
                 if(v.color==Paint(0xc5bdaf,Cloth).code()){
@@ -1049,8 +1054,15 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
                 }
                 if(v.color==Paint(0x9c9181,Granite).code()||v.color==Paint(0x968878,Granite).code())
                     guideSpace=min(guideSpace,c.guide-.15f-x);
-                if(t>25.301f&&t<37.899f&&x>.121f&&x<1.019f&&
-                   (v.color>>24)==BrickGrey&&fabsf(h-.016f)<.001f)fail("paving under soil",p);
+                if(material==BrickGrey&&fabsf(h-.016f)<.001f){
+                    if(t>25.301f&&t<31.899f&&x>.121f&&x<1.019f)fail("paving under soil",p);
+                    // Three rows of ordinary pavers continue past the last
+                    // banner to the crossing, without a hidden gap at the join.
+                    int edge=int(roundf((t-31.90f)/.30f));
+                    if(edge>=0&&edge<=20&&fabsf(t-31.90f-edge*.30f)<.001f)
+                        for(int row=0;row<3;++row)
+                            if(fabsf(x-.42f-row*.30f)<.001f)pavedEdges[row]|=1u<<edge;
+                }
             }
             if(fabsf(t-24.11f)<.6f&&fabsf(x-.38f)<.6f){
                 float h=v.p.y-w.ground(post);
@@ -1167,7 +1179,11 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
        !w.clear(c.at(23.42f,.51f),.42f))fail("road signs",post);
     std::cout<<"Civic sign plates "<<plates<<" red "<<disc<<" legend "<<legend
              <<" base stop "<<postStop<<" bottom "<<lowSign<<"\n";
-    if(lamps!=1||caps!=72||soil!=336||hem!=128||hemLow<.075f||hemHigh-hemLow<.10f||
+    for(unsigned edges:pavedEdges)if(edges!=0x1fffffu)fail("case paving",c.at(34.56f,.42f));
+    if(lastFabric>31.61f||lastPlant>31.90f||lastPlant<31.4f)fail("case sightline",c.at(31.9f,.62f));
+    std::cout<<"Civic banner end "<<lastFabric<<" stems "<<lastPlant<<" paving edges "
+             <<pavedEdges[0]<<"/"<<pavedEdges[1]<<"/"<<pavedEdges[2]<<"\n";
+    if(lamps!=1||caps!=72||soil!=176||hem!=128||hemLow<.075f||hemHigh-hemLow<.10f||
        guideSpace<.80f||guideSpace>.82f)fail("street verge",c.at(26.5f,.24f));
     std::cout<<"Civic verge lamps "<<lamps<<" caps "<<caps<<" soil "<<soil
              <<" hem "<<hem<<" height "<<hemLow<<" to "<<hemHigh<<" guide gap "<<guideSpace<<"\n";
