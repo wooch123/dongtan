@@ -1262,11 +1262,24 @@ inline bool inspectPlazaThroat(const World& w,const TaxiRank& lane){
         float b=max(0.f,fabsf(dot(p-center,v))-.825f);
         return sqrtf(a*a+b*b);
     };
-    int trials=0;
+    const V booth=lane.at(39.36f,5.74f);
+    auto toBooth=[&](V p){
+        float a=max(0.f,fabsf(dot(p-booth,u))-1.05f);
+        float b=max(0.f,fabsf(dot(p-booth,v))-1.49f);
+        return sqrtf(a*a+b*b);
+    };
+    int trials=0,enclosed=0;
     float closest=100,retreat=100;
     auto approach=[&](V edge,V n){
         V start=edge+n*.86f;
         if(start.len()>radius)start=edge+n*.46f;
+        // The former approaches on the shared side are now inside
+        // the booth or less than one player radius from its skin.
+        if(toBooth(start)<.29f){
+            if(w.validSpawn(start))++errors;
+            ++enclosed;
+            return;
+        }
         if(!w.validSpawn(start)){++errors;return;}
         for(int hz:{30,60,120}){
             V p=start;
@@ -1293,9 +1306,58 @@ inline bool inspectPlazaThroat(const World& w,const TaxiRank& lane){
             approach(center+u*(side*1.28f)+v*(s*.825f),u*(side*cosf(a))+v*(s*sinf(a)));
         }
     }
+    // Check all four exposed faces, both ends of the joint with the
+    // planter and the diagonal escape past the edge of the map.
+    int touches=0,walks=0;
+    float clearance=100,escape=100;
+    if(w.validSpawn(booth))++errors;
+    for(int i=0;i<=13;++i)
+        if(w.validSpawn(lane.at(38.185f,4.26f+.1f*i)))++errors;
+    int plinth=0;
+    for(const auto& [key,b]:w.batches)if(b.detail==1&&(b.center-booth).len()<61)
+        for(const auto& vtx:b.vert)if(vtx.color==Paint(0x55524c,Steel).code()){
+            V p=vtx.p.flat();
+            if((p-booth).len()>2.f)continue;
+            if(fabsf(fabsf(dot(p-booth,u))-1.05f)>.001f||
+               fabsf(fabsf(dot(p-booth,v))-1.49f)>.001f)++errors;
+            float dh=vtx.p.y-w.ground(p);
+            if(dh>-.001f&&dh<.035f)++errors;
+            ++plinth;
+        }
+    for(int hz:{30,60,120}){
+        auto move=[&](V& p,V dir){
+            p=w.step(p,dir*(3.6f/hz));
+            if(!w.validSpawn(p))++errors;
+            clearance=min(clearance,min(gap(p),toBooth(p)));
+        };
+        auto touch=[&](V p,V dir,V back){
+            if(!w.validSpawn(p)){++errors;return;}
+            for(int i=0;i<hz/2;++i)move(p,dir);
+            if(toBooth(p)>.301f)++errors;
+            V contact=p;
+            for(int i=0;i<hz/3;++i)move(p,back);
+            escape=min(escape,(p-contact).len());
+            ++touches;
+        };
+        for(int i=0;i<=5;++i)touch(lane.at(38.38f+.04f*i,3.57f),v,-v);
+        for(int i=0;i<=20;++i)touch(lane.at(38.31f+.105f*i,8.1f),-v,v);
+        for(int i=0;i<=10;++i)touch(lane.at(37.54f,6.02f+.12f*i),u,-u);
+        touch(lane.at(40.74f,7.2f),-u,v);
+        for(float side:{-1.f,1.f})for(int i=0;i<5;++i){
+            V p=lane.at(38.4f-2.36f*side,7.62f+.18f*i);
+            if(!w.validSpawn(p))++errors;
+            V start=p;
+            for(int j=0;j<hz*4/3;++j)move(p,u*side);
+            if(dot(p-start,u)*side<4.77f)++errors;
+            ++walks;
+        }
+    }
     std::cout<<"Plaza beds "<<beds<<" paving "<<paving<<" contacts "<<trials
-             <<" closest "<<closest<<" retreat "<<retreat<<" errors "<<errors<<"\n";
-    return beds==48&&paving==192&&trials==216&&closest>.2899f&&retreat>.4f&&!errors;
+             <<" closest "<<closest<<" retreat "<<retreat<<" enclosed "<<enclosed
+             <<" booth "<<touches<<" clearance "<<clearance<<" escape "<<escape
+             <<" walks "<<walks<<" plinth "<<plinth<<" errors "<<errors<<"\n";
+    return beds==48&&paving==192&&trials==162&&enclosed==18&&closest>.2899f&&retreat>.4f&&
+           touches==117&&walks==30&&plinth==24&&clearance>.2899f&&escape>.4f&&!errors;
 }
 inline bool inspectRankLanding(const World& w,const TaxiRank& lane){
     int posts=0,pads=0,covers=0,slits=0,lip=0,errors=0;
