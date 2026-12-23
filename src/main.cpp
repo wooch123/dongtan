@@ -20,6 +20,7 @@ struct DisplayTiming {
     Ns period{16666667};
     unsigned refreshes=0;
     bool tracking=false;
+    bool early=false;
     static DisplayTiming choose(double tickNs){
         for(unsigned n=1;n<=4;++n){
             double ns=tickNs*n;
@@ -31,7 +32,7 @@ struct DisplayTiming {
         // On ~120 Hz the old offset left less than 3.55 ms for drawing
         // and composition. Give the pair another quarter refresh (~2 ms).
         if(refreshes!=2||previous)return .575;
-        return tracking?mobility::DisplayLock::phase:.325;
+        return tracking&&!early?mobility::DisplayLock::phase:.325;
     }
     double phaseError(double delta,bool previous)const{
         if(!refreshes)return 0;
@@ -147,6 +148,7 @@ struct Pacer {
     const bool trackDisplay=recoverWake&&!wcsstr(GetCommandLineW(),L"--phase13")&&
                             !wcsstr(GetCommandLineW(),L"--gradual-phase");
     mobility::DisplayLock lock;
+    mobility::RefreshMargin margin;
     explicit Pacer(Renderer* r=nullptr,QueryClock query=DwmGetCompositionTimingInfo):queryClock(query){
         SYSTEM_POWER_STATUS power{};
         guard.start(!previous&&timer&&GetSystemPowerStatus(&power)&&
@@ -180,8 +182,9 @@ struct Pacer {
             }
         }
         fresh.tracking=trackDisplay&&fresh.refreshes==2;
-        if(!fresh.tracking)lock.clear();
+        if(!fresh.tracking){lock.clear();margin={};}
         else if(!timing.tracking||!sampled)lock.reset();
+        fresh.early=margin.early;
         timing=fresh;
         // Present on the next refresh. The timer spaces frames; requesting
         // two mandatory refreshes here would amplify a single missed slot.
@@ -213,6 +216,7 @@ struct Pacer {
     void suspend(){
         poll=0;
         lock.clear();
+        margin={};
         timing.tracking=false;
         quickPhase=false;
         if(output)output->syncInterval=0;
@@ -243,6 +247,15 @@ struct Pacer {
             requestBoost=false;
             if(GetThreadPriority(GetCurrentThread())==THREAD_PRIORITY_NORMAL)
                 raised=SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_ABOVE_NORMAL)!=0;
+        }
+        if(output&&timing.tracking&&!margin.early){
+            DXGI_FRAME_STATISTICS frame{};
+            if(FAILED(output->swap->GetFrameStatistics(&frame)))frame={};
+            if(margin.observe(frame.PresentCount,frame.PresentRefreshCount)){
+                lock.reset();
+                poll=0;
+                logbook.event("PLAY compositor margin increased");
+            }
         }
         if(output&&!poll){
             if(opening!=ClockRead::Ready)quickPhase=false;

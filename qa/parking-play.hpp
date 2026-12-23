@@ -398,6 +398,8 @@ inline bool parkingPlay(HWND wnd,int minutes,bool hidden,bool residential,SouthW
     std::cout<<"Sync first_frame="<<firstSync<<" first_trim_after="<<firstTrim
              <<" requested="<<synced<<" changes="<<changesSync<<" simulated_misses="<<forcedMisses<<"\n";
     if(cap.sampled)std::cout<<"Initial phase error "<<cap.initialErrorMs<<" ms\n";
+    if(cap.timing.tracking)
+        std::cout<<"Display phase final "<<cap.timing.phase(false)<<" extra margin "<<cap.margin.early<<"\n";
     std::sort(lates.begin(),lates.end());
     std::cout<<"Wake p99 "<<lates[(lates.size()*99-1)/100]<<" p999 "<<lates[(lates.size()*999-1)/1000]
              <<" max "<<lates.back()<<" over0.25 "<<lates.end()-std::upper_bound(lates.begin(),lates.end(),.25)
