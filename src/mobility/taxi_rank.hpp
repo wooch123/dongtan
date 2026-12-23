@@ -124,7 +124,8 @@ struct TaxiRank {
     // and a broken seam along the wheel track. Split the paint itself:
     // the gaps show the same asphalt in rain and in shadow.
     static constexpr uint32_t enamel[]={0xf1efe4,0xe3e2d9,0xd5d4ce,0xf7f5ea};
-    static void wornMark(World& w,V a,V b,float width,unsigned seed,bool gouge=false){
+    static void wornMark(World& w,V a,V b,float width,unsigned seed,bool gouge=false,
+                         const uint32_t (&palette)[4]=enamel,float trackWear=1.f){
         V u=(b-a).unit(),v=u.left();
         float length=(b-a).len(),half=width*.5f;
         int count=max(1,int(length/.145f+.5f));
@@ -139,15 +140,18 @@ struct TaxiRank {
             float t=length*i/count+(end?0:.027f*(2*sample()-1));
             float skew=end?0:.029f*(2*sample()-1);
             float mid=.019f*(2*sample()-1);
-            float split=sample()<.65f?.001f+.004f*sample():0;
+            float split=sample()<.65f?(.001f+.004f*sample())*trackWear:0;
             float notch=.044f*(sample()-.5f);
             if(torn){skew=-.052f;notch=0;t=length*i/count;}
             float edge[]={-half+.008f*sample(),mid-split,mid+split,half-.009f*sample()};
             float offset[]={-skew,end?0:notch,end?0:notch,skew};
+            // Outside the wheel track most hairline cracks stop before
+            // crossing the whole stripe. Keep isolated edge chips wider.
+            float breakage=trackWear<1.f&&sample()<.28f?.84f:trackWear;
             Fracture c;
             for(int k=0;k<4;++k){
                 V p=a+u*(t+offset[k])+v*edge[k];
-                float chip=end?0:.0004f+.005f*sample();
+                float chip=end?0:(.0004f+.005f*sample())*breakage;
                 if(!end&&(k==0||k==3)&&sample()<.22f)chip+=.012f*sample();
                 if(torn)chip=(k==0||k==3)?.009f:.025f;
                 V l=p-u*chip,r=p+u*chip;
@@ -162,7 +166,7 @@ struct TaxiRank {
             w.select(prev.front[0].flat(),1);
             for(int k:{0,2}){
                 float tone=sample();
-                unsigned col=enamel[tone<.11f?2:tone<.31f?1:tone<.86f?0:3];
+                unsigned col=palette[tone<.11f?2:tone<.31f?1:tone<.86f?0:3];
                 w.quad(prev.front[k],next.back[k],next.back[k+1],prev.front[k+1],{col,RoadPaint});
             }
             prev=next;

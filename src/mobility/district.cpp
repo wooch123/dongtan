@@ -258,6 +258,39 @@ void banseok(World& w,const vector<frontage::Drive>& sites){
         prev=p;
     }
 }
+// The amber inserts sit on the faded stripe. Spacing follows the paint,
+// not the paired rail posts. Some of the lenses appear dark in June.
+static void medianStripe(World& w,V a,V b,unsigned seed){
+    constexpr uint32_t faded[]={0xe8cf88,0xdbbe75,0xc2a76a,0xf2db9a};
+    northshops::TaxiRank::wornMark(w,a,b,.116f,seed,false,faded,.16f);
+    int n=int((b-a).len()/.955f+.5f);
+    for(int i=0;i<n;++i){
+        V center=a+(b-a)*((i+.5f)/n);
+        w.select(center,2);
+        bool dark=(i*7+seed)%13<2;
+        Paint edge{dark?0x51423au:0xb0742bu,CarPaint};
+        Paint lens{dark?0x735b48u:0xf6b646u,CarPaint};
+        auto sample=[&](V d,float radius,float height){
+            V p=center+d*radius;
+            return P{p,w.ground(p)+height};
+        };
+        auto ring=[&](int k){
+            V d=dir(k*(2*pi/10));
+            return std::array<P,4>{sample(d,.048f,.019f),sample(d,.043f,.029f),
+                                   sample(d,.035f,.030f),sample(d,.027f,.038f)};
+        };
+        P peak=sample({},0,.041f);
+        auto prev=ring(0);
+        for(int k=1;k<=10;++k){
+            auto next=ring(k);
+            w.quad(next[0],prev[0],prev[1],next[1],{0x716454,Steel});
+            w.quad(next[1],prev[1],prev[2],next[2],{0xbaab93,Steel});
+            w.quad(next[2],prev[2],prev[3],next[3],edge);
+            w.tri(peak,next[3],prev[3],lens);
+            prev=next;
+        }
+    }
+}
 void rankDivider(World& w,Axis axis,float first,float last,int spans,bool nearRank){
     auto at=[&](float t,float d){return axis.at(t,-d);};
     constexpr float center=0;
@@ -265,7 +298,8 @@ void rankDivider(World& w,Axis axis,float first,float last,int spans,bool nearRa
     for(float side:{-1.f,1.f})
         surface(w,at(first,center+.35f*side),at(last,center+.35f*side),.13f,0xa09b8e,.024f);
     for(float side:{-1.f,1.f})
-        w.marking(at(first,center+.52f*side),at(last,center+.52f*side),.116f,amber);
+        medianStripe(w,at(first,center+.52f*side),at(last,center+.52f*side),
+                     (nearRank?157u:513u)+(side>0?43u:0u));
     float span=(last-first)/spans;
     medianBed(w,axis,first+(nearRank?2*span:.81f),last-(nearRank?1.05f:span),nearRank);
     V previous{};
