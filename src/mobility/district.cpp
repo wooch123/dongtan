@@ -3,6 +3,7 @@
 #include "frontage.hpp"
 #include "station_drive.hpp"
 #include "taxi_rank.hpp"
+#include "north_mouth.hpp"
 
 namespace village::mobility::district {
 // Break the paving at terrain grid intervals, including curved cycle tracks.
@@ -404,6 +405,7 @@ void rankApproach(World& w){
         diamond(w,{road.at(10.57f,x),road.u});
     }
     northTurnPocket(w,road);
+    NorthMouth(w).paint(w);
     // The kerbside bay has a solid taper and two pairs of elongated
     // Hangul characters. Paint the strokes on the same grid as the bay.
     auto pen=[&](float t,float d,float s,float e,float width=.119f){

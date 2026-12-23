@@ -4,6 +4,7 @@
 #include "frontage.hpp"
 #include "market.hpp"
 #include "northshops.hpp"
+#include "north_mouth.hpp"
 #include "west_apron.hpp"
 #include "jiseong.hpp"
 #include "station_drive.hpp"
@@ -30,6 +31,8 @@ void curbs(World& w){
     northshops::Lane north(w);
     std::optional<northshops::WestApron> westApron;
     if(w.localBuildings)westApron.emplace(northshops::TaxiRank(north));
+    std::optional<district::NorthMouth> northMouth;
+    if(w.localBuildings)northMouth.emplace(w);
     jiseong::Street avenue(w);
     std::optional<jiseong::RearDrive> rear;
     if(jiseong::RearDrive::available(w))rear.emplace(w);
@@ -100,7 +103,8 @@ void curbs(World& w){
             }
             V p=d.at(0,0);return (nearest(p,a,b)-p).len()<d.half+2;
         });
-        int count=max(1,int(ceilf(length/(portals?.56f:central?1.16f:2.05f))));
+        bool drop=northMouth&&(f.id==1534||f.id==1585)&&northMouth->touches(a,b);
+        int count=max(1,int(ceilf(length/(drop?.38f:portals?.56f:central?1.16f:2.05f))));
         for(int j=0;j<count;j++){
             V p=a+u*(length*j/count),q=a+u*(length*(j+1)/count);
             V mid=(p+q)*.5f;
@@ -111,6 +115,7 @@ void curbs(World& w){
                        district::lip(p,w.localBuildings)<.122f||district::lip(q,w.localBuildings)<.122f;
             float hp=close?curbHeight(p,w.localBuildings):.122f,hq=close?curbHeight(q,w.localBuildings):.122f;
             hp=min(hp,levels::apron(p));hq=min(hq,levels::apron(q));
+            if(drop){hp=min(hp,northMouth->lip(p));hq=min(hq,northMouth->lip(q));}
             if(canopy){hp=min(hp,white.lip(p));hq=min(hq,white.lip(q));}
             if(store){hp=min(hp,marketLot.lip(p));hq=min(hq,marketLot.lip(q));}
             if(northBlock){hp=min(hp,mallA.lip(p));hq=min(hq,mallA.lip(q));}
