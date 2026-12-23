@@ -1998,6 +1998,8 @@ void northStopCheck(){
     if(path.size()<3){check(false,"missing north road");return;}
     auto road=mobility::district::line(path[1],path[2]);
     V lamp=rank.at(58.34f,-19.8f),centre=road.at(19.65f,-12.125f),stall=rank.at(44.83f,5.51f);
+    int upper[4]{},lower[4]{},sashes=0,returns[2]{},screens[2]{},bands=0;
+    float drain=100,warning=100,display=100,fascia=100,guide=100;
     int feet=0,roof=0,cap=0,legs=0,panels=0,posts=0,errors=0;
     float margin=100,head=100,tree=100,kerb=100,bed=100,signal=100;
     for(const auto& [key,b]:world.batches){
@@ -2009,6 +2011,7 @@ void northStopCheck(){
                 if(above<0)++feet;
                 if(rank.inset(p)>-19.62f||rank.along(p)<58.16f)++errors;
             }else if((p-centre).len()<4.1f){
+                float z=dot(p-path[1],road.u),d=-dot(p-path[1],road.u.left());
                 if(v.color==Paint(0x374043,Steel).code()){
                     if(above>2.f){++roof;head=min(head,above-.163f);}
                 }else if(v.color==Paint(0x20282b,Steel).code()){
@@ -2016,15 +2019,39 @@ void northStopCheck(){
                 }else if(v.color==Paint(0x252e30,Metal).code()){
                     if(above<0)++legs;
                 }else if(v.color==Paint(0xc7cebc,Metal).code())++panels;
-                else continue;
-                float z=dot(p-path[1],road.u),d=-dot(p-path[1],road.u.left());
+                else if(v.color==Paint(0x20434a,CarPaint).code()){
+                    int side=z>19.65f;
+                    if(fabsf(z-(side?23.25f:16.05f))>.018f)++errors;
+                    if(side)guide=min(guide,z-22.80f);
+                    ++returns[side];
+                }else if(v.color==Paint(0x151b22,Steel).code()){
+                    // The apron and guide rise by at most 134 mm above ground.
+                    fascia=min(fascia,above-.134f);
+                    ++bands;
+                }else if(v.color==Paint(0x211f28,Steel).code()||
+                         v.color==Paint(0x0c1b21,CarPaint).code()){
+                    if(z<16.17f||z>16.38f||d<11.58f||d>12.64f)++errors;
+                    display=min(display,above-.134f);
+                    if(v.color==Paint(0x0c1b21,CarPaint).code())++screens[z>16.274f];
+                }else continue;
                 if(z<14.8f||z>24.5f||d<11.35f||d>12.9f)++errors;
                 kerb=min(kerb,d-9.69f);
                 for(auto& g:world.grove)
                     tree=min(tree,(g.pose.p.flat()-p).len()-g.pose.y.y*.024f);
-            }else if((p-stall).len()<1.72f&&v.color==Paint(0xbdb9a9,Metal).code()){
-                ++cap;
+            }else if((p-stall).len()<1.72f){
                 float t=rank.along(p);
+                if(v.color==Paint(0xbdb9a9,Metal).code())++cap;
+                else if(v.color==Paint(0xc6bcab,Metal).code()||v.color==Paint(0x948c80,Metal).code()){
+                    ++sashes;
+                    drain=min(drain,rank.inset(p)-4.25f);
+                    warning=min(warning,t-43.50f);
+                }else if(v.color==Paint(0x4f3d37,CarPaint).code()||
+                         v.color==Paint(0x766258,Steel).code()){
+                    int bay=int((rank.inset(p)-4.51f)/.50f);
+                    if(bay<0||bay>=4||fabsf(t-43.812f)>.01f)++errors;
+                    else if(v.color==Paint(0x4f3d37,CarPaint).code())++upper[bay];
+                    else ++lower[bay];
+                }else continue;
                 bed=min(bed,min(46.51f-t,t-38.09f));
                 signal=min(signal,(p-rank.at(47.21f,.66f)).len());
                 if(fabsf(t-44.83f)>1.13f||fabsf(rank.inset(p)-5.51f)>1.24f)++errors;
@@ -2039,6 +2066,13 @@ void northStopCheck(){
     check(!errors&&feet>=8&&posts>=28&&legs>=16&&roof>=8&&cap>=8&&panels>=8&&
           margin>2.f&&head>2.3f&&kerb>1.65f&&tree>3.f&&bed>.54f&&signal>3.f,
           "rank lamp, shelter or north booth clearance");
+    for(int i=0;i<4;++i)
+        check(upper[i]==24&&lower[i]==24,"north booth south panel pair missing or duplicated");
+    check(sashes==9*24&&drain>.21f&&warning>.24f,"north booth sash or paving clearance");
+    check(returns[0]==96&&returns[1]==96&&guide>.40f&&bands==24&&fascia>2.02f&&
+          screens[0]==24&&screens[1]==24&&display>2.05f,"north stop returns or display clearance");
+    std::cout<<"Booth drain "<<drain<<" warning "<<warning<<" stop guide "<<guide
+             <<" fascia "<<fascia<<" display "<<display<<'\n';
 #endif
 }
 
