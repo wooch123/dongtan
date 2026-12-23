@@ -1224,6 +1224,56 @@ inline bool inspectCivicGate(const World& w,const TaxiRank& rank){
              <<" guide "<<guide<<" warning "<<warning<<" blue "<<blue<<" kerb "<<kerb<<" errors "<<errors<<"\n";
     return !errors;
 }
+inline bool inspectPlazaBack(const World& w,const TaxiRank& lane){
+    int errors=0,paved=0,inBounds=0,walks=0,triangles=0,clay=0,slate=0;
+    float low=99,high=-99,grade=0;
+    // Sample the actual triangles and both sides of the former seam.
+    for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-lane.at(44.f,12.f)).len()<74)
+        for(size_t i=0;i+2<b.idx.size();i+=3){
+            const auto& v=b.vert[b.idx[i]];
+            if((v.color>>24)!=BrickGrey)continue;
+            P a=v.p,c=b.vert[b.idx[i+1]].p,d=b.vert[b.idx[i+2]].p;
+            P mid=(a+c+d)*(1.f/3);
+            float t=lane.along(mid.flat()),x=lane.inset(mid.flat());
+            if(t<32.53f||t>58.97f||x<5.65f||x>21.83f||(t>49.2f&&x>17.63f))continue;
+            if(fabsf(a.y-w.ground(a.flat())-.018f)>.001f)continue;
+            for(P q:{mid,(a+c)*.5f,(c+d)*.5f,(d+a)*.5f}){
+                float lift=q.y-w.ground(q.flat());
+                low=min(low,lift);high=max(high,lift);
+            }
+            if(t>35.41f&&t<49.19f&&x>13.44f&&x<17.5f)++clay;
+            if(t>49.21f&&x<17.5f)++slate;
+            ++triangles;
+        }
+    for(int i=0;i<=48;++i)for(int j=0;j<=18;++j){
+        V p=lane.at(33.1f+.5f*i,8.05f+.50f*j);
+        auto px=w.pixel(p);
+        if(px.asphalt>127||px.path<128)++errors;
+        if(p.len()<radius-.33f){
+            if(!w.validSpawn(p))++errors;
+            ++inBounds;
+        }
+        ++paved;
+    }
+    for(int hz:{30,60,120})for(int i=0;i<6;++i){
+        V start=lane.at(34.28f+i*1.12f,8.42f),p=start;
+        if(!w.validSpawn(p)){++errors;continue;}
+        for(float direction:{1.f,-1.f})for(int j=0;j<3*hz;++j){
+            V delta=-lane.line.u.left()*(direction*3.6f/hz);
+            V next=w.step(p,delta);
+            if(!w.validSpawn(next)||w.pixel(next).path<128||(next-p-delta).len()>.002f)++errors;
+            grade=max(grade,fabsf(w.foot(next)-w.foot(p))/delta.len());
+            p=next;
+        }
+        if((p-start).len()>.025f)++errors;
+        ++walks;
+    }
+    std::cout<<"Plaza back triangles "<<triangles<<" clay "<<clay<<" slate "<<slate<<" lift "<<low
+             <<"/"<<high<<" path "<<paved<<" playable "<<inBounds<<" walks "<<walks
+             <<" grade "<<grade<<" errors "<<errors<<"\n";
+    return !errors&&triangles>=2200&&clay>=310&&slate>=650&&low>.002f&&high<.033f&&
+           inBounds>300&&walks==18&&grade<.09f;
+}
 inline bool inspectPlazaThroat(const World& w,const TaxiRank& lane){
     int beds=0,paving=0,errors=0;
     for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-lane.at(42,6)).len()<61)
@@ -1357,7 +1407,8 @@ inline bool inspectPlazaThroat(const World& w,const TaxiRank& lane){
              <<" booth "<<touches<<" clearance "<<clearance<<" escape "<<escape
              <<" walks "<<walks<<" plinth "<<plinth<<" errors "<<errors<<"\n";
     return beds==48&&paving==192&&trials==162&&enclosed==18&&closest>.2899f&&retreat>.4f&&
-           touches==117&&walks==30&&plinth==24&&clearance>.2899f&&escape>.4f&&!errors;
+           touches==117&&walks==30&&plinth==24&&clearance>.2899f&&escape>.4f&&!errors&&
+           inspectPlazaBack(w,lane);
 }
 inline bool inspectRankReturn(const World& w,const TaxiRank& lane){
     const auto& path=w.find(1407).pts;
