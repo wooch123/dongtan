@@ -1974,6 +1974,59 @@ inline bool inspectCabPanels(const World& w,const TaxiRank& rank){
              <<" grip "<<grip<<" errors "<<errors<<"\n";
     return !errors&&doors==12&&caps==3&&grip>.03f;
 }
+inline bool inspectCabGlass(const World& w,const TaxiRank& rank){
+    int sides=0,screens=0,samples=0,errors=0;
+    float nearest=99,farthest=0;
+    for(const auto& [key,b]:w.batches){
+        if(!b.parked||b.vert.empty()||rank.along(b.center)<0||rank.along(b.center)>rank.end||
+           fabsf(rank.inset(b.center)+1.46f)>.15f||(b.vert[0].color>>24)!=48)continue;
+        float height=w.ground(b.center);
+        for(float side:{-1.f,1.f,0.f}){
+            bool rear=side==0;
+            V u=rank.line.u,out=rear?-u:u.left()*side,axis=rear?u.left():u;
+            auto local=[&](P p){
+                V d=p.flat()-b.center;
+                return P{dot(d,axis),p.y-height,dot(d,out)};
+            };
+            CabSkin shell;
+            for(size_t i=0;i<b.idx.size();i+=3){
+                const auto& v=b.vert[b.idx[i]];
+                if((v.color>>24)!=48)continue;
+                P a=local(v.p);
+                if(a.y>.72f&&a.z>(rear?.85f:.36f))
+                    shell.add(a,local(b.vert[b.idx[i+1]].p),local(b.vert[b.idx[i+2]].p));
+            }
+            int lip=0,posts=0,wires=0,bars=0;
+            for(size_t i=0;i<b.idx.size();i+=3){
+                const auto& v=b.vert[b.idx[i]];
+                auto tint=[&](uint32_t c){return v.color==Paint(c,CarPaint).code();};
+                bool wire=tint(0x977869),bar=tint(0x544844);
+                bool silver=v.color==Paint(0xd1d7dc,Steel).code();
+                bool post=tint(0x202832)||tint(0x171e28)||tint(0x242c35);
+                if(rear?!(wire||bar):!(silver||post||tint(0x1d252d)||v.color==Paint(0x89969e,Steel).code()))continue;
+                P a=local(v.p),q=local(b.vert[b.idx[i+1]].p),r=local(b.vert[b.idx[i+2]].p);
+                if(a.z<0)continue;
+                lip+=silver;posts+=post;wires+=wire;bars+=bar;
+                if(dot(v.n.flat(),out)<=0||(a-q).len()>.105f||(q-r).len()>.105f)++errors;
+                for(P p:{a,q,r,(a+q+r)*(1.f/3)}){
+                    float gap=p.z-shell.depth(p);
+                    nearest=min(nearest,gap);farthest=max(farthest,gap);
+                    if(!std::isfinite(gap)||gap<.0002f||gap>(rear?.015f:.011f)||
+                       p.y<.875f||p.y>1.46f){
+                        if(errors<6)std::cout<<"Glass depth "<<side<<" at "<<p.x<<" "<<p.y<<" "<<p.z<<" = "<<gap<<"\n";
+                        ++errors;
+                    }
+                    ++samples;
+                }
+            }
+            if(rear){if(wires!=13*36*2||bars!=2*32*2)++errors;++screens;}
+            else {if(lip<340||posts!=3*24*2)++errors;++sides;}
+        }
+    }
+    std::cout<<"Cab glazing sides "<<sides<<" screens "<<screens<<" samples "<<samples
+             <<" skin "<<nearest<<"/"<<farthest<<" errors "<<errors<<"\n";
+    return sides==6&&screens==3&&!errors;
+}
 inline bool inspectCabTreads(const World& w,const TaxiRank& rank){
     int wheels=0,samples=0,errors=0;
     float lowest=99,highest=-99,shortest=99,narrowest=99;
@@ -2449,6 +2502,7 @@ inline bool inspect(const World& w){
     if(!inspectCabLamps(w,rank))++failed;
     if(!inspectCabWheels(w,rank))++failed;
     if(!inspectCabTreads(w,rank))++failed;
+    if(!inspectCabGlass(w,rank))++failed;
     if(!inspectCabPanels(w,rank))++failed;
     if(!inspectRankExit(w,rank))++failed;
     if(!inspectRankCycle(w,rank))++failed;

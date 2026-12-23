@@ -1,6 +1,7 @@
 #include "autos.hpp"
 #include "cab_wheels.hpp"
 #include "cab_panels.hpp"
+#include "cab_glass.hpp"
 #include "trim.hpp"
 #include "sections.hpp"
 namespace village {
@@ -206,9 +207,15 @@ void detail(Body& body,int model,CabLivery livery=CabLivery::None){
             return project(true,sign,p.x*(4.69f/mobility::cars[0].length),p.z,
                            offset*(1.92f/mobility::cars[0].width));
         };
-        mobility::cabPanels(skin,[&](P a,P b,P c,P d,Paint m){
+        auto rear=[&](V p,float offset){
+            return project(false,-1,p.x*(1.92f/mobility::cars[0].width),p.z,
+                           offset*(4.69f/mobility::cars[0].length));
+        };
+        auto append=[&](P a,P b,P c,P d,Paint m){
             body.panels.push_back({a,b,c,d,m,true});
-        });
+        };
+        mobility::cabPanels(skin,append);
+        mobility::cabGlass(skin,rear,append);
     }
     auto ribbon=[&](bool side,float sign,float x0,float x1,float y,float rise,
                     float h,float offset,Paint mat,int steps,bool parkedOnly=false,bool handle=false){
