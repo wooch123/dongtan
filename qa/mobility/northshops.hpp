@@ -1359,6 +1359,74 @@ inline bool inspectPlazaThroat(const World& w,const TaxiRank& lane){
     return beds==48&&paving==192&&trials==162&&enclosed==18&&closest>.2899f&&retreat>.4f&&
            touches==117&&walks==30&&plinth==24&&clearance>.2899f&&escape>.4f&&!errors;
 }
+inline bool inspectRankReturn(const World& w,const TaxiRank& lane){
+    const auto& path=w.find(1407).pts;
+    if(path.size()<3)return false;
+    auto bus=district::line(path[1],path[2]);
+    V ends[]={lane.at(49.2f,2.35f),lane.at(49.2f,2.65f),bus.at(4.5f,-13.4f),bus.at(4.5f,-13.7f)};
+    int dots=0,posts=0,guide=0,joins=0,errors=0;
+    float pole=99,walk=99,lip=0,outside=99;
+    vector<V> cap,edge;
+    bool linked[4]{};
+    for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-lane.at(51,1)).len()<65){
+        for(const auto& v:b.vert){
+            V p=v.p.flat();
+            float t=lane.along(p),d=lane.inset(p),h=v.p.y-w.ground(p);
+            if(t<46.3f||t>62.f||d<-.1f||d>4.64f)continue;
+            if((v.color>>24)==Granite&&fabsf(d-.083f)<.002f&&t<49.35f&&h>.016f)
+                cap.push_back({t,v.p.y});
+            if((v.color==Paint(0x999492,BrickGrey).code()||v.color==Paint(0x898884,BrickGrey).code())
+               &&d<.10f&&t>46.59f&&t<49.22f)edge.push_back({t,v.p.y});
+            if(v.color==Paint(0xcaa44c,Guide).code()){
+                for(int j=0;j<4;++j)
+                    if((ends[j]-p).len()<.001f&&fabsf(h-(j<2?.033f:.014f))<.001f)linked[j]=true;
+                if(w.pixel(p).asphalt>127||w.pixel(p).path<128)++errors;
+                ++guide;
+            }
+            if(v.color==Paint(0x50443e,Steel).code()){
+                if(t>46.96f||d<.31f||d>.95f)++errors;
+                ++dots;
+            }
+            bool post=v.color==Paint(0x29262a,Steel).code();
+            bool rail=v.color==Paint(0x302c30,Steel).code();
+            if(!post&&!rail)continue;
+            if(post)++posts;
+            outside=min(outside,p.len()-radius);
+            if(w.pixel(p).asphalt>127||d<.12f)++errors;
+            walk=min(walk,(p-nearest(p,ends[0],ends[2])).len());
+        }
+        // Check actual slanted rail edges. Clear the full pole bases
+        // even with utilities omitted from a standalone mobility build.
+        for(size_t i=0;i+2<b.idx.size();i+=3){
+            const auto& v=b.vert[b.idx[i]];
+            if(v.color!=Paint(0x302c30,Steel).code()&&v.color!=Paint(0x29262a,Steel).code())continue;
+            for(int j=0;j<3;++j){
+                V a=b.vert[b.idx[i+j]].p.flat(),c=b.vert[b.idx[i+(j+1)%3]].p.flat();
+                for(V q:{lane.at(47.21f,.66f),lane.at(49.56f,.53f)}){
+                    float r=lane.along(q)<48?.20f:.24f;
+                    V foot=(c-a).len()<.0001f?a:nearest(q,a,c);
+                    pole=min(pole,(q-foot).len()-r);
+                }
+            }
+        }
+    }
+    auto byT=[](V a,V b){return a.x<b.x;};
+    std::sort(cap.begin(),cap.end(),byT);
+    for(V q:edge){
+        auto it=std::lower_bound(cap.begin(),cap.end(),q,byT);
+        if(it==cap.begin()||it==cap.end()){++errors;continue;}
+        V a=*(it-1),b=*it;
+        if(b.x-a.x<.01f||b.x-a.x>.56f){++errors;continue;}
+        lip=max(lip,fabsf(q.z-a.z-(b.z-a.z)*(q.x-a.x)/(b.x-a.x)));
+        ++joins;
+    }
+    for(bool hit:linked)if(!hit)++errors;
+    std::cout<<"Rank return cap "<<cap.size()<<" joins "<<joins<<" lip "<<lip<<" posts "<<posts
+             <<" plate "<<dots<<" guide "<<guide<<" walk "<<walk<<" poles "<<pole
+             <<" outside "<<outside<<" errors "<<errors<<"\n";
+    return !errors&&joins==18&&lip<.012f&&posts==196&&dots==216&&guide==60&&
+           pole>.04f&&walk>2&&outside>7;
+}
 inline bool inspectRankLanding(const World& w,const TaxiRank& lane){
     int posts=0,pads=0,covers[2]={},slits=0,lip=0,errors=0;
     int branch=0,junction=0,mat=0,drain=0,marks=0;
@@ -1422,7 +1490,8 @@ inline bool inspectRankLanding(const World& w,const TaxiRank& lane){
              <<" branch "<<branch<<" junction "<<junction<<" mat "<<mat
              <<" drain "<<drain<<" marks "<<marks<<" errors "<<errors<<"\n";
     return !errors&&posts==160&&pads==96&&covers[0]==4&&covers[1]==4&&slits==48&&lip>=32&&peak<.024f&&
-           gap>.4f&&coverGap>.10f&&coverGap<.11f&&branch==8&&junction==16&&mat==16&&drain==4&&marks==40;
+           gap>.4f&&coverGap>.10f&&coverGap<.11f&&branch==8&&junction==16&&mat==16&&drain==4&&marks==40&&
+           inspectRankReturn(w,lane);
 }
 inline bool inspectBoarding(const World& w,district::Axis line){
     int pads=0,branch=0,guide=0,slots=0,paint=0,stones=0,errors=0;
