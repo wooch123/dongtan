@@ -537,11 +537,30 @@ static void plazaThroat(World& w,const TaxiRank& rank){
     auto pt=[&](float t,float x,float h){
         V p=rank.at(t,x);return P{p,w.ground(p)+h};
     };
-    for(int i=0;i<24;++i)for(int j=0;j<16;++j){
+    // The pedestrian shortcut behind the stalls is paved all the way
+    // across. Join the path mask to the existing shop-side approaches
+    // without changing the solid footprint of either booth or planter.
+    for(int i=0;i<9;++i){
+        float t=33.42f+2.98f*i;
+        float end=i<2?21.50f:i<6?22.26f:18.04f;
+        w.roadMask(rank.at(t,6.57f),rank.at(t,end),1.84f,3,.39f);
+    }
+    for(int i=-5;i<41;++i)for(int j=0;j<30;++j){
+        bool returnWalk=i<0||i>=24;
+        if(returnWalk&&j<3)continue;
+        if(i>=24&&j>=23)continue;
         float a=35.40f+i*.575f,b=a+.575f,x=3.84f+j*.60f,d=x+.60f;
         w.select(rank.at(a,x),1);
-        Paint mat{j==0?0x978e85u:j==4||j==11?0xa79285u:
-                  (i+3*j)%7?0xb49786u:0xb19e92u,BrickGrey};
+        // Red paving between the stalls, cooler grey blocks towards
+        // the north shop row. The seams follow the existing courses.
+        unsigned tone=(unsigned(i+5)*19997u+unsigned(j)*6731u)*2654435761u;
+        unsigned clay=(tone>>29)==0?0xa27b6du:0xa47668u;
+        unsigned slate=(tone>>29)==0?0x8a8885u:0x908e89u;
+        unsigned shade=(i<0||i>=24||j>=24)?slate:clay;
+        shade+=((tone>>18)&7u)*0x010101u;
+        if(!returnWalk&&(j==4||j==11))shade=0xa79285u;
+        if(!j||j==23||i==-1||i==24)shade=0x978e85u;
+        Paint mat{shade,BrickGrey};
         w.quad(pt(a,x,.018f),pt(b,x,.018f),pt(b,d,.018f),pt(a,d,.018f),mat,.575f,.60f,a,x);
     }
     // Separate warning mat seen on the red paving, with a narrow
