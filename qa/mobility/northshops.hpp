@@ -4,6 +4,7 @@
 #include "../../src/mobility/crowd.hpp"
 #include "../../src/mobility/tower_walk.hpp"
 #include "../../src/mobility/rank_cycle.hpp"
+#include "../../src/mobility/rank_basket_cycle.hpp"
 #include "../../src/mobility/bank_apron.hpp"
 #include <iostream>
 
@@ -1969,6 +1970,82 @@ inline bool inspectRankGuide(const World& w,const TaxiRank& rank){
     return !errors&&steps==2100&&gap<.001f&&slip<.001f&&peak<.019f&&
            lights>=28&&darks>=37&&apron>75&&boarding==348;
 }
+inline bool inspectRankBasketCycle(const World& w,const TaxiRank& rank){
+    RankBasketCycle bike(w,rank);
+    auto shape=std::make_unique<World>();
+    shape->terrain=w.terrain;
+    bike.draw(*shape);
+    int guards=0,hits=0,contacts=0,errors=0,steps=0,markers=0,tris=0,wire=0;
+    float walk=99,tree=99,tyreGap=0,low=99,high=-99;
+    float mudguard=99;
+    for(const auto& b:shape->barriers){
+        for(const auto& actual:w.barriers)
+            if((b.a-actual.a).len()+(b.b-actual.b).len()<.001f&&fabsf(b.r-actual.r)<.001f)++guards;
+        walk=min(walk,1.86f-max(rank.inset(b.a),rank.inset(b.b))-b.r-.42f);
+    }
+    for(auto& [key,b]:shape->batches){
+        auto actual=w.batches.find(key);
+        if(actual==w.batches.end())return false;
+        tris+=int(b.idx.size()/3);
+        // Long edges of the step-through frame can cut through the front
+        // guard even when the vertices at either end are clear.
+        P hub=bike.at(0,0,bike.r);
+        for(size_t j=0;j+2<b.idx.size();j+=3){
+            const auto& v=b.vert[b.idx[j]];
+            if(v.color!=Paint(0x627484,CarPaint).code())continue;
+            for(size_t k=0;k<3;++k){
+                P a=b.vert[b.idx[j+k]].p,d=b.vert[b.idx[j+(k+1)%3]].p-a;
+                P p=hub-a;
+                float t=clamp((p.x*d.x+p.y*d.y+p.z*d.z)/max(1.e-8f,d.len()*d.len()),0.f,1.f);
+                mudguard=min(mudguard,(p-d*t).len()-bike.r-.033f);
+            }
+        }
+        int n=0;
+        for(const auto& v:b.vert){
+            V p=v.p.flat();
+            float h=v.p.y-w.ground(p);
+            low=min(low,h);high=max(high,h);
+            tree=min(tree,(p-rank.at(16.37f,.735f)).len()-.166f);
+            walk=min(walk,1.86f-rank.inset(p)-.42f);
+            if(v.color==Paint(0xd4dce4,Steel).code())++wire;
+            if(n++%53)continue;
+            const auto& verts=actual->second.vert;
+            if(std::any_of(verts.begin(),verts.end(),[&](const auto& t){
+                return v.color==t.color&&(t.p-v.p).len()<.001f;
+            }))++markers;
+            else ++errors;
+        }
+    }
+    for(float x:{0.f,bike.base}){
+        auto p=bike.at(x,.018f,0);
+        float d=rank.inset(p.flat());
+        if(d>1.22f&&d<1.32f&&!w.clear(p.flat(),.01f))++contacts;
+        tyreGap=max(tyreGap,fabsf(p.y-w.ground(p.flat())-.019f));
+    }
+    for(float d:{1.86f,2.2f,2.5f})for(int j=0;j<64;++j){
+        V p=rank.at(14.f+.05f*j,d),q=p+bike.u*.05f;
+        if(!w.validSpawn(p)||!w.clear(p,.42f)||(w.step(p,q-p)-q).len()>.003f||
+           (w.step(q,p-q)-p).len()>.003f)++errors;
+        steps+=2;
+    }
+    for(int i=0;i<=30;++i){
+        float x=-bike.r+(bike.base+2*bike.r)*i/30;
+        V p=bike.at(x,-.84f,0).flat();
+        bool stop=false;
+        for(int j=0;j<23;++j){
+            p=w.step(p,bike.u.left()*.04f);
+            if(!w.validSpawn(p)||!shape->clear(p,.276f)){++errors;break;}
+            if(!shape->clear(p,.296f))stop=true;
+        }
+        if(stop)++hits;
+    }
+    std::cout<<"Rank basket cycle guards "<<guards<<" hits "<<hits<<" steps "<<steps<<" tyres "
+             <<contacts<<" gap "<<tyreGap<<" height "<<low<<"/"<<high<<" tree "<<tree
+             <<" walk "<<walk<<" guard gap "<<mudguard<<" wire "<<wire<<" markers "<<markers<<" tris "<<tris
+             <<" errors "<<errors<<"\n";
+    return !errors&&guards==4&&hits==31&&contacts==2&&tyreGap<.001f&&low>.012f&&high<1.23f&&
+           tree>.09f&&walk>.005f&&mudguard>.005f&&wire>180&&markers>40&&tris<3200;
+}
 inline bool inspectLampBed(const World& w,const TaxiRank& rank){
     int errors=0,facets=0,stains=0,steps=0;
     float area=0,worn=0,slip=0;
@@ -3251,6 +3328,7 @@ inline bool inspect(const World& w){
     if(!inspectCabRoof(w,rank))++failed;
     if(!inspectRankExit(w,rank))++failed;
     if(!inspectRankCycle(w,rank))++failed;
+    if(!inspectRankBasketCycle(w,rank))++failed;
     if(!inspectLampBed(w,rank))++failed;
     if(!inspectRailPaving(w,rank))++failed;
     if(!inspectRankGuide(w,rank))++failed;
