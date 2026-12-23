@@ -3,6 +3,7 @@
 #include "frontage.hpp"
 #include "station_drive.hpp"
 #include "taxi_rank.hpp"
+#include "median_rail.hpp"
 #include "north_mouth.hpp"
 
 namespace village::mobility::district {
@@ -259,8 +260,6 @@ void banseok(World& w,const vector<frontage::Drive>& sites){
 void rankDivider(World& w,const northshops::TaxiRank& rank,Axis axis,
                  float first,float last,int spans,bool nearRank){
     auto at=[&](float t,float d){return axis.at(t,-d);};
-    // The low double rail has yellow inset strips on the traffic side.
-    Paint black{0x34383a,Steel},amberBand{0xe4ac39,CarPaint};
     constexpr float center=0;
     surface(w,at(first,center),at(last,center),.72f,0x615e4b,.015f);
     for(float side:{-1.f,1.f})
@@ -273,26 +272,9 @@ void rankDivider(World& w,const northshops::TaxiRank& rank,Axis axis,
     for(int i=0;i<=spans;++i){
         float t=first+i*((last-first)/spans);
         V p=at(t,center);
-        w.select(p,1);
-        for(float side:{-1.f,1.f}){
-            V offset=-axis.u.left()*(side*.314f);
-            V foot=p+offset;
-            float y=w.ground(foot);
-            w.box(foot,axis.u,.206f,.154f,y+.01f,.036f,{0x68625c,Steel});
-            w.pole({foot,y+.041f},{foot,y+.831f},.052f,black,8);
-            w.oval({foot,y+.828f},.054f,.023f,.054f,{0x49484a,Metal},8,2);
-            for(float h:{.192f,.62f,.765f})
-                w.pole({foot,y+h},{foot,y+h+.047f},.055f,amberBand,8);
-            if(!i)continue;
-            V a=previous+offset;
-            float low=w.ground(a);
-            for(float h:{.198f,.58f}){
-                w.pole({a,low+h},{foot,y+h},.032f,black,6);
-                V face=offset*.097f;
-                w.pole({a+face,low+h},{foot+face,y+h},.012f,amberBand,5);
-            }
-        }
         if(i){
+            for(float side:{-1.f,1.f})
+                medianRail(w,previous,p,axis.u,axis.u.left()*side,i==1,i==spans);
             // One envelope for both posts and the bed. Two independent
             // lines would leave a gap down the centre for small objects.
             if(nearRank)w.block(previous,p,.367f);
