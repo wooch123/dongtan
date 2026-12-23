@@ -54,6 +54,11 @@ struct Letter {
             line(.61f,8,4.48f,7.76f);line(6.47f,.61f,6.47f,8.97f);
             line(4.76f,3,6.47f,3);line(4.76f,5.77f,6.47f,5.77f);
             line(9.1f,.4f,9.1f,9.52f);break;
+        case L'폐':
+            line(.4f,1.95f,4.41f,1.95f);line(.32f,7.72f,4.63f,7.64f);
+            line(1.25f,2.06f,1.25f,7.51f);line(3.49f,2.06f,3.49f,7.51f);
+            line(4.73f,3.54f,6.53f,3.54f);line(4.73f,5.86f,6.53f,5.86f);
+            line(6.53f,.74f,6.53f,9.16f);line(9.12f,.38f,9.12f,9.54f);break;
         case L'시':
             line(3.74f,1.23f,.65f,8.06f);line(3.02f,3.02f,6.4f,7.85f);
             line(8.63f,.44f,8.63f,9.51f);break;

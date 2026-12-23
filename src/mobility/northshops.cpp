@@ -13,6 +13,7 @@
 #include "plaza_booth.hpp"
 #include "north_boarding.hpp"
 #include "north_verge.hpp"
+#include "rank_return.hpp"
 
 namespace village::mobility::northshops {
 namespace {
@@ -472,7 +473,7 @@ static void rankLanding(World& w,const TaxiRank& lane){
             float start=m.kind==Tactile||m.kind==Guide?0.f:a;
             w.quad(pt(t,a,h),pt(t+.30f,a,h),pt(t+.30f,b,h),pt(t,b,h),m,.30f,b-a,t,start);
         };
-        tile(.113f,1.22f,.015f,{k%4?0x969393u:0x878788u,BrickGrey});
+        if(k<37)tile(.113f,1.22f,.015f,{k%4?0x969393u:0x878788u,BrickGrey});
         tile(1.22f,3.84f,.016f,{k%9?0xaaa8a7u:0x9e9c99u,BrickGrey});
         // The transverse course runs through the second gap from
         // the north. Leave an uninterrupted grey band before the plaza.
@@ -586,6 +587,7 @@ static void busVerge(World& w,const TaxiRank& rank){
     auto& path=w.find(1407).pts;
     if(path.size()<3)return;
     district::Axis road=district::line(path[1],path[2]);
+    rankReturn(w,rank,road);
     northBoarding(w,road);
     northVerge(w,road);
     auto plant=[&](int id,V p,float h,float breadth,int species){
