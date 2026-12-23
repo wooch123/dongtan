@@ -1919,6 +1919,61 @@ struct CabSkin {
         return outer;
     }
 };
+inline bool inspectCompactCabFront(const World& w,const TaxiRank& rank){
+    int cars=0,errors=0,samples=0,projectors[2]{},vanes=0;
+    float low=99,high=0,reach=0,glow[2]{},vents[2]{};
+    for(const auto& [key,b]:w.batches){
+        if(!b.parked||b.vert.empty()||fabsf(rank.along(b.center)-19.68f)>.1f||
+           fabsf(rank.inset(b.center)+1.512f)>.1f||(b.vert.front().color>>24)!=51)continue;
+        ++cars;
+        V front=rank.line.u;
+        float ground=w.ground(b.center);
+        auto local=[&](P p){
+            V d=p.flat()-b.center;
+            return P{dot(d,front.left()),p.y-ground,dot(d,front)};
+        };
+        CabSkin skin;
+        for(size_t i=0;i<b.idx.size();i+=3){
+            const auto& a=b.vert[b.idx[i]];
+            if((a.color>>24)!=51)continue;
+            P p=local(a.p);
+            if(p.z>1.46f)skin.add(p,local(b.vert[b.idx[i+1]].p),local(b.vert[b.idx[i+2]].p));
+        }
+        for(size_t i=0;i<b.idx.size();i+=3){
+            const auto& a=b.vert[b.idx[i]];
+            auto tint=[&](unsigned c,int m){return a.color==Paint(c,m).code();};
+            bool guide=tint(0xe7f0ec,CarPaint),dark=tint(0x151b24,CarPaint);
+            bool glass=tint(0x91afc6,Steel),slat=tint(0x424b53,Steel)||tint(0x333943,Steel);
+            if(!guide&&!dark&&!glass&&!slat&&!tint(0xa5afb9,Steel)&&!tint(0x20314a,CarPaint)&&
+               !tint(0x3c4d64,Steel)&&!tint(0x323b46,Steel))continue;
+            P p=local(a.p),q=local(b.vert[b.idx[i+1]].p),r=local(b.vert[b.idx[i+2]].p);
+            P mid=(p+q+r)*(1.f/3);
+            int side=mid.x>0;
+            float area=-.5f*cross(q-p,r-p).z;
+            if(area<=0||!std::isfinite(area))++errors;
+            if(guide)glow[side]+=area;
+            if(dark&&mid.y<.51f)vents[side]+=area;
+            if(glass)++projectors[side];
+            if(slat&&fabsf(mid.x)<.38f)++vanes;
+            for(P pt:{p,q,r,mid}){
+                float d=pt.z-skin.depth(pt);
+                low=min(low,d);high=max(high,d);reach=max(reach,pt.z);
+                if(!std::isfinite(d)||d<.0003f||d>.011f||fabsf(pt.x)>.724f||
+                   pt.y<.13f||pt.y>.86f||pt.z<1.6f){
+                    if(errors<4)std::cout<<"Compact front at "<<pt.x<<"/"<<pt.y<<"/"<<pt.z<<" gap "<<d<<"\n";
+                    ++errors;
+                }
+                ++samples;
+            }
+        }
+    }
+    for(int i=0;i<2;++i)
+        if(projectors[i]<5||glow[i]<.005f||vents[i]<.034f)++errors;
+    std::cout<<"Compact cab fascia "<<cars<<" samples "<<samples<<" skin "<<low<<"/"<<high
+             <<" reach "<<reach<<" glass "<<projectors[0]<<"/"<<projectors[1]<<" vanes "<<vanes
+             <<" guides "<<glow[0]<<"/"<<glow[1]<<" intakes "<<vents[0]<<"/"<<vents[1]<<" errors "<<errors<<"\n";
+    return cars==1&&samples>1500&&vanes>100&&reach<2.2f&&!errors;
+}
 inline bool inspectCabPanels(const World& w,const TaxiRank& rank){
     int samples=0,doors=0,caps=0,errors=0;
     float low=99,high=0,grip=0;
@@ -2877,6 +2932,7 @@ inline bool inspect(const World& w){
     if(!inspectCabTreads(w,rank))++failed;
     if(!inspectCabGlass(w,rank))++failed;
     if(!inspectCabPanels(w,rank))++failed;
+    if(!inspectCompactCabFront(w,rank))++failed;
     if(!inspectRankExit(w,rank))++failed;
     if(!inspectRankCycle(w,rank))++failed;
     if(!inspectWestApron(w,rank))++failed;

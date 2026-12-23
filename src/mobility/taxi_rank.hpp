@@ -213,7 +213,7 @@ struct TaxiRank {
                 V q=p+line.u*(sign*car.length*.5f)+line.u.left()*(side*car.width*.5f);
                 if(w.pixel(q).asphalt<128||!w.clear(q,.23f))clear=false;
             }
-            constexpr uint32_t tint[]={0xffffff,0xfdfbf8,0xf9fbff,0xe1e2df,0xbabfc6,0xc9cdd3};
+            constexpr uint32_t tint[]={0xffffff,0xfdfbf8,0xf9fbff,0xadb5c0,0xbabfc6,0xc9cdd3};
             if(clear)parkTaxi(w,p,line.u,model[j],tint[j],signs[j]);
         }
     }
