@@ -574,6 +574,21 @@ static void plazaThroat(World& w,const TaxiRank& rank){
     }
     w.quad(pt(43.64f,3.91f,.029f),pt(44.22f,3.91f,.029f),
            pt(44.22f,4.25f,.029f),pt(43.64f,4.25f,.029f),{0x484746,Grate});
+    plazaScooter(w,rank.at(45.16f,8.04f),rank.line.u-rank.line.u.left()*.32f);
+    // Grass emerges from the joints around the southern signal foot
+    // and the planted edges. Leave the kerb drain and guidance row bare.
+    w.select(rank.at(37.42f,.45f),1);
+    for(int i=0;i<14;++i){
+        float angle=.35f+i*.239f;
+        V base=rank.at(37.42f+.208f*cosf(angle),.45f-.19f*sinf(angle));
+        float height=.107f+.077f*sinf(2.4f*i);
+        for(int j=0;j<3;++j){
+            V side=dir(i*2.4f+j)*.071f;
+            P tip{base+side.left()*.54f,w.ground(base)+height+.038f};
+            w.quad({base-side,w.ground(base)+.013f},{base+side,w.ground(base)+.013f},
+                   tip+P{side,0},tip-P{side,0},{j==1?0x556a35u:0x789341u,Sprig},1,1);
+        }
+    }
     for(int i:{0,1}){
         float t=i?47.82f:36.78f;
         V p=rank.at(t,4.76f),u=rank.line.u;
@@ -584,6 +599,17 @@ static void plazaThroat(World& w,const TaxiRank& rank){
         w.box(p,u,2.55f,1.64f,y-.16f,.63f,{0x836651,Granite});
         w.box(p,u,2.62f,1.71f,y+.47f,.092f,{0xbfaa99,Granite});
         w.box(p,u,2.38f,1.47f,y+.562f,.028f,{0x614c37,Granite});
+        for(int j=0;j<23;++j){
+            V base=rank.at(t+.098f*(j-11),4.153f+.044f*sinf(j*1.7f));
+            for(int k=0;k<6;++k){
+                V out=dir(2.4f*k+j*.385f);
+                V across=out.left()*.071f;
+                float z=.225f+.081f*cosf(i+j*2.f+k*.61f);
+                P foot{base,y+.578f},tip{base+out*.202f,y+.578f+z};
+                w.quad(foot-P{across,0},foot+P{across,0},tip+P{across,0},tip-P{across,0},
+                       {(j+k)%3?0x416733u:0x759048u,Sprig},1,1);
+            }
+        }
         for(float s:{-1.f,1.f})for(int j=0;j<5;++j){
             V a=rank.at(t+.463f*(j-2),4.76f+s*.293f);
             P crown{a,y+.843f+.056f*sinf(j*1.33f+i+s)};

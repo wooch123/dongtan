@@ -1274,6 +1274,48 @@ inline bool inspectPlazaBack(const World& w,const TaxiRank& lane){
     return !errors&&triangles>=2200&&clay>=310&&slate>=650&&low>.002f&&high<.033f&&
            inBounds>300&&walks==18&&grade<.09f;
 }
+inline bool inspectPlazaScooter(const World& w,const TaxiRank& lane){
+    V center=lane.at(45.16f,8.04f),u=(lane.line.u-lane.line.u.left()*.32f).unit();
+    float low[]={99,99},foot=99,outside=99,booth=99,caseHeight=0;
+    int lid=0,feet=0,lights=0,fringe=0,grass=0,errors=0;
+    for(const auto& [key,b]:w.batches)if(b.detail==1&&(b.center-center).len()<74){
+        for(const auto& v:b.vert){
+            V p=v.p.flat(),d=p-center;
+            float h=v.p.y-w.ground(p);
+            if(v.color==Paint(0x416733,Sprig).code()||v.color==Paint(0x759048,Sprig).code()){
+                float x=lane.inset(p),t=lane.along(p);
+                if(x<3.80f||x>4.49f||min(fabsf(t-36.78f),fabsf(t-47.82f))>1.31f)++errors;
+                ++fringe;
+            }
+            if(v.color==Paint(0x556a35,Sprig).code()||v.color==Paint(0x789341,Sprig).code()){
+                if((p-lane.at(37.42f,.45f)).len()>.33f||lane.inset(p)<.16f||h>.24f)++errors;
+                ++grass;
+            }
+            if(d.len()>1.24f)continue;
+            if(v.color==Paint(0x232125,Metal).code()){foot=min(foot,h);++feet;}
+            if(v.color==Paint(0xa8a39a,Steel).code()){caseHeight=max(caseHeight,h);++lid;}
+            if(v.color==Paint(0xa1373d,CarPaint).code())++lights;
+            if(h<.06f&&fabsf(dot(d,u.left()))<.085f&&fabsf(dot(d,u))>.46f&&
+               (v.color>>24)!=BrickGrey&&(v.color>>24)!=Ground){
+                int axle=dot(d,u)>0;
+                low[axle]=min(low[axle],h);
+            }
+            if(h<.05f)continue;
+            outside=min(outside,p.len()-radius);
+            booth=min(booth,lane.inset(p)-6.61f);
+        }
+    }
+    for(float z:{-.73f,0.f,.746f}){
+        V p=center+u*z;
+        if(!w.clear(p,.29f)||w.pixel(p).asphalt>127||w.pixel(p).path<128)++errors;
+    }
+    std::cout<<"Plaza scooter wheels "<<low[0]<<"/"<<low[1]<<" stand "<<feet<<"/"<<foot
+             <<" lid "<<lid<<"/"<<caseHeight<<" lamps "<<lights<<" outside "<<outside
+             <<" booth "<<booth<<" plants "<<fringe<<"/"<<grass<<" errors "<<errors<<"\n";
+    return !errors&&min(low[0],low[1])>.005f&&max(low[0],low[1])<.024f&&feet==48&&
+           foot>.011f&&foot<.026f&&outside>.5f&&booth>.42f&&lid==24&&caseHeight>1.34f&&
+           lights==48&&fringe==1104&&grass==168;
+}
 inline bool inspectPlazaThroat(const World& w,const TaxiRank& lane){
     int beds=0,paving=0,errors=0;
     for(auto& [key,b]:w.batches)if(b.detail==1&&(b.center-lane.at(42,6)).len()<61)
@@ -1408,7 +1450,7 @@ inline bool inspectPlazaThroat(const World& w,const TaxiRank& lane){
              <<" walks "<<walks<<" plinth "<<plinth<<" errors "<<errors<<"\n";
     return beds==48&&paving==192&&trials==162&&enclosed==18&&closest>.2899f&&retreat>.4f&&
            touches==117&&walks==30&&plinth==24&&clearance>.2899f&&escape>.4f&&!errors&&
-           inspectPlazaBack(w,lane);
+           inspectPlazaBack(w,lane)&&inspectPlazaScooter(w,lane);
 }
 inline bool inspectRankReturn(const World& w,const TaxiRank& lane){
     const auto& path=w.find(1407).pts;
