@@ -72,8 +72,8 @@ struct TaxiRank {
             float t=j*.30f,next=t+.30f;
             w.select(at(t),1);
             bool soil=(t>=.6f&&t<9.6f)||(t>=14.4f&&t<20.4f)||(t>=21.6f&&t<25.2f);
-            panel(t,next,-.40f,-.11f,.012f,{j%13?0x96928au:0x858178u,Granite});
-            panel(t,next,.11f,.26f,.015f,{0x928f8c,Granite});
+            panel(t,next,-.40f,-.098f,.012f,{j%13?0x96928au:0x858178u,Granite});
+            panel(t,next,.098f,.26f,.015f,{0x928f8c,Granite});
             if(soil){
                 panel(t,next,.26f,1.22f,.016f,{j%9?0x675547u:0x6c5544u,Granite});
                 panel(t,next,1.22f,1.32f,.019f,{0x938e84,Granite});
@@ -103,11 +103,20 @@ struct TaxiRank {
         // Two cast frames and recessed slots in the open gutter.
         for(float t:{-.81f,20.89f}){
             w.select(at(t),1);
-            panel(t-.429f,t+.429f,-.373f,-.115f,.023f,{0x413f39,Steel});
-            panel(t-.393f,t+.393f,-.354f,-.134f,.026f,{0x242629,Steel});
+            // Keep the outside lip inside the channel, clear of the
+            // cracked white line. Seat the cross bars between two rails.
+            panel(t-.429f,t+.429f,-.301f,-.111f,.017f,{0x514b40,Steel});
+            panel(t-.393f,t+.393f,-.278f,-.134f,.019f,{0x242629,Steel});
+            for(float d:{-.289f,-.123f}){
+                panel(t-.417f,t+.417f,d-.010f,d+.010f,.026f,{0x75736b,Steel});
+                for(float s:{-.402f,.402f})
+                    panel(t+s-.006f,t+s+.006f,d-.006f,d+.006f,.029f,{0x393834,Steel});
+            }
             for(int j=-6;j<=6;++j){
                 float x=t+j*.06f;
-                panel(x-.012f,x+.012f,-.358f,-.13f,.031f,{0x60605c,Steel});
+                panel(x-.012f,x+.012f,-.279f,-.133f,.026f,{0x60605c,Steel});
+                panel(x-.012f,x-.009f,-.277f,-.135f,.028f,{0x908a7f,Steel});
+                if(j%3==0)panel(x-.008f,x+.011f,-.274f,-.251f,.028f,{0x805b42,Steel});
             }
         }
     }

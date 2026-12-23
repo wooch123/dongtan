@@ -7,6 +7,7 @@
 #include "north_mouth.hpp"
 #include "north_verge.hpp"
 #include "west_apron.hpp"
+#include "rank_kerb.hpp"
 #include "jiseong.hpp"
 #include "station_drive.hpp"
 #include "hanbit.hpp"
@@ -157,6 +158,11 @@ void curbs(World& w){
             if(portals)for(auto& d:drives){hp=min(hp,d.lip(p));hq=min(hq,d.lip(q));}
             bool cut=min(hp,hq)<.121f;
             float yp=w.ground(p)+hp,yq=w.ground(q)+hq;
+            if(eastCross&&!cut&&westApron->along(mid)>0&&westApron->along(mid)<35.2f&&
+               fabsf(westApron->depth(mid)+19.4f)<.01f&&dot(u,westApron->edge.u)<-.999f){
+                northshops::rankKerb(w,p,q,yp,yq,j);
+                continue;
+            }
             Paint stone(0xbcb5a9+((j*7+f.id)%4)*0x030303,Granite);
             bool fire=bus&&f.id==1585&&
                 (mid-bus->at(northshops::hydrantStation,-9.70f)).len()<5.02f;

@@ -2206,6 +2206,66 @@ inline bool inspectCabLamps(const World& w,const TaxiRank& rank){
              <<" centers "<<centerLow<<"/"<<centerHigh<<" errors "<<errors<<"\n";
     return !errors&&cars==3&&low>.002f&&high<.014f&&centerLow>.0005f&&centerHigh<.017f;
 }
+inline bool inspectRankKerb(const World& w,const TaxiRank& rank){
+    int tops=0,faces=0,channels=0,errors=0;
+    struct Drain {int frame=0,bars=0,bolts=0;float edge=0,line=-99;};
+    Drain drains[2];
+    float low=99,high=-99;
+    for(const auto& [key,b]:w.batches){
+        if(b.parked||(b.center-rank.at(16)).len()>63)continue;
+        for(const auto& v:b.vert){
+            bool joint=v.color==Paint(0x524f48,Granite).code();
+            bool seam=v.color==Paint(0x484640,Granite).code();
+            bool frame=v.color==Paint(0x514b40,Steel).code();
+            bool bar=v.color==Paint(0x60605c,Steel).code();
+            bool bolt=v.color==Paint(0x393834,Steel).code();
+            if(!joint&&!seam&&!frame&&!bar&&!bolt&&(v.color>>24)!=RoadPaint)continue;
+            float t=rank.along(v.p.flat()),d=rank.inset(v.p.flat()),y=v.p.y-w.ground(v.p.flat());
+            if(joint){
+                if(t<-.01f||t>35.6f||fabsf(d)>.097f||!std::isfinite(y))++errors;
+                if(v.n.y>.97f){
+                    ++tops;low=min(low,y);high=max(high,y);
+                    if(y<.112f||y>.124f)++errors;
+                }
+                if(dot(v.n.flat(),rank.line.u.left())>.99f)++faces;
+            }
+            if(seam){
+                ++channels;
+                if(y<.014f||y>.015f||d<-.311f||d>-.099f||v.n.y<.97f)++errors;
+                if(fabsf(t-20.89f)<.43f)++errors;
+            }
+            int index=t<10?0:1;
+            if(fabsf(t-(index?20.89f:-.81f))>.62f)continue;
+            auto& g=drains[index];
+            if(frame||bar||bolt){
+                g.frame+=frame;g.bars+=bar;g.bolts+=bolt;g.edge=min(g.edge,d);
+                if(y<.016f||y>.030f||d>-.109f||d<-.302f||v.n.y<.97f)++errors;
+            }else if((v.color>>24)==RoadPaint&&fabsf(d-rank.curbLine)<.06f)
+                g.line=max(g.line,d);
+        }
+    }
+    float spare=99;
+    for(const auto& g:drains){
+        spare=min(spare,g.edge-g.line);
+        if(g.frame!=4||g.bars!=52||g.bolts!=16||g.line<-.36f||g.edge-g.line<.013f)++errors;
+    }
+    // Check the surfaces actually used by the loose cardboard beside the
+    // boarding lane. A missing joint triangle would drop it to the road.
+    int contacts=0;
+    for(int i=0;i<=300;++i)for(float d:{-.2f,-.067f,0.f,.067f,.18f}){
+        V p=rank.at(11.88f+.01f*i,d);
+        float h=w.crowd->loose.support(w,p);
+        bool top=fabsf(d)<.08f;
+        if(!std::isfinite(h)||(top?(h<.112f||h>.13f):(h<.010f||h>.021f))){
+            if(errors<3)std::cout<<"Rank loose support "<<rank.along(p)<<" "<<d<<" "<<h<<"\n";
+            ++errors;
+        }
+        ++contacts;
+    }
+    std::cout<<"Rank kerb joints "<<tops/4<<" wall "<<faces/4<<" seams "<<channels/28
+             <<" lift "<<low<<"/"<<high<<" paint spare "<<spare<<" supports "<<contacts<<" errors "<<errors<<"\n";
+    return tops>=240&&faces==tops*3&&channels>=392&&!errors;
+}
 inline bool inspectRankMarkings(const World& w,const TaxiRank& rank){
     vector<std::pair<float,float>> bounds;
     int triangles=0,strokes=0,steps=0,errors=0;
@@ -2499,6 +2559,7 @@ inline bool inspect(const World& w){
     if(!inspectRankMedian(w,rank))++failed;
     if(!inspectRankContinuation(w,rank))++failed;
     if(!inspectRankMarkings(w,rank))++failed;
+    if(!inspectRankKerb(w,rank))++failed;
     if(!inspectCabLamps(w,rank))++failed;
     if(!inspectCabWheels(w,rank))++failed;
     if(!inspectCabTreads(w,rank))++failed;
