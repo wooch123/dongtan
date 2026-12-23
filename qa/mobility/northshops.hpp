@@ -2345,6 +2345,82 @@ inline bool inspectRankMarkings(const World& w,const TaxiRank& rank){
     return !errors&&bounds.size()==6&&gap>.22f&&exposed>1.94f&&exposed<2.3f&&
            triangles>3000&&triangles<5000&&area>11&&area<17&&strokes>160;
 }
+inline bool inspectCivicArrows(const World& w,const TaxiRank& rank){
+    using Slice=vector<std::pair<float,float>>;
+    // Trace each stem, then the bend and tip as two connected segments.
+    // Coordinates are along the road and inset from the rank.
+    struct Scan {V from,to;Slice spans;};
+    Scan scans[]={{{30.33f,-7.53f},{34.58f,-7.53f},{}},
+                  {{30.33f,-4.45f},{34.58f,-4.45f},{}},
+                  {{31.368f,-7.53f},{31.835f,-7.89f},{}},
+                  {{31.835f,-7.89f},{31.835f,-8.67f},{}},
+                  {{35.46f,-9.02f},{35.46f,-.50f},{}}};
+    float area[3]{},gap=0,spare=99;
+    int errors=0,triangles=0;
+    for(const auto& [key,b]:w.batches)if(b.detail==1&&!b.parked&&(b.center-rank.at(33,-6)).len()<55)
+        for(size_t i=0;i+2<b.idx.size();i+=3){
+            const auto& a=b.vert[b.idx[i]];
+            auto tint=[&](unsigned c){return a.color==Paint(c,RoadPaint).code();};
+            if(!tint(0xf5f3e9)&&!tint(0xece9df)&&!tint(0xdeddd6)&&!tint(0xfaf8ed))continue;
+            float t=rank.along(a.p.flat()),d=rank.inset(a.p.flat());
+            if(t<30||t>36||d< -10||d>0)continue;
+            int part=t>35?2:d< -6?0:1;
+            V p[3];
+            for(int k=0;k<3;++k){
+                P pt=b.vert[b.idx[i+k]].p;
+                float s=rank.along(pt.flat()),x=rank.inset(pt.flat()),h=pt.y-w.ground(pt.flat());
+                if(!std::isfinite(s+x+h)||fabsf(h-.021f)>.0002f||w.pixel(pt.flat()).asphalt<128)++errors;
+                if(part==2){
+                    if(fabsf(s-35.46f)>.194f||x< -9.031f||x>-.489f)++errors;
+                }else{
+                    spare=min(spare,35.2665f-s);
+                    if(s<30.319f||s>34.591f||(part==0?(x< -8.681f||x> -7.164f):fabsf(x+4.45f)>.366f))++errors;
+                }
+                p[k]={s,x};
+            }
+            float size=.5f*fabsf(cross(p[1]-p[0],p[2]-p[0]));
+            area[part]+=size;
+            if(!(size>.0000005f&&size<.032f))++errors;
+            ++triangles;
+            // Scan the actual triangles. Paint chips may interrupt the
+            // line, but a detached arrowhead leaves a much larger gap.
+            auto slice=[&](Scan& scan){
+                V axis=scan.to-scan.from,unit=axis.unit();
+                float lo=99,hi=-99;
+                for(int j=0;j<3;++j){
+                    V u=p[j]-scan.from,v=p[(j+1)%3]-scan.from;
+                    float a=cross(unit,u),b=cross(unit,v);
+                    if((a<0)==(b<0))continue;
+                    float hit=dot(unit,u+(v-u)*(a/(a-b)));
+                    lo=min(lo,hit);hi=max(hi,hit);
+                }
+                lo=max(0.f,lo);hi=min(axis.len(),hi);
+                if(hi>lo)scan.spans.emplace_back(lo,hi);
+            };
+            slice(scans[part==2?4:part]);
+            if(!part){slice(scans[2]);slice(scans[3]);}
+        }
+    for(auto& scan:scans){
+        auto& cut=scan.spans;
+        std::sort(cut.begin(),cut.end());
+        if(cut.empty()){++errors;continue;}
+        float x=0;
+        for(auto [a,b]:cut){
+            if(a-x>.033f)std::cout<<"Civic gap from "<<scan.from.x<<"/"<<scan.from.z<<" at "<<x<<" to "<<a<<"\n";
+            gap=max(gap,a-x);
+            if(a<x-.0005f)++errors;
+            x=max(x,b);
+        }
+        gap=max(gap,(scan.to-scan.from).len()-x);
+    }
+    // Areas in square metres before weathering the two arrow outlines
+    // and the 8.54 m stop line.
+    float full[]={1.62994f,1.11672f,3.30498f};
+    for(int i=0;i<3;++i)if(area[i]<full[i]*.83f||area[i]>full[i]*.997f)++errors;
+    std::cout<<"Civic arrows "<<triangles<<" areas "<<area[0]<<"/"<<area[1]<<"/"<<area[2]
+             <<" gap "<<gap<<" stop spare "<<spare<<" errors "<<errors<<"\n";
+    return !errors&&gap<.034f&&spare>.66f&&triangles>500&&triangles<3500;
+}
 inline bool inspectRankExit(const World& w,const TaxiRank& rank){
     int samples=0,first=0,second=0,westA=0,westB=0,errors=0;
     float grade=0,crossfall=0;
@@ -2371,7 +2447,8 @@ inline bool inspectRankExit(const World& w,const TaxiRank& rank){
         }
     std::cout<<"Rank exit grade "<<grade<<" cross "<<crossfall<<" samples "<<samples
              <<" stripes "<<first<<"/"<<second<<" west "<<westA<<"/"<<westB<<" errors "<<errors<<"\n";
-    return samples==1520&&grade<.072f&&crossfall<.034f&&!errors&&first==132&&second==176&&westA==132&&westB==176;
+    return inspectCivicArrows(w,rank)&&samples==1520&&grade<.072f&&crossfall<.034f&&!errors&&
+           first==132&&second==176&&westA==132&&westB==176;
 }
 inline bool inspectNorthMouth(const World& w){
     auto& road=w.find(1395);
