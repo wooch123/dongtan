@@ -1853,6 +1853,8 @@ inline bool inspectRankCycle(const World& w,const TaxiRank& rank){
     shape->terrain=w.terrain;
     bike.draw(*shape);
     int guards=0,hits=0,markers=0,tris=0,contacts=0,errors=0;
+    int plaid=0,frame=0,pack=0;
+    float bagGap=99,bagBottom=99,opening=0;
     float rail=99,tree=99,walk=99;
     for(const auto& b:shape->barriers){
         for(const auto& c:w.barriers)if((b.a-c.a).len()+(b.b-c.b).len()<.001f&&
@@ -1868,6 +1870,19 @@ inline bool inspectRankCycle(const World& w,const TaxiRank& rank){
             rail=min(rail,rank.inset(p)-.361f-.045f);
             tree=min(tree,(p-rank.at(24.68f,.735f)).len()-.168f);
             walk=min(walk,1.86f-rank.inset(p)-.42f);
+            if(v.color==Paint(0xe9edf2,CarPaint).code())++frame;
+            if(v.color==Paint(0x212634).code())++pack;
+            bool stripe=v.color==Paint(0x655968).code()||v.color==Paint(0x25263a).code();
+            if(stripe)++plaid;
+            if(stripe||v.color==Paint(0x303447).code()||v.color==Paint(0x4d4c60).code()){
+                float cover=-99;
+                for(const auto& barrier:shape->barriers)
+                    cover=max(cover,barrier.r-(p-nearest(p,barrier.a,barrier.b)).len());
+                bagGap=min(bagGap,cover);
+                float x=dot(p-bike.front,bike.u),h=v.p.y-bike.at(x,0,0).y;
+                if(h>.80f)opening=max(opening,fabsf(dot(p-bike.front,bike.u.left())));
+                bagBottom=min(bagBottom,h-(2*bike.r+.033f));
+            }
             if(i++%47==0){
                 auto& verts=actual->second.vert;
                 if(std::any_of(verts.begin(),verts.end(),[&](const auto& t){
@@ -1894,8 +1909,10 @@ inline bool inspectRankCycle(const World& w,const TaxiRank& rank){
     }
     std::cout<<"Rank cycle tyres "<<contacts<<" hits "<<hits<<" guards "<<guards
              <<" tags "<<markers<<" tris "<<tris<<" tree "<<tree<<" rail "<<rail
-             <<" walk "<<walk<<" errors "<<errors<<"\n";
-    return guards==2&&hits==25&&contacts==2&&markers>30&&tris<1500&&!errors&&
+             <<" walk "<<walk<<" bag "<<bagGap<<"/"<<bagBottom<<"/"<<opening
+             <<" plaid "<<plaid<<" frame "<<frame<<" pack "<<pack<<" errors "<<errors<<"\n";
+    return guards==3&&hits==25&&contacts==2&&markers>30&&tris<1500&&!errors&&
+           bagGap>=0&&bagBottom>.09f&&opening>.14f&&plaid>=220&&frame>=100&&pack>=48&&
            tree>.04f&&rail>.2f&&walk>.11f;
 }
 // Lateral section of the graded body in station, height, depth axes.
