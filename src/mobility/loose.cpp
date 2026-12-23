@@ -222,6 +222,8 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
                     float hitAlong=gain*fabsf(dot(n,a.axis));
                     if(hitAlong>.33f)a.lidRate=min(1.98f,1.57f*hitAlong);
                 }
+                if(a.type==LooseItems::Carton&&a.open&&a.tiers==2&&!a.active&&gain>.32f)
+                    a.lidRate=min(6.f,2.4f*gain);
                 if(a.type==LooseItems::Cover&&!a.fallRate&&impact>.32f){
                     // A shoe catches the rim. Lift the near side, then
                     // let gravity and a damped impact settle it flat.
@@ -263,7 +265,12 @@ void tick(const World& w,const LooseItems& scene,Item& a,V foot,V speed,float dt
         }
     }
     if(!a.active)return;
-    if(a.lidRate||a.lid){
+    if(a.type==LooseItems::Carton&&(a.lidRate||a.lid)){
+        // The crease flexes through its rest angle, unlike a rigid lid.
+        a.lidRate-=(270.f*a.lid+14.f*a.lidRate)*dt;
+        a.lid+=a.lidRate*dt;
+        if(fabsf(a.lid)<.001f&&fabsf(a.lidRate)<.015f)a.lid=a.lidRate=0;
+    }else if(a.lidRate||a.lid){
         // Gravity about the edge of a 53 cm panel. The moulded lip
         // takes most of the energy when it lands back on the rim.
         a.lidRate-=27.76f*cosf(a.lid)*dt;
@@ -444,12 +451,14 @@ float LooseItems::support(const World& w,V p,const Item& a,V axis)const{
 
 void LooseItems::place(const World& w){
     items.clear();last=-1;
-    auto add=[&](Type type,V p,V axis,uint32_t color,bool down=false,bool open=false,float scale=1.f){
+    auto add=[&](Type type,V p,V axis,uint32_t color,bool down=false,bool open=false,float scale=1.f,
+                 uint8_t tiers=0){
         auto s=shape[type];
         if(type==Carton){s.radius*=scale;s.halfHeight*=scale;}
         if(type==Sack||type==Folded)s.halfHeight*=scale;
         Item a{type,p,axis,s.radius,s.halfHeight,s.drag,s.kick,0,color};
         a.open=open;
+        a.tiers=tiers;
         if(down)a.lean=flat;
         if(!clear(w,a,p,axis,a.reach())||!w.validSpawn(p))return;
         for(auto& b:items)if((p-b.p).len()<a.radius+b.radius+a.reach()+b.reach()+.021f){
@@ -641,8 +650,8 @@ void LooseItems::place(const World& w){
         // discarded boxes. Keep the boarding point and guide strip free.
         northshops::TaxiRank rank(shops);
         V u=rank.line.u;
-        add(Carton,rank.at(14.04f,1.116f),(u.left()+u*.12f).unit(),0xb58d62,false,true,1.13f);
-        add(Carton,rank.at(14.085f,.493f),(-u.left()+u*.2f).unit(),0x97704e,false,false,1.04f);
+        add(Carton,rank.at(14.04f,1.116f),(u.left()+u*.12f).unit(),0xc3986b,false,true,1.13f,2);
+        add(Carton,rank.at(14.085f,.493f),(-u.left()+u*.2f).unit(),0xa67d55,false,false,1.04f,2);
         add(Cardboard,rank.at(12.63f,.968f),(u-u.left()*.41f).unit(),0x9c7853);
         // A tied fan next to the flattened sheet. Shorter than the bundle
         // leaning at the recycling bins, with the same corrugated width.
@@ -691,7 +700,7 @@ void LooseItems::advance(const World& w,float now,V player){
                 Item paper{Wrapping,a.p,a.axis,s.radius,s.halfHeight,s.drag,s.kick,a.lift,0xd2d4cf};
                 paper.velocity=a.velocity*.12f+a.axis.left()*.91f;
                 // Start at the height of the wrapping in the scaled mesh.
-                paper.hop=.217f*(a.halfHeight/shape[Carton].halfHeight);
+                paper.hop=a.packingHeight();
                 paper.rise=.97f;
                 paper.yawRate=4.7f;
                 paper.active=true;
