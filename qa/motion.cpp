@@ -329,13 +329,19 @@ int main(int argc,char** argv){
                 }
                 auto returned=f.marks.afterPresent;
                 if(returned<f.entry||returned>f.submitted){std::cerr<<"Invalid Present timing\n";return 1;}
-                if(i!=worst&&gaps[i]<=20.)continue;
+                // Report after sampling. A single maximum per stop hides
+                // repeated small overruns below the 20 ms hitch threshold.
+                bool over17=gaps[i]>17.;
+                if(i!=worst&&!over17)continue;
                 std::cout<<"Phases stop="<<k+1<<" frame="<<i+1<<" ms="<<gaps[i]
                          <<" update="<<f.update<<" render="<<f.draw<<" wait="<<f.wait
                          <<" late="<<f.timing.late<<" timer="<<f.timing.result
                          <<" submit="<<ms(f.entry-f.updated)<<" present="<<ms(returned-f.entry)
                          <<" tail="<<ms(f.submitted-returned)
-                         <<" longest_cpu="<<labels[peak]<<" cpu_ms="<<longest<<"\n";
+                         <<" longest_cpu="<<labels[peak]<<" cpu_ms="<<longest
+                         <<" over17="<<int(over17)<<" requested_ms="<<f.timing.requested
+                         <<" elapsed_ms="<<f.timing.elapsed<<" spin_ms="<<f.timing.spin
+                         <<" timeout_ms="<<f.timing.timeout<<"\n";
             }
         }
         if(fromFirst){
