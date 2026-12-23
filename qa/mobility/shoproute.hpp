@@ -216,6 +216,19 @@ inline vector<ShopStop> plazaBoothRoute(const World& w){
         {1209,p(39.96f,9.47f),p(42.0f,4.20f)}
     };
 }
+inline vector<ShopStop> northBoothRoute(const World& w){
+    // Repeat the validated approaches, this time looking at the north
+    // kiosk's four-panel face and its returns instead of the south kiosk.
+    auto stops=plazaBoothRoute(w);
+    if(stops.empty())return {};
+    northshops::Lane lane(w);
+    northshops::TaxiRank rank(lane);
+    for(size_t i=0;i<stops.size();++i){
+        stops[i].id=1490+int(i);
+        stops[i].target=rank.at(43.86f,5.45f);
+    }
+    return stops;
+}
 inline vector<ShopStop> northBayRoute(const World& w){
     if(!w.localBuildings)return {};
     const auto& path=w.find(1407).pts;
