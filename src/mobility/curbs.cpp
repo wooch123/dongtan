@@ -5,6 +5,7 @@
 #include "market.hpp"
 #include "northshops.hpp"
 #include "north_mouth.hpp"
+#include "north_verge.hpp"
 #include "west_apron.hpp"
 #include "jiseong.hpp"
 #include "station_drive.hpp"
@@ -33,6 +34,11 @@ void curbs(World& w){
     if(w.localBuildings)westApron.emplace(northshops::TaxiRank(north));
     std::optional<district::NorthMouth> northMouth;
     if(w.localBuildings)northMouth.emplace(w);
+    std::optional<district::Axis> bus;
+    if(w.localBuildings){
+        const auto& path=w.find(1407).pts;
+        if(path.size()>2)bus=district::line(path[1],path[2]);
+    }
     jiseong::Street avenue(w);
     std::optional<jiseong::RearDrive> rear;
     if(jiseong::RearDrive::available(w))rear.emplace(w);
@@ -152,6 +158,9 @@ void curbs(World& w){
             bool cut=min(hp,hq)<.121f;
             float yp=w.ground(p)+hp,yq=w.ground(q)+hq;
             Paint stone(0xbcb5a9+((j*7+f.id)%4)*0x030303,Granite);
+            bool fire=bus&&f.id==1585&&
+                (mid-bus->at(northshops::hydrantStation,-9.70f)).len()<5.02f;
+            if(fire)stone=Paint(j%3?0xab4146:0xbd5553,Granite);
             if(service){
                 // Both hydrants have red kerbs, including the longer
                 // stretch beside the fire station signal cabinet.
@@ -179,6 +188,19 @@ void curbs(World& w){
                 V side=v*s;
                 P left{p+side*.099f,yp-bevel},right{q+side*.099f,yq-bevel};
                 w.quad(left,right,right-P{0,.21f,0},left-P{0,.21f,0},stone);
+                if(fire&&dot(side,bus->u.left())>.9f){
+                    // Broken strokes on the road-facing paint, kept on
+                    // the actual slope of the stone. No duplicate kerb.
+                    auto chip=[&](float x,float y){
+                        return left+(right-left)*x+P{side*.004f,-y};
+                    };
+                    for(int k=0;k<13;++k){
+                        float x=.027f+k*.074f,span=.016f+.009f*((j+7*k)%5);
+                        float y=k%4?.006f:.073f;
+                        w.quad(chip(x,y),chip(x+span,y),chip(x+span,y+.012f),chip(x,y+.017f),
+                               {0xd09b88,Granite});
+                    }
+                }
                 if(close)w.quad({p+t*s,yp},{q+t*s,yq},right,left,stone);
             }
             if(!close)continue;

@@ -12,6 +12,7 @@
 #include "rank_cycle.hpp"
 #include "plaza_booth.hpp"
 #include "north_boarding.hpp"
+#include "north_verge.hpp"
 
 namespace village::mobility::northshops {
 namespace {
@@ -586,6 +587,7 @@ static void busVerge(World& w,const TaxiRank& rank){
     if(path.size()<3)return;
     district::Axis road=district::line(path[1],path[2]);
     northBoarding(w,road);
+    northVerge(w,road);
     auto plant=[&](int id,V p,float h,float breadth,int species){
         V u=dir(2.39996f*id+.7f);
         Pose m;
@@ -598,7 +600,7 @@ static void busVerge(World& w,const TaxiRank& rank){
     for(float z:{5.85f,12.05f,27.5f,34.80f,42.15f,49.84f}){
         V p=road.at(z,-10.81f);
         w.select(p,1);
-        for(float side:{-1.f,1.f}){
+        if(z<13)for(float side:{-1.f,1.f}){
             V a=p+road.u*(side*.36f);
             w.box(a,road.u,.718f,1.21f,w.ground(a)-.033f,.072f,{0x564c40,Granite});
             V rail=p-road.u.left()*(side*.623f);
